@@ -1,0 +1,12 @@
+{
+  "what": "A live mixing groovebox for the FM-1: build a groove track by track, save what you hear as patterns and chain them into a song, with a composer when you want one. A smaller Overfall.",
+  "author": "delirioux",
+  "kinds": [
+    "groove"
+  ],
+  "play": "https://delirioux.github.io/overfall-fm/try/",
+  "cheat": "https://github.com/delirioux/overfall-fm/blob/main/docs/CHEATSHEET.md",
+  "image": "docs/overfall-fm-logo.png",
+  "color": "#1FB8CC",
+  "sounds": "CC0: Kawai grand from Versilian Studios' VCSL; drums synthesized by Felucca's tools/gen_waves.py (Hügelton Sample Pack, CC0 1.0)"
+}
