@@ -22,16 +22,18 @@ def rgb565(c):
     return (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
 
 
-# the logo's colours: the background first (the corner), the knob's face, its rim, foam, teal, orange, and two
-# in-between shades for the edges
-PALETTE = [(8, 13, 19), (17, 26, 35), (42, 58, 71), (234, 242, 242), (31, 184, 204), (255, 90, 31), (20, 90, 100),
-           (120, 60, 30)]
+# the logo's colours: the background first (the corner), the knob's face, its rim, foam, teal, orange, and the two
+# shades its edges blend into on the dark (a grey between foam and the face, a deep teal)
+PALETTE = [(8, 13, 19), (17, 26, 35), (42, 58, 71), (234, 242, 242), (31, 184, 204), (255, 90, 31), (125, 132, 136),
+           (20, 95, 108)]
 
 
 def build():
     im = Image.open(ROOT / "assets/logo.png").convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)
     pimg = Image.new("P", (1, 1))
-    pimg.putpalette([v for c in PALETTE for v in c] + [0] * (768 - 3 * len(PALETTE)))
+    # the palette's 256 entries all ours (the eight again and again): padded with black, a near-black pixel took an
+    # index past 7 and its run's length bits with it (the garbled logo)
+    pimg.putpalette([v for i in range(256) for v in PALETTE[i % len(PALETTE)]])
     q = im.quantize(palette=pimg, dither=Image.Dither.NONE)
     px = q.load()
     cols = PALETTE
@@ -40,9 +42,9 @@ def build():
         rows.append(len(data))
         x = 0
         while x < SIZE:
-            c = px[x, y]
+            c = px[x, y] % len(PALETTE)
             n = 1
-            while x + n < SIZE and n < 32 and px[x + n, y] == c:
+            while x + n < SIZE and n < 32 and px[x + n, y] % len(PALETTE) == c:
                 n += 1
             data.append((n - 1) << 3 | c)
             x += n
