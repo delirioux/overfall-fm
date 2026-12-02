@@ -45,29 +45,28 @@ def sa_version():
     return m[1] if m else "?"
 
 
-BLURB = """Live club mixing for the M-VAVE FM-1, six lanes packed in one can: build a club groove layer by layer,
-bend each layer with modifiers and an arpeggiator, and drop the changes in on the one. Synth kits, a ton of
-sounds."""
+BLURB = """A live mixing groovebox for the M-VAVE FM-1, churned where the currents meet: a smaller
+Overfall. Build a groove track by track, save what you hear as patterns and chain them into a song."""
 
 
 def page(body, foot):
-    """a start page in Overfall FM's SHOAL colours: the logo, the blurb, body (buttons, notes), the footer"""
+    """a start page in Overfall's colours: the logo, the blurb, body (buttons, notes), the footer"""
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overfall FM</title><link rel="icon" href="overfall-fm-logo.png">
 <style>
   :root {{ color-scheme: dark; }}
-  body {{ margin: 0; background: #060906; color: #ecf8e2; font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI",
+  body {{ margin: 0; background: #080D13; color: #EAF2F2; font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI",
          Arial, sans-serif; }}
   main {{ max-width: 540px; margin: 0 auto; padding: 40px 16px; text-align: center; }}
   img {{ width: 220px; height: 220px; border-radius: 10px; }}
   h1 {{ font-size: 28px; margin: 12px 0 4px; }}
-  p {{ color: #a8b8a0; margin: 0 0 24px; }}
-  p.t {{ color: #9b6bff; }}
-  a {{ color: #c8ff1e; }}
-  .b {{ display: inline-block; margin: 6px; padding: 10px 22px; border-radius: 6px; background: #c8ff1e; color: #060906;
+  p {{ color: #8FA3AD; margin: 0 0 24px; }}
+  p.t {{ color: #FF5A1F; }}
+  a {{ color: #1FB8CC; }}
+  .b {{ display: inline-block; margin: 6px; padding: 10px 22px; border-radius: 6px; background: #1FB8CC; color: #080D13;
         font-weight: 600; text-decoration: none; }}
-  small {{ display: block; margin-top: 28px; color: #a8b8a0; }}
+  small {{ display: block; margin-top: 28px; color: #8FA3AD; }}
 </style></head>
 <body><main>
 <img src="overfall-fm-logo.png" alt="Overfall FM">
