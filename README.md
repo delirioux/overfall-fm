@@ -14,7 +14,16 @@ music with it.
 Like [Sardine](https://github.com/delirioux/sardine), it runs on the FM-1 on top of
 [Felucca](https://github.com/hugelton/Felucca).
 
-> **Status:** early development. There is no build to install yet.
+> **Status:** early development. The test build follows the dev branch: it changes often and is not a release.
+
+## Try it
+
+- **[Try it in your browser](https://delirioux.github.io/overfall-fm/dev/try/)**: the test build, running as on the FM-1.
+- **[Install it on your FM-1](https://delirioux.github.io/overfall-fm/dev/install/)**: connect the FM-1 by USB and use
+  Chrome or Edge. Back up your projects and presets first.
+
+For now Overfall FM plays as [Sardine](https://github.com/delirioux/sardine), with Overfall's sixteen drum kits on the
+drum layer's KIT; Overfall's workflow comes next (see the [roadmap](docs/ROADMAP.md)).
 
 ## What it will do
 
@@ -26,7 +35,7 @@ Like [Sardine](https://github.com/delirioux/sardine), it runs on the FM-1 on top
 5. **EVOLVE:** the band keeps varying a little as it plays.
 6. **Record from the keys:** REC records what you play on the keys or over MIDI into a track.
 7. **Step editing:** EDIT puts a track's steps on the keys.
-8. **Synth sounds:** synthesized instruments and drum kits, shaped on the track itself.
+8. **Synth sounds:** synthesized instruments and Overfall's drum kits, shaped on the track itself.
 9. **Siren Space:** every track has its own place in the stereo field.
 10. **Live moves:** fills, breaks, sweeps and fades on held buttons.
 
