@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #define DV_NLANE 8
+#define OFD_HOST_TEST 1
 #include "../firmware/src/sa_ofdrum.c"
 
 int main(void)

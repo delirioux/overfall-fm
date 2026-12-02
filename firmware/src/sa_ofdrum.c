@@ -112,7 +112,15 @@ typedef struct {
 
 static uint8_t ofd_kit;                       /* the drum part's: 0 its Felucca kit, 1..OFD_KITS one of these */
 #define OFD_PART 3u                           /* (the drum part: SA_PART_DRUMS) */
+#ifdef OFD_HOST_TEST
 static ofd_voice_t ofd_v[DV_NLANE];
+#else
+/* the hits live in the drum part's engine memory, after its lanes (eng_drum.c ENG_DRUM.mem): no RAM of their own,
+ * zeroed (silent) when the part takes another engine */
+#define ofd_v ((ofd_voice_t *)((uint8_t *)ENG_MEM(OFD_PART) + sizeof(drum_lane_t) * DV_NLANE))
+ENG_MEM_FITS("DRUM with Overfall's hits", sizeof(drum_lane_t) * DV_NLANE + sizeof(ofd_voice_t) * DV_NLANE);
+_Static_assert(sizeof(drum_lane_t) % 4u == 0u, "Overfall's hits after the lanes: 4-byte aligned");
+#endif
 
 /* a note's drum: General MIDI's (Overfall's drum_type, perc_type), and the PERC row's own 82..87 */
 static int ofd_type(uint32_t note, int *muted)

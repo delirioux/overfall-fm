@@ -410,5 +410,9 @@ static const engine_t ENG_DRUM = {
     .poly = DV_NLANE,
     .oneshot = 1,
     .keys = drum_keys,
+#if FELUCCA_SARDINE
+    .mem = sizeof(drum_lane_t) * DV_NLANE + sizeof(ofd_voice_t) * DV_NLANE,   /* (Overfall FM: Overfall's hits after the lanes) */
+#else
     .mem = sizeof(drum_lane_t) * DV_NLANE,
+#endif
 };
