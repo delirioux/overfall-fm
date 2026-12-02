@@ -491,7 +491,9 @@ int main(int argc, char **argv)
         lint_where = nm;
         sv_draw_all(&ui);
     }
-    CHECK(SA_KITS == 24 && !strcmp(sa_kit_name(SA_KIT_RUMBLE), "RUMBLE") && SA_KIT_INKEY(SA_KIT_HYPNO) && !SA_KIT_INKEY(SA_KIT_ACID), "24 kits, the last four with the kick in key (%d)", SA_KITS);
+    CHECK(SA_KITS == 40 && !strcmp(sa_kit_name(SA_KIT_RUMBLE), "RUMBLE") && SA_KIT_INKEY(SA_KIT_HYPNO) && !SA_KIT_INKEY(SA_KIT_ACID) &&
+          !SA_KIT_INKEY(SA_KIT_OF0) && SA_KIT_OF(SA_KIT_OF0) && !strcmp(sa_kit_name(SA_KITS - 1), "METAL"),
+          "40 kits: HYPNO .. SOFT with the kick in key, then Overfall's 16 (%d)", SA_KITS);
     g.s.kit = SA_KIT_HARD;
     shot("16_drums_kit");
     /* KEY on SCL, and back */

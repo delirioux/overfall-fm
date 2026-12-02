@@ -42,8 +42,11 @@ enum { SA_SC_MINOR, SA_SC_DORIAN, SA_SC_PHRYGIAN, SA_SC_MAJOR, SA_SCALES };
 enum { SA_KIT_TECH, SA_KIT_HOUSE, SA_KIT_DEEP, SA_KIT_HARD, SA_KIT_BOOM, SA_KIT_TIGHT, SA_KIT_AFRO, SA_KIT_DUSTY,
        SA_KIT_CLASSIC, SA_KIT_ROOM, SA_KIT_VINTAGE, SA_KIT_MINIMAL, SA_KIT_VOLT, SA_KIT_GARAGE, SA_KIT_DISCO,
        SA_KIT_BREAKS, SA_KIT_DUB, SA_KIT_LOFI, SA_KIT_IRON, SA_KIT_ACID,
-       SA_KIT_HYPNO, SA_KIT_RUMBLE, SA_KIT_PUNCH, SA_KIT_SOFT, SA_KITS };   /* (0.7: ROOM .. ACID; 0.8: HYPNO .. SOFT) */
-#define SA_KIT_INKEY(k) ((k) >= SA_KIT_HYPNO)            /* their kick tuned to the key's root */
+       SA_KIT_HYPNO, SA_KIT_RUMBLE, SA_KIT_PUNCH, SA_KIT_SOFT,
+       /* Overfall's kits (sa_ofdrum.c), in Overfall's order */
+       SA_KIT_OF0, SA_KITS = SA_KIT_OF0 + 16 };   /* (0.7: ROOM .. ACID; 0.8: HYPNO .. SOFT) */
+#define SA_KIT_INKEY(k) ((k) >= SA_KIT_HYPNO && (k) <= SA_KIT_SOFT)   /* their kick tuned to the key's root */
+#define SA_KIT_OF(k) ((k) >= SA_KIT_OF0)                 /* one of Overfall's: 1..16 for the DRUM engine's ofd_kit */
 /* the drum voices a drum layer can be */
 enum { SA_DV_KICK, SA_DV_SNARE, SA_DV_CLAP, SA_DV_HAT, SA_DV_OPEN, SA_DV_RIDE, SA_DV_CRASH, SA_DV_RIM, SA_DV_TOM,
        SA_DV_LOTOM, SA_DV_CONGA, SA_DV_COWBELL, SA_DV_CLAVE, SA_DV_SHAKER,

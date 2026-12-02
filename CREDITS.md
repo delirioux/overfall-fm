@@ -4,6 +4,10 @@
 [Overfall](https://github.com/delirioux/overfall). It is a fork of [Sardine](https://github.com/delirioux/sardine)
 (delirioux, GPL-3.0-only); what follows came with it.
 
+- **Overfall's drum kits** (`firmware/src/sa_ofdrum.c`): [Overfall](https://github.com/delirioux/overfall)'s drum
+  synthesis and its sixteen kits (delirioux, GPL-3.0-only), with the maths of the
+  [VIBE FM SDK](https://github.com/Vibe-FM-SDK/vibe-fm-sdk)'s `vibe_dsp` (Sven Trogus, Apache-2.0) that it is built on
+
 - **The drums**: the DRUM engine's model kits (Felucca's, below), all synthesised: Sardine's kits are their own
   settings of them; no drum samples
 - **HYPNO, RUMBLE, PUNCH, SOFT**: loosely after the kits of [HYP-1](https://github.com/rustypawz/fm1-HYP1) and

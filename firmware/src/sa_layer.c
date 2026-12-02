@@ -53,9 +53,15 @@ static const char *const SCALE_NAMES[SA_SCALES] = {"MINOR", "DORIAN", "PHRYGIAN"
 const char *sa_scale_name(int sc) { return SCALE_NAMES[clampi(sc, 0, SA_SCALES - 1)]; }
 static const uint8_t SCALE[SA_SCALES][7] = {
     {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 4, 5, 7, 9, 11}};
+/* (Overfall FM) Overfall's kits after SOFT, named to fit the KIT card: TIGHT KIT, BOOM KIT, CLUB KIT, SOFT KIT,
+ * RHYTHM BOX, TECHNO KIT, LO-FI KIT, DISCO KIT, TRAP KIT, SESSION DRUMS, JAZZ BRUSHES, BIG BAND KIT, MARCHING KIT,
+ * FEATHER KIT, LOUNGE KIT, METAL KIT */
 static const char *const KIT_NAMES[SA_KITS] = {"TECH", "HOUSE", "DEEP", "HARD", "BOOM", "TIGHT", "AFRO", "DUSTY",
                                                "CLASSIC", "ROOM", "VINTAGE", "MINIMAL", "VOLT", "GARAGE", "DISCO",
-                                               "BREAKS", "DUB", "LOFI", "IRON", "ACID", "HYPNO", "RUMBLE", "PUNCH", "SOFT"};
+                                               "BREAKS", "DUB", "LOFI", "IRON", "ACID", "HYPNO", "RUMBLE", "PUNCH", "SOFT",
+                                               "CRISP", "BIG 808", "CLUB", "SOFT KIT", "R-BOX",
+                                               "TECHNO", "LO-FI KIT", "FUNK", "TRAP", "SESSION",
+                                               "JAZZ", "SWING", "MARCH", "FEATHER", "LOUNGE", "METAL"};
 const char *sa_kit_name(int kit) { return KIT_NAMES[clampi(kit, 0, SA_KITS - 1)]; }
 static const char *const DV_NAMES[SA_DVS] = {"KICK", "SNARE", "CLAP", "HAT", "OPEN HAT", "RIDE", "CRASH", "RIM",
                                              "TOM", "LOW TOM", "CONGA", "COWBELL", "CLAVE", "SHAKER", "TAMB",

@@ -753,6 +753,7 @@ static void sa_apply(void)
             }
         }
         sas_drums(&trk[SA_PART_DRUMS], s);
+        ofd_kit = SA_KIT_OF(s->kit) ? (uint8_t)(s->kit - SA_KIT_OF0 + 1) : 0u;   /* Overfall's kits (sa_ofdrum.c) */
         sas_song(s);
         fm1_irq_on();
         sa_applied_sig = sig ? sig : 1u;

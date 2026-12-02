@@ -678,6 +678,11 @@ static const uint8_t SAS_KIT[SA_KITS][8] = {
     {5, 48, 80, 46, 90, 112, 0, 84},     /* RUMBLE: a hard kick, driven, its tail long and dark (sa_fw.c): a techno rumble */
     {5, 60, 76, 30, 100, 110, 0, 60},    /* PUNCH: short and hard, the click up */
     {9, 56, 30, 64, 28, 92, 1, 0},       /* SOFT: a muffled thump, darker hats */
+    /* Overfall's kits: its own drums (sa_ofdrum.c); here only the knobs' middle and the accent */
+#define SAS_OFK {0, 64, 64, 64, 64, 100, 0, 0}
+    SAS_OFK, SAS_OFK, SAS_OFK, SAS_OFK, SAS_OFK, SAS_OFK, SAS_OFK, SAS_OFK,
+    SAS_OFK, SAS_OFK, SAS_OFK, SAS_OFK, SAS_OFK, SAS_OFK, SAS_OFK, SAS_OFK,
+#undef SAS_OFK
 };
 static inline int16_t sas_clamp(int v, int lo, int hi) { return (int16_t)(v < lo ? lo : v > hi ? hi : v); }
 /* a knob 0..100 around a kit's own value v (50: v itself) */
