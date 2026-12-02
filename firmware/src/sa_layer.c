@@ -1275,6 +1275,7 @@ void sa_settings_fix(sa_settings *s)
     s->phrase = (uint8_t)(s->phrase ? 1 : 0);
     s->abauto = (uint8_t)(s->abauto % SA_ABAUTOS);
     s->evolve = (uint8_t)(s->evolve % SA_EVOLVES);
+    for (int i = 0; i < SA_SYNTHS; ++i) s->trans[i] = (int8_t)clampi(s->trans[i], -24, 24);
     if (s->progb > SA_PROGS) s->progb = 0;
     for (int l = 0; l < SA_LAYERS; ++l) {
         int t = s->code[l].type == SA_T_DRUM ? sa_drum_pats() : sa_synth_pats();

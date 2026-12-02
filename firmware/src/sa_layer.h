@@ -172,6 +172,7 @@ typedef struct {
     uint8_t patb[SA_LAYERS];
     uint8_t progb, phrase, abauto;
     uint8_t evolve;                                 /* 0.8.32, EVOLVE: 0 OFF, 1 LIGHT, 2 MORE (a part renewed as it rests) */
+    int8_t trans[SA_SYNTHS];                        /* (Overfall FM) TRANSPOSE per synth track (LEAD CHORD BASS), -24..24 semitones */
 } sa_settings;
 #define SA_PATB_OFF 255
 #define SA_ABAUTOS 3

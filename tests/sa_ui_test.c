@@ -179,7 +179,7 @@ static void open_track(int v)                     /* (Overfall FM) HOME, PRESETS
 static void to_view(int v) { open_track(v); }     /* (a layer, from HOME) */
 static void fx_to(int pg)                         /* FX until the page */
 {
-    for (int k = 0; k < 8 && sv_page_now(&ui) != pg; ++k) press(SV_B_FX);
+    for (int k = 0; k < 12 && sv_page_now(&ui) != pg; ++k) press(SV_B_FX);
 }
 
 int main(int argc, char **argv)
@@ -276,6 +276,8 @@ int main(int argc, char **argv)
         for (int k = 0; k < 60; ++k) { run_ms(16); seen |= sv_play_keys(&ui); }
         CHECK(seen != 0, "BASS's notes light on the keys (%07x)", seen);
     }
+    CHECK(sv_page_now(&ui) == SVP_TRACK, "a track opens on TRACK");
+    fx_to(SVP_HOME);                               /* (Overfall FM) SOUND: CUTOFF RESO DRIVE ENV */
     int cut = g.s.live[SA_L_BASS].cut;
     sv_knob(&ui, SV_K1, -10);
     CHECK(g.s.live[SA_L_BASS].cut == cut - 20, "BASS's CUTOFF at once");
@@ -292,31 +294,34 @@ int main(int argc, char **argv)
     bars(1);
     CHECK(g.s.code[SA_L_BASS].pat == g.ed[SA_L_BASS].pat && !sa_pending(&g), "dropped on the bar line");
     /* FX through BASS's pages and back to its home; another layer opens on its home */
-    press(SV_B_FX);
-    CHECK(sv_page_now(&ui) == SVP_MIX, "FX: the first page, VOLUME TYPE INSTR MUTE");
+    fx_to(SVP_TRACK);                              /* (Overfall FM) TRACK: INSTR VOLUME TRANSPOSE VARIATION */
+    CHECK(sv_page_now(&ui) == SVP_TRACK, "FX: TRACK");
     int snd = g.s.code[SA_L_BASS].sound;
-    sv_knob(&ui, SV_K3, 1);
+    sv_knob(&ui, SV_K1, 1);
     CHECK(g.s.code[SA_L_BASS].sound != snd && g.ed[SA_L_BASS].sound == g.s.code[SA_L_BASS].sound && !sa_pending(&g),
           "INSTR: at once, nothing waits");
-    sv_knob(&ui, SV_K4, 1);
-    CHECK(g.s.live[SA_L_BASS].mute, "MUTE at once");
+    sv_knob(&ui, SV_K3, 2);
+    CHECK(g.s.trans[SA_L_BASS] == 2 && !sa_pending(&g), "TRANSPOSE: +2, at once");
+    sv_knob(&ui, SV_K3, -2);
     shot("06_bass_mix");
-    sv_knob(&ui, SV_K4, -1);
-    sv_knob(&ui, SV_K1, -10);
+    sv_knob(&ui, SV_K2, -10);
     CHECK(g.s.live[SA_L_BASS].level == 50, "VOLUME (70 less 20) (%d)", g.s.live[SA_L_BASS].level);
-    press(SV_B_FX);                                /* (0.8.42) MANUAL: after MIX, on and off at once */
+    fx_to(SVP_HAND);                               /* (0.8.42) MANUAL, (Overfall FM) with TYPE and MUTE */
     CHECK(sv_page_now(&ui) == SVP_HAND && !g.s.live[SA_L_BASS].hand, "FX: MANUAL, OFF");
+    sv_knob(&ui, SV_K3, 1);
+    CHECK(g.s.live[SA_L_BASS].mute, "MUTE at once");
+    sv_knob(&ui, SV_K3, -1);
     sv_knob(&ui, SV_K1, 1);
     CHECK(g.s.live[SA_L_BASS].hand && !sa_pending(&g), "MANUAL ON: at once");
     shot("06b_bass_manual");
-    sv_knob(&ui, SV_K2, 1);
-    CHECK(g.s.live[SA_L_BASS].hand, "MANUAL: the knobs over its off cards do nothing");
+    sv_knob(&ui, SV_K4, 1);
+    CHECK(g.s.live[SA_L_BASS].hand, "MANUAL: the knob over its off card does nothing");
     sv_knob(&ui, SV_K1, -1);
     CHECK(!g.s.live[SA_L_BASS].hand, "MANUAL OFF");
     shot("06c_bass_manual_off");
-    press(SV_B_FX);
+    fx_to(SVP_ARP);
     CHECK(sv_page_now(&ui) == SVP_ARP && g.ed[SA_L_BASS].amode == SA_AR_OFF, "FX: ARP on BASS too, OFF");
-    press(SV_B_FX);
+    fx_to(SVP_PAN);
     CHECK(sv_page_now(&ui) == SVP_PAN, "FX: PAN");
     sv_knob(&ui, SV_K1, 1);
     CHECK(g.s.pan[SA_L_BASS].mode == SA_PAN_SWEEP && g.s.pan[SA_L_BASS].pos == 0 && g.s.pan[SA_L_BASS].width == 100 &&
@@ -330,7 +335,7 @@ int main(int argc, char **argv)
     fx_to(SVP_PAN);
     sv_knob(&ui, SV_K1, -1);
     CHECK(g.s.pan[SA_L_BASS].mode == SA_PAN_FIXED && g.s.pan[SA_L_BASS].pos == 0, "PAN back to FIXED C: off");
-    press(SV_B_FX);
+    fx_to(SVP_3D);
     CHECK(sv_page_now(&ui) == SVP_3D, "FX: PAN 3D again");
     sv_knob(&ui, SV_K1, 1);
     CHECK(g.s.d3[SA_L_BASS].on == SA_3D_ORBIT && g.s.d3rate[SA_L_BASS] == SA_PRATE_2BARS && g.s.d3[SA_L_BASS].el == 0 &&
@@ -368,7 +373,7 @@ int main(int argc, char **argv)
     shot("07d_bass_orbit");
     sv_knob(&ui, SV_K1, -5);
     CHECK(!g.s.d3[SA_L_BASS].on, "3D OFF");
-    press(SV_B_FX);
+    fx_to(SVP_PUMP);
     CHECK(sv_page_now(&ui) == SVP_PUMP && g.s.pl[SA_L_BASS].depth == 50, "FX: PUMP, BASS at 50 %% (%d)",
           g.s.pl[SA_L_BASS].depth);
     sv_knob(&ui, SV_K3, 1);
@@ -390,17 +395,18 @@ int main(int argc, char **argv)
         CHECK(mb >= 44 && mb <= 50 && sum / 120 > mb / 3, "the pump: -4 dB deep (%d), held down (mean %d)", mb, sum / 120);
         g.s.pl[SA_L_CHORD].on = 1;
     }
-    press(SV_B_FX);
+    fx_to(SVP_GATE);
     CHECK(sv_page_now(&ui) == SVP_GATE, "FX: GATE");
-    press(SV_B_FX);
+    fx_to(SVP_MOD);
     CHECK(sv_page_now(&ui) == SVP_MOD, "FX: MOD");
     sv_knob(&ui, SV_K1, 1);
     CHECK(g.ed[SA_L_BASS].mod[0].type != SA_M_OFF && sa_pending(&g) == 1, "MOD 1: a modifier, waiting");
     shot("08_bass_mod");
     press(SV_B_SEQ);
     bars(1);
+    fx_to(SVP_HAND);                               /* (MANUAL: the last page) */
     press(SV_B_FX);
-    CHECK(ui.fx == 0, "FX past the last page: home");
+    CHECK(ui.fx == 0, "FX past the last page: TRACK");
     press(SV_B_FX);
     sv_knob(&ui, SV_K_PRESETS, 1);
     CHECK(ui.view == SV_V_CHORD && ui.fx == 0, "another layer: its home page, not the page FX was on");
@@ -424,7 +430,7 @@ int main(int argc, char **argv)
     CHECK(g.ed_gate[SA_L_CHORD].own, "REC on GATE: a key, a gate step");
     shot("11_chord_gate_rec");
     press(SV_B_SEQ);
-    press(SV_B_FX);
+    fx_to(SVP_MOD);
     CHECK(sv_page_now(&ui) == SVP_MOD && ui.rec, "REC stays while FX turns");
     sv_knob(&ui, SV_K_PRESETS, 1);
     CHECK(!ui.rec && ui.view == SV_V_LEAD, "another layer: REC off");

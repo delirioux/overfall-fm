@@ -104,10 +104,18 @@ static int sa_kick_off(int pc)
     int k = ((pc - 4) % 12 + 12) % 12;
     return k > 6 ? k - 12 : k;
 }
+static int8_t sa_trans_now[SA_SYNTHS];             /* (Overfall FM) TRANSPOSE as it sounds (a change: the part's notes off) */
 static void sa_sound(void *ctx, const sa_event *e)
 {
     (void)ctx;
     uint32_t p = e->part % SA_PARTS;
+    sa_event t;
+    if (p < SA_SYNTHS && sa_trans_now[p]) {            /* (Overfall FM) TRANSPOSE: on and off alike, MIDI out too */
+        int n = (int)e->note + sa_trans_now[p];
+        t = *e;
+        t.note = (uint8_t)(n < 0 ? 0 : n > 127 ? 127 : n);
+        e = &t;
+    }
     if (e->on && p == SA_PART_DRUMS && e->note == 36 && SA_KIT_INKEY(sa_g.s.kit))
         drum_lane_ov[SA_PART_DRUMS][0].semi = (int8_t)sv_clampi(sa_kick_semi0 + sa_kick_off(sa_g.chord_pc[0]), -12, 12);
     if (e->on)
@@ -752,6 +760,11 @@ static void sa_apply(void)
                 if (r == SA_DR_HATS) drum_lane_ov[SA_PART_DRUMS][4] = ov;
             }
         }
+        for (int p = 0; p < SA_SYNTHS; ++p)          /* (Overfall FM) TRANSPOSE moved: the part's notes off, then on anew */
+            if (sa_trans_now[p] != s->trans[p]) {
+                trk_all_off(&trk[p]);
+                sa_trans_now[p] = s->trans[p];
+            }
         sas_drums(&trk[SA_PART_DRUMS], s);
         ofd_kit = SA_KIT_OF(s->kit) ? (uint8_t)(s->kit - SA_KIT_OF0 + 1) : 0u;   /* Overfall's kits (sa_ofdrum.c) */
         sas_song(s);
