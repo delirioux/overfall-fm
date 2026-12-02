@@ -153,7 +153,17 @@ static void sv_draw_card(sa_ui *u, int i, const sv_card *c)
 }
 
 /* ---- the layers ------------------------------------------------------------------------------------------------ */
-static const char *const SV_VIEW_NAME[SV_VIEWS] = {"HOME", "LEAD", "CHORD", "BASS", "DRUMS"};
+static const char *const SV_VIEW_NAME[SV_VIEWS] = {"HOME", "LEAD", "CHORDS", "BASS", "DRUMS"};
+/* (Overfall FM) the tracks in Overfall's order: GROOVE on top (HOME itself), then DRUMS BASS CHORDS LEAD; PRESETS
+ * turns through them, on HOME the row picked, on a track its pages */
+#define SV_NTRACKS 5
+static const int SV_ORD[SV_NTRACKS] = {SV_V_HOME, SV_V_DRUMS, SV_V_BASS, SV_V_CHORD, SV_V_LEAD};
+static int sv_ord_of(int v)
+{
+    for (int i = 0; i < SV_NTRACKS; ++i)
+        if (SV_ORD[i] == v) return i;
+    return 0;
+}
 static int sv_slot_of_view(int v) { return v == SV_V_LEAD ? SA_L_LEAD : v == SV_V_CHORD ? SA_L_CHORD : SA_L_BASS; }
 static bool sv_on_layer(const sa_ui *u) { return u->page == SV_PG_LAYER || u->page == SV_PG_EDIT; }
 static bool sv_synth_view(const sa_ui *u) { return sv_on_layer(u) && u->view >= SV_V_LEAD && u->view <= SV_V_BASS; }
@@ -739,7 +749,7 @@ static void sv_draw_foot(sa_ui *u)
         sv_cpy(r, "FX: ", sizeof r);
         sv_cat(r, sv_page_name(pg[(sv_clampi(u->fx, 0, np - 1) + 1) % np]), sizeof r);
     } else if (u->page == SV_PG_MAIN) {
-        sv_cpy(r, u->home2 == 3 ? "HOME: BACK" : u->home2 == 2 ? "FX: FILTER" : u->home2 == 1 ? "FX: PARTS" : "FX: RESO", sizeof r);
+        sv_cpy(r, u->home2 == 3 ? "HOME: BACK" : u->hsel > 0 ? "FX: OPEN" : u->home2 == 2 ? "FX: FILTER" : u->home2 == 1 ? "FX: PARTS" : "FX: RESO", sizeof r);
     } else if (u->page == SV_PG_EDIT) {
         sv_cpy(r, "KEYS: WRITE", sizeof r);
     } else if (u->page == SV_PG_MIXER) {
@@ -1107,13 +1117,49 @@ static uint16_t sv_play_bits(sa_ui *u, int l)
     return (uint16_t)((g->hits[l] & m) | (g->hits_last[l] & ~m));
 }
 
-/* HOME: every layer playing. LEAD CHORD BASS a row each (its sound, its bar), DRUMS a thin bar per drum */
+/* (Overfall FM) a level as dB (80: 0 dB, square law as the mix plays it), "-INF" at 0 */
+static void sv_db(char *t, int level)
+{
+    if (level <= 0) { sv_cpy(t, "-INF", 8); return; }
+    union { float f; uint32_t i; } b;
+    b.f = (float)level / 80.0f;
+    float m, e = (float)((int)((b.i >> 23) & 255u) - 127);
+    b.i = (b.i & 0x007FFFFFu) | 0x3F800000u;
+    m = b.f;
+    float l2 = e + (-1.7417939f + (2.8212026f + (-1.4699568f + (0.44717955f - 0.056570851f * m) * m) * m) * m) * 1.4426950f;
+    int d10 = (int)(l2 * 0.30103f * 400.0f + (l2 < 0.0f ? -0.5f : 0.5f));   /* 20 log10, in tenths of a dB */
+    char *o = t;
+    if (d10 < 0) { *o++ = '-'; d10 = -d10; }
+    else if (d10 > 0) *o++ = '+';
+    char n[8];
+    sv_fmt_int(n, d10 / 10);
+    sv_cpy(o, n, 6);
+    sv_cat(t, ".", 8);
+    n[0] = (char)('0' + d10 % 10);
+    n[1] = 0;
+    sv_cat(t, n, 8);
+}
+
+/* (Overfall FM) a track's bar as Overfall draws it: 16 slim cells, the one playing lit */
+static void sv_mini_strip(int32_t x, int32_t y, uint16_t bits, int now, uint16_t on, bool muted)
+{
+    for (int i = 0; i < 16; ++i) {
+        bool b = (bits >> i) & 1u;
+        uint16_t c = b ? (muted ? T_DIM : on) : sv_well();
+        if (i == now && !muted) c = b ? T_TEXT : ux_mix(T_SURF, T_TEXT, 30);
+        cv_rect(x + i * 3, y, 2, 10, c);
+    }
+}
+
+/* HOME, as Overfall's: the GROOVE on top (its style, key and tempo), then a row per track: its number and colour, its
+ * name, its instrument, its bar and its level. PRESETS picks a row (lit), FX opens it. VIEW (HOME again): as before */
 static void sv_panel_view(sa_ui *u);
 static void sv_panel_home(sa_ui *u)
 {
     if (u->home2 == 3) { sv_panel_view(u); return; }
     sa_groove *g = u->g;
-    int now = sv_now(g);
+    const sa_settings *s = &g->s;
+    int now = sv_now(g), sel = sv_clampi(u->hsel, 0, SV_NTRACKS - 1);
     if (u->main_ms <= 0) {                         /* (stopped: the code's bars, worked out a few times a second) */
         for (int l = 0; l < SA_LAYERS; ++l)
             if (memcmp(&u->main_code[l], &g->s.code[l], sizeof g->s.code[l])) {
@@ -1124,33 +1170,75 @@ static void sv_panel_home(sa_ui *u)
             }
         u->main_ms = 250;
     }
-    for (int v = SV_V_LEAD; v <= SV_V_BASS; ++v) {
-        int l = sv_slot_of_view(v);
-        int32_t y = 5 + (v - 1) * 20;
-        const sa_code *c = &g->s.code[l];
-        bool mute = g->s.live[l].mute, off = c->pat == SA_PAT_OFF && !c->own, pend = sa_layer_pending(g, l);
-        sv_label(10, y + 2, SV_VIEW_NAME[v], T_MID);
-        cv_free_text(58, y + 2, &AF_S, sas_of(c->sound)->name, mute || off ? T_DIM : pend ? T_ACCENT : T_TEXT, T_SURF, 84);
-        if (off) cv_text_on(146, y + 2, &AF_S, "OFF", T_DIM, T_SURF);   /* (OFF: its sound still shown) */
-        else sv_strip(146, y + 4, 88, 8, sv_play_bits(u, l), now, v == SV_V_BASS ? T_THEME : T_ACCENT, mute);
-        if (mute) cv_rect(146, y + 7, 88, 2, T_ACCENT);
+    uint16_t raise = ux_mix(T_SURF, T_TEXT, 10);
+    /* the GROOVE */
+    {
+        char t[40], b[8];
+        if (sel == 0) cv_rrect(6, 3, 228, 28, 3, raise, T_SURF);
+        cv_rect(8, 5, 3, 24, T_ACCENT);
+        cv_free_text(16, 4, &AF_M, SAS_STYLE[s->style % SAS_NSTYLES].name, T_ACCENT, sel == 0 ? raise : T_SURF, 150);
+        sv_cpy(t, sa_note_name(s->harm.key), sizeof t);
+        sv_cat(t, " ", sizeof t);
+        sv_cat(t, sa_scale_name(s->harm.scale), sizeof t);
+        sv_cat(t, "  ", sizeof t);
+        sv_fmt_int(b, s->bpm);
+        sv_cat(t, b, sizeof t);
+        sv_cat(t, " BPM", sizeof t);
+        cv_free_text(16, 20, &AF_S, t, T_MID, sel == 0 ? raise : T_SURF, 150);
+        sv_cpy(t, g->part_b ? "PART B" : "PART A", sizeof t);
+        cv_text_r(230, 6, &AF_S, t, g->part_cue ? T_ACCENT : T_MID, sel == 0 ? raise : T_SURF);
+        if (g->playing) {
+            sv_cpy(t, "BAR ", sizeof t);
+            sv_fmt_int(b, g->bar + 1);
+            sv_cat(t, b, sizeof t);
+            cv_text_r(230, 20, &AF_S, t, T_MID, sel == 0 ? raise : T_SURF);
+        }
     }
-    int32_t y = 66;
-    sv_label(10, y + 2, "DRUMS", T_MID);
+    /* the tracks: DRUMS BASS CHORDS LEAD */
+    static const uint16_t COL[4] = {0xC3C6u, 0xC1C7u, 0x2D33u, 0x4D2Bu};   /* (Overfall's lanes: amber, red, teal, green) */
     int rows[SA_LAYERS], n = sv_drum_rows(u, rows);
-    if (n == 0) cv_text_on(58, y + 2, &AF_S, "NONE", T_DIM, T_SURF);
-    int per = n > 6 ? 6 : 8;                       /* (up to nine drums: thinner bars) */
-    for (int i = 0; i < n; ++i) {
-        int l = rows[i];
-        const sa_code *c = &g->s.code[l];
-        bool mute = g->s.live[l].mute || c->type != SA_T_DRUM, off = c->pat == SA_PAT_OFF && !c->own;
-        int32_t yy = y + 2 + i * per;
-        sv_strip(146, yy, 88, per - 2, off ? 0 : sv_play_bits(u, l), now, T_THEME, mute || off);
-    }
-    if (n) {
-        char t[8];
-        sv_fmt_int(t, n);
-        cv_text_on(58, y + 2, &AF_S, t, T_TEXT, T_SURF);
+    for (int i = 1; i < SV_NTRACKS; ++i) {
+        int v = SV_ORD[i];
+        int32_t y = 33 + (i - 1) * 22;
+        bool lit = sel == i;
+        uint16_t bg = lit ? raise : T_SURF;
+        char t[8], d[8];
+        uint16_t bits = 0;
+        const char *ins;
+        bool mute, off, pend = false;
+        int lvl;
+        if (v == SV_V_DRUMS) {
+            for (int k = 0; k < n; ++k) {
+                const sa_code *c = &g->s.code[rows[k]];
+                if (!(c->pat == SA_PAT_OFF && !c->own) && !g->s.live[rows[k]].mute) bits |= sv_play_bits(u, rows[k]);
+                pend = pend || sa_layer_pending(g, rows[k]);
+            }
+            ins = sa_kit_name(s->kit);
+            mute = s->dmute;
+            off = n == 0;
+            lvl = s->dmute ? 0 : s->dvol;
+        } else {
+            int l = sv_slot_of_view(v);
+            const sa_code *c = &g->s.code[l];
+            mute = s->live[l].mute;
+            off = c->pat == SA_PAT_OFF && !c->own;
+            pend = sa_layer_pending(g, l);
+            ins = sas_of(c->sound)->name;
+            bits = off ? 0 : sv_play_bits(u, l);
+            lvl = mute ? 0 : s->live[l].level;
+        }
+        if (lit) cv_rrect(6, y, 228, 21, 3, raise, T_SURF);
+        t[0] = '0';
+        t[1] = (char)('0' + i);
+        t[2] = 0;
+        cv_text_on(10, y + 5, &AF_S, t, T_DIM, bg);
+        cv_rect(26, y + 3, 3, 15, mute || off ? T_DIM : COL[i - 1]);
+        cv_free_text(33, y + 2, &AF_M, SV_VIEW_NAME[v], mute || off ? T_DIM : T_TEXT, bg, 64);
+        cv_free_text(100, y + 5, &AF_S, off ? "OFF" : ins, mute || off ? T_DIM : pend ? T_ACCENT : T_MID, bg, 50);
+        sv_mini_strip(154, y + 6, bits, now, lit ? T_ACCENT : T_THEME, mute || off);
+        if (mute) sv_cpy(d, "MUTE", sizeof d);
+        else sv_db(d, lvl);
+        cv_text_r(232, y + 5, &AF_S, d, mute ? T_ACCENT : T_MID, bg);
     }
 }
 
@@ -2036,9 +2124,22 @@ void sv_knob(sa_ui *u, int k, int d)
             u->set_slot = sv_clampi(u->set_slot + d, 0, SV_SLOTS - 1);
             return;
         }
-        bool here = u->page == SV_PG_LAYER || u->page == SV_PG_MAIN;
-        int v = here ? u->view : SV_V_HOME, to = sv_clampi(v + d, 0, SV_VIEWS - 1);
-        if (to != v || !here) sv_view(u, to);     /* (at either end: nothing, no redraw) */
+        /* (Overfall FM) the tracks in Overfall's order: on HOME the row picked (FX opens it), on a track the next
+         * track's page (past DRUMS up: HOME, GROOVE picked); elsewhere HOME, the row picked */
+        if (u->page == SV_PG_MAIN) {
+            int to = sv_clampi(u->hsel + d, 0, SV_NTRACKS - 1);
+            if (to != u->hsel) { u->hsel = to; u->force = true; }   /* (at either end: nothing, no redraw) */
+            return;
+        }
+        if (u->page == SV_PG_LAYER) {
+            int to = sv_clampi(sv_ord_of(u->view) + d, 0, SV_NTRACKS - 1);
+            if (to == sv_ord_of(u->view)) return;
+            sv_view(u, SV_ORD[to]);
+            u->hsel = to;
+            return;
+        }
+        sv_view(u, SV_V_HOME);
+        u->hsel = sv_clampi(u->hsel + d, 0, SV_NTRACKS - 1);
         return;
     }
     if (k == SV_K_ALGO) {
@@ -2347,7 +2448,9 @@ void sv_button(sa_ui *u, int b, bool down)
                 u->menu2 = true;
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page != SV_PG_MAIN) {
+                int from = u->page == SV_PG_LAYER || u->page == SV_PG_EDIT ? sv_ord_of(u->view) : u->hsel;
                 sv_view(u, SV_V_HOME);
+                u->hsel = from;                    /* (Overfall FM) back home on the track you were on */
             } else if (u->home_ms < SV_MENU_HOLD_MS) {   /* (0.8.47) on HOME: its VIEW, and back */
                 u->home2 = u->home2 == 3 ? 0 : 3;
                 u->force = true;
@@ -2466,7 +2569,11 @@ void sv_button(sa_ui *u, int b, bool down)
         }
         break;
     case SV_B_FX:
-        if (u->page == SV_PG_MAIN) {               /* HOME: its pages, SPACE and PARTS */
+        if (u->page == SV_PG_MAIN && u->hsel > 0 && u->home2 != 3) {   /* (Overfall FM) a track picked: open it */
+            sv_view(u, SV_ORD[sv_clampi(u->hsel, 0, SV_NTRACKS - 1)]);
+            break;
+        }
+        if (u->page == SV_PG_MAIN) {               /* HOME, the GROOVE picked: its pages, SPACE and PARTS */
             u->home2 = u->home2 == 3 ? 0 : (u->home2 + 1) % 3;   /* (VIEW: back to FILTER FEEL PUMP SPACE) */
             u->force = true;
             break;

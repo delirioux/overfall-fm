@@ -164,11 +164,19 @@ static void bars(int n)
     for (int k = 0; k < 4000 && g.bar < b; ++k)
         run_ms(16);
 }
-static void to_view(int v)                        /* PRESETS to a layer (from HOME) */
+static void open_track(int v)                     /* (Overfall FM) HOME, PRESETS to the track's row, FX opens it */
 {
-    press(SV_B_HOME);
-    sv_knob(&ui, SV_K_PRESETS, v);
+    static const int ORD[5] = {SV_V_HOME, SV_V_DRUMS, SV_V_BASS, SV_V_CHORD, SV_V_LEAD};
+    int at = 0;
+    for (int i = 0; i < 5; ++i) if (ORD[i] == v) at = i;
+    if (ui.page != SV_PG_MAIN) press(SV_B_HOME);
+    if (ui.page != SV_PG_MAIN) press(SV_B_HOME);
+    if (ui.home2 == 3) press(SV_B_HOME);           /* (VIEW: back to HOME) */
+    sv_knob(&ui, SV_K_PRESETS, -8);
+    sv_knob(&ui, SV_K_PRESETS, at);
+    if (at) press(SV_B_FX);
 }
+static void to_view(int v) { open_track(v); }     /* (a layer, from HOME) */
 static void fx_to(int pg)                         /* FX until the page */
 {
     for (int k = 0; k < 8 && sv_page_now(&ui) != pg; ++k) press(SV_B_FX);
@@ -242,19 +250,24 @@ int main(int argc, char **argv)
     press(SV_B_HOME);
     press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MAIN && ui.home2 == 0, "VIEW, HOME: back to HOME");
-    /* PRESETS: HOME LEAD CHORD BASS DRUMS, each on its home page */
+    /* (Overfall FM) PRESETS on HOME: the rows GROOVE DRUMS BASS CHORDS LEAD, FX opens the one picked */
     sv_knob(&ui, SV_K_PRESETS, 1);
-    CHECK(ui.page == SV_PG_LAYER && ui.view == SV_V_LEAD && ui.layer == SA_L_LEAD && ui.fx == 0, "PRESETS: LEAD");
+    CHECK(ui.page == SV_PG_MAIN && ui.hsel == 1, "PRESETS on HOME: DRUMS picked, still HOME");
+    shot("02e_home_drums_picked");
+    sv_knob(&ui, SV_K_PRESETS, 3);
+    CHECK(ui.page == SV_PG_MAIN && ui.hsel == 4, "PRESETS: LEAD picked");
+    press(SV_B_FX);
+    CHECK(ui.page == SV_PG_LAYER && ui.view == SV_V_LEAD && ui.layer == SA_L_LEAD && ui.fx == 0, "FX: LEAD opens");
     shot("03_lead_off");
-    sv_knob(&ui, SV_K_PRESETS, 1);
-    CHECK(ui.view == SV_V_CHORD && ui.layer == SA_L_CHORD, "PRESETS: CHORD");
+    sv_knob(&ui, SV_K_PRESETS, -1);
+    CHECK(ui.view == SV_V_CHORD && ui.layer == SA_L_CHORD, "PRESETS on LEAD, back: CHORDS");
     for (int i = 0; i < 96; ++i)                   /* (the glue's wave: here a sine and its octave) */
         ui.wave[i] = (int8_t)(80.0 * sin(i * 6.2832 / 32.0) + 30.0 * sin(i * 6.2832 / 16.0));
     ui.wave_n = 96;
     shot("04_chord");
     all_palettes("chord");
-    sv_knob(&ui, SV_K_PRESETS, 1);
-    CHECK(ui.view == SV_V_BASS && ui.layer == SA_L_BASS, "PRESETS: BASS");
+    sv_knob(&ui, SV_K_PRESETS, -1);
+    CHECK(ui.view == SV_V_BASS && ui.layer == SA_L_BASS, "PRESETS, back: BASS");
     sv_key(&ui, 57, true);
     CHECK(ui.msg_ms > 0 && !strncmp(ui.msg, "KEYS: BASS, ", 12), "a key: what it plays (%s)", ui.msg);
     sv_key(&ui, 57, false);
@@ -389,7 +402,7 @@ int main(int argc, char **argv)
     press(SV_B_FX);
     CHECK(ui.fx == 0, "FX past the last page: home");
     press(SV_B_FX);
-    sv_knob(&ui, SV_K_PRESETS, -1);
+    sv_knob(&ui, SV_K_PRESETS, 1);
     CHECK(ui.view == SV_V_CHORD && ui.fx == 0, "another layer: its home page, not the page FX was on");
     /* CHORD's ARP, off at first */
     fx_to(SVP_ARP);
@@ -413,8 +426,8 @@ int main(int argc, char **argv)
     press(SV_B_SEQ);
     press(SV_B_FX);
     CHECK(sv_page_now(&ui) == SVP_MOD && ui.rec, "REC stays while FX turns");
-    sv_knob(&ui, SV_K_PRESETS, -1);
-    CHECK(!ui.rec, "another layer: REC off");
+    sv_knob(&ui, SV_K_PRESETS, 1);
+    CHECK(!ui.rec && ui.view == SV_V_LEAD, "another layer: REC off");
     /* LEAD: OFF; REC writes its steps from the keys */
     press(SV_B_REC);
     CHECK(ui.page == SV_PG_EDIT && sv_steps_on(&ui), "LEAD, REC: its EDIT, the keys its steps");
@@ -430,7 +443,7 @@ int main(int argc, char **argv)
     CHECK(part_on[SA_L_LEAD] > 0, "LEAD plays its steps (%d)", part_on[SA_L_LEAD]);
     press(SV_B_EDIT);
     /* DRUMS: seven rows; KNOB 1 the row, KNOB 2 its INSTR (at once), the keys its steps under REC */
-    sv_knob(&ui, SV_K_PRESETS, 4);
+    sv_knob(&ui, SV_K_PRESETS, -3);
     CHECK(ui.view == SV_V_DRUMS && ui.layer == SA_L_DRUM0 + SA_DR_KICK, "DRUMS: the kick row");
     CHECK(sv_play_keys(&ui) == 1u << (60 - SV_KEY_LO), "DRUMS: the kick's own note (C, folded up) lit (%x)",
           sv_play_keys(&ui));
@@ -622,7 +635,7 @@ int main(int argc, char **argv)
     /* DRUMS: a row with no pattern, ALGORITHM: the pattern waits, its name in the header; PART B: its B row */
     {
         press(SV_B_HOME);
-        while (ui.view != SV_V_DRUMS) sv_knob(&ui, SV_K_PRESETS, 1);
+        open_track(SV_V_DRUMS);
         int r = -1;
         for (int k = 0; k < SA_DROWS && r < 0; ++k)
             if (g.ed[SA_L_DRUM0 + k].pat == SA_PAT_OFF) r = k;
