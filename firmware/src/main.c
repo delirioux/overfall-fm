@@ -262,9 +262,9 @@ static void fm1_main(void)
         }
 #if FELUCCA_OTA
 #if !FELUCCA_SARDINE
-        ed_service();                                   /* web editor SysEx */
+        if (ed_service())                               /* OTA only for a held non-editor frame */
 #endif
-        ota_service();                                  /* M-UPGRADE handshake */
+            ota_service();                              /* M-UPGRADE handshake (no editor here: always) */
         if (usb.ota_req) {                              /* M-UPGRADE upgrade command */
             usb.ota_req = 0;
             panic_req = (1u << NTRK) - 1u;               /* every track (bit per track) */
