@@ -40,35 +40,31 @@ from pathlib import Path
 
 # name, color1, color2, color3, primary, secondary (8-bit RGB; stored as RGB565)
 RED, RED_LIGHT = (255, 72, 72), (190, 24, 40)
+# (Overfall FM) Overfall's ten looks (overfall/of_ui.h THEMES), OVERFALL first, the default: its background,
+# teal, foam, hot (REC, warnings) and warn (the one active thing); DAYLIGHT's teal, hot and warn, NEON's pink
+# and CHRISTMAS's red a shade deeper or lighter to pass the contrast checks below on the FM-1's screen
 PALETTES = [
-    ("GREY",   (14, 14, 14),    (180, 180, 180), (232, 232, 232), RED,       (72, 140, 255)),
-    ("GREEN",  (6, 18, 10),     (84, 214, 120),  (226, 244, 230), RED,       (255, 214, 92)),
-    ("AMBER",  (18, 14, 8),     (255, 168, 40),  (246, 236, 216), RED,       (96, 214, 230)),
-    ("ICE",    (8, 16, 24),     (80, 184, 236),  (228, 240, 248), RED,       (255, 140, 100)),
-    ("VIOLET", (16, 12, 28),    (178, 136, 246), (240, 232, 252), RED,       (110, 228, 168)),
-    ("ROSE",   (24, 10, 18),    (244, 114, 182), (252, 232, 242), RED,       (255, 214, 110)),
-    ("PAPER",  (244, 239, 228), (10, 84, 70),    (34, 30, 24),    RED_LIGHT, (172, 56, 8)),
-    ("HI-CON", (0, 0, 0),       (255, 232, 0),   (255, 255, 255), RED,       (0, 230, 255)),
-    # appended (saved ids are indices: append only). #50, the 0.9 look: true black, green-tinted text and lines
-    # (the derived MID / DIM / LINE are tints of TEXT), phosphor-green values, white for the one active thing
-    ("NIGHT",  (0, 0, 0),       (56, 220, 100),  (150, 230, 170), RED,       (255, 255, 255)),
-    # 1.0.2: black and white (the derived tokens are set, not blended: bw()); the old MONO is GREY (id 0)
-    # 1.8: its primary and secondary GREY's red and blue (were white)
-    ("MONO",   (0, 0, 0),       (255, 255, 255), (255, 255, 255), RED,       (72, 140, 255)),
-    # Sill: a club at night, laser-cyan values, hot magenta for the one active thing (its default)
-    ("LASER",  (14, 6, 26),     (51, 214, 255),  (255, 236, 250), RED,       (255, 60, 199)),
-    # Overfall FM: the tin under club lights, acid-lime values, ultraviolet for the one active thing (its default)
-    ("SHOAL",  (6, 9, 6),       (200, 255, 30),  (236, 248, 226), RED,       (155, 107, 255)),
+    ("OVERFALL", (7, 13, 18), (31, 184, 201), (232, 244, 242), (229, 72, 77), (232, 163, 60)),
+    ("DAYLIGHT", (221, 229, 232), (0, 78, 88), (11, 26, 34), (178, 30, 30), (134, 76, 0)),
+    ("AMBER", (0, 0, 0), (255, 176, 0), (255, 214, 133), (255, 59, 31), (255, 106, 0)),
+    ("CONTRAST", (0, 0, 0), (255, 230, 0), (255, 255, 255), (255, 59, 59), (255, 153, 0)),
+    ("NEON", (11, 6, 20), (255, 84, 176), (244, 233, 255), (255, 90, 60), (54, 224, 255)),
+    ("NIGHTFALL", (5, 7, 15), (127, 167, 255), (230, 236, 255), (255, 93, 115), (242, 193, 78)),
+    ("DISCOBALL", (10, 10, 12), (245, 197, 66), (245, 245, 250), (255, 59, 59), (255, 79, 216)),
+    ("ROMANTIC", (20, 7, 12), (255, 122, 156), (255, 239, 242), (255, 64, 96), (247, 197, 159)),
+    ("CHRISTMAS", (6, 16, 8), (248, 112, 104), (251, 247, 238), (255, 138, 101), (244, 197, 66)),
+    ("THEONE", (0, 0, 0), (0, 255, 65), (208, 255, 216), (232, 255, 232), (182, 255, 60)),
 ]
-BW = "MONO"
+BW = None                          # (no black-and-white palette among Overfall's)
 BW_GREY = (82, 82, 82)             # MONO's one mid grey (RGB565 10/20/10): DIM LINE RAISE LANE
 # the 20 palettes of the earlier firmware (index order) -> the new palette
 OLD = ["GREEN", "AMBER", "CYAN", "RED", "MONO", "VIOLET", "PINK", "ICE", "WARM", "OCEAN", "DUSK", "HI-CON",
        "LIGHT", "PAPER", "SKY", "MINT", "LILAC", "ROSE", "SAND", "L-HICON"]
-OLD_TO_NEW = {"GREEN": "GREEN", "AMBER": "AMBER", "CYAN": "ICE", "RED": "ROSE", "MONO": "GREY", "VIOLET": "VIOLET",
+OLD_TO_NEW_SARDINE = {"GREEN": "GREEN", "AMBER": "AMBER", "CYAN": "ICE", "RED": "ROSE", "MONO": "GREY", "VIOLET": "VIOLET",
               "PINK": "ROSE", "ICE": "ICE", "WARM": "AMBER", "OCEAN": "ICE", "DUSK": "VIOLET", "HI-CON": "HI-CON",
               "LIGHT": "PAPER", "PAPER": "PAPER", "SKY": "PAPER", "MINT": "PAPER", "LILAC": "PAPER", "ROSE": "PAPER",
               "SAND": "PAPER", "L-HICON": "HI-CON"}
+OLD_TO_NEW = {n: "OVERFALL" for n in OLD}   # (Overfall FM: every old id to OVERFALL)
 PAL_TAG = 64                       # stored id = PAL_TAG + index; below 20: an old id
 OK_DARK, OK_LIGHT = (84, 214, 120), (20, 140, 60)   # 1.8: the battery on USB power (src/gfx.c T_OK), by BG
 REC_DARK, REC_LIGHT = RED, RED_LIGHT        # (CUSTOM migrated from the five of 1.6 and before: its primary)
@@ -165,7 +161,7 @@ def main():
     ap.add_argument("--report", action="store_true")
     a = ap.parse_args()
     fails = []
-    assert PALETTES[0][0] == "GREY" and len(OLD) == 20 and len(PALETTES) <= 63
+    assert PALETTES[0][0] == "OVERFALL" and len(OLD) == 20 and len(PALETTES) <= 63
     rows = [derive(p) for p in PALETTES]
     for name, d in rows:
         if name == "GREY":
@@ -198,10 +194,11 @@ def main():
         for p in PALETTES:
             v = [to565(c, p[0] == BW) for c in p[1:]]
             out.append(f'    {{"{p[0]}", ' + ", ".join(f"0x{x:04x}" for x in v) + "},")
-        out += ["};", f"#define UI_NPALETTES {len(PALETTES)}u", "#define UI_GREY_INDEX 0u",
-                f"#define UI_BW_INDEX {names.index(BW)}u          /* MONO: black and white (src/gfx.c palette_set) */",
-                f"#define UI_LASER_INDEX {names.index('LASER')}u      /* LASER: Sill's own */",
-                f"#define UI_SHOAL_INDEX {names.index('SHOAL')}u      /* SHOAL: Overfall FM's own, its default */",
+        out += ["};", f"#define UI_NPALETTES {len(PALETTES)}u",
+                "#define UI_GREY_INDEX 255u        /* (Overfall FM: no grayscale palette; src/gfx.c's GREY case never applies) */",
+                "#define UI_BW_INDEX 255u          /* (no black-and-white one: MONO's case never applies) */",
+                "#define UI_FALLBACK_INDEX 0u      /* an unknown stored palette: OVERFALL */",
+                f"#define UI_SHOAL_INDEX {names.index('OVERFALL')}u      /* OVERFALL: Overfall FM's own, its default (the name kept from Sardine) */",
                 f"#define UI_BW_GREY 0x{to565(BW_GREY):04x}u          /* MONO's one grey: DIM LINE RAISE LANE */",
                 f"#define UI_PAL_TAG {PAL_TAG}u          /* stored id = UI_PAL_TAG + index; below 20: an old id */"]
         out += [f"#define UI_{k}_PCT {v}" for k, v in PCT.items()] + [f"#define UI_RAISE_PCT {RAISE_PCT}   /* SURF -> TEXT */"]

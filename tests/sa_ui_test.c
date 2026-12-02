@@ -181,7 +181,7 @@ int main(int argc, char **argv)
     sa_set_sound(&g, sound, 0);
     g.s.palette = (uint8_t)UI_SHOAL_INDEX;
     sv_init(&ui, &g);
-    CHECK(!strcmp(UI_PALETTES[UI_SHOAL_INDEX].name, "SHOAL"), "SHOAL is Overfall FM's palette");
+    CHECK(!strcmp(UI_PALETTES[UI_SHOAL_INDEX].name, "OVERFALL") && UI_SHOAL_INDEX == 0u && UI_NPALETTES == 10u, "OVERFALL is Overfall FM's palette, the first of Overfall's ten");
     CHECK(SAS_NSOUNDS >= 60, "a ton of synth sounds (%d)", SAS_NSOUNDS);
     shot("01_home_stopped");
     press(SV_B_PLAY);
@@ -1030,6 +1030,18 @@ int main(int argc, char **argv)
     ui.cpu_peak = 67;
     ui.shed = 0;
     shot("20_menu");
+    {   /* every one of Overfall's looks, its name on MENU's COLOR card */
+        uint8_t keep = g.s.palette;
+        for (uint32_t i = 0; i < NPALETTES; ++i) {
+            char nm[32];
+            g.s.palette = (uint8_t)i;
+            snprintf(nm, sizeof nm, "look_%s", UI_PALETTES[i].name);
+            lint_where = nm;
+            sv_draw_all(&ui);
+        }
+        g.s.palette = keep;
+        sv_draw_all(&ui);
+    }
     {   /* (1.0.2) MENU's KNOB 4: CLOCK, INT (Overfall FM's, sent out) or EXT (MIDI in's) */
         CHECK(!ui.clock_ext, "CLOCK: INT out of the box");
         sv_knob(&ui, SV_K4, 1);

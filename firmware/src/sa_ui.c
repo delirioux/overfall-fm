@@ -416,7 +416,12 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             }
             return;
         }
-        sv_card_txt(&c[0], "COLOR", UI_PALETTES[s->palette % NPALETTES].name, -1, false);
+        {   /* Overfall's looks (tools/gen_ui_palettes.py), named short enough for the card */
+            static const char *const LOOK[] = {"OVERFL", "DAY", "AMBER", "HI-CON", "NEON", "NIGHT", "DISCO", "LOVE", "XMAS",
+                                               "THEONE"};
+            uint32_t pi = s->palette % NPALETTES;
+            sv_card_txt(&c[0], "COLOR", pi < sizeof LOOK / sizeof LOOK[0] ? LOOK[pi] : UI_PALETTES[pi].name, -1, false);
+        }
         sv_card_txt(&c[1], "LOOK", s->look ? "LINE" : "FLAT", -1, false);
         sv_card_txt(&c[2], "SNAP", u->g->snap ? "ON" : "OFF", u->g->snap ? 1000 : 0, false);   /* (0.8.37) */
         sv_card_txt(&c[3], "CLOCK", u->clock_ext ? "EXT" : "INT", -1, false);   /* (1.0.2) */
@@ -1050,8 +1055,8 @@ static void sv_panel_menu(sa_ui *u)
 {
     if (u->menu2) { sv_panel_midi(u); return; }
     cv_text_on(30, 10, &AF_M, "OVERFALL FM " SA_VERSION, T_TEXT, T_SURF);
-    cv_text_on(30, 34, &AF_S, "LIVE CLUB MIXING FOR THE FM-1", T_MID, T_SURF);
-    cv_text_on(30, 50, &AF_S, "ON FELUCCA, AFTER TUNA", T_MID, T_SURF);
+    cv_text_on(30, 34, &AF_S, "A LIVE MIXING GROOVEBOX", T_MID, T_SURF);
+    cv_text_on(30, 50, &AF_S, "A SMALLER OVERFALL, ON FELUCCA", T_MID, T_SURF);
     if (u->clock_ext) {                            /* (1.0.2) CLOCK EXT: the clock coming in, or none */
         char t[32], a[8];
         bool in = u->clock_in != 0;
