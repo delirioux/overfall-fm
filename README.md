@@ -1,0 +1,56 @@
+<p align="center">
+<img src="assets/logo-banner.png" alt="Overfall FM" width="100%">
+</p>
+
+# Overfall FM
+
+A live mixing groovebox for the M-VAVE FM-1, churned where the currents meet.
+
+Overfall FM is a smaller version of [Overfall](https://github.com/delirioux/overfall), built for the FM-1. You
+build a groove track by track, save what you hear as patterns, and chain the patterns into a song. When you want
+help, a composer writes a part for a track, or a whole groove. It is not tied to one genre: you can make any kind of
+music with it.
+
+Like [Sardine](https://github.com/delirioux/sardine), it runs on the FM-1 on top of
+[Felucca](https://github.com/hugelton/Felucca).
+
+> **Status:** early development. There is no build to install yet.
+
+## What it will do
+
+1. **Tracks:** a GROOVE track on top, a drum track and three synth tracks, each free to be a bass, chords, a pad,
+   a lead or anything else.
+2. **Patterns:** SAVE stores the band exactly as it sounds into one of 16 patterns; nothing is saved until you do.
+3. **CHAIN:** patterns in order, each played as often as you set: that is the song.
+4. **The composer:** GENERATE writes a track's part, or a whole new groove, when you ask for it.
+5. **EVOLVE:** the band keeps varying a little as it plays.
+6. **Record from the keys:** REC records what you play on the keys or over MIDI into a track.
+7. **Step editing:** EDIT puts a track's steps on the keys.
+8. **Synth sounds:** synthesized instruments and drum kits, shaped on the track itself.
+9. **Siren Space:** every track has its own place in the stereo field.
+10. **Live moves:** fills, breaks, sweeps and fades on held buttons.
+
+## Controls
+
+| Button | Tap | Held |
+| --- | --- | --- |
+| HOME | the tracks overview | MENU |
+| PRESETS | the next track | |
+| FX | the track's next page | |
+| GLO | the GROOVE pages: PATTERNS, CHAIN, LIVE, MIXER | |
+| SCL | the key and the chords | |
+| SELECT | the tempo, from any page | |
+| ALGORITHM | GENERATE the track's part (waits for SEQ) | EVOLVE on or off |
+| SEQ | drops what waits on the next bar | a whole new groove |
+| SAVE | the band into the picked pattern | saved grooves |
+| EDIT | the step editor | tape stop |
+| REC | records the keys or MIDI into the track | wobble |
+| ENV / ARP / LFO | that page | fill / break / sweep |
+| OCT- / OCT+ | the keys' octave | wash / throw |
+| PLAY | start / stop | fade |
+
+The keys only play music or enter steps; they never change settings.
+
+## Licence
+
+GPL-3.0, see [LICENSE](LICENSE).
