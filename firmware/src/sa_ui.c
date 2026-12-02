@@ -1544,24 +1544,33 @@ static void sv_arc_graph(sa_ui *u) { sv_arc_draw(u, 10, 58, 220, 34, 100); }
 static void sv_panel_view(sa_ui *u)
 {
     const sa_groove *g = u->g;
-    static const char *const NM[4] = {"LEAD", "CHORD", "BASS", "DRUMS"};
-    static const uint8_t SL[4] = {SA_L_LEAD, SA_L_CHORD, SA_L_BASS, SA_L_DRUM0};
-    for (int p = 0; p < 4; ++p) {
-        int32_t x = 8 + p * 57, y = 16, w = 53, h = 40, my = y + h / 2;
-        bool mute = p < 3 ? g->s.live[SL[p]].mute != 0 : g->s.dmute != 0;
-        uint16_t col = mute ? T_DIM : p == 3 ? T_ACCENT : T_THEME;
-        sv_label(x, 4, NM[p], u->scope_on[p] && !mute ? T_TEXT : T_DIM);
-        cv_rect(x, y, w, h, sv_well());
-        cv_rect(x, my, w, 1, T_LINE);
-        if (!u->scope_on[p]) continue;
-        int32_t py = my - u->scopes[p][0];
-        for (int32_t i = 1; i < 54 && i < w; ++i) {
-            int32_t yy = my - u->scopes[p][i];
-            cv_line_t(x + i - 1, py, x + i, yy, col, 1);
+    /* (Overfall FM) as Overfall's: a row per track in its order, its number, colour and name, its scope on a dark well
+     * in its colour (stopped or silent: the flat line) */
+    static const uint8_t SC[4] = {3, 2, 1, 0};     /* DRUMS BASS CHORDS LEAD: the glue's scopes (LEAD CHORD BASS DRUMS) */
+    static const uint16_t COL[4] = {0xC3C6u, 0xC1C7u, 0x2D33u, 0x4D2Bu};
+    uint16_t well = ux_mix(T_SURF, T_BG, 70);
+    for (int r = 0; r < 4; ++r) {
+        int p = SC[r], v = SV_ORD[r + 1];
+        int32_t y = 4 + r * 19, x = 88, w = 142, h = 16, my = y + h / 2;
+        bool mute = p < 3 ? g->s.live[sv_slot_of_view(v)].mute != 0 : g->s.dmute != 0;
+        bool on = u->scope_on[p] && !mute;
+        char t[4] = {'0', (char)('1' + r), 0, 0};
+        cv_text_on(10, y + 3, &AF_S, t, T_DIM, T_SURF);
+        cv_rect(26, y + 1, 3, 14, mute ? T_DIM : COL[r]);
+        cv_free_text(33, y + 3, &AF_S, SV_VIEW_NAME[v], on ? T_TEXT : T_DIM, T_SURF, 52);
+        cv_rrect(x, y, w, h, 2, well, T_SURF);
+        cv_rect(x + 2, my, w - 4, 1, ux_mix(well, T_TEXT, 12));
+        if (!on) continue;
+        int32_t py = my - u->scopes[p][0] / 2;
+        for (int32_t i = 1; i < 54; ++i) {
+            int32_t yy = my - u->scopes[p][i] / 2, x1 = x + 2 + i * (w - 4) / 53, x0 = x + 2 + (i - 1) * (w - 4) / 53;
+            if (yy < y + 1) yy = y + 1;
+            if (yy > y + h - 2) yy = y + h - 2;
+            cv_line_t(x0, py, x1, yy, COL[r], 1);
             py = yy;
         }
     }
-    if (g->s.arc) { sv_arc_draw(u, 10, 70, 220, 24, 102); return; }
+    if (g->s.arc) { sv_arc_draw(u, 10, 82, 220, 18, 104); return; }
     int left = 0;
     bool to_b = false;
     if (g->playing) left = sa_part_next(g, &to_b);
@@ -1571,7 +1580,7 @@ static void sv_panel_view(sa_ui *u)
         int bar = b0 + i;
         bool ph = bar % 4 == 0, turn = left > 0 && i == left;
         uint16_t c = i == 0 && g->playing ? T_THEME : turn ? T_ACCENT : T_LINE;
-        cv_rect(10 + i * 14, ph ? 70 : 74, 11, ph ? 18 : 14, turn ? T_ACCENT : c);
+        cv_rect(10 + i * 14, ph ? 84 : 88, 11, ph ? 12 : 8, turn ? T_ACCENT : c);
     }
     char t[40], a[8];
     int intro = sa_intro_bars(g->s.intro), nb = sa_build_peek(g);
