@@ -323,13 +323,29 @@ int main(int argc, char **argv)
         CHECK(notes >= 2 && g.ed[SA_L_BASS].sn[0] != SA_NO_NOTE, "GENERATE: a bass line, on the one (%d notes)", notes);
     }
     shot("05_bass_pending");
-    press(SV_B_REC);
-    CHECK(ui.page == SV_PG_EDIT && sa_pending(&g) == 1, "REC: the layer's EDIT (the keys write only there), not a drop");
-    press(SV_B_EDIT);
     press(SV_B_SEQ);
     CHECK(g.drop_armed, "SEQ: armed");
     bars(1);
     CHECK(g.s.code[SA_L_BASS].pat == g.ed[SA_L_BASS].pat && !sa_pending(&g), "dropped on the bar line");
+    {   /* (Overfall FM) REC: a bar's count-in, then the take: the keys into BASS on their sixteenths */
+        press(SV_B_REC);
+        CHECK(g.rec_state == SA_REC_COUNT && g.rec_layer == SA_L_BASS, "REC on BASS: the count-in");
+        shot("05b_rec_countin");
+        for (int k = 0; k < 400 && g.rec_state != SA_REC_ON; ++k) run_ms(5);
+        CHECK(g.rec_state == SA_REC_ON && g.s.code[SA_L_BASS].own && g.s.code[SA_L_BASS].sn[0] == SA_NO_NOTE,
+              "on the bar line: recording, the bar cleared");
+        while (g.tick < 4 * SA_TPS - SA_TPS / 2) run_ms(2);   /* (the second beat, near enough) */
+        sv_key(&ui, 57, true);
+        run_ms(200);
+        sv_key(&ui, 57, false);
+        int st = -1;
+        for (int i = 0; i < 16; ++i) if (g.s.code[SA_L_BASS].sn[i] != SA_NO_NOTE) st = i;
+        CHECK(st == 4 && g.ed[SA_L_BASS].sn[4] == g.s.code[SA_L_BASS].sn[4] && g.s.code[SA_L_BASS].sl[4] >= 1,
+              "a key on the second beat: a note on the fifth sixteenth, in the groove and its copy (%d)", st);
+        shot("05c_rec_on");
+        press(SV_B_REC);
+        CHECK(g.rec_state == SA_REC_OFF, "REC again: the take ends");
+    }
     /* FX through BASS's pages and back to its home; another layer opens on its home */
     fx_to(SVP_TRACK);                              /* (Overfall FM) TRACK: INSTR VOLUME TRANSPOSE VARIATION */
     CHECK(sv_page_now(&ui) == SVP_TRACK, "FX: TRACK");
@@ -462,9 +478,9 @@ int main(int argc, char **argv)
     CHECK(sv_page_now(&ui) == SVP_MOD && ui.rec, "REC stays while FX turns");
     sv_knob(&ui, SV_K_PRESETS, 1);
     CHECK(!ui.rec && ui.view == SV_V_LEAD, "another layer: REC off");
-    /* LEAD: OFF; REC writes its steps from the keys */
-    press(SV_B_REC);
-    CHECK(ui.page == SV_PG_EDIT && sv_steps_on(&ui), "LEAD, REC: its EDIT, the keys its steps");
+    /* LEAD: OFF; EDIT: its steps from the keys (REC records, Overfall FM) */
+    press(SV_B_EDIT);
+    CHECK(ui.page == SV_PG_EDIT && sv_steps_on(&ui), "LEAD, EDIT: its EDIT, the keys its steps");
     sv_key(&ui, 69, true);
     sv_key(&ui, 69, false);
     sv_key(&ui, 72, true);
@@ -1210,6 +1226,12 @@ int main(int argc, char **argv)
     shot("20b_midi");
     press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MENU && ui.menu3, "HOME again: SYSTEM");
+    {   /* (Overfall FM) SYSTEM, KNOB 2: the start page; back to SYSTEM for what follows */
+        sa_ui keep = ui;
+        sv_knob(&ui, SV_K2, 1);
+        CHECK(ui.page == SV_PG_START, "SYSTEM, KNOB 2: the start page");
+        ui = keep;
+    }
     ui.cpu2 = 0, ui.cpu2_run = 0;
     sv_knob(&ui, SV_K1, 1);
     CHECK(ui.cpu2 == 1, "2ND CORE ON (from the next power-on)");

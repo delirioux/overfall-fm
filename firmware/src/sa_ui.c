@@ -525,7 +525,8 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     case SV_PG_MENU:
         if (u->menu3) {                            /* (Overfall FM) SYSTEM: the 2ND CORE (Felucca's, BETA) */
             sv_card_txt(&c[0], "CORE 2", u->cpu2 ? "ON" : "OFF", u->cpu2 ? 1000 : 0, u->cpu2 != u->cpu2_run);
-            for (int i = 1; i < 4; ++i) sv_card_off(&c[i]);
+            sv_card_txt(&c[1], "START", "PAGE", -1, false);   /* (Overfall FM) KNOB 2: the start page */
+            for (int i = 2; i < 4; ++i) sv_card_off(&c[i]);
             return;
         }
         if (u->menu2) {                            /* MIDI: each layer's channel */
@@ -906,7 +907,9 @@ static void sv_draw_foot(sa_ui *u)
         sv_cpy(l, u->page == SV_PG_MAIN ? "HOME" : u->page == SV_PG_KEY ? "KEY" : u->page == SV_PG_SETS ? "PATTERNS" : u->page == SV_PG_WIZ ? "NEW SONG" : u->page == SV_PG_START ? "START" :
                   u->page == SV_PG_MIXER ? (u->mixmute == 5 ? "CHAIN" : "MIXER") : u->page == SV_PG_EDIT ? SV_VIEW_NAME[u->view] : "MENU", sizeof l);
     }
-    if (u->page == SV_PG_START) {
+    if (g->rec_state) {                            /* (Overfall FM) REC */
+        sv_cpy(r, g->rec_state == SA_REC_COUNT ? "REC: COUNT-IN" : "REC: RECORDING", sizeof r);
+    } else if (u->page == SV_PG_START) {
         sv_cpy(r, "SEQ: START", sizeof r);
     } else if (u->page == SV_PG_WIZ) {
         sv_cpy(r, u->wz_mode ? "SEQ: START" : "SEQ: WRITE IT", sizeof r);
@@ -1213,7 +1216,8 @@ static void sv_panel_menu(sa_ui *u)
         sv_label(10, 44, "BETA. FROM THE NEXT POWER-ON;", T_MID);
         sv_label(10, 60, "IF IT MISREADS IT TURNS ITSELF", T_MID);
         sv_label(10, 76, "OFF AND ONE CORE PLAYS ON.", T_MID);
-        sv_label(10, 100, u->cpu2_run ? "RUNNING NOW: TWO CORES" : "RUNNING NOW: ONE CORE", T_THEME);
+        sv_label(10, 92, u->cpu2_run ? "RUNNING NOW: TWO CORES" : "RUNNING NOW: ONE CORE", T_THEME);
+        sv_label(10, 108, "KNOB 2: THE START PAGE", T_DIM);
         return;
     }
     if (u->menu2) { sv_panel_midi(u); return; }
@@ -2806,6 +2810,12 @@ void sv_knob(sa_ui *u, int k, int d)
         return;
     case SV_PG_MENU:
         if (u->menu3) {
+            if (i == 1) {                          /* (Overfall FM) the start page, as at power-on */
+                u->menu2 = u->menu3 = false;
+                u->start_pick = 0;
+                sv_goto(u, SV_PG_START);
+                return;
+            }
             if (i == 0 && (d > 0) != (u->cpu2 != 0)) {
                 u->cpu2 = d > 0;
                 sv_msg(u, u->cpu2 ? "2ND CORE ON: RESTART" : "2ND CORE OFF: RESTART");
@@ -3161,11 +3171,24 @@ void sv_button(sa_ui *u, int b, bool down)
             u->rec = !u->rec;
             u->force = true;
             sv_msg(u, u->rec ? "REC: THE GATE ON THE KEYS" : "REC OFF: THE KEYS PLAY");
-        } else if (u->page == SV_PG_LAYER && u->layer >= 0) {
-            sv_button(u, SV_B_EDIT, true);         /* (elsewhere on a layer: its editor, where the keys write; */
-            sv_button(u, SV_B_EDIT, false);        /* EDIT acts on its release, a tap) */
+        } else if (g->rec_state) {                 /* (Overfall FM) REC again: the take ends */
+            SV_LOCK();
+            sa_rec(g, -1, false);
+            SV_UNLOCK();
+            u->force = true;
+        } else if ((u->page == SV_PG_MAIN && u->home2 != 3 && u->hsel > 0) || (u->page == SV_PG_LAYER && u->layer >= 0)) {
+            /* (Overfall FM) REC, as Overfall's: the track picked (HOME) or open, from the keys or MIDI, after a bar's
+             * count-in; the drums on HOME every row (the kit across the keys), on a drum's page that row */
+            int v = u->page == SV_PG_MAIN ? SV_ORD[sv_clampi(u->hsel, 0, SV_NTRACKS - 1)] : u->view;
+            int l = v == SV_V_DRUMS ? (u->page == SV_PG_MAIN ? SA_L_DRUM0 + SA_DROWS : u->layer) : sv_slot_of_view(v);
+            SV_LOCK();
+            sa_rec(g, l, true);
+            SV_UNLOCK();
+            u->force = true;
         } else if (u->page == SV_PG_EDIT) {
             sv_msg(u, "EDIT: THE KEYS WRITE");
+        } else {
+            sv_msg(u, "REC: PICK A TRACK FIRST");
         }
         break;
     case SV_B_EDIT:                                /* a layer's pattern editor, again: back to its page */
@@ -3254,7 +3277,12 @@ void sv_key(sa_ui *u, int note, bool down)
         int h = u->key_home[k];
         u->key_home[k] = -1;
         if (h <= -2) sa_key_drum(u->g, k, -2 - h, false);
-        else if (u->key_sent[k] >= 0) sa_key(u->g, k, u->key_sent[k], false, h);
+        else if (u->key_sent[k] >= 0) {
+            SV_LOCK();
+            sa_rec_note(u->g, h, u->g->key_note[k], 0, false);
+            SV_UNLOCK();
+            sa_key(u->g, k, u->key_sent[k], false, h);
+        }
         u->key_sent[k] = -1;
         return;
     }
@@ -3269,8 +3297,11 @@ void sv_key(sa_ui *u, int note, bool down)
             int dv = c->type == SA_T_DRUM ? c->sound : DEF[k % SA_DROWS];
             u->key_home[k] = (int8_t)(-2 - dv);
             sv_cat(m, sa_dv_name(dv), sizeof m);
-            sv_msg(u, m);
+            if (!u->g->rec_state) sv_msg(u, m);
             sa_key_drum(u->g, k, dv, true);
+            SV_LOCK();
+            sa_rec_note(u->g, SA_L_DRUM0 + k % SA_DROWS, 60, 104, true);   /* (REC: into the row the key plays) */
+            SV_UNLOCK();
             return;
         }
         int layer = sv_slot_of_view(v);
@@ -3281,6 +3312,9 @@ void sv_key(sa_ui *u, int note, bool down)
         u->key_home[k] = (int8_t)layer;
         u->key_sent[k] = note + 12 * u->oct;
         sa_key(u->g, k, u->key_sent[k], true, layer);
+        SV_LOCK();
+        sa_rec_note(u->g, layer, u->g->key_note[k], 104, true);   /* (REC: the note as it sounds) */
+        SV_UNLOCK();
         return;
     }
     bool lay = sv_on_layer(u) && u->layer >= 0;
@@ -3333,7 +3367,10 @@ void sv_key(sa_ui *u, int note, bool down)
             char m[32];
             sv_cpy(m, "KEYS: DRUMS, ", sizeof m);
             sv_cat(m, sa_dv_name(dv), sizeof m);
-            sv_msg(u, m);
+            if (!u->g->rec_state) sv_msg(u, m);
+            SV_LOCK();
+            sa_rec_note(u->g, u->layer, 60, 104, true);   /* (Overfall FM) REC: a hit on this row */
+            SV_UNLOCK();
         }
         sa_key_drum(u->g, k, dv, down);
         return;
@@ -3344,10 +3381,16 @@ void sv_key(sa_ui *u, int note, bool down)
         sv_cat(m, lay ? SV_VIEW_NAME[u->view] : "LEAD", sizeof m);
         sv_cat(m, ", ", sizeof m);
         sv_cat(m, sv_layer_name(u, layer), sizeof m);
-        sv_msg(u, m);
+        if (!u->g->rec_state) sv_msg(u, m);
         u->key_sent[k] = note + 12 * u->oct;
         sa_key(u->g, k, u->key_sent[k], true, layer);
+        SV_LOCK();
+        sa_rec_note(u->g, layer, u->g->key_note[k], 104, true);   /* (Overfall FM) REC: the note as it sounds */
+        SV_UNLOCK();
     } else {
+        SV_LOCK();
+        sa_rec_note(u->g, layer, u->g->key_note[k], 0, false);
+        SV_UNLOCK();
         sa_key(u->g, k, u->key_sent[k], false, layer);
         u->key_sent[k] = -1;
     }

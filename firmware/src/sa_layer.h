@@ -295,7 +295,17 @@ typedef struct {
     uint8_t msg_new;
     void (*sound)(void *ctx, const sa_event *e);
     void *sound_ctx;
+    /* (Overfall FM) REC: a track recorded from the keys or MIDI, a bar a take, overdubbed bar after bar */
+    int8_t rec_layer;                               /* the layer recorded (-1 none) */
+    uint8_t rec_state;                              /* SA_REC_* */
+    uint8_t rec_wait;                               /* bar lines before it records (the count-in) */
+    uint8_t rec_all;                                /* the drums: every row (the kit across the keys), else rec_layer's */
+    int8_t rec_step[SA_LAYERS][128];                /* a note held: the sixteenth it went down on (-1 none) */
 } sa_groove;
+enum { SA_REC_OFF, SA_REC_COUNT, SA_REC_ON };
+void sa_rec(sa_groove *g, int layer, bool on);       /* (Overfall FM) REC: on: a bar's count-in (stopped: PLAY too);
+                                                     * SA_L_DRUM0 + SA_DROWS: every drum row */
+void sa_rec_note(sa_groove *g, int layer, int note, int vel, bool down);   /* a key or a MIDI note into it */
 
 /* ---- the lists ---- */
 int sa_drum_pats(void);

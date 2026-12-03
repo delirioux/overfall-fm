@@ -2236,6 +2236,7 @@ void sa_play(sa_groove *g, bool on)
     g->arr_sw0 = g->arr_sw1 = 0.0f;
     g->back_on = 0;
     if (!on) {
+        g->rec_state = SA_REC_OFF;                 /* (Overfall FM) STOP: REC too */
         g->tick = -1;
         g->bar = 0;
         if (g->set_next) set_now(g);               /* (stopped: what was armed goes in now) */
@@ -2442,6 +2443,7 @@ static void fill_tick(sa_groove *g, int s)
     for (int k = 0; k < 3; ++k) fill_hit(g, &p->h[s & 15][k], len);
 }
 
+static void rec_bar_line(sa_groove *g);
 static void do_tick(sa_groove *g)
 {
     if (++g->tick >= bar_ticks(g)) {
@@ -2450,8 +2452,12 @@ static void do_tick(sa_groove *g)
         bar_line(g);
         g->tpb = sa_meter_steps(g->s.meter) * SA_TPS;   /* (Overfall FM) a new time signature: from this bar (the
                                                          * groove dropped on the bar line has it) */
+        rec_bar_line(g);
     }
     int t = g->tick;
+    if (g->rec_state == SA_REC_COUNT && t % SA_TPS == 0 && ((sa_meter_beats(g->s.meter) >> (t / SA_TPS)) & 1u))
+        emit(g, 1, SA_PART_DRUMS, sa_dv_gm(t ? SA_DV_RIM : SA_DV_CLAVE), t ? 90 : 120);   /* (the count-in: a click a
+                                                                                          * beat, the 1 higher) */
     float tf = tick_frames(g);
     if (t == bar_ticks(g) / 2 && g->arr_fill && !g->fill_on) {   /* ARC: a roll on the last half bar */
         g->fill_on = 1;
@@ -2893,4 +2899,82 @@ void sa_compose_settings(sa_settings *s, uint32_t seed)
     compose_into(s->code, was, s, SA_L_BASS, seed * 3u + 2u);
     compose_into(s->code, was, s, SA_L_CHORD, seed * 3u + 3u);
     compose_into(s->code, was, s, SA_L_LEAD, seed * 3u + 4u);
+}
+
+/* ---- (Overfall FM) REC: as Overfall's, a track recorded from the keys or MIDI. A bar's count-in (a click on each
+ * beat; stopped, PLAY starts with it), then the bar is the take: the track's pattern cleared, each note put on its
+ * nearest sixteenth with its length as held (a second note on a step of CHORDS: the chord there), a drum's hit on its
+ * row; heard from the next time round. It goes on bar after bar, adding, until REC again or STOP. The pattern is the
+ * layer's own, in the groove and its copy at once ---- */
+static void rec_clear(sa_code *c)
+{
+    c->own = 1;
+    c->hits = c->acc = c->chord = 0;
+    for (int i = 0; i < 16; ++i) { c->sn[i] = SA_NO_NOTE; c->sl[i] = 1; }
+    for (int i = 0; i < SA_MODS; ++i) c->mod[i].type = SA_M_OFF;
+}
+static void rec_bar_line(sa_groove *g)
+{
+    if (g->rec_state != SA_REC_COUNT || g->rec_layer < 0) return;
+    if (g->rec_wait > 1) { g->rec_wait--; return; }
+    for (int l = g->rec_all ? SA_L_DRUM0 : g->rec_layer; l < (g->rec_all ? SA_LAYERS : g->rec_layer + 1); ++l) {
+        if (g->s.code[l].type == SA_T_SYNTH && !g->s.code[l].own)   /* (its octave: the pattern's own, kept) */
+            sa_own_make(g, &g->s.code[l]);
+        if (g->s.code[l].type == SA_T_NONE) g->s.code[l].type = l >= SA_L_DRUM0 ? SA_T_DRUM : SA_T_SYNTH;
+        rec_clear(&g->s.code[l]);
+        g->ed[l] = g->s.code[l];
+        memset(g->rec_step[l], -1, sizeof g->rec_step[l]);
+    }
+    g->rec_state = SA_REC_ON;
+    msg(g, "RECORDING");
+}
+void sa_rec(sa_groove *g, int layer, bool on)
+{
+    g->rec_all = layer == SA_L_DRUM0 + SA_DROWS;
+    if (g->rec_all) layer = SA_L_DRUM0;
+    if (!on || layer < 0 || layer >= SA_LAYERS) {
+        if (g->rec_state) msg(g, "REC OFF");
+        g->rec_state = SA_REC_OFF;
+        g->rec_layer = -1;
+        return;
+    }
+    g->rec_layer = (int8_t)layer;
+    g->rec_state = SA_REC_COUNT;
+    g->rec_wait = g->playing ? 1 : 2;               /* (stopped: bar 0's line comes at once, the count-in is bar 0) */
+    if (!g->playing) sa_play(g, true);
+    msg(g, "REC: COUNT-IN");
+}
+void sa_rec_note(sa_groove *g, int layer, int note, int vel, bool down)
+{
+    if (g->rec_state != SA_REC_ON || layer < 0 || layer >= SA_LAYERS || note < 0 || note > 127) return;
+    if (layer != g->rec_layer && !(g->rec_all && layer >= SA_L_DRUM0)) return;
+    int n = sa_meter_steps(g->s.meter);
+    if (n < 1 || n > 16) n = 16;
+    int st = ((g->tick + SA_TPS / 2) / SA_TPS) % n;   /* (the nearest sixteenth: late in the bar, the next bar's 1) */
+    sa_code *c = &g->s.code[layer];
+    if (c->type == SA_T_DRUM) {
+        if (!down) return;
+        c->hits |= (uint16_t)(1u << st);
+        if (vel >= 110) c->acc |= (uint16_t)(1u << st);
+        g->ed[layer] = *c;
+        return;
+    }
+    if (c->type != SA_T_SYNTH) return;
+    int8_t *at = &g->rec_step[layer][note];
+    if (down) {
+        int rel = clampi(note - g->s.harm.key, -127, 127);
+        if (c->sn[st] != SA_NO_NOTE && c->sn[st] != rel && layer == SA_L_CHORD) {   /* a second note: the chord here */
+            c->chord |= (uint16_t)(1u << st);
+            c->sn[st] = SA_NO_NOTE;
+        } else if (!((c->chord >> st) & 1u)) {
+            c->sn[st] = (int8_t)rel;
+        }
+        c->sl[st] = 1;
+        *at = (int8_t)st;
+    } else if (*at >= 0) {                          /* let go: its length, in sixteenths (round the bar's end too) */
+        int len = (st - *at + n) % n;
+        c->sl[*at] = (uint8_t)clampi(len ? len : 1, 1, 16);
+        *at = -1;
+    }
+    g->ed[layer] = *c;
 }

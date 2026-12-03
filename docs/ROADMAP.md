@@ -14,6 +14,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 - **Tracks, the composer, PATTERNS, CHAIN, COMPOSE, STEP BY STEP (as Overfall's five steps), time signatures and the
   start page** (1 to 6 below)
 - **The picked track** on HOME: its lane two rows tall, the keys play it (stopped: try its sound)
+- **REC** (7 below): the keys or MIDI into the track, a bar's count-in, overdubbed bar after bar
 - **MENU:** the CPU now and the highest so far; MIDI OUT without its note log; SYSTEM: CORE 2 (Felucca's second core)
 - **Cleaned up:** Felucca's song chain and the user sample slots off (some 14 KB of RAM back), Felucca's web editor out
   of the repo; ARC's WASH closes a 16th before the drop

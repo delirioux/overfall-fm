@@ -128,6 +128,7 @@ static void midi_play(track_t *t, uint32_t ch, uint32_t note, uint32_t vel)
 
 #if FELUCCA_SARDINE
 static int sa_midi_ours(uint32_t ch);              /* (sa_fw.c: a channel Overfall FM sends its layers on) */
+static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel);   /* (sa_fw.c: REC, from MIDI) */
 #endif
 static void midi_note_event(uint32_t ch, uint32_t note, uint32_t vel)
 {
@@ -137,6 +138,9 @@ static void midi_note_event(uint32_t ch, uint32_t note, uint32_t vel)
 #endif
     midi_channel_t *c = midi_channel(ch);
     uint32_t id = midi_notes[ch][note] & 0x7Fu;
+#if FELUCCA_SARDINE
+    sa_midi_rec(vel ? (uint32_t)trk_index(midi_track(ch)) : (id ? id - 1u : 255u), note, vel);   /* (REC: into the track) */
+#endif
     if (vel) {
         track_t *t = midi_track(ch);
         /* Repeated notes replace the previous press, including a pedal-held one. */

@@ -59,7 +59,7 @@ chain). PRESETS or KNOB 1 picks, SEQ starts; HOME skips to the fresh groove.
 | SEQ | drops what waits on the next bar | a whole new groove |
 | SAVE | the band, exactly as it sounds, into the picked pattern, from any page, playing or not | |
 | EDIT | the step editor | tape stop |
-| REC | records the keys or MIDI into the track | wobble |
+| REC | records the keys or MIDI into the track picked (HOME) or open: a bar's count-in, then bar after bar until REC again (EDIT writes steps) | wobble |
 | ENV / ARP / LFO | that page | fill / break / sweep |
 | OCT- / OCT+ | the keys' octave | wash / throw |
 | PLAY | start / stop | fade |
@@ -73,7 +73,7 @@ the kit), CHORDS, DONE; each step starts filled in from the style. PRESETS goes 
 from any of them. COMPOSE has the same steps but TRACKS.
 
 **MENU** (HOME held): COLOR, LOOK, SNAP, CLOCK and the CPU (now, the highest since power-on, the worst audio block);
-HOME again: MIDI OUT (each track's channel); again: SYSTEM (CORE 2: Felucca's second core, from the next power-on).
+HOME again: MIDI OUT (each track's channel); again: SYSTEM (CORE 2: Felucca's second core, from the next power-on; KNOB 2: the start page).
 
 ## Licence
 

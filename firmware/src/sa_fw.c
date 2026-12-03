@@ -1092,6 +1092,21 @@ static int sa_midi_ours(uint32_t ch)
     return 0;
 }
 
+/* (Overfall FM) REC from MIDI: a note in on a part goes into the layer playing that part (the drums: the row whose drum
+ * the note is, as General MIDI numbers it) */
+static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel)
+{
+    if (sa_g.rec_state != SA_REC_ON || part >= SA_PARTS) return;
+    int layer = -1;
+    for (int l = 0; l < SA_LAYERS && layer < 0; ++l) {
+        const sa_code *c = &sa_g.s.code[l];
+        if (part == SA_PART_DRUMS ? (c->type == SA_T_DRUM && (uint32_t)sa_dv_gm(c->sound) == note)
+                                  : (c->type == SA_T_SYNTH && c->part == part))
+            layer = l;
+    }
+    if (layer >= 0) sa_rec_note(&sa_g, layer, (int)note, (int)vel, vel != 0);
+}
+
 /* ---- MOVES: the UI's held moves onto Felucca's PERFORM effects (perform.c) and the groove ---- */
 static int sa_wash_bar = -1;                                 /* WASH let go: off on the next 1 (this bar) */
 static void sa_perf(uint32_t e, int down) { fm1_irq_off(); perf_press(e, down); fm1_irq_on(); }
