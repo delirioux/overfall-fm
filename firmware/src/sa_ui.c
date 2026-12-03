@@ -525,8 +525,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     case SV_PG_MENU:
         if (u->menu3) {                            /* (Overfall FM) SYSTEM: the 2ND CORE (Felucca's, BETA) */
             sv_card_txt(&c[0], "CORE 2", u->cpu2 ? "ON" : "OFF", u->cpu2 ? 1000 : 0, u->cpu2 != u->cpu2_run);
-            sv_card_txt(&c[1], "START", "PAGE", -1, false);   /* (Overfall FM) KNOB 2: the start page */
-            for (int i = 2; i < 4; ++i) sv_card_off(&c[i]);
+            for (int i = 1; i < 4; ++i) sv_card_off(&c[i]);
             return;
         }
         if (u->menu2) {                            /* MIDI: each layer's channel */
@@ -1217,7 +1216,6 @@ static void sv_panel_menu(sa_ui *u)
         sv_label(10, 60, "IF IT MISREADS IT TURNS ITSELF", T_MID);
         sv_label(10, 76, "OFF AND ONE CORE PLAYS ON.", T_MID);
         sv_label(10, 92, u->cpu2_run ? "RUNNING NOW: TWO CORES" : "RUNNING NOW: ONE CORE", T_THEME);
-        sv_label(10, 108, "KNOB 2: THE START PAGE", T_DIM);
         return;
     }
     if (u->menu2) { sv_panel_midi(u); return; }
@@ -2810,12 +2808,6 @@ void sv_knob(sa_ui *u, int k, int d)
         return;
     case SV_PG_MENU:
         if (u->menu3) {
-            if (i == 1) {                          /* (Overfall FM) the start page, as at power-on */
-                u->menu2 = u->menu3 = false;
-                u->start_pick = 0;
-                sv_goto(u, SV_PG_START);
-                return;
-            }
             if (i == 0 && (d > 0) != (u->cpu2 != 0)) {
                 u->cpu2 = d > 0;
                 sv_msg(u, u->cpu2 ? "2ND CORE ON: RESTART" : "2ND CORE OFF: RESTART");
@@ -3056,7 +3048,11 @@ void sv_button(sa_ui *u, int b, bool down)
             u->home_ms = 0;
         } else if (u->home_down) {
             u->home_down = false;
-            if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu2) {   /* MENU: HOME its next page */
+            if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_START && u->start_held) {   /* (Overfall FM) then MENU */
+                u->start_held = false;
+                sv_goto(u, SV_PG_MENU);
+                u->menu2 = u->menu3 = false;
+            } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu2) {   /* MENU: HOME its next page */
                 u->menu2 = true;
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu3) {   /* (Overfall FM) SYSTEM */
@@ -3506,8 +3502,11 @@ void sv_tick(sa_ui *u, int ms)
     }
     if (u->home_down) {
         u->home_ms += ms;
-        if (u->home_ms >= SV_MENU_HOLD_MS && u->page != SV_PG_MENU) {
-            sv_goto(u, SV_PG_MENU);
+        if (u->home_ms >= SV_MENU_HOLD_MS && !(u->page == SV_PG_START && u->start_held)) {
+            sv_goto(u, SV_PG_START);               /* (Overfall FM) HOME held: the start page first; HOME then: MENU,
+                                                    * MIDI OUT, SYSTEM, and back */
+            u->start_pick = 0;
+            u->start_held = true;
             u->menu2 = false;
             u->menu3 = false;
             u->rec = false;

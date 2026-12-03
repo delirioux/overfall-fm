@@ -49,7 +49,7 @@ chain). PRESETS or KNOB 1 picks, SEQ starts; HOME skips to the fresh groove.
 
 | Button | Tap | Held |
 | --- | --- | --- |
-| HOME | the tracks overview | MENU |
+| HOME | the tracks overview | the start page; then HOME: MENU, MIDI OUT, SYSTEM |
 | PRESETS | the next track | |
 | FX | the track's next page | |
 | GLO | the MIXER, MUTE, SOLO, STYLE, LIVE, then PATTERNS (KNOB 1 picks one, SEQ plays it from the next bar) and CHAIN (the patterns in order, each for its bars) | |
@@ -72,8 +72,8 @@ kick lowest.
 the kit), CHORDS, DONE; each step starts filled in from the style. PRESETS goes through the steps, SEQ writes the song
 from any of them. COMPOSE has the same steps but TRACKS.
 
-**MENU** (HOME held): COLOR, LOOK, SNAP, CLOCK and the CPU (now, the highest since power-on, the worst audio block);
-HOME again: MIDI OUT (each track's channel); again: SYSTEM (CORE 2: Felucca's second core, from the next power-on; KNOB 2: the start page).
+**MENU** (HOME held: the start page, HOME again: MENU): COLOR, LOOK, SNAP, CLOCK and the CPU (now, the highest since power-on, the worst audio block);
+HOME again: MIDI OUT (each track's channel); again: SYSTEM (CORE 2: Felucca's second core, from the next power-on).
 
 ## Licence
 

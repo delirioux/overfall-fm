@@ -116,7 +116,8 @@ typedef struct {
     int home2;                            /* HOME's page (FX turns them): 0 FILTER FEEL PUMP SPACE, 1 SPACE (RESO, WIDTH),
                                            * 2 PARTS (PHRASE, A/B, EVOLVE), 3 VIEW (HOME again: the scopes, what comes) */
     bool menu2;                           /* MENU's second page (FX): MIDI */
-    bool menu3;                           /* (Overfall FM) MENU's third page: SYSTEM, the 2ND CORE */
+    bool menu3;
+    bool start_held;                      /* (Overfall FM) the start page from HOME held: HOME then goes to MENU */                           /* (Overfall FM) MENU's third page: SYSTEM, the 2ND CORE */
     int cpu2, cpu2_run;                   /* (Overfall FM) 2ND CORE: ON (from the next power-on; the glue keeps it), running now */
     uint8_t clock_ext;                    /* (1.0.2) MENU's CLOCK: 0 INT (Overfall FM's, sent out), 1 EXT (follows MIDI in) */
     uint8_t clock_in;                     /* (the glue: EXT, a clock coming in this last second) */

@@ -537,6 +537,10 @@ static void sa_set_do(int act, int k)
         if (act == SV_SA_STORE || act == SV_SA_CLEAR) { sv_msg(&sa_u, "LAST KEEPS ITSELF"); return; }
         sv_cpy(m, "LAST", sizeof m);
     }
+    bool chain_off = sa_u.song.on && (act == SV_SA_STYLE || act == SV_SA_MIX || act == SV_SA_LIVE);
+    if (chain_off) sa_u.song.on = 0;                         /* (Overfall FM) a new style while the CHAIN plays: the
+                                                              * CHAIN off, else its next pattern takes the old song
+                                                              * back in on its bar line (STYLE MIX went back) */
     switch (act) {
     case SV_SA_STYLE: {                                      /* a fresh groove in a STYLE, INTRO and ARC kept */
         int k = sa_u.req_slot;
@@ -723,6 +727,7 @@ static void sa_set_do(int act, int k)
     default:
         return;
     }
+    if (chain_off) sv_cat(m, ", CHAIN OFF", sizeof m);
     sv_msg(&sa_u, m);
 }
 

@@ -1178,7 +1178,10 @@ int main(int argc, char **argv)
     sv_button(&ui, SV_B_HOME, true);
     run_ms(700);
     sv_button(&ui, SV_B_HOME, false);
-    CHECK(ui.page == SV_PG_MENU, "HOME held: MENU");
+    CHECK(ui.page == SV_PG_START, "HOME held: the start page first");
+    shot("20a_start_held");
+    press(SV_B_HOME);
+    CHECK(ui.page == SV_PG_MENU && !ui.menu2, "HOME: MENU");
     ui.cpu = 100;                                  /* (0.8.33: the longest it gets, the peak clear of the percentage) */
     ui.cpu_peak = 999;
     ui.cpu_high = 100;
@@ -1226,12 +1229,7 @@ int main(int argc, char **argv)
     shot("20b_midi");
     press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MENU && ui.menu3, "HOME again: SYSTEM");
-    {   /* (Overfall FM) SYSTEM, KNOB 2: the start page; back to SYSTEM for what follows */
-        sa_ui keep = ui;
-        sv_knob(&ui, SV_K2, 1);
-        CHECK(ui.page == SV_PG_START, "SYSTEM, KNOB 2: the start page");
-        ui = keep;
-    }
+
     ui.cpu2 = 0, ui.cpu2_run = 0;
     sv_knob(&ui, SV_K1, 1);
     CHECK(ui.cpu2 == 1, "2ND CORE ON (from the next power-on)");
