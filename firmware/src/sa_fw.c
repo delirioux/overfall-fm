@@ -107,6 +107,7 @@ static int sa_kick_off(int pc)
     return k > 6 ? k - 12 : k;
 }
 static int8_t sa_trans_now[SA_SYNTHS];             /* (Overfall FM) TRANSPOSE as it sounds (a change: the part's notes off) */
+static void sa_midi_note(uint32_t p, const sa_event *e);
 static void sa_sound(void *ctx, const sa_event *e)
 {
     (void)ctx;
@@ -121,6 +122,7 @@ static void sa_sound(void *ctx, const sa_event *e)
     if (SA_IS_SIDE(p)) {                               /* (Overfall FM) ARP, SFX: the side's voices (no MIDI out) */
         if (e->on) ofs_side_on((int)p - SA_PART_ARP, e->note, e->vel);
         else ofs_side_off((int)p - SA_PART_ARP, e->note);
+        sa_midi_note(p, e);                            /* (ARP, SFX: MIDI out too, on their channels) */
         return;
     }
     if (e->on && p == SA_PART_DRUMS && e->note == 36 && SA_KIT_INKEY(sa_g.s.kit))
@@ -131,9 +133,14 @@ static void sa_sound(void *ctx, const sa_event *e)
         trk_note_off(&trk[p], e->note);
     /* MIDI out: each layer on its channel (MENU, MIDI: LEAD 1, CHORD 2, BASS 3, DRUMS 10 out of the box; OFF: nothing),
      * the kit's notes General MIDI's (PERC's own 82..87 as their GM ones) */
-    uint32_t l = p == SA_PART_DRUMS ? 3u : p % 3u, ch = sa_u.midi_ch[l], note = e->note;
+    sa_midi_note(p, e);
+}
+/* MIDI out: a track's note on its channel (by part); the drums' as General MIDI's */
+static void sa_midi_note(uint32_t p, const sa_event *e)
+{
+    uint32_t ch = p < SA_PARTS ? sa_u.midi_ch[p] : 0u, note = e->note;
     if (!ch) return;
-    if (l == 3u && note >= 82u && note <= 87u) {
+    if (p == SA_PART_DRUMS && note >= 82u && note <= 87u) {
         static const uint8_t GM[6] = {54, 60, 76, 56, 69, 80};   /* TAMB BONGO WOOD COWBELL CABASA ZAP */
         note = GM[note - 82u];
     }
@@ -328,7 +335,8 @@ static void sa_audio_post(int32_t *out, uint32_t n)
 #define SA_PREF_MAGIC 0x31504153u                            /* "SAP1" */
 #define SA_SET_MAGIC 0x33534153u                             /* "SAS3" (Overfall FM: ARP and SFX, six parts; SAS1, SAS2 ones are not read) */
 #define SA_REC_MAGIC 0x32524153u                             /* "SAR2": 0.2..0.5's groove, moved into set 1 once */
-typedef struct { uint32_t magic, boots; uint8_t look, pad[3]; sv_song song; uint8_t midi_ch[4], midi_ok, snap, clock, play; } sa_prefs;   /* (song, then MIDI: appended) */
+typedef struct { uint32_t magic, boots; uint8_t look, pad[3]; sv_song song; uint8_t midi_ch[4], midi_ok, snap, clock, play;
+                 uint8_t midi_ch2[2]; } sa_prefs;   /* (song, then MIDI: appended; midi_ch2 ARP's and SFX's, midi_ok 3) */
 #define SA_PREFS_OLD 12u                                     /* (0.7's: no song) */
 typedef struct { uint32_t magic; uint16_t size, ver; sa_settings s; } sa_record;
 #define SA_SET_PER 3u                                        /* sets to an object */
@@ -543,10 +551,11 @@ static void sa_prefs_save(void)
                                                               * before it, the ones kept stay) */
         sa_pref.song = sa_u.song;
         memcpy(sa_pref.midi_ch, sa_u.midi_ch, sizeof sa_pref.midi_ch);
+        memcpy(sa_pref.midi_ch2, sa_u.midi_ch + 4, sizeof sa_pref.midi_ch2);
         sa_pref.snap = sa_g.snap;                            /* (0.8.37: was a pad byte, 0: OFF) */
         sa_pref.clock = sa_u.clock_ext;                      /* (1.0.2: was a pad byte, 0: INT) */
         sa_pref.play = sa_play_bits();                       /* (1.0.4: A/B and EVOLVE over power-off; was a pad) */
-        sa_pref.midi_ok = 2;                                 /* (2: 0.8.6 .. 0.8.20 kept 1 with every channel OFF,
+        sa_pref.midi_ok = 3;                                 /* (3: ARP's and SFX's too; 2: four channels; 0.8.6 .. 0.8.20 kept 1 with every channel OFF,
                                                               * saved at boot before the screen was up: not read) */
     }
     if (flash_ok && st_save(OBJ_PROJECT0, &sa_pref, sizeof sa_pref) == 0)
@@ -1127,6 +1136,11 @@ static void sa_fw_init(void)
     sa_set_sound(&sa_g, sa_sound, 0);
     sv_init(&sa_u, &sa_g);
     sa_g.snap = sa_pref.snap == 1;                           /* SNAP as kept, OFF by default */
+    if (sa_pref.midi_ok >= 2)                                /* (Overfall FM) the MIDI channels as kept (they were never read
+                                                              * back: each start the defaults) */
+        for (int k = 0; k < 4; ++k) sa_u.midi_ch[k] = (uint8_t)(sa_pref.midi_ch[k] > 16 ? 0 : sa_pref.midi_ch[k]);
+    if (sa_pref.midi_ok == 3)
+        for (int k = 0; k < 2; ++k) sa_u.midi_ch[4 + k] = (uint8_t)(sa_pref.midi_ch2[k] > 16 ? 0 : sa_pref.midi_ch2[k]);
     sa_u.clock_ext = sa_pref.clock == 1;                     /* CLOCK as kept, INT by default */
     if (sa_pref.play & 0x80u) {                              /* (1.0.4) A/B and EVOLVE as they were at power-off */
         sa_g.s.abauto = (uint8_t)((sa_pref.play & 3u) % SA_ABAUTOS);
@@ -1227,7 +1241,7 @@ static void sa_song(void)
 /* MIDI in: a note on a channel Overfall FM sends a layer on is its own coming back (a DAW echoing what it gets): dropped */
 static int sa_midi_ours(uint32_t ch)
 {
-    for (int k = 0; k < 4; ++k)
+    for (int k = 0; k < SA_PARTS; ++k)
         if (sa_u.midi_ch[k] && sa_u.midi_ch[k] == ch + 1u) return 1;
     return 0;
 }
@@ -1436,7 +1450,9 @@ static void sa_frame(void)
     was_playing = sa_g.playing;
     if (sa_dirty && !sa_g.playing && now - sa_save_ms > SA_LAST_MS) {   /* the look; LAST, when the groove changed */
         if (sa_g.s.look != sa_pref_look || memcmp(&sa_u.song, &sa_pref.song, sizeof sa_u.song) ||
-            memcmp(sa_u.midi_ch, sa_pref.midi_ch, sizeof sa_u.midi_ch) || sa_g.snap != (sa_pref.snap == 1) ||
+            memcmp(sa_u.midi_ch, sa_pref.midi_ch, sizeof sa_pref.midi_ch) ||
+            memcmp(sa_u.midi_ch + 4, sa_pref.midi_ch2, sizeof sa_pref.midi_ch2) || sa_pref.midi_ok != 3 ||
+            sa_g.snap != (sa_pref.snap == 1) ||
             sa_u.clock_ext != (sa_pref.clock == 1) || sa_play_bits() != sa_pref.play)
             sa_prefs_save();
         uint32_t sig = sv_hashb(2166136261u, &sa_g.s, sizeof sa_g.s) | 1u;

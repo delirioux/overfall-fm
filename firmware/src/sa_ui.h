@@ -129,8 +129,9 @@ typedef struct {
     int cpu2, cpu2_run;                   /* (Overfall FM) 2ND CORE: ON (from the next power-on; the glue keeps it), running now */
     uint8_t clock_ext;                    /* (1.0.2) MENU's CLOCK: 0 INT (Overfall FM's, sent out), 1 EXT (follows MIDI in) */
     uint8_t clock_in;                     /* (the glue: EXT, a clock coming in this last second) */
-    uint8_t midi_ch[4];                   /* MIDI: the channel each layer sends on (LEAD CHORD BASS DRUMS): 0 OFF, 1..16
-                                           * (the glue keeps them with the preferences) */
+    uint8_t midi_ch[SA_PARTS];            /* MIDI: the channel each track sends on, by part (LEAD CHORD BASS DRUMS ARP SFX):
+                                           * 0 OFF, 1..16 (the glue keeps them with the preferences) */
+    int midi_pick;                        /* (Overfall FM) MIDI OUT: the track picked (SA_TK_*, HOME's order) */
     int mixmute;                          /* GLO's page: 0 VOLUME, 1 MUTE, 2 SOLO, 3 STYLE, 4 LIVE, 5 SONG (GLO turns them);
                                            * 6 STYLE MIX (GLO held) */
     int mix_pick, mix_keep, mix_out, mix_in;   /* STYLE MIX (0.8.25): TO (a style), KEEP (SV_MIX_KEEPS), OUT, IN (an index

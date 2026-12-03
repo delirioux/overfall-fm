@@ -1228,11 +1228,19 @@ int main(int argc, char **argv)
     CHECK(!g.snap, "KNOB 3 left: SNAP OFF, the keys as pressed");
     press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MENU && ui.menu2 && ui.midi_ch[0] == 1 && ui.midi_ch[3] == 10, "MENU, HOME: MIDI OUT, LEAD on 1, DRUMS on 10");
-    sv_knob(&ui, SV_K2, -2);
-    sv_knob(&ui, SV_K3, -3);
-    CHECK(ui.midi_ch[1] == 0 && ui.midi_ch[2] == 0, "CHORD and BASS OFF");
-    sv_knob(&ui, SV_K2, 5);
+    CHECK(ui.midi_ch[SA_PART_ARP] == 4 && ui.midi_ch[SA_PART_SFX] == 5, "ARP on 4, SFX on 5");
+    sv_knob(&ui, SV_K_PRESETS, -9);
+    sv_knob(&ui, SV_K_PRESETS, 1);                 /* (DRUMS BASS CHORDS LEAD ARP SFX: BASS) */
+    CHECK(ui.page == SV_PG_MENU && ui.menu2 && ui.midi_pick == SA_TK_BASS, "MIDI OUT: PRESETS picks BASS");
+    sv_knob(&ui, SV_K1, -3);
+    CHECK(ui.midi_ch[2] == 0, "KNOB 1: BASS OFF");
+    sv_knob(&ui, SV_K_PRESETS, 1);
+    sv_knob(&ui, SV_K1, -2);
+    CHECK(ui.midi_ch[1] == 0, "CHORDS OFF");
+    sv_knob(&ui, SV_K1, 5);
     CHECK(ui.midi_ch[1] == 5, "CHORD on 5");
+    sv_knob(&ui, SV_K2, 5);
+    CHECK(ui.midi_ch[1] == 5 && ui.midi_ch[2] == 0, "KNOB 2: nothing (KNOB 1 the channel)");
     shot("20b_midi");
     press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MENU && ui.menu3, "HOME again: SYSTEM");

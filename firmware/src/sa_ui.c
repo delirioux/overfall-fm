@@ -161,6 +161,7 @@ static int sv_wz_ok(const sa_ui *u, int st);
  * PRESETS turns through them, on HOME the row picked, on a track the tracks' pages */
 #define SV_ROWS (1 + SA_TRACKS)
 static const uint8_t SV_TK_VIEW[SA_TRACKS] = {SV_V_DRUMS, SV_V_BASS, SV_V_CHORD, SV_V_LEAD, SV_V_ARP, SV_V_SFX};
+static const uint8_t SV_TK_PART[SA_TRACKS] = {SA_PART_DRUMS, 2, 1, 0, SA_PART_ARP, SA_PART_SFX};   /* (a track's part) */
 static int sv_track_of_view(int v)
 {
     for (int t = 0; t < SA_TRACKS; ++t) if (SV_TK_VIEW[t] == v) return t;
@@ -581,17 +582,16 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             for (int i = 1; i < 4; ++i) sv_card_off(&c[i]);
             return;
         }
-        if (u->menu2) {                            /* MIDI: each layer's channel */
-            static const char *const N[4] = {"LEAD", "CHORD", "BASS", "DRUMS"};
-            for (int i = 0; i < 4; ++i) {
-                if (u->midi_ch[i]) {
-                    char t[8] = "CH ";
-                    sv_fmt_int(t + 3, u->midi_ch[i]);
-                    sv_card_txt(&c[i], N[i], t, (u->midi_ch[i] - 1) * 1000 / 15, false);
-                } else {
-                    sv_card_txt(&c[i], N[i], "OFF", 0, true);
-                }
+        if (u->menu2) {                            /* MIDI OUT: the track picked (PRESETS), its channel (KNOB 1) */
+            int t = sv_clampi(u->midi_pick, 0, SA_TRACKS - 1), p = SV_TK_PART[t];
+            if (u->midi_ch[p]) {
+                char a[8] = "CH ";
+                sv_fmt_int(a + 3, u->midi_ch[p]);
+                sv_card_txt(&c[0], SV_VIEW_NAME[SV_TK_VIEW[t]], a, (u->midi_ch[p] - 1) * 1000 / 15, false);
+            } else {
+                sv_card_txt(&c[0], SV_VIEW_NAME[SV_TK_VIEW[t]], "OFF", 0, true);
             }
+            for (int i = 1; i < 4; ++i) sv_card_off(&c[i]);
             return;
         }
         {   /* Overfall's looks (tools/gen_ui_palettes.py), named short enough for the card */
@@ -1264,14 +1264,25 @@ static void sv_panel_sets(sa_ui *u)
 }
 
 /* MIDI OUT: what went out, the newest on top (the layer, its channel, the note or the drum, the velocity) */
-static void sv_panel_midi(sa_ui *u)                /* (Overfall FM) what MIDI OUT does: no note log (it was busy) */
+/* (Overfall FM) MIDI OUT: every track, its channel behind it (the ones not in the groove dim: the channel is kept for
+ * when it is); PRESETS picks, KNOB 1 the channel, OFF: it sends nothing */
+static void sv_panel_midi(sa_ui *u)
 {
-    (void)u;
-    sv_label(10, 8, "EACH TRACK'S NOTES GO OUT", T_TEXT);
-    sv_label(10, 24, "ON USB MIDI, ON ITS CHANNEL.", T_TEXT);
-    sv_label(10, 48, "KNOBS 1-4: THE CHANNELS,", T_MID);
-    sv_label(10, 64, "OFF: THAT TRACK SENDS NOTHING.", T_MID);
-    sv_label(10, 88, "HOME: SYSTEM", T_DIM);
+    int k = sv_clampi(u->midi_pick, 0, SA_TRACKS - 1);
+    uint16_t raise = ux_mix(T_SURF, T_TEXT, 10);
+    for (int t = 0; t < SA_TRACKS; ++t) {
+        int32_t y = 3 + t * 16, ch = u->midi_ch[SV_TK_PART[t]];
+        bool lit = t == k, in = sa_track_in(u->g, t);
+        uint16_t bg = lit ? raise : T_SURF;
+        char a[8] = "CH ";
+        if (lit) cv_rrect(6, y - 1, 228, 15, 3, raise, T_SURF);
+        cv_rect(10, y + 2, 3, 10, lit ? T_ACCENT : T_DIM);
+        cv_free_text(18, y, &AF_M, SV_VIEW_NAME[SV_TK_VIEW[t]], lit ? T_TEXT : in ? T_MID : T_DIM, bg, 100);
+        if (ch) sv_fmt_int(a + 3, ch);
+        else sv_cpy(a, "OFF", sizeof a);
+        cv_text_r(226, y + 2, &AF_M, a, !ch ? T_DIM : lit ? T_ACCENT : in ? T_THEME : T_DIM, bg);
+    }
+    sv_label(10, 104, "PRESETS PICKS, KNOB 1 THE CHANNEL", T_DIM);
 }
 
 static void sv_panel_menu(sa_ui *u)
@@ -2510,7 +2521,7 @@ void sv_init(sa_ui *u, sa_groove *g)
     u->live_start = SA_START_KICK;
     u->mix_out = 1;                                /* (STYLE MIX: 2 bars out, 4 in, the BASS kept) */
     u->mix_in = 1;
-    u->midi_ch[0] = 1, u->midi_ch[1] = 2, u->midi_ch[2] = 3, u->midi_ch[3] = 10;
+    u->midi_ch[0] = 1, u->midi_ch[1] = 2, u->midi_ch[2] = 3, u->midi_ch[3] = 10, u->midi_ch[4] = 4, u->midi_ch[5] = 5;
     sv_song_default(&u->song);
     for (int k = 0; k < 27; ++k)
         u->key_sent[k] = -1, u->key_home[k] = -1;
@@ -2791,6 +2802,11 @@ void sv_knob(sa_ui *u, int k, int d)
         }
         int nr = sv_nrows(u);
         if (sv_add_on(u)) { sv_tk_next(u, d); return; }   /* (Overfall FM) ADD TRACK: PRESETS picks too */
+        if (u->page == SV_PG_MENU && u->menu2 && !u->menu3) {   /* (Overfall FM) MIDI OUT: PRESETS picks the track */
+            u->midi_pick = sv_clampi(u->midi_pick + d, 0, SA_TRACKS - 1);
+            u->force = true;
+            return;
+        }
         if (u->page == SV_PG_MIXER && u->mixmute < 3) {   /* (Overfall FM) the MIXER: which four channels the knobs turn */
             u->mix_off = sv_clampi(u->mix_off + d, 0, SA_PARTS - 4);
             u->force = true;
@@ -2980,9 +2996,12 @@ void sv_knob(sa_ui *u, int k, int d)
             }
             return;
         }
-        if (u->menu2) {
-            u->midi_ch[i] = (uint8_t)sv_clampi(u->midi_ch[i] + d, 0, 16);
-            u->changed = true;
+        if (u->menu2) {                            /* (Overfall FM) KNOB 1: the picked track's channel */
+            if (i == 0) {
+                uint8_t *ch = &u->midi_ch[SV_TK_PART[sv_clampi(u->midi_pick, 0, SA_TRACKS - 1)]];
+                *ch = (uint8_t)sv_clampi(*ch + d, 0, 16);
+                u->changed = true;
+            }
             return;
         }
         if (i == 0) s->palette = (uint8_t)sv_wrap(s->palette + d, (int)NPALETTES);

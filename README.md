@@ -82,7 +82,7 @@ the kit), CHORDS, DONE; each step starts filled in from the style. PRESETS goes 
 from any of them. COMPOSE has the same steps.
 
 **MENU** (HOME held: the start page, HOME again: MENU): COLOR, LOOK, SNAP, CLOCK and the CPU (now, the highest since power-on, the worst audio block);
-HOME again: MIDI OUT (each track's channel); again: SYSTEM (CORE 2: Felucca's second core, from the next power-on).
+HOME again: MIDI OUT (every track with its channel: PRESETS picks, KNOB 1 the channel; ARP 4 and SFX 5 out of the box); again: SYSTEM (CORE 2: Felucca's second core, from the next power-on).
 
 ## Licence
 
