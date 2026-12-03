@@ -173,7 +173,12 @@ typedef struct {
     uint8_t progb, phrase, abauto;
     uint8_t evolve;                                 /* 0.8.32, EVOLVE: 0 OFF, 1 LIGHT, 2 MORE (a part renewed as it rests) */
     int8_t trans[SA_SYNTHS];                        /* (Overfall FM) TRANSPOSE per synth track (LEAD CHORD BASS), -24..24 semitones */
+    /* (Overfall FM) FEEL per track (by part: LEAD CHORD BASS DRUMS), Overfall's eight: SA_FL_*. Stored round the middle,
+     * -50..50, 0 the track as it is (the screen shows 0..100, 50 the middle); SWING and HUMANIZE from 0 (0..100) */
+    int8_t fl[SA_PARTS][8];
 } sa_settings;
+enum { SA_FL_ENERGY, SA_FL_DENSITY, SA_FL_SWING, SA_FL_GROOVE, SA_FL_BRIGHT, SA_FL_MOOD, SA_FL_COMPLEX, SA_FL_HUMANIZE };
+#define SA_FL_FROM0(f) ((f) == SA_FL_SWING || (f) == SA_FL_HUMANIZE)   /* 0..100, else -50..50 round the middle */
 #define SA_PATB_OFF 255
 #define SA_ABAUTOS 3
 #define SA_EVOLVES 3

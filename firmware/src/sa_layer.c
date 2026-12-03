@@ -1276,6 +1276,8 @@ void sa_settings_fix(sa_settings *s)
     s->abauto = (uint8_t)(s->abauto % SA_ABAUTOS);
     s->evolve = (uint8_t)(s->evolve % SA_EVOLVES);
     for (int i = 0; i < SA_SYNTHS; ++i) s->trans[i] = (int8_t)clampi(s->trans[i], -24, 24);
+    for (int i = 0; i < SA_PARTS; ++i)
+        for (int f = 0; f < 8; ++f) s->fl[i][f] = (int8_t)(SA_FL_FROM0(f) ? clampi(s->fl[i][f], 0, 100) : clampi(s->fl[i][f], -50, 50));
     if (s->progb > SA_PROGS) s->progb = 0;
     for (int l = 0; l < SA_LAYERS; ++l) {
         int t = s->code[l].type == SA_T_DRUM ? sa_drum_pats() : sa_synth_pats();
@@ -2422,9 +2424,9 @@ static void do_tick(sa_groove *g)
             }
         }
     }
-    uint32_t delay = 0;
+    uint32_t delay0 = 0;
     if (t % 12 == 6 && g->s.feel)                  /* FEEL: the off sixteenths late */
-        delay = (uint32_t)(tf * 6.0f * (float)g->s.feel / 100.0f * 0.66f);
+        delay0 = (uint32_t)(tf * 6.0f * (float)g->s.feel / 100.0f * 0.66f);
     while (g->bn_at < g->nbn && g->bn[g->bn_at].tick <= t) {
         const sa_bar_note *b = &g->bn[g->bn_at++];
         if (b->tick != t) continue;
@@ -2444,6 +2446,24 @@ static void do_tick(sa_groove *g)
                                             : (uint32_t)((float)b->dur * tf);
         int vel = mix_vel(g, b->layer, b->vel);
         if (vel < 1) continue;                     /* (STYLE MIX: faded all the way) */
+        /* (Overfall FM) the track's FEEL: SWING its off sixteenths later still; GROOVE over the middle laid back (up to
+         * 20 ms), under it the beats leaning on (accented); HUMANIZE each note a little late and softer or harder */
+        uint32_t delay = delay0;
+        {
+            const int8_t *fl = g->s.fl[part % SA_PARTS];
+            if (t % 12 == 6 && fl[SA_FL_SWING])
+                delay += (uint32_t)(tf * 6.0f * (float)fl[SA_FL_SWING] / 100.0f * 0.4f);
+            if (fl[SA_FL_GROOVE] > 0)
+                delay += (uint32_t)(g->sr * 0.02f * (float)fl[SA_FL_GROOVE] / 50.0f);
+            else if (fl[SA_FL_GROOVE] < 0 && t % 24 == 0)
+                vel = clampi(vel + (-fl[SA_FL_GROOVE]) * 20 / 50, 1, 127);
+            if (fl[SA_FL_HUMANIZE]) {
+                static uint32_t hr = 0x2545F491u;
+                hr = hr * 1664525u + 1013904223u;
+                delay += (uint32_t)((float)(hr >> 24) / 255.0f * g->sr * 0.012f * (float)fl[SA_FL_HUMANIZE] / 100.0f);
+                vel = clampi(vel + ((int)((hr >> 16) & 31u) - 16) * fl[SA_FL_HUMANIZE] / 100, 1, 127);
+            }
+        }
         g->hits[b->layer] |= (uint16_t)(1u << (t / SA_TPS));
         if (delay == 0 || g->npend >= SA_PEND) {
             pan_note(g, b->layer);

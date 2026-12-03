@@ -397,6 +397,25 @@ int main(int argc, char **argv)
     }
     fx_to(SVP_GATE);
     CHECK(sv_page_now(&ui) == SVP_GATE, "FX: GATE");
+    fx_to(SVP_FEEL);                               /* (Overfall FM) FEEL: Overfall's eight, at once */
+    CHECK(sv_page_now(&ui) == SVP_FEEL, "FX: FEEL");
+    sv_knob(&ui, SV_K3, 10);
+    sv_knob(&ui, SV_K4, 10);
+    CHECK(g.s.fl[SA_L_BASS][SA_FL_SWING] == 20 && g.s.fl[SA_L_BASS][SA_FL_GROOVE] == 20 && !sa_pending(&g),
+          "FEEL: SWING 20, GROOVE 70 (%d %d), at once", g.s.fl[SA_L_BASS][SA_FL_SWING], g.s.fl[SA_L_BASS][SA_FL_GROOVE]);
+    shot("08a_bass_feel");
+    press(SV_B_FX);
+    CHECK(sv_page_now(&ui) == SVP_FEEL2, "FX: FEEL 2");
+    sv_knob(&ui, SV_K4, 15);
+    CHECK(g.s.fl[SA_L_BASS][SA_FL_HUMANIZE] == 30, "HUMANIZE 30");
+    shot("08b_bass_feel2");
+    bars(2);
+    sv_knob(&ui, SV_K4, -15);
+    press(SV_B_FX);
+    sv_knob(&ui, SV_K3, 0);
+    fx_to(SVP_FEEL);
+    sv_knob(&ui, SV_K3, -10);
+    sv_knob(&ui, SV_K4, -10);
     fx_to(SVP_MOD);
     CHECK(sv_page_now(&ui) == SVP_MOD, "FX: MOD");
     sv_knob(&ui, SV_K1, 1);

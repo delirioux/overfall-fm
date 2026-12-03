@@ -694,7 +694,7 @@ static inline void sas_drums(track_t *t, const sa_settings *s)
     const uint8_t *k = SAS_KIT[s->kit % SA_KITS];
     t->p[P_E0] = k[0];
     t->p[P_E1] = sas_around(k[1], s->ktune);
-    t->p[P_E2] = sas_clamp(sas_around(k[2], s->ktone) * (40 + s->filter * 60 / 100) / 100, 0, 127);
+    t->p[P_E2] = sas_clamp((sas_around(k[2], s->ktone) + s->fl[3][SA_FL_BRIGHT] * 40 / 50) * (40 + s->filter * 60 / 100) / 100, 0, 127);   /* (+ FEEL's BRIGHT) */
     t->p[P_E3] = sas_around(k[3], s->kdecay);
     t->p[P_E4] = k[4];
     t->p[P_E5] = k[5];
@@ -715,15 +715,16 @@ typedef struct { int16_t bright, fenv, dist; } sas_base;
 
 /* a synth layer's part from its sound and its cards (main loop, the audio held off) */
 static inline void sas_synth(track_t *t, const sas_sound *snd, const sas_base *b, const sa_live *v, const sa_settings *s,
-                             const sa_3d *d)
+                             const sa_3d *d, int part)
 {
+    int br = 100 + s->fl[part % SA_PARTS][SA_FL_BRIGHT] * 60 / 50;   /* (Overfall FM) FEEL's BRIGHT: 40 .. 160 % */
     /* 3D: behind (back 0..127) a touch darker and softer (0.7.1: it was -20 % level and the filter down 40 %, which
      * all but lost it); above brighter, below darker; far quieter, darker, wetter */
     int back = d->on ? (127 - sa_sin5(d->az + 18)) / 2 : 0, far = d->on ? d->dist : 0, up = d->on ? d->el : 0;
     int lvl = 100 - back * 6 / 127 - far * 55 / 100, dark = 100 - back * 14 / 127 - far * 35 / 100 + up * 40 / 100;
     t->p[P_LEVEL] = sas_clamp((108 + snd->trim) * v->level / 80 * lvl / 100, 0, 127);   /* (MIX's LEVEL: 80 as it is) */
     if (snd->bright >= 0) {
-        int f = v->cut * (20 + s->filter * 80 / 100) / 100 * dark / 100;          /* 0..100 */
+        int f = v->cut * (20 + s->filter * 80 / 100) / 100 * dark / 100 * br / 100;   /* 0..100 (BRIGHT: past it, open) */
         int base = b->bright < 24 ? 24 : b->bright;
         t->p[P_E0 + snd->bright] = sas_clamp(base * f / 100, 0, 127);
     }

@@ -234,12 +234,15 @@ static void sv_drum_sync(sa_ui *u)               /* the row picked: its slot */
 /* (Overfall FM) a track's pages in Overfall's order: TRACK, SOUND, ARP and GATE, the place (PAN, PAN 3D, PUMP), FEEL
  * (the modifiers), MANUAL (with TYPE and MUTE). DRUMS: TRACK (the row, its drum, its level and accent), SOUND (the
  * kit), FEEL, MANUAL */
+#define SV_MAXPAGES 16                            /* (a track has 11 pages now: every array sv_pages fills is this long) */
 static int sv_pages(const sa_ui *u, int *p)
 {
     int n = 0;
     if (u->view == SV_V_DRUMS) {
         p[n++] = SVP_HOME;
         p[n++] = SVP_KIT;
+        p[n++] = SVP_FEEL;
+        p[n++] = SVP_FEEL2;
         p[n++] = SVP_MOD;
         p[n++] = SVP_HAND;
         return n;
@@ -251,22 +254,24 @@ static int sv_pages(const sa_ui *u, int *p)
     p[n++] = SVP_PAN;
     p[n++] = SVP_3D;
     p[n++] = SVP_PUMP;
+    p[n++] = SVP_FEEL;
+    p[n++] = SVP_FEEL2;
     p[n++] = SVP_MOD;
     p[n++] = SVP_HAND;
     return n;
 }
 static int sv_page_now(const sa_ui *u)
 {
-    int p[10], n = sv_pages(u, p);
+    int p[SV_MAXPAGES], n = sv_pages(u, p);
     return p[sv_clampi(u->fx, 0, n - 1)];
 }
 static int sv_name_view;                           /* (the view sv_page_name names for: DRUMS' pages have their own) */
 static const char *sv_page_name(int pg)
 {
-    static const char *const N[] = {"SOUND", "SOUND", "ARP", "PAN", "GATE", "FEEL", "MIX", "SOUND", "PAN 3D", "PUMP",
-                                    "MANUAL", "TRACK"};
+    static const char *const N[] = {"SOUND", "SOUND", "ARP", "PAN", "GATE", "MOD", "MIX", "SOUND", "PAN 3D", "PUMP",
+                                    "MANUAL", "TRACK", "FEEL", "FEEL 2"};
     if (sv_name_view == SV_V_DRUMS && pg == SVP_HOME) return "TRACK";
-    return N[sv_clampi(pg, 0, 11)];
+    return N[sv_clampi(pg, 0, 13)];
 }
 /* REC on a synth layer, off GATE: the steps take the cards and the panel */
 static bool sv_steps_on(const sa_ui *u)
@@ -333,6 +338,13 @@ static void sv_track_cards(sa_ui *u, int l, sv_card *c)
     else sa_pat_label(e, t, sizeof t);
     sv_card_txt(&c[3], "VARIAT", t, -1, memcmp(e, lc, sizeof *e) != 0);
     c[3].name = true;
+}
+
+/* (Overfall FM) the part of the track open: its FEEL's row (LEAD CHORD BASS DRUMS) */
+static int sv_track_part(const sa_ui *u)
+{
+    if (u->view == SV_V_DRUMS) return SA_PART_DRUMS;
+    return sv_clampi(u->g->s.code[sv_clampi(u->layer, 0, SA_LAYERS - 1)].part, 0, SA_SYNTHS - 1);
 }
 
 static void sv_cards_of(sa_ui *u, sv_card *c)
@@ -669,6 +681,15 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     case SVP_TRACK:
         sv_track_cards(u, l, c);
         break;
+    case SVP_FEEL: case SVP_FEEL2: {               /* (Overfall FM) FEEL: ENERGY DENSITY SWING GROOVE, BRIGHT MOOD COMPLEX HUMANIZE */
+        static const char *const FN[8] = {"ENERGY", "DENSITY", "SWING", "GROOVE", "BRIGHT", "MOOD", "CMPLX", "HUMAN"};
+        const int8_t *fl = s->fl[sv_track_part(u)];
+        for (int i = 0; i < 4; ++i) {
+            int f = (sv_page_now(u) == SVP_FEEL2 ? 4 : 0) + i;
+            sv_card_num(&c[i], FN[f], SA_FL_FROM0(f) ? fl[f] : 50 + fl[f], 0, 100);
+        }
+        break;
+    }
     case SVP_HAND:                                 /* MANUAL, (Overfall FM) TYPE and MUTE */
         sv_card_txt(&c[0], "MANUAL", v->hand ? "ON" : "OFF", -1, false);
         if (u->view == SV_V_DRUMS) {
@@ -785,7 +806,7 @@ static void sv_draw_foot(sa_ui *u)
     const sa_groove *g = u->g;
     int now = sv_now(g);
     char l[24], r[24];
-    int pg[8], np = 0;
+    int pg[SV_MAXPAGES], np = 0;
     l[0] = r[0] = 0;
     if (u->page == SV_PG_LAYER) {
         np = sv_pages(u, pg);
@@ -1510,6 +1531,26 @@ static void sv_panel_drums(sa_ui *u)
     }
 }
 
+/* (Overfall FM) FEEL: the track's eight as Overfall draws them, a slider each; the four the knobs turn lit, the other
+ * page's dim; ENERGY DENSITY COMPLEX MOOD shape the part the composer writes, the rest the part as it plays */
+static void sv_panel_feel(sa_ui *u)
+{
+    static const char *const AB[8] = {"ENR", "DNS", "SWG", "GRV", "BRT", "MOD", "CPX", "HUM"};
+    const int8_t *fl = u->g->s.fl[sv_track_part(u)];
+    int lo = sv_page_now(u) == SVP_FEEL2 ? 4 : 0;
+    for (int f = 0; f < 8; ++f) {
+        int32_t x = 12 + f * 28, y = 8, h = 78;
+        int v = SA_FL_FROM0(f) ? fl[f] : 50 + fl[f];
+        bool lit = f >= lo && f < lo + 4;
+        cv_rect(x + 6, y, 8, h, sv_well());
+        int32_t fh = v * h / 100;
+        cv_rect(x + 6, y + h - fh, 8, fh > 0 ? fh : 1, lit ? T_THEME : T_DIM);
+        if (!SA_FL_FROM0(f)) cv_rect(x + 3, y + h / 2, 14, 1, T_MID);   /* (the middle: as it is) */
+        cv_text_in(x - 4, y + h + 6, 28, &AF_S, AB[f], lit ? T_TEXT : T_DIM, T_SURF);   /* (centred under its slider) */
+    }
+    sv_label(10, 106, lo ? "BRIGHT AND HUMANIZE AT ONCE" : "SWING AND GROOVE AT ONCE", T_MID);
+}
+
 static void sv_panel_layer(sa_ui *u)
 {
     if (u->layer < 0) { sv_panel_drums(u); return; }
@@ -1520,6 +1561,10 @@ static void sv_panel_layer(sa_ui *u)
     int pg = sv_page_now(u);
     if (u->view == SV_V_DRUMS && pg == SVP_HOME) {
         sv_panel_drums(u);
+        return;
+    }
+    if (pg == SVP_FEEL || pg == SVP_FEEL2) {       /* (Overfall FM) FEEL: the whole panel its sliders */
+        sv_panel_feel(u);
         return;
     }
     sv_layer_top(u, u->layer);
@@ -2483,6 +2528,13 @@ void sv_knob(sa_ui *u, int k, int d)
     case SVP_TRACK:
         sv_track_knob(u, l, i, d);
         break;
+    case SVP_FEEL: case SVP_FEEL2: {               /* (Overfall FM) FEEL, at once */
+        int f = (sv_page_now(u) == SVP_FEEL2 ? 4 : 0) + i;
+        int8_t *x = &s->fl[sv_track_part(u)][f];
+        *x = (int8_t)(SA_FL_FROM0(f) ? sv_clampi(*x + d * 2, 0, 100) : sv_clampi(*x + d * 2, -50, 50));
+        u->changed = true;
+        break;
+    }
     case SVP_HAND:                                 /* MANUAL, (Overfall FM) TYPE and MUTE */
         if (i == 0) v->hand = (uint8_t)(d > 0);
         else if (i == 1 && u->view != SV_V_DRUMS) sv_sound_turn(u, 0, d);
@@ -2677,7 +2729,7 @@ void sv_button(sa_ui *u, int b, bool down)
         }
         if (u->page == SV_PG_MIXER) break;         /* (GLO turns its pages) */
         if (u->page == SV_PG_LAYER) {
-            int p[10], n = sv_pages(u, p);
+            int p[SV_MAXPAGES], n = sv_pages(u, p);
             u->fx = (u->fx + 1) % n;
             u->force = true;
         }

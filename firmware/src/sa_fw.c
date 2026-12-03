@@ -727,7 +727,7 @@ static void sa_apply(void)
                 sa_3d now = s->d3[c->part];                  /* (3D where it is now: moving with ORBIT RANDOM FLY) */
                 now.az = sa_g.az_now[c->part];
                 now.el = sa_g.el_now[c->part];
-                sas_synth(&trk[c->part], sas_of(c->sound), &sa_base[c->part], &s->live[l], s, &now);
+                sas_synth(&trk[c->part], sas_of(c->sound), &sa_base[c->part], &s->live[l], s, &now, c->part);
             }
         }
         {   /* each drum row's variation onto its channel(s) of the drum engine (eng_drum.c drum_lane_ov) */
