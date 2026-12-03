@@ -439,10 +439,8 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             return;
         }
         if (u->home2 == 2) {                       /* HOME, FX twice: PARTS (0.8.32) */
-            static const char *const AB[SA_ABAUTOS] = {"OFF", "8 BARS", "16 BARS"};
             static const char *const EV[SA_EVOLVES] = {"OFF", "LIGHT", "MORE"};
             sv_card_off(&c[0]);                    /* (Overfall FM: PHRASE gone) */
-            (void)AB;                              /* (Overfall FM: PART A/B retired, PATTERNS in its place) */
             sv_card_txt(&c[1], "METER", sa_meter_name(s->meter), s->meter * 1000 / (SA_METERS - 1), false);
             c[1].name = true;                      /* (Overfall FM: the time signature, from the next bar) */
             sv_card_txt(&c[2], "EVOLVE", EV[s->evolve % SA_EVOLVES], s->evolve * 500, false);
@@ -459,14 +457,8 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         const sa_harm *e = &g->ed_harm, *l = &s->harm;
         sv_card_txt(&c[0], "KEY", sa_note_name(e->key), e->key * 1000 / 11, e->key != l->key);
         sv_card_txt(&c[1], "SCALE", sa_scale_name(e->scale), e->scale * 1000 / (SA_SCALES - 1), e->scale != l->scale);
-        if (g->part_cue) {                         /* PART B: B's progression (0: as A) */
-            int pb = g->ed_progb ? g->ed_progb - 1 : e->prog;
-            sa_prog_name(pb, t, sizeof t);
-            sv_card_txt(&c[2], "B CHORDS", t, pb * 1000 / (SA_PROGS - 1), g->ed_progb != s->progb);
-        } else {
-            sa_prog_name(e->prog, t, sizeof t);
-            sv_card_txt(&c[2], "CHORDS", t, e->prog * 1000 / (SA_PROGS - 1), e->prog != l->prog);
-        }
+        sa_prog_name(e->prog, t, sizeof t);
+        sv_card_txt(&c[2], "CHORDS", t, e->prog * 1000 / (SA_PROGS - 1), e->prog != l->prog);
         sv_fmt_int(t, e->bars);
         sv_cat(t, e->bars == 1 ? " BAR" : " BARS", sizeof t);
         sv_card_txt(&c[3], "BARS", t, e->bars == 1 ? 0 : e->bars == 2 ? 500 : 1000, e->bars != l->bars);
@@ -855,8 +847,6 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
     case SV_PG_MAIN:
         sv_cpy(t, u->home2 == 1 ? "HOME  SPACE" : u->home2 == 2 ? "HOME  PARTS" : u->home2 == 3 ? "HOME  VIEW" :
                   u->home2 == 4 ? "ADD TRACK" : u->g->playing ? u->g->chord_name : "HOME", n);
-        sv_cat(t, u->g->part_b ? "  B" : u->g->part_cue ? "  >B" : "  A", n);
-        if (u->g->part_b && !u->g->part_cue) sv_cat(t, ">A", n);
         break;
     case SV_PG_KEY: sv_cpy(t, "KEY", n); break;
     case SV_PG_SETS: sv_cpy(t, "PATTERNS", n); break;
@@ -894,17 +884,9 @@ static void sv_draw_head(sa_ui *u)
         sv_fmt_int(bd, pend);
         sv_cat(bd, " TO DROP", sizeof bd);
     }
-    /* (0.8.31) PART about to change: a badge, A>B or B>A, blinking on the beats two bars before, on the eighths in the
-     * last bar (the tick: in time) */
-    bool to_b = false;
-    int left = sa_part_next(g, &to_b), ab = 0;
-    if (left == 1 || left == 2) {
-        int t = g->tick < 0 ? 0 : g->tick;
-        ab = 1 + (left == 1 ? t % 12 < 6 : t % 24 < 12);   /* 1 dim, 2 lit */
-    }
     uint32_t sig = sv_hash(sv_hash((uint32_t)g->playing * 3u + (uint32_t)g->s.bpm * 101u + ux.gen * 13u +
-                                   (uint32_t)u->batt * 7777u + (uint32_t)hot * 23u + (uint32_t)ab * 50021u +
-                                   (uint32_t)to_b * 4099u + (uint32_t)sv_clampi(u->cpu, 0, 999) * 65537u +
+                                   (uint32_t)u->batt * 7777u + (uint32_t)hot * 23u +
+                                   (uint32_t)sv_clampi(u->cpu, 0, 999) * 65537u +
                                    (uint32_t)sv_clampi(u->cpu1, 0, 999) * 7919u + (uint32_t)u->cpu2_run * 31u, m), bd);
     if (!u->force && sig == u->sig_head)
         return;
@@ -929,15 +911,6 @@ static void sv_draw_head(sa_ui *u)
         int32_t w = text_w(&AF_S, bd) + 10;
         cv_rrect(right - w, 4, w, SV_HEAD - 8, 3, T_ACCENT, T_BG);
         cv_text_in(right - w, 4 + CAP_IN(S, SV_HEAD - 8), w, &AF_S, bd, T_INK, T_ACCENT);
-        right -= w + 6;
-    }
-    if (ab) {
-        const char *ps = to_b ? "A>B" : "B>A";
-        int32_t w = text_w(&AF_S, ps) + 10;
-        bool lit = ab == 2;
-        cv_rrect(right - w, 4, w, SV_HEAD - 8, 3, lit ? T_ACCENT : ux_mix(T_BG, T_ACCENT, 25), T_BG);
-        cv_text_in(right - w, 4 + CAP_IN(S, SV_HEAD - 8), w, &AF_S, ps, lit ? T_INK : T_MID,
-                   lit ? T_ACCENT : ux_mix(T_BG, T_ACCENT, 25));
         right -= w + 6;
     }
     if (m[0])
@@ -1463,8 +1436,6 @@ static void sv_panel_home(sa_ui *u)
         sv_cat(t, b, sizeof t);
         sv_cat(t, " BPM", sizeof t);
         cv_free_text(16, 20, &AF_S, t, T_MID, sel == 0 ? raise : T_SURF, 150);
-        sv_cpy(t, g->part_b ? "PART B" : "PART A", sizeof t);
-        cv_text_r(230, 6, &AF_S, t, g->part_cue ? T_ACCENT : T_MID, sel == 0 ? raise : T_SURF);
         if (g->playing) {
             sv_cpy(t, "BAR ", sizeof t);
             sv_fmt_int(b, g->bar + 1);
@@ -1572,15 +1543,6 @@ static void sv_panel_home(sa_ui *u)
 }
 
 /* a layer's top: its sound now, as a wave (silent: a flat line); its pattern, and what SEQ drops when it differs */
-/* a layer's code with a B pattern in place of its pattern (b: 0 as it is, SA_PATB_OFF OFF, else the pattern + 1) */
-static const sa_code *sv_with_b(sa_code *tmp, const sa_code *c, uint8_t b)
-{
-    if (b == 0) return c;
-    *tmp = *c;
-    tmp->own = 0;
-    tmp->pat = b == SA_PATB_OFF ? SA_PAT_OFF : (uint8_t)(b - 1);
-    return tmp;
-}
 
 /* a code's bar (a bit a sixteenth), worked out again when it changed (slot 0: what plays, 1: what waits) */
 static uint16_t sv_pv(sa_ui *u, int slot, const sa_code *c, int l)
@@ -1600,12 +1562,7 @@ static uint16_t sv_pv(sa_ui *u, int slot, const sa_code *c, int l)
 static void sv_layer_top(sa_ui *u, int l)
 {
     sa_groove *g = u->g;
-    static sa_code tb[2];
     const sa_code *e = &g->ed[l], *lv = &g->s.code[l];
-    if (g->part_cue && !g->s.live[l].hand) {       /* PART B: B's patterns (MANUAL: A's, always) */
-        e = sv_with_b(&tb[0], e, g->ed_patb[l]);
-        lv = sv_with_b(&tb[1], lv, g->s.patb[l]);
-    }
     bool pend = sa_layer_pending(g, l), mute = g->s.live[l].mute;
     bool off = lv->type == SA_T_NONE || (lv->pat == SA_PAT_OFF && !lv->own);
     int now = sv_now(g);
@@ -1768,10 +1725,7 @@ static void sv_panel_drums(sa_ui *u)
         bool sel = i == u->drow;
         uint16_t bg = sel ? ux_mix(T_SURF, T_THEME, 22) : T_SURF;
         int l = rows[i];
-        static sa_code tb;
         const sa_code *e = &g->ed[l];
-        if (g->part_cue && !g->s.live[l].hand) e = sv_with_b(&tb, e, g->ed_patb[l]);   /* (PART B: the rows' B
-                                                    * patterns; MANUAL: A's) */
         bool pend = sa_layer_pending(g, l), mute = g->s.live[l].mute, gone = e->type == SA_T_NONE;
         bool off = e->pat == SA_PAT_OFF && !e->own;
         cv_free_text(10, y + 1, &AF_S, sv_layer_name(u, l), mute || gone || off ? T_DIM : sel ? T_TEXT : T_MID, bg, 64);
@@ -1984,16 +1938,12 @@ static void sv_panel_view(sa_ui *u)
         }
     }
     if (g->s.arc) { sv_arc_draw(u, 10, 82, 220, 18, 104); return; }
-    int left = 0;
-    bool to_b = false;
-    if (g->playing) left = sa_part_next(g, &to_b);
     int b0 = g->bar < 0 ? 0 : g->bar;
-    for (int i = 0; i < 16; ++i) {                 /* the next 16 bars: this one lit, the phrases' starts taller, PART's
-                                                    * turn in the second colour */
+    for (int i = 0; i < 16; ++i) {                 /* the next 16 bars: this one lit, the phrases' starts taller */
         int bar = b0 + i;
-        bool ph = bar % 4 == 0, turn = left > 0 && i == left;
-        uint16_t c = i == 0 && g->playing ? T_THEME : turn ? T_ACCENT : T_LINE;
-        cv_rect(10 + i * 14, ph ? 84 : 88, 11, ph ? 12 : 8, turn ? T_ACCENT : c);
+        bool ph = bar % 4 == 0;
+        uint16_t c = i == 0 && g->playing ? T_THEME : T_LINE;
+        cv_rect(10 + i * 14, ph ? 84 : 88, 11, ph ? 12 : 8, c);
     }
     char t[40], a[8];
     int intro = sa_intro_bars(g->s.intro), nb = sa_build_peek(g);
@@ -2006,11 +1956,10 @@ static void sv_panel_view(sa_ui *u)
         sv_cpy(t, "LIVE: ", sizeof t);
         sv_cat(t, sa_build_name(g, nb), sizeof t);
         sv_cat(t, " NEXT", sizeof t);
-    } else if (left > 0) {
-        sv_cpy(t, to_b ? "PART B IN " : "PART A IN ", sizeof t);
-        sv_fmt_int(a, left);
+    } else if (g->s.evolve) {
+        sv_cpy(t, g->s.evolve == 2 ? "EVOLVE MORE: NEW IN " : "EVOLVE: NEW IN ", sizeof t);
+        sv_fmt_int(a, 4 - b0 % 4);
         sv_cat(t, a, sizeof t);
-        if (g->s.evolve) sv_cat(t, g->s.evolve == 2 ? ", EVOLVE MORE" : ", EVOLVE", sizeof t);
     } else if (g->s.phrase == 0) {
         sv_cpy(t, "PHRASE: BAR ", sizeof t);
         sv_fmt_int(a, b0 % 4 + 1);
@@ -2637,18 +2586,6 @@ static void sv_algo(sa_ui *u, int d)
     sa_code *e = sv_ed(u);
     uint8_t list[64];
     int n = sv_pat_list(u, list), at = -1;
-    if (g->part_cue && e->type != SA_T_NONE && !g->s.live[u->layer].hand) {   /* PART B: the layer's B pattern
-                                                    * (SEQ drops it; MANUAL: its one pattern) */
-        uint8_t *b = &g->ed_patb[u->layer];
-        int cur = *b == 0 ? (e->own ? -1 : e->pat) : *b == SA_PATB_OFF ? SA_PAT_OFF : *b - 1;
-        at = 0;
-        for (int i = 0; i < n; ++i) if (list[i] == cur) at = i;
-        int to = sv_clampi(at + d, 0, n - 1);
-        *b = list[to] == SA_PAT_OFF ? SA_PATB_OFF : (uint8_t)(list[to] + 1);
-        u->changed = true;
-        sv_algo_say(u, list[to], true);
-        return;
-    }
     if (e->type == SA_T_NONE) at = -1;
     else for (int i = 0; i < n; ++i) if (list[i] == e->pat) at = i;
     if (at < 0 && e->type != SA_T_NONE) at = 0;
@@ -2826,8 +2763,6 @@ void sv_knob(sa_ui *u, int k, int d)
         u->changed = true;
         if (i == 0) h->key = (uint8_t)sv_wrap(h->key + d, 12);
         else if (i == 1) h->scale = (uint8_t)sv_clampi(h->scale + d, 0, SA_SCALES - 1);
-        else if (i == 2 && g->part_cue)
-            g->ed_progb = (uint8_t)(sv_wrap((g->ed_progb ? g->ed_progb - 1 : h->prog) + d, SA_PROGS) + 1);
         else if (i == 2) h->prog = (uint8_t)sv_wrap(h->prog + d, SA_PROGS);
         else { static const uint8_t BARS[3] = {1, 2, 4}; int b = h->bars >= 4 ? 2 : h->bars >= 2 ? 1 : 0;
                h->bars = BARS[sv_clampi(b + d, 0, 2)]; }

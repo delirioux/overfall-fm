@@ -676,7 +676,7 @@ int sa_snap(const sa_harm *h, int note)
 static void chord_of_bar(sa_groove *g, int bar)
 {
     const sa_harm *h = &g->s.harm;
-    int p = clampi(g->part_b && g->s.progb ? g->s.progb - 1 : h->prog, 0, SA_PROGS - 1);   /* (PART B: its own) */
+    int p = clampi(h->prog, 0, SA_PROGS - 1);
     int bars = h->bars >= 4 ? 4 : h->bars >= 2 ? 2 : 1;
     int i = (bar < 0 ? 0 : bar / bars) % PROG[p].n;
     int d = PROG[p].deg[i], sc = clampi(h->scale, 0, SA_SCALES - 1);
@@ -738,18 +738,8 @@ static int arp_pick(int mode, uint32_t i, int n, int layer)
     }
 }
 
-/* a layer's code as PART plays it: B's pattern in place of A's (an own pattern is A's) */
-static const sa_code *code_now(const sa_groove *g, int l)
-{
-    static sa_code tmp;
-    const sa_code *c = &g->s.code[l];
-    uint8_t b = g->s.patb[l];
-    if (!g->part_b || b == 0 || g->s.live[l].hand) return c;   /* (MANUAL: A's, always) */
-    tmp = *c;
-    tmp.own = 0;
-    tmp.pat = b == SA_PATB_OFF ? SA_PAT_OFF : (uint8_t)(b - 1);
-    return &tmp;
-}
+/* a layer's code as it plays */
+static const sa_code *code_now(const sa_groove *g, int l) { return &g->s.code[l]; }
 
 static void layer_bar(sa_groove *g, int l, int bar)
 {
@@ -1218,7 +1208,6 @@ void sa_defaults(sa_settings *s)
     s->code[SA_L_DRUM0 + SA_DR_KICK].pat = 0;                         /* 4 FLOOR */
     s->code[SA_L_DRUM0 + SA_DR_HATS].pat = 1;                         /* OFFBEAT */
     s->code[SA_L_DRUM0 + SA_DR_CLAP].pat = 2;                         /* 2 + 4 */
-    sa_make_b(s, 1);
 }
 
 /* the fixed layers: LEAD CHORD BASS in slots 0..2 on parts 0..2, ARP and SFX in slots 10 and 11 on parts 4 and 5 (Overfall
@@ -1269,7 +1258,6 @@ void sa_settings_fix(sa_settings *s)
         if (s->code[l].type == SA_T_DRUM && (s->code[l].sound == SA_DV_RIDE || s->code[l].sound == SA_DV_CRASH))
             s->code[l].sound = SA_DV_TAMB;
     s->phrase = 1;                                 /* (Overfall FM: PHRASE gone; 1 its OFF) */
-    s->abauto = (uint8_t)(s->abauto % SA_ABAUTOS);
     s->evolve = (uint8_t)(s->evolve % SA_EVOLVES);
     for (int i = 0; i < SA_SYNTHS; ++i) s->trans[i] = (int8_t)clampi(s->trans[i], -24, 24);
     for (int i = 0; i < SA_PARTS; ++i)
@@ -1283,17 +1271,12 @@ void sa_settings_fix(sa_settings *s)
         s->sp[i].depth = (uint8_t)clampi(s->sp[i].depth, 0, 100);
     }
     s->sp_amt = (int8_t)clampi(s->sp_amt, -80, 20);
-    s->abauto = 0;                                 /* (Overfall FM: PART A/B gone, PATTERNS in its place) */
+    s->abauto = 0;                                 /* (Overfall FM: PART A/B gone; abauto, progb, patb reserved, 0) */
     s->progb = 0;
     memset(s->patb, 0, sizeof s->patb);
     s->meter = (uint8_t)(s->meter % SA_METERS);
     s->room_size = (int8_t)clampi(s->room_size, -50, 50);
     s->room_tone = (int8_t)clampi(s->room_tone, -50, 50);
-    if (s->progb > SA_PROGS) s->progb = 0;
-    for (int l = 0; l < SA_LAYERS; ++l) {
-        int t = s->code[l].type == SA_T_DRUM ? sa_drum_pats() : sa_synth_pats();
-        if (s->patb[l] != SA_PATB_OFF && s->patb[l] > t) s->patb[l] = 0;
-    }
     s->bpm = (uint8_t)clampi(s->bpm, 60, 200);
     s->filter = (uint8_t)clampi(s->filter, 0, 100);
     s->feel = (uint8_t)clampi(s->feel, 0, 60);
@@ -1438,14 +1421,7 @@ static int other_in(uint32_t *r, const char *const *names, int n, int cur)
     return m ? c[rnd(r, m)] : -1;
 }
 
-void sa_make_b(sa_settings *s, uint32_t seed)      /* (Overfall FM: PART A/B gone: B as A) */
-{
-    (void)seed;
-    memset(s->patb, 0, sizeof s->patb);
-    s->progb = 0;
-}
-
-/* ---- EVOLVE (0.8.32): a part renewed while it rests ---- */
+/* ---- EVOLVE: every 4 bars, a track or two written anew, as Overfall's ---- */
 static int other_drum(uint32_t *r, const char *const *names, int n, int cur)
 {
     int c[16], m = 0;
@@ -1455,10 +1431,11 @@ static int other_drum(uint32_t *r, const char *const *names, int n, int cur)
     }
     return m ? c[rnd(r, m)] : -1;
 }
-/* a layer of the part (b: B) its new line; false: none to give */
+/* a layer its new line; false: none to give */
 static void compose_into(sa_code *dst, const sa_code *was, const sa_settings *s, int l, uint32_t seed);
-static bool renew_layer(sa_groove *g, int l, bool b, uint32_t *r)
+static bool renew_layer(sa_groove *g, int l, uint32_t *r)
 {
+    if (l < 0 || l >= SA_LAYERS) return false;
     {   /* (Overfall FM) a part the composer wrote (or you): EVOLVE has it written anew, as Overfall's (a drum track
          * once, on its hats' turn) */
         sa_code *o = &g->s.code[l];
@@ -1478,8 +1455,8 @@ static bool renew_layer(sa_groove *g, int l, bool b, uint32_t *r)
     sa_settings *s = &g->s;
     sa_code *c = &s->code[l];
     if (c->type == SA_T_NONE || c->own || s->live[l].hand || sa_layer_pending(g, l)) return false;
-    int cur = b && s->patb[l] && s->patb[l] != SA_PATB_OFF ? s->patb[l] - 1 : c->pat;
-    if (cur == SA_PAT_OFF || (b && s->patb[l] == SA_PATB_OFF)) return false;   /* (OFF stays OFF: it is the mix's) */
+    int cur = c->pat;
+    if (cur == SA_PAT_OFF) return false;           /* (OFF stays OFF: it is the mix's) */
     int n = -1;
     if (l == SA_L_LEAD) n = other_in(r, LEADS, NL(LEADS), cur);
     else if (l == SA_L_BASS) n = other_in(r, BASS, NL(BASS), cur);
@@ -1493,37 +1470,26 @@ static bool renew_layer(sa_groove *g, int l, bool b, uint32_t *r)
     else if (l >= SA_L_DRUM0 + SA_DR_TOMS && l < SA_L_ARP) n = other_drum(r, EXTRA, NL(EXTRA), cur);   /* (TOMS RIM PERC; the kick,
                                                      * the snare and the clap are the backbone: left) */
     if (n < 0 || n == cur) return false;
-    if (b) g->s.patb[l] = g->ed_patb[l] = (uint8_t)(n + 1);
-    else c->pat = g->ed[l].pat = (uint8_t)n;
+    c->pat = g->ed[l].pat = (uint8_t)n;
     return true;
 }
-/* up to n of the resting part's layers, picked at random; chords: its progression too */
-static int part_renew(sa_groove *g, bool b, int n, bool chords, uint32_t seed)
+/* up to n of the layers, picked at random; chords: the progression too (not while one is being edited) */
+static int part_renew(sa_groove *g, int n, bool chords, uint32_t seed)
 {
     uint32_t r = seed * 2654435761u ^ 0x5BD1E995u;
     if (!r) r = 1;
     int order[SA_LAYERS], m = 0, done = 0;
     for (int l = 0; l < SA_LAYERS; ++l) order[m++] = l;
     for (int i = m - 1; i > 0; --i) { int j = rnd(&r, i + 1), t = order[i]; order[i] = order[j]; order[j] = t; }
-    for (int i = 0; i < m && done < n; ++i) done += renew_layer(g, order[i], b, &r);
+    for (int i = 0; i < m && done < n; ++i) done += renew_layer(g, order[i], &r);
     if (chords) {
         sa_harm *h = &g->s.harm;
-        if (b) {
-            int cur = g->s.progb ? g->s.progb - 1 : h->prog;
-            if (g->ed_progb == g->s.progb)
-                g->s.progb = g->ed_progb = (uint8_t)((cur + 1 + rnd(&r, SA_PROGS - 1)) % SA_PROGS + 1);
-        } else if (!memcmp(&g->ed_harm, h, sizeof *h)) {
+        if (!memcmp(&g->ed_harm, h, sizeof *h)) {
             h->prog = (uint8_t)((h->prog + 1 + rnd(&r, SA_PROGS - 1)) % SA_PROGS);
             g->ed_harm.prog = h->prog;
         }
     }
     return done;
-}
-int sa_part_new(sa_groove *g)
-{
-    int n = part_renew(g, !g->part_b, SA_LAYERS, true, g->clock * 2246822519u + (uint32_t)g->bar * 977u + 7u);
-    g->sound_sig++;
-    return n;
 }
 
 void sa_random(sa_settings *s, uint32_t seed, const sa_pool *p)
@@ -1578,7 +1544,6 @@ void sa_random(sa_settings *s, uint32_t seed, const sa_pool *p)
                pick_pat(&r, SA_T_SYNTH, LEADS, (int)(sizeof LEADS / sizeof LEADS[0])), SA_L_LEAD);   /* (always: a song
                                                      * has a lead; it comes in after a pattern, arrange) */
     sa_settings_fix(s);
-    sa_make_b(s, seed);                            /* (on the slots as canon placed them) */
 }
 
 /* ---- the engine ------------------------------------------------------------------------------------------------ */
@@ -1609,16 +1574,13 @@ void sa_edit_reset(sa_groove *g)
     memcpy(g->ed, g->s.code, sizeof g->ed);
     memcpy(g->ed_gate, g->s.gate, sizeof g->ed_gate);
     g->ed_harm = g->s.harm;
-    memcpy(g->ed_patb, g->s.patb, sizeof g->ed_patb);
-    g->ed_progb = g->s.progb;
     g->drop_armed = false;
 }
 
 bool sa_layer_pending(const sa_groove *g, int l)
 {
     return l >= 0 && l < SA_LAYERS && (memcmp(&g->ed[l], &g->s.code[l], sizeof g->ed[l]) != 0 ||
-                                       memcmp(&g->ed_gate[l], &g->s.gate[l], sizeof g->ed_gate[l]) != 0 ||
-                                       g->ed_patb[l] != g->s.patb[l]);
+                                       memcmp(&g->ed_gate[l], &g->s.gate[l], sizeof g->ed_gate[l]) != 0);
 }
 
 int sa_pending(const sa_groove *g)
@@ -1626,7 +1588,7 @@ int sa_pending(const sa_groove *g)
     int n = 0;
     for (int l = 0; l < SA_LAYERS; ++l)
         n += sa_layer_pending(g, l);
-    n += memcmp(&g->ed_harm, &g->s.harm, sizeof g->ed_harm) != 0 || g->ed_progb != g->s.progb;
+    n += memcmp(&g->ed_harm, &g->s.harm, sizeof g->ed_harm) != 0;
     return n;
 }
 
@@ -1734,17 +1696,10 @@ static void drop_now(sa_groove *g)
             g->build_out &= (uint16_t)~(1u << l);
         }
         g->arp_i[l] = 0;
-        bool steps = n->own && (!o->own || n->hits != o->hits || n->acc != o->acc || n->chord != o->chord ||
-                                memcmp(n->sn, o->sn, sizeof n->sn) || memcmp(n->sl, o->sl, sizeof n->sl));
-        if (steps && g->ed_patb[l] == g->s.patb[l])
-            g->ed_patb[l] = 0;                     /* (0.8.40) steps edited by hand: they play in PART B too (its own B
-                                                    * line gone), unless a B line was picked for it in the same drop */
     }
     memcpy(g->s.code, g->ed, sizeof g->ed);
     memcpy(g->s.gate, g->ed_gate, sizeof g->ed_gate);
     g->s.harm = g->ed_harm;
-    memcpy(g->s.patb, g->ed_patb, sizeof g->s.patb);
-    g->s.progb = g->ed_progb;
     g->drop_armed = false;
     g->sound_sig++;
 }
@@ -1843,7 +1798,7 @@ static void set_now(sa_groove *g)
 {
     const sa_settings *n = g->set_next;
     uint8_t pal = g->s.palette, look = g->s.look;
-    uint8_t ph = g->s.phrase, ab = g->s.abauto, ev = g->s.evolve, arc = g->s.arc, hand[SA_LAYERS];
+    uint8_t ph = g->s.phrase, ev = g->s.evolve, arc = g->s.arc, hand[SA_LAYERS];
     for (int l = 0; l < SA_LAYERS; ++l) hand[l] = g->s.live[l].hand;
     g->set_next = 0;
     sa_all_off(g);
@@ -1852,7 +1807,6 @@ static void set_now(sa_groove *g)
     g->s.look = look;
     if (g->set_keep) {                             /* (a fresh groove: how it plays by itself, as it was) */
         g->s.phrase = ph;
-        g->s.abauto = ab;
         g->s.evolve = ev;
         g->s.arc = arc;
         for (int l = 0; l < SA_LAYERS; ++l) g->s.live[l].hand = hand[l];
@@ -1860,11 +1814,7 @@ static void set_now(sa_groove *g)
     g->set_keep = false;
     sa_settings_fix(&g->s);
     memset(g->arp_i, 0, sizeof g->arp_i);
-    g->part_b = g->part_cue = false;               /* (a groove in: its A) */
     build_setup(g);
-    bool nob = g->s.progb == 0;                    /* (an older set: no B yet, made from its A) */
-    for (int l = 0; l < SA_LAYERS; ++l) nob &= g->s.patb[l] == 0;
-    if (nob) sa_make_b(&g->s, (uint32_t)g->s.bpm * 977u + g->s.harm.key * 31u + g->s.harm.prog);
     sa_edit_reset(g);
     g->sound_sig++;
 }
@@ -1903,22 +1853,11 @@ static void bar_line(sa_groove *g)
         g->build_req = false;                      /* LIVE: the next layer in, on this 1 */
         build_in(g);
     }
-    if (g->bar >= 0 && g->bar % 4 == 0) {          /* PART on the phrase: A/B by itself, or the one wanted */
-        int ab = sa_ab_bars(g->s.abauto);
-        if (ab && g->bar > 0 && g->bar % ab == 0) g->part_cue = !g->part_b;
-        if (g->part_cue != g->part_b) {
-            bool rest = g->part_b;                 /* (the part that goes to rest) */
-            g->part_b = g->part_cue;
-            for (int l = 0; l < SA_LAYERS; ++l) g->arp_i[l] = 0;
-            msg(g, g->part_b ? "PART B" : "PART A");
-            if (g->s.evolve) {                     /* EVOLVE: it comes back other: LIGHT a layer, MORE two (and now
-                                                    * and then its chords) */
-                uint32_t sd = (uint32_t)g->bar * 2654435761u + g->clock;
-                bool ch = g->s.evolve == 2 && (sd >> 7) % 2u == 0;
-                part_renew(g, rest, g->s.evolve == 2 ? 2 : 1, ch, sd);
-                msg(g, g->part_b ? "PART B, A EVOLVES" : "PART A, B EVOLVES");
-            }
-        }
+    if (g->s.evolve && g->bar > 0 && g->bar % 4 == 0) {   /* (Overfall FM) EVOLVE, as Overfall's: on every 4 bars a
+                                                    * track written anew, LIGHT one, MORE two (and now and then the chords) */
+        uint32_t sd = (uint32_t)g->bar * 2654435761u + g->clock;
+        bool ch = g->s.evolve == 2 && (sd >> 7) % 4u == 0;
+        part_renew(g, g->s.evolve == 2 ? 2 : 1, ch, sd);
     }
     if (g->set_next) {
         set_now(g);
@@ -2076,32 +2015,6 @@ void sa_break(sa_groove *g, bool down)
     }
     if (!g->playing && !down) g->brk_on = false;   /* (stopped: no 1 to wait for) */
 }
-int sa_ab_bars(int i) { static const uint8_t B[SA_ABAUTOS] = {0, 8, 16}; return B[clampi(i, 0, SA_ABAUTOS - 1)]; }
-/* (0.8.31) the bars left before PART changes (1: this is the last bar of the old one), the part it goes to; 0: no change
- * coming (stopped, or nothing cued and A/B OFF) */
-int sa_part_next(const sa_groove *g, bool *to_b)
-{
-    if (!g->playing || g->bar < 0) return 0;
-    int b = g->bar, ab = sa_ab_bars(g->s.abauto);
-    if (g->part_cue != g->part_b) {                /* cued: on the next phrase (every 4 bars) */
-        if (to_b) *to_b = g->part_cue;
-        return (b / 4 + 1) * 4 - b;
-    }
-    if (ab) {                                      /* A/B by itself: every 8 or 16 bars */
-        if (to_b) *to_b = !g->part_b;
-        return (b / ab + 1) * ab - b;
-    }
-    return 0;
-}
-void sa_part(sa_groove *g, bool b)
-{
-    g->part_cue = b;
-    if (!g->playing) {
-        g->part_b = b;
-        chord_of_bar(g, 0);
-    }
-}
-
 void sa_sweep(sa_groove *g, bool down)
 {
     g->sweep_held = down;

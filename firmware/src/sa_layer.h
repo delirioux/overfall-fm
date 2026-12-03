@@ -177,13 +177,11 @@ typedef struct {
     uint8_t mreso;                                  /* 0.7: HOME's RESO, on the whole mix's filter (each synth layer's) */
     uint8_t style, intro, arc;                      /* 0.7: the STYLE last dropped; INTRO 0 OFF, 1..3 4 8 16 bars; ARC 0 OFF,
                                                      * 1..3 a cycle of 16 32 64 bars */
-    /* 0.7, songs: each layer's B pattern (0 as A, SA_PATB_OFF OFF, else the pattern + 1) and B's progression (0 as A,
-     * else the progression + 1): PART (HOME's ALGORITHM) A or B, on the next phrase; A/B (HOME, FX) every 8 or 16
-     * bars by itself (0 OFF, 1 8, 2 16). PHRASE (0 ON, 1 OFF): the synth layers over four bars, A A A' B (bar 3 a
-     * step up in its second half, bar 4 an answer on the root and space at its end) */
+    /* (Overfall FM) reserved, kept 0 (and phrase 1) for the saves' layout: PART A/B's patterns and progression, its
+     * A/B, PHRASE */
     uint8_t patb[SA_LAYERS];
     uint8_t progb, phrase, abauto;
-    uint8_t evolve;                                 /* 0.8.32, EVOLVE: 0 OFF, 1 LIGHT, 2 MORE (a part renewed as it rests) */
+    uint8_t evolve;                                 /* EVOLVE: 0 OFF, 1 LIGHT, 2 MORE (a track or two new every 4 bars) */
     int8_t trans[SA_SYNTHS];                        /* (Overfall FM) TRANSPOSE per synth track (LEAD CHORD BASS), -24..24 semitones */
     /* (Overfall FM) FEEL per track (by part: LEAD CHORD BASS DRUMS), Overfall's eight: SA_FL_*. Stored round the middle,
      * -50..50, 0 the track as it is (the screen shows 0..100, 50 the middle); SWING and HUMANIZE from 0 (0..100) */
@@ -202,8 +200,6 @@ uint32_t sa_meter_beats(int m);                     /* its groups' first sixteen
 const char *sa_meter_name(int m);
 enum { SA_FL_ENERGY, SA_FL_DENSITY, SA_FL_SWING, SA_FL_GROOVE, SA_FL_BRIGHT, SA_FL_MOOD, SA_FL_COMPLEX, SA_FL_HUMANIZE };
 #define SA_FL_FROM0(f) ((f) == SA_FL_SWING || (f) == SA_FL_HUMANIZE)   /* 0..100, else -50..50 round the middle */
-#define SA_PATB_OFF 255
-#define SA_ABAUTOS 3
 #define SA_EVOLVES 3
 
 typedef struct {
@@ -286,8 +282,6 @@ typedef struct {
     uint16_t build_out;
     uint8_t build_order[SA_LAYERS], build_n, build_auto, build_cue;
     bool build_req;
-    bool part_b, part_cue;                          /* PART B playing; the PART wanted (in on the next phrase) */
-    uint8_t ed_patb[SA_LAYERS], ed_progb;           /* the edit copy of the B patterns and B's progression (SEQ drops) */
     /* 0.8.38, FADE (PLAY held): the whole mix down over a bar, then stopped. fade_gain: the master's gain now (the glue,
      * sa_audio_post), 0..1; after the stop it stays down a moment (the tails) and comes back for the keys */
     uint8_t fade_on;
@@ -345,12 +339,6 @@ enum { SA_START_FULL, SA_START_KICK, SA_START_PAD, SA_START_EMPTY, SA_STARTS };
 void sa_build_next(sa_groove *g);                   /* LIVE: the next layer in, on the 1 (stopped: at once) */
 const char *sa_build_name(const sa_groove *g, int l);   /* a layer's name in the build: LEAD .. BASS, a drum row */
 int sa_build_peek(const sa_groove *g);              /* the next layer the build brings in, -1 none */
-void sa_part(sa_groove *g, bool b);                 /* PART A or B: playing, on the next phrase (4 bars); stopped, at once */
-int sa_ab_bars(int i);                              /* A/B by itself: 0 OFF, 8, 16 */
-int sa_part_next(const sa_groove *g, bool *to_b);
-/* (0.8.32) the part resting (the one not playing) renewed: fresh lines in its kind on every layer it can (not its own
- * edits, not what waits for SEQ), new chords; returns the layers renewed. EVOLVE does one or two on each turn */
-int sa_part_new(sa_groove *g);  /* bars before PART changes (1: the last), 0: none coming */
 #define SA_INTROS 4                                 /* INTRO: OFF, 4, 8, 16 bars */
 #define SA_ARCS 4                                   /* ARC: OFF, 16, 32, 64 bars */
 int sa_intro_bars(int i);
@@ -358,14 +346,10 @@ int sa_arc_bars(int i);             /* SWEEP: held, the filter closes over two b
 /* a whole groove in (a set loaded, a fresh one): playing, on the next bar line; stopped, at once. What waits for REC
  * goes, the colour and the look stay. s is read on the bar line: the caller keeps it until then */
 void sa_set_arm(sa_groove *g, const sa_settings *s);
-/* STYLE MIX (0.8.25): into the groove next (kept as it is till the mix is over), keep the layers kept through it (a bit
- * per slot), out over out_bars from the next 1, in over in_bars; stopped: at once. Anything else armed ends it */
 /* a fresh groove from a seed: a kick, hats, a clap or snare and maybe more, a bass, stabs or a pad, now and then a
  * lead, a key, scale, progression, kit, tempo and swing that suit a club. The sounds come from the glue's lists */
 typedef struct { const uint16_t *bass, *keys, *pad, *lead; uint8_t nbass, nkeys, npad, nlead; } sa_pool;
 void sa_random(sa_settings *s, uint32_t seed, const sa_pool *p);
-void sa_make_b(sa_settings *s, uint32_t seed);      /* PART B from A: another line of the same kind on each synth layer,
-                                                     * busier hats, another progression */
 void sa_play(sa_groove *g, bool on);
 void sa_fade_out(sa_groove *g);                    /* (0.8.38) PLAY held: the mix out over a bar, then stopped */
 void sa_process(sa_groove *g, int frames);

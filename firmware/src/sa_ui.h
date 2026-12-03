@@ -62,7 +62,7 @@ enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KI
 #define SV_LAST SV_SETS                       /* the ninth slot: the last groove, kept by itself (LOAD only) */
 #define SV_SLOTS (SV_SETS + 1)
 enum { SV_SA_LOAD, SV_SA_STORE, SV_SA_NEW, SV_SA_CLEAR, SV_SA_SONGW, SV_SA_COMPW, SV_SA_ACTS, SV_SA_STYLE = 9, SV_SA_LIVE = 10,
-       SV_SA_PART = 12, SV_SA_TEMPO = 13, SV_SA_SONG = 14, SV_SA_COMPOSE = 15,
+       SV_SA_TEMPO = 13, SV_SA_SONG = 14, SV_SA_COMPOSE = 15,
        SV_SA_EMPTY = 16 };   /* (SONGW COMPW: PATTERNS' actions that
                                                     * open NEW SONG; SONG: STEP BY STEP, COMPOSE: an empty groove) */   /* (Overfall FM) TEMPO: a pattern's own tempo or SAME */   /* (STYLE, LIVE, STYLE MIX:
                                                                                                   * GLO's pages) */

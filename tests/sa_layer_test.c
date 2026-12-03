@@ -412,7 +412,7 @@ int main(void)
               "PERC: %d drums, no cymbal; a stored crash is the tambourine", n);
     }
 
-    /* PHRASE (A A A' B: bar 4's last beat quiet on the bass) and PART B (on the next phrase) */
+    /* (Overfall FM) PHRASE gone; EVOLVE */
     {
         static sa_groove h;
         sa_init(&h, SR);
@@ -428,72 +428,24 @@ int main(void)
         h.s.phrase = 1;
         for (int b = 0; b < 4; ++b) { clear_log(); run_bars(&h, 1); nb[b] = LG.per_part[2]; }
         CHECK(nb[3] == nb[0], "PHRASE OFF: every bar the same (%d %d)", nb[0], nb[3]);
-        h.s.patb[BS] = 1;                           /* B: OFFBEAT (pattern 0) */
-        sa_part(&h, true);
-        int was = h.part_b;
-        for (int b = 0; b < 4 && !h.part_b; ++b) run_bars(&h, 1);
-        clear_log();
-        run_bars(&h, 1);
-        CHECK(!was && h.part_b && LG.per_part[2] == 4, "PART B on the phrase: B's line (%d notes)", LG.per_part[2]);
-        h.s.abauto = 1;                             /* A/B every 8 bars by itself */
-        int flips = 0, last = h.part_b;
-        for (int b = 0; b < 32; ++b) { run_bars(&h, 1); flips += h.part_b != last; last = h.part_b; }
-        CHECK(flips == 4, "A/B every 8 bars: %d turns in 32", flips);
-        int ok = 0, ones = 0;                       /* (0.8.31) the bars left before PART changes, as the header shows */
-        for (int b = 0; b < 16; ++b) {
-            bool tb = false;
-            int left = sa_part_next(&h, &tb), was_b = h.part_b;
-            run_bars(&h, 1);
-            ones += left == 1;
-            ok += left == 1 ? h.part_b == tb && h.part_b != was_b : h.part_b == was_b && left >= 1 && left <= 8;
-        }
-        CHECK(ok == 16 && ones == 2, "A/B: the bars left before it turns, right every bar (%d of 16, %d last bars)", ok, ones);
-        h.s.abauto = 0;
-        sa_part(&h, !h.part_b);
-        int cue = sa_part_next(&h, 0);
-        CHECK(cue >= 1 && cue <= 4, "PART cued: on the phrase, %d bars left", cue);
-        sa_part(&h, h.part_b);
-        CHECK(sa_part_next(&h, 0) == 0, "nothing cued, A/B OFF: no change coming");
-        {   /* (0.8.32) EVOLVE: the part that goes to rest comes back other; NEW: all of the resting part */
+        {   /* (Overfall FM) EVOLVE as Overfall's: on every 4 bars a track written anew, nothing left waiting; OFF: none */
             static sa_settings rz;
             sa_random(&rz, 11, &(sa_pool){0});
+            sa_compose_settings(&rz, 11, (uint8_t)((1u << SA_TRACKS) - 1u));
+            rz.evolve = 0;
             h.s = rz;
-            h.part_b = h.part_cue = false;
             sa_edit_reset(&h);
-            sa_settings before = h.s;
+            run_bars(&h, 8);
+            CHECK(!memcmp(h.s.code, rz.code, sizeof rz.code), "EVOLVE OFF: 8 bars, nothing new");
             h.s.evolve = 1;
-            h.s.abauto = 1;
-            bool was_b = h.part_b;
-            for (int b = 0; b < 9 && h.part_b == was_b; ++b) run_bars(&h, 1);
-            int diff = 0;
-            for (int l = 0; l < SA_LAYERS; ++l)
-                diff += was_b ? h.s.patb[l] != before.patb[l] : h.s.code[l].pat != before.code[l].pat;
-            CHECK(h.part_b != was_b && diff == 1 && !memcmp(h.ed, h.s.code, sizeof h.ed),
-                  "EVOLVE LIGHT: the part gone to rest, one layer new (%d), nothing left waiting", diff);
+            int news = 0;
+            for (int k = 0; k < 4; ++k) {
+                sa_settings before = h.s;
+                run_bars(&h, 4);
+                news += memcmp(h.s.code, before.code, sizeof before.code) != 0;
+            }
+            CHECK(news >= 3 && !memcmp(h.ed, h.s.code, sizeof h.ed), "EVOLVE LIGHT: new on %d of 4 phrases, nothing waiting", news);
             h.s.evolve = 0;
-            h.s.abauto = 0;
-            sa_part(&h, h.part_b);
-            before = h.s;
-            int n = sa_part_new(&h), d2 = 0;
-            for (int l = 0; l < SA_LAYERS; ++l)
-                d2 += h.part_b ? h.s.code[l].pat != before.code[l].pat : h.s.patb[l] != before.patb[l];
-            bool prog = h.part_b ? h.s.harm.prog != before.harm.prog : h.s.progb != before.progb;
-            CHECK(n >= 3 && d2 == n && prog && !memcmp(&h.s.code[SA_L_DRUM0], &before.code[SA_L_DRUM0], sizeof h.s.code[0]),
-                  "NEW: the resting part, %d layers and its chords, the kick left", n);
-        }
-        {   /* (0.8.40) steps edited by hand play in PART B too: the row's own B line goes */
-            int l = SA_L_DRUM0 + SA_DR_HATS;
-            h.s.abauto = h.s.evolve = 0;
-            h.s.patb[l] = h.ed_patb[l] = (uint8_t)((h.s.code[l].pat + 3) % 20 + 1);   /* (another line in B) */
-            h.part_b = h.part_cue = true;
-            sa_step_drum(&h, l, 1);
-            sa_step_drum(&h, l, 9);
-            uint16_t want = h.ed[l].hits;
-            sa_drop(&h);
-            run_bars(&h, 2);
-            CHECK(h.part_b && h.s.patb[l] == 0 && h.s.code[l].own && h.hits_last[l] == want,
-                  "PART B, the hats edited by hand: B plays the edit (%04x, wanted %04x)", h.hits_last[l], want);
-            h.part_b = h.part_cue = false;
         }
         {   /* (1.0.3) a fresh groove keeps A/B, EVOLVE, PHRASE, ARC and MANUAL as they are when it comes in (turned on
              * while it waits: on too); a set brings its own */
@@ -504,19 +456,18 @@ int main(void)
             sa_play(&m, true);
             run_bars(&m, 1);
             sa_random(&nx, 12, &(sa_pool){0});
-            nx.abauto = 0, nx.evolve = 0, nx.phrase = 0;
+            nx.evolve = 0, nx.phrase = 0;
             m.set_keep = true;
             sa_set_arm(&m, &nx);
-            m.s.abauto = 1, m.s.evolve = 2, m.s.phrase = 1;   /* (turned on while it waits) */
+            m.s.evolve = 2, m.s.phrase = 1;         /* (turned on while it waits) */
             run_bars(&m, 1);
-            CHECK(m.s.bpm == nx.bpm && m.s.abauto == 0 && m.s.evolve == 2 && m.s.phrase == 1,
-                  "a fresh groove in: EVOLVE, PHRASE as they were; A/B retired (Overfall FM) (%d %d %d)", m.s.abauto,
-                  m.s.evolve, m.s.phrase);
+            CHECK(m.s.bpm == nx.bpm && m.s.evolve == 2 && m.s.phrase == 1,
+                  "a fresh groove in: EVOLVE, PHRASE as they were (%d %d)", m.s.evolve, m.s.phrase);
             sa_random(&st, 13, &(sa_pool){0});
-            st.abauto = 0, st.evolve = 0;
+            st.evolve = 0;
             sa_set_arm(&m, &st);                    /* (a set: set_keep off) */
             run_bars(&m, 1);
-            CHECK(m.s.bpm == st.bpm && m.s.abauto == 0 && m.s.evolve == 0, "a set in: its own A/B and EVOLVE");
+            CHECK(m.s.bpm == st.bpm && m.s.evolve == 0, "a set in: its own EVOLVE");
         }
         {   /* (0.8.43) a MELODY: its bars differ (a call, its answer), every note in the key, a phrase of its own */
             static sa_groove m;
@@ -554,7 +505,6 @@ int main(void)
             sa_set_sound(&m, snd, 0);
             only(&m, BS);
             m.s.code[BS].pat = 4;                   /* PUMP 16 */
-            m.s.patb[BS] = 1;                       /* (B: OFFBEAT) */
             m.s.intro = 2;                          /* (8 bars: the bass in at 4) */
             m.s.live[BS].hand = 1;
             sa_edit_reset(&m);
@@ -562,20 +512,15 @@ int main(void)
             int nm[4];
             for (int b = 0; b < 4; ++b) { clear_log(); run_bars(&m, 1); nm[b] = LG.per_part[2]; }
             CHECK(nm[0] == 16 && nm[3] == nm[0], "MANUAL: in from bar 1 through INTRO, bar 4 as bar 1 (%d %d)", nm[0], nm[3]);
-            sa_part(&m, true);
-            for (int b = 0; b < 4 && !m.part_b; ++b) run_bars(&m, 1);
-            clear_log();
-            run_bars(&m, 1);
-            CHECK(m.part_b && LG.per_part[2] == 16, "MANUAL in PART B: its own line, not B's (%d notes)", LG.per_part[2]);
-            uint8_t pat = m.s.code[BS].pat, pb = m.s.patb[BS];
-            int n = sa_part_new(&m);
-            CHECK(n == 0 && m.s.code[BS].pat == pat && m.s.patb[BS] == pb, "MANUAL: NEW leaves it (%d new)", n);
-            m.s.live[BS].hand = 0;
-            CHECK(sa_part_new(&m) == 1, "MANUAL OFF: NEW renews it again");
+            m.s.evolve = 2;
+            uint8_t pat = m.s.code[BS].pat;
+            run_bars(&m, 8);
+            CHECK(m.s.code[BS].pat == pat, "MANUAL: EVOLVE leaves it");
+            m.s.evolve = 0;
         }
         sa_settings z;
         sa_random(&z, 7, &(sa_pool){0});
-        CHECK(z.progb == 0 && z.patb[BS] == 0, "(Overfall FM) PART A/B gone: a fresh groove has no B");
+        CHECK(z.progb == 0 && z.patb[BS] == 0 && z.abauto == 0, "(Overfall FM) PART A/B gone: its fields 0");
     }
 
     {   /* (Overfall FM) the tracks: built up from none; ARP and SFX on their own parts (4, 5), muted silent */

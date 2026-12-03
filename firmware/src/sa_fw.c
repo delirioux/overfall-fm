@@ -529,10 +529,10 @@ static void sa_bank_flush(void)
     }
 }
 
-/* (1.0.4) A/B and EVOLVE, kept over power-off: bit 7 kept at all (0: a pad byte before), A/B in 0..1, EVOLVE 2..3 */
+/* (1.0.4) EVOLVE, kept over power-off: bit 7 kept at all (0: a pad byte before), EVOLVE in 2..3 (0..1: A/B's, gone) */
 static uint8_t sa_play_bits(void)
 {
-    return (uint8_t)(0x80u | (sa_g.s.abauto & 3u) | (sa_g.s.evolve & 3u) << 2);
+    return (uint8_t)(0x80u | (sa_g.s.evolve & 3u) << 2);
 }
 static void sa_prefs_save(void)
 {
@@ -584,7 +584,6 @@ static void sa_prefs_load(void)
 static void sa_keep_hand(sa_settings *n)
 {
     for (int l = 0; l < SA_LAYERS; ++l) n->live[l].hand = sa_g.s.live[l].hand;
-    n->abauto = sa_g.s.abauto;
     n->evolve = sa_g.s.evolve;
     n->phrase = sa_g.s.phrase;
     n->intro = sa_g.s.intro;
@@ -642,17 +641,6 @@ static void sa_song_sections(const sa_settings *base, uint32_t seed)
 static void sa_set_do(int act, int k)
 {
     char m[32];
-    if (act == SV_SA_PART) {                                 /* (0.8.32) SEQ held on HOME: the part resting, new */
-        fm1_irq_off();
-        int n = sa_part_new(&sa_g);
-        bool b = !sa_g.part_b, coming = sa_part_next(&sa_g, 0) > 0;
-        fm1_irq_on();
-        sv_cpy(m, n ? (b ? "NEW B" : "NEW A") : "NOTHING TO RENEW", sizeof m);
-        if (n && !coming) sv_cat(m, ": CUE IT", sizeof m);
-        sv_msg(&sa_u, m);
-        sa_u.changed = true;
-        return;
-    }
     if (act != SV_SA_STYLE && act != SV_SA_LIVE) k = k < 0 ? 0 : k >= SV_SLOTS ? SV_SLOTS - 1 : k;
     else k = 0;
     sv_cpy(m, "PATTERN ", sizeof m);
@@ -1113,8 +1101,7 @@ static void sa_fw_init(void)
     if (sa_pref.midi_ok == 3)
         for (int k = 0; k < 2; ++k) sa_u.midi_ch[4 + k] = (uint8_t)(sa_pref.midi_ch2[k] > 16 ? 0 : sa_pref.midi_ch2[k]);
     sa_u.clock_ext = sa_pref.clock == 1;                     /* CLOCK as kept, INT by default */
-    if (sa_pref.play & 0x80u) {                              /* (1.0.4) A/B and EVOLVE as they were at power-off */
-        sa_g.s.abauto = (uint8_t)((sa_pref.play & 3u) % SA_ABAUTOS);
+    if (sa_pref.play & 0x80u) {                              /* (1.0.4) EVOLVE as it was at power-off */
         sa_g.s.evolve = (uint8_t)(((sa_pref.play >> 2) & 3u) % SA_EVOLVES);
     }
     {   /* SONG as kept (none kept, or all END: sets 1..4, sv_init's) */
