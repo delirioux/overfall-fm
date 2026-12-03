@@ -2320,7 +2320,7 @@ void sv_init(sa_ui *u, sa_groove *g)
     u->midi_ch[0] = 1, u->midi_ch[1] = 2, u->midi_ch[2] = 3, u->midi_ch[3] = 10;
     sv_song_default(&u->song);
     for (int k = 0; k < 27; ++k)
-        u->key_sent[k] = -1;
+        u->key_sent[k] = -1, u->key_home[k] = -1;
     memset(u->main_code, 0xFF, sizeof u->main_code);
     sv_apply_style(u);
 }
@@ -3124,6 +3124,39 @@ void sv_key(sa_ui *u, int note, bool down)
     if (note < SV_KEY_LO || note > SV_KEY_HI)
         return;
     int k = note - SV_KEY_LO;
+    if (!down && u->key_home[k] != -1) {          /* (Overfall FM) a key HOME's picked track played, let go */
+        int h = u->key_home[k];
+        u->key_home[k] = -1;
+        if (h <= -2) sa_key_drum(u->g, k, -2 - h, false);
+        else if (u->key_sent[k] >= 0) sa_key(u->g, k, u->key_sent[k], false, h);
+        u->key_sent[k] = -1;
+        return;
+    }
+    if (down && u->page == SV_PG_MAIN && u->home2 != 3 && u->hsel > 0) {
+        /* (Overfall FM) HOME, a track picked: the keys play along on it, or try its sound when stopped, as Overfall's */
+        int v = SV_ORD[sv_clampi(u->hsel, 0, SV_NTRACKS - 1)];
+        char m[32] = "KEYS: ";
+        if (v == SV_V_DRUMS) {                     /* DRUMS: the kit's drums across the keys, kick lowest */
+            static const uint8_t DEF[SA_DROWS] = {SA_DV_KICK, SA_DV_SNARE, SA_DV_CLAP, SA_DV_HAT, SA_DV_TOM, SA_DV_RIM,
+                                                  SA_DV_CONGA};   /* (a row not in the groove: its usual drum) */
+            const sa_code *c = &u->g->s.code[SA_L_DRUM0 + k % SA_DROWS];
+            int dv = c->type == SA_T_DRUM ? c->sound : DEF[k % SA_DROWS];
+            u->key_home[k] = (int8_t)(-2 - dv);
+            sv_cat(m, sa_dv_name(dv), sizeof m);
+            sv_msg(u, m);
+            sa_key_drum(u->g, k, dv, true);
+            return;
+        }
+        int layer = sv_slot_of_view(v);
+        sv_cat(m, SV_VIEW_NAME[v], sizeof m);
+        sv_cat(m, ", ", sizeof m);
+        sv_cat(m, sv_layer_name(u, layer), sizeof m);
+        sv_msg(u, m);
+        u->key_home[k] = (int8_t)layer;
+        u->key_sent[k] = note + 12 * u->oct;
+        sa_key(u->g, k, u->key_sent[k], true, layer);
+        return;
+    }
     bool lay = sv_on_layer(u) && u->layer >= 0;
     if (lay && u->page == SV_PG_EDIT && u->view == SV_V_DRUMS && k < 16) {   /* EDIT: the 16 lowest keys are the steps
                                                                               * (lit) */

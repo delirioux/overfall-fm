@@ -276,7 +276,16 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K_PRESETS, 1);
     CHECK(ui.page == SV_PG_MAIN && ui.hsel == 1, "PRESETS on HOME: DRUMS picked, still HOME");
     shot("02e_home_drums_picked");
-    sv_knob(&ui, SV_K_PRESETS, 3);
+    sv_key(&ui, SV_KEY_LO, true);                  /* (Overfall FM) the keys play the picked track */
+    CHECK(ui.page == SV_PG_MAIN && !strncmp(ui.msg, "KEYS: KICK", 10), "HOME, DRUMS picked: the lowest key a kick (%s)", ui.msg);
+    sv_key(&ui, SV_KEY_LO, false);
+    sv_knob(&ui, SV_K_PRESETS, 1);
+    sv_key(&ui, 57, true);
+    CHECK(!strncmp(ui.msg, "KEYS: BASS, ", 12) && ui.key_home[57 - SV_KEY_LO] == SA_L_BASS, "HOME, BASS picked: the keys play it (%s)", ui.msg);
+    sv_knob(&ui, SV_K_PRESETS, 1);                 /* (picked another while held: the key lets go on BASS) */
+    sv_key(&ui, 57, false);
+    CHECK(ui.key_home[57 - SV_KEY_LO] == -1 && ui.key_sent[57 - SV_KEY_LO] == -1, "let go on the track it played");
+    sv_knob(&ui, SV_K_PRESETS, 1);
     CHECK(ui.page == SV_PG_MAIN && ui.hsel == 4, "PRESETS: LEAD picked");
     press(SV_B_FX);
     CHECK(ui.page == SV_PG_LAYER && ui.view == SV_V_LEAD && ui.layer == SA_L_LEAD && ui.fx == 0, "FX: LEAD opens");

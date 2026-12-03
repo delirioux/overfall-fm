@@ -153,6 +153,7 @@ typedef struct {
     bool home_down;
     int oct;
     int key_sent[27];
+    int8_t key_home[27];                  /* (Overfall FM) a key HOME's picked track played: its layer, or -2 - the drum voice; -1 none */
     uint32_t frame;
     int batt;
     int8_t wave[96];                      /* the open synth layer's sound now, a cycle or two (the glue fills it) */
