@@ -49,7 +49,7 @@ drum layer's KIT; Overfall's workflow comes next (see the [roadmap](docs/ROADMAP
 | GLO | the GROOVE pages: PATTERNS, CHAIN, LIVE, MIXER | |
 | SCL | the key and the chords | |
 | SELECT | the tempo, from any page | |
-| ALGORITHM | GENERATE the track's part (waits for SEQ) | EVOLVE on or off |
+| ALGORITHM | GENERATE: the composer writes the track's part new, a take each turn (on the GROOVE: new chords and every part); waits for SEQ | |
 | SEQ | drops what waits on the next bar | a whole new groove |
 | SAVE | the band into the picked pattern | saved grooves |
 | EDIT | the step editor | tape stop |

@@ -105,6 +105,7 @@ typedef struct {
     int drow;                             /* DRUMS: the row picked (the last one: + ADD) */
     int back;                             /* the page KEY goes back to */
     int mback;                            /* the page the MIXER goes back to */
+    int gen[5];                           /* (Overfall FM) GENERATE's take per track (GROOVE DRUMS BASS CHORDS LEAD): ALGORITHM turns it */
     int hsel;                             /* (Overfall FM) HOME's track picked (PRESETS): 0 GROOVE, then DRUMS BASS CHORDS LEAD */
     int home2;                            /* HOME's page (FX turns them): 0 FILTER FEEL PUMP SPACE, 1 SPACE (RESO, WIDTH),
                                            * 2 PARTS (PHRASE, A/B, EVOLVE), 3 VIEW (HOME again: the scopes, what comes) */

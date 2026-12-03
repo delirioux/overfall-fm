@@ -281,10 +281,16 @@ int main(int argc, char **argv)
     int cut = g.s.live[SA_L_BASS].cut;
     sv_knob(&ui, SV_K1, -10);
     CHECK(g.s.live[SA_L_BASS].cut == cut - 20, "BASS's CUTOFF at once");
-    /* ALGORITHM: the pattern, in the copy; SEQ drops it on the bar line */
+    /* (Overfall FM) ALGORITHM: GENERATE, the composer writes BASS's part new in the copy; SEQ drops it on the bar line */
     int pat = g.s.code[SA_L_BASS].pat;
     sv_knob(&ui, SV_K_ALGO, 2);
-    CHECK(g.ed[SA_L_BASS].pat != pat && g.s.code[SA_L_BASS].pat == pat && sa_pending(&g) == 1, "ALGORITHM: waits");
+    CHECK(g.ed[SA_L_BASS].own && !g.s.code[SA_L_BASS].own && g.s.code[SA_L_BASS].pat == pat && sa_pending(&g) == 1,
+          "GENERATE: a new bass part waits");
+    {
+        int notes = 0;
+        for (int i = 0; i < 16; ++i) notes += g.ed[SA_L_BASS].sn[i] != SA_NO_NOTE;
+        CHECK(notes >= 2 && g.ed[SA_L_BASS].sn[0] != SA_NO_NOTE, "GENERATE: a bass line, on the one (%d notes)", notes);
+    }
     shot("05_bass_pending");
     press(SV_B_REC);
     CHECK(ui.page == SV_PG_EDIT && sa_pending(&g) == 1, "REC: the layer's EDIT (the keys write only there), not a drop");
@@ -466,8 +472,10 @@ int main(int argc, char **argv)
     CHECK(g.s.code[ui.layer].sound == SA_DV_SHAKER && g.s.code[ui.layer].amode == SA_DVARS - 1,
           "INSTR stops at the row's last: SHAKER DEEP (%d %d)", g.s.code[ui.layer].sound, g.s.code[ui.layer].amode);
     sv_knob(&ui, SV_K2, -40);
-    sv_knob(&ui, SV_K4, 10);
+    fx_to(SVP_HAND);                               /* (Overfall FM) ACCENT: on MANUAL */
+    sv_knob(&ui, SV_K2, 10);
     CHECK(g.s.live[ui.layer].env == 70, "ACCENT");
+    fx_to(SVP_HOME);
     press(SV_B_EDIT);
     uint32_t fl, dl;
     CHECK(sv_key_leds(&ui, &fl, &dl) && dl == 0xFFFFu, "EDIT: the step keys lit");
@@ -481,7 +489,7 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, 1);
     CHECK(ui.layer == SA_L_DRUM0 + SA_DR_TOMS && g.s.code[ui.layer].pat == SA_PAT_OFF, "TOMS: OFF");
     sv_knob(&ui, SV_K2, 2 * SA_DVARS);
-    sv_knob(&ui, SV_K_ALGO, 11);
+    sv_knob(&ui, SV_K4, 11);                       /* (Overfall FM) VARIATION: the row's pattern */
     CHECK(g.ed[ui.layer].pat != SA_PAT_OFF && g.s.code[ui.layer].sound == SA_DV_CONGA, "a conga, a pattern waiting");
     shot("15_drums_on");
     press(SV_B_SEQ);
@@ -640,22 +648,48 @@ int main(int argc, char **argv)
         if (r >= 0) {
             int l = SA_L_DRUM0 + r;
             sv_knob(&ui, SV_K1, r - ui.drow);
-            sv_knob(&ui, SV_K_ALGO, 1);
+            sv_knob(&ui, SV_K4, 1);
             CHECK(ui.layer == l && g.ed[l].pat != SA_PAT_OFF && sa_layer_pending(&g, l) && ui.msg[0] && strcmp(ui.msg, "OFF"),
                   "its pattern waits, named in the header (%s)", ui.msg);
             shot("13c_drum_new");
             sa_part(&g, true);
-            sv_knob(&ui, SV_K_ALGO, 1);
+            sv_knob(&ui, SV_K4, 1);
             CHECK(g.ed_patb[l] != 0 && !strncmp(ui.msg, "B: ", 3), "PART B: the row's B pattern (%s)", ui.msg);
             sa_part(&g, false);
             sa_edit_reset(&g);
             g.s.live[l].mute = 1;                   /* muted: a new pattern waits lit, SEQ brings it in with it */
-            sv_knob(&ui, SV_K_ALGO, 1);
+            sv_knob(&ui, SV_K4, 1);
             press(SV_B_SEQ);
             bars(2);
             CHECK(!g.s.live[l].mute && g.s.code[l].pat != SA_PAT_OFF, "a muted row's new pattern: in with it");
         }
         press(SV_B_HOME);
+    }
+    /* (Overfall FM) GENERATE on HOME: the DRUMS picked, every drum row new; the GROOVE picked, new chords and every part */
+    {
+        press(SV_B_HOME);
+        if (ui.page != SV_PG_MAIN) press(SV_B_HOME);
+        if (ui.home2 == 3) press(SV_B_HOME);
+        sa_edit_reset(&g);
+        sv_knob(&ui, SV_K_PRESETS, -8);
+        sv_knob(&ui, SV_K_PRESETS, 1);
+        sv_knob(&ui, SV_K_ALGO, 1);
+        CHECK(g.ed[SA_L_DRUM0 + SA_DR_KICK].own && g.ed[SA_L_DRUM0 + SA_DR_KICK].hits & 1u &&
+              (g.ed[SA_L_DRUM0 + SA_DR_SNARE].hits | g.ed[SA_L_DRUM0 + SA_DR_CLAP].hits) & (1u << 4),
+              "GENERATE, DRUMS: a kick on the one, a backbeat");
+        sa_edit_reset(&g);
+        sv_knob(&ui, SV_K_PRESETS, -1);
+        uint8_t prog = g.ed_harm.prog;
+        sv_knob(&ui, SV_K_ALGO, 1);
+        CHECK(g.ed_harm.prog != prog && g.ed[SA_L_LEAD].own && g.ed[SA_L_CHORD].own && g.ed[SA_L_CHORD].chord &&
+              sa_pending(&g) >= 4, "GENERATE, the GROOVE: new chords, every part (%d waiting)", sa_pending(&g));
+        shot("25_generate_groove");
+        press(SV_B_SEQ);
+        bars(2);
+        CHECK(g.s.harm.prog == g.ed_harm.prog && part_on[SA_L_LEAD] > 0, "SEQ: the new groove plays");
+        int b0 = part_on[SA_L_BASS];
+        bars(2);
+        CHECK(part_on[SA_L_BASS] > b0, "the new bass line plays (%d)", part_on[SA_L_BASS] - b0);
     }
     /* DRUMS, no drum row picked: a key plays nothing, never LEAD */
     {

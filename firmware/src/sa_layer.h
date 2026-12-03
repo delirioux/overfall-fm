@@ -354,6 +354,10 @@ void sa_make_b(sa_settings *s, uint32_t seed);      /* PART B from A: another li
 void sa_play(sa_groove *g, bool on);
 void sa_fade_out(sa_groove *g);                    /* (0.8.38) PLAY held: the mix out over a bar, then stopped */
 void sa_process(sa_groove *g, int frames);
+/* (Overfall FM) the composer: a track's part new in the edit copy (SEQ drops it; l: a synth layer, or SA_L_DRUM0 for every
+ * drum row), steered by its FEEL; the same seed, the same part. On the GROOVE: new chords and every part */
+void sa_compose(sa_groove *g, int l, uint32_t seed);
+void sa_compose_groove(sa_groove *g, uint32_t seed);
 void sa_all_off(sa_groove *g);
 void sa_mute(sa_groove *g, int l, bool m);
 void sa_key(sa_groove *g, int k, int note, bool down, int layer);   /* a key on the layer (its part), snapped */

@@ -382,7 +382,8 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_txt(&c[0], "PHRASE", s->phrase ? "OFF" : "ON", s->phrase ? 0 : 1000, false);
             sv_card_txt(&c[1], "A/B", AB[s->abauto % SA_ABAUTOS], s->abauto * 500, false);
             sv_card_txt(&c[2], "EVOLVE", EV[s->evolve % SA_EVOLVES], s->evolve * 500, false);
-            sv_card_off(&c[3]);
+            sv_card_txt(&c[3], "PART", g->part_b ? (g->part_cue ? "B" : "B>A") : g->part_cue ? "A>B" : "A",
+                        g->part_cue ? 1000 : 0, g->part_cue != g->part_b);   /* (Overfall FM: ALGORITHM is GENERATE) */
             return;
         }
         sv_card_txt(&c[0], "FILTER", s->filter >= 100 ? "OPEN" : "", s->filter * 10, false);
@@ -554,7 +555,14 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_txt(&c[1], "INSTR", sv_layer_name(u, l), -1, false);
             c[1].name = true;
             sv_card_num(&c[2], "VOLUME", v->level, 0, 100);
-            sv_card_num(&c[3], "ACCENT", v->env, 0, 100);
+            {   /* (Overfall FM) VARIATION: the row's pattern, waiting for SEQ (ACCENT moved to MANUAL) */
+                char pt[24];
+                if (e->type == SA_T_NONE || e->pat == SA_PAT_OFF) sv_cpy(pt, "OFF", sizeof pt);
+                else if (e->own) sv_cpy(pt, "OWN", sizeof pt);
+                else sa_pat_label(e, pt, sizeof pt);
+                sv_card_txt(&c[3], "VARIAT", pt, -1, memcmp(e, lc, sizeof *e) != 0);
+                c[3].name = true;
+            }
         } else {
             sv_card_num(&c[0], "CUTOFF", v->cut, 0, 100);
             sv_card_num(&c[1], "RESO", v->reso, 0, 100);
@@ -716,7 +724,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     case SVP_HAND:                                 /* MANUAL, (Overfall FM) TYPE and MUTE */
         sv_card_txt(&c[0], "MANUAL", v->hand ? "ON" : "OFF", -1, false);
         if (u->view == SV_V_DRUMS) {
-            sv_card_off(&c[1]);
+            sv_card_num(&c[1], "ACCENT", v->env, 0, 100);
         } else {
             static const char *const ROLE[SAS_ROLES] = {"BASS", "KEYS", "PADS", "LEADS", "FX"};
             int role = sas_of(lc->sound)->role % SAS_ROLES;
@@ -2352,13 +2360,27 @@ void sv_knob(sa_ui *u, int k, int d)
         u->hsel = sv_clampi(u->hsel + d, 0, SV_NTRACKS - 1);
         return;
     }
-    if (k == SV_K_ALGO) {
-        if (u->page == SV_PG_LAYER) sv_algo(u, d);
-        else if (u->page == SV_PG_MAIN && (d > 0) != g->part_cue) {   /* HOME: PART A or B, on the next phrase */
-            sa_part(g, d > 0);
-            sv_msg(u, g->playing ? (d > 0 ? "PART B ON THE PHRASE" : "PART A ON THE PHRASE") : d > 0 ? "PART B" : "PART A");
-            u->force = true;
+    if (k == SV_K_ALGO) {                          /* (Overfall FM) GENERATE: the composer writes the track's part new, a
+                                                    * take a turn (back: the take before); on the GROOVE new chords and every
+                                                    * part. It waits for SEQ */
+        int t = u->page == SV_PG_MAIN ? sv_clampi(u->hsel, 0, SV_NTRACKS - 1)
+              : u->page == SV_PG_LAYER ? sv_ord_of(u->view) : -1;
+        if (t < 0 || (u->page == SV_PG_MAIN && u->home2 == 3)) return;
+        u->gen[t] = sv_clampi(u->gen[t] + d, 0, 999);
+        uint32_t seed = (uint32_t)u->gen[t] * 7919u + (uint32_t)t * 104729u + (uint32_t)g->s.style * 131u + 1u;
+        char m[24] = "GENERATE: TAKE ", a[8];
+        SV_LOCK();
+        if (t == 0) sa_compose_groove(g, seed);
+        else {
+            int v = SV_ORD[t];
+            sa_compose(g, v == SV_V_DRUMS ? SA_L_DRUM0 : sv_slot_of_view(v), seed);
         }
+        SV_UNLOCK();
+        sv_fmt_int(a, u->gen[t]);
+        sv_cat(m, a, sizeof m);
+        sv_msg(u, t == 0 ? (u->gen[t] ? "NEW CHORDS, EVERY PART" : "GENERATE: TAKE 0") : m);
+        u->changed = true;
+        u->force = true;
         return;
     }
     if (k < SV_K1 || k > SV_K4) return;
@@ -2391,6 +2413,10 @@ void sv_knob(sa_ui *u, int k, int d)
             if (i == 0) s->phrase = (uint8_t)(d > 0 ? 0 : 1);
             else if (i == 1) s->abauto = (uint8_t)sv_clampi(s->abauto + d, 0, SA_ABAUTOS - 1);
             else if (i == 2) s->evolve = (uint8_t)sv_clampi(s->evolve + d, 0, SA_EVOLVES - 1);
+            else if ((d > 0) != g->part_cue) {     /* (Overfall FM: PART A or B here, ALGORITHM is GENERATE) */
+                sa_part(g, d > 0);
+                sv_msg(u, g->playing ? (d > 0 ? "PART B ON THE PHRASE" : "PART A ON THE PHRASE") : d > 0 ? "PART B" : "PART A");
+            }
             return;
         }
         if (i == 0) s->filter = (uint8_t)sv_clampi(s->filter + d * 2, 0, 100);
@@ -2524,7 +2550,7 @@ void sv_knob(sa_ui *u, int k, int d)
         if (u->view == SV_V_DRUMS) {
             if (i == 1) sv_instr_turn(u, d);
             else if (i == 2) SV_ADJ(v->level, 2, 0, 100);
-            else SV_ADJ(v->env, 2, 0, 100);
+            else if (i == 3) sv_algo(u, d);        /* (Overfall FM) VARIATION: the row's pattern */
         } else {
             uint8_t *f = i == 0 ? &v->cut : i == 1 ? &v->reso : i == 2 ? &v->drive : &v->env;
             SV_ADJ(*f, 2, 0, 100);
@@ -2635,6 +2661,7 @@ void sv_knob(sa_ui *u, int k, int d)
     case SVP_HAND:                                 /* MANUAL, (Overfall FM) TYPE and MUTE */
         if (i == 0) v->hand = (uint8_t)(d > 0);
         else if (i == 1 && u->view != SV_V_DRUMS) sv_sound_turn(u, 0, d);
+        else if (i == 1) SV_ADJ(v->env, 2, 0, 100);   /* (a drum: ACCENT) */
         else if (i == 2) sa_mute(g, l, d > 0);
         break;
     case SVP_KIT:

@@ -417,6 +417,10 @@ void sa_mod_name(sa_mod m, char *out, int max)
  * screen's preview never run at once (the glue holds the audio off for the preview) ---- */
 typedef struct { int32_t t; uint8_t d, tone, v; int8_t oct, n; } qev;   /* n: an own note (tone SA_NOTE) */
 #define SA_NOTE 10                                 /* a query note's tone: an own pattern's note, n above the key */
+/* (Overfall FM) an own step the composer wrote: a scale step from the bar's chord root, sn = SA_REL0 + k (k -20..20), in
+ * the layer's octave (ooct): it follows the chords. Editing makes it a note (sa_own_make) */
+#define SA_REL0 (-100)
+#define SA_IS_REL(v) ((v) >= SA_REL0 - 20 && (v) <= SA_REL0 + 20)
 #define QMAX 64
 static qev QB[SA_MODS + 1][QMAX];
 static int QN[SA_MODS + 1];
@@ -469,6 +473,8 @@ static void query(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a
                         if ((c->hits >> i) & 1u) qadd(0, t, 3, 0, 0, v, 0);
                     } else if ((c->chord >> i) & 1u) {
                         qadd(0, t, c->sl[i] * SA_TPS, SA_CH, 0, v, 0);
+                    } else if (SA_IS_REL(c->sn[i])) {
+                        qadd(0, t, c->sl[i] * SA_TPS, SA_STEP(c->sn[i] - SA_REL0), 0, v, 0);
                     } else if (c->sn[i] != SA_NO_NOTE) {
                         qadd(0, t, c->sl[i] * SA_TPS, SA_NOTE, 0, v, c->sn[i]);
                     }
@@ -859,6 +865,13 @@ bool sa_chordy(const sa_code *c)
 
 void sa_own_make(sa_groove *g, sa_code *c)
 {
+    if (c->own && c->type == SA_T_SYNTH) {         /* (Overfall FM) a composed part: its steps as notes, as the chord now
+                                                    * voices them (editing a step writes a note) */
+        for (int i = 0; i < 16; ++i)
+            if (SA_IS_REL(c->sn[i]))
+                c->sn[i] = (int8_t)clampi(tone_note(g, SA_STEP(c->sn[i] - SA_REL0), c->ooct) - g->s.harm.key, -79, 127);
+        return;
+    }
     if (c->own || c->type == SA_T_NONE) return;
     c->hits = c->acc = c->chord = 0;
     for (int i = 0; i < 16; ++i) {
@@ -2644,4 +2657,169 @@ void sa_key(sa_groove *g, int k, int note_in, bool down, int layer)
         g->key_note[k] = -1;
         g->key_part[k] = -1;
     }
+}
+
+/* ---- (Overfall FM) the composer: Overfall's (of_comp.h gen_bass, gen_chords, gen_lead_motif, gen_drums), a bar long,
+ * steered by the track's FEEL. It writes the edit copy (SEQ drops it), as an own pattern of chord-relative steps: it
+ * follows the chords as they change. The same seed writes the same part ---- */
+static float fl01(const sa_settings *s, int part, int f) { return (float)(s->fl[part % SA_PARTS][f] + 50) * 0.01f; }
+static float rf(uint32_t *r) { return (float)(rnd_next(r) >> 8) * (1.0f / 16777216.0f); }
+static void own_clear(sa_code *c, int oct)
+{
+    c->own = 1;
+    c->pat = 0;
+    c->hits = c->acc = c->chord = 0;
+    c->ooct = (uint8_t)oct;
+    for (int i = 0; i < 16; ++i) { c->sn[i] = SA_NO_NOTE; c->sl[i] = 1; }
+    for (int i = 0; i < SA_MODS; ++i) c->mod[i].type = SA_M_OFF;
+}
+static void own_note(sa_code *c, int st, int k, int len, bool acc)
+{
+    c->sn[st] = (int8_t)(SA_REL0 + clampi(k, -20, 20));
+    c->sl[st] = (uint8_t)clampi(len, 1, 16);
+    if (acc) c->acc |= (uint16_t)(1u << st);
+}
+
+static void comp_bass(sa_code *c, const sa_settings *s, uint32_t *r)
+{
+    float e = fl01(s, SA_L_BASS, SA_FL_ENERGY), dn = fl01(s, SA_L_BASS, SA_FL_DENSITY), cx = fl01(s, SA_L_BASS, SA_FL_COMPLEX);
+    static const int8_t T[5][8] = {{0, 8, -1}, {0, 3, 6, 8, 11, 14, -1}, {0, 2, 6, 10, 14, -1}, {0, 4, 7, 8, 12, 15, -1},
+                                   {0, 6, 10, -1}};
+    int pick = (int)(rnd_next(r) >> 9) % 2;
+    int t = e < 0.35f ? (dn < 0.4f ? 0 : 4) : e < 0.65f ? 1 + pick * 2 : 2 + pick;
+    own_clear(c, 2);
+    int n = 0;
+    while (n < 8 && T[t][n] >= 0) n++;
+    for (int i = 0; i < n; ++i) {
+        int st = T[t][i], next = i + 1 < n ? T[t][i + 1] : 16, k = 0;
+        if (i > 0 && rf(r) < cx * 0.5f) k = rnd(r, 2) ? 4 : 7;   /* the fifth or the octave */
+        int len = (int)((float)(next - st) * (0.55f + 0.4f * (1.0f - e)) + 0.5f);
+        own_note(c, st, k, len, st % 4 == 0 && e > 0.4f);
+    }
+    if (dn > 0.6f)
+        for (int st = 1; st < 16; st += 2)
+            if (c->sn[st] == SA_NO_NOTE && rf(r) < dn - 0.6f) own_note(c, st, 0, 1, false);
+}
+
+static void comp_chords(sa_code *c, const sa_settings *s, uint32_t *r)
+{
+    float e = fl01(s, SA_L_CHORD, SA_FL_ENERGY), dn = fl01(s, SA_L_CHORD, SA_FL_DENSITY);
+    static const int8_t T[5][8] = {{0, -1}, {0, 8, -1}, {2, 6, 10, 14, -1}, {0, 3, 6, 8, 11, 14, -1}, {0, 6, 8, 14, -1}};
+    static const uint8_t LEN[5] = {16, 6, 2, 2, 3};
+    int sd = (int)((rnd_next(r) >> 8) % 4u);
+    int t = dn < 0.3f ? 0 : e > 0.6f ? 2 + sd % 2 : 1 + sd;
+    if (t > 4) t = 4;
+    own_clear(c, 4);
+    for (int i = 0; i < 8 && T[t][i] >= 0; ++i) {
+        int st = T[t][i];
+        c->chord |= (uint16_t)(1u << st);
+        c->sl[st] = LEN[t];
+        if (st % 8 == 0 && e > 0.5f) c->acc |= (uint16_t)(1u << st);
+    }
+}
+
+static void comp_lead(sa_code *c, const sa_settings *s, uint32_t *r)
+{
+    float dn = fl01(s, SA_L_LEAD, SA_FL_DENSITY), e = fl01(s, SA_L_LEAD, SA_FL_ENERGY), mo = fl01(s, SA_L_LEAD, SA_FL_MOOD);
+    float cx = fl01(s, SA_L_LEAD, SA_FL_COMPLEX);
+    own_clear(c, mo > 0.7f ? 5 : 4);               /* (MOOD up: brighter, an octave higher) */
+    int pos = 2 + rnd(r, 3), last = -1;            /* (a scale step from the chord's root) */
+    for (int st = 0; st < 16; ++st) {
+        float p = st % 4 == 0 ? 0.55f : st % 2 == 0 ? 0.35f : 0.12f * (0.5f + cx);
+        p *= 0.5f + dn;
+        if (st >= 12) p *= 0.4f;                   /* (it breathes at the bar's end) */
+        if (rf(r) >= p) continue;
+        int step = rnd(r, 5) - 2;
+        if (step == 0) step = rnd(r, 2) ? 1 : -1;
+        pos += step;
+        if (pos < -2) pos = 0;
+        if (pos > 9) pos = 7;
+        if (st % 4 == 0 && pos % 2) pos += pos > 4 ? -1 : 1;   /* (on a beat: a chord tone, the root, third or fifth) */
+        if (last >= 0 && last < 16) c->sl[last] = (uint8_t)clampi(st - last, 1, 16);
+        own_note(c, st, mo < 0.3f && pos > 4 ? pos - 7 : pos, 2, st % 4 == 0 && e > 0.5f);
+        last = st;
+    }
+    if (last >= 0 && last < 16) c->sl[last] = (uint8_t)clampi(16 - last, 1, 16);
+    if (last < 0) own_note(c, 0, 0, 8, true);      /* (never silent) */
+}
+
+static void drum_row(sa_groove *g, int row, uint16_t hits, uint16_t acc)
+{
+    sa_code *c = &g->ed[SA_L_DRUM0 + row];
+    if (c->type != SA_T_DRUM) {
+        uint8_t v[SA_DVS];
+        int n = sa_row_voices(row, v);
+        *c = g->s.code[SA_L_DRUM0 + row];
+        c->type = SA_T_DRUM;
+        c->part = SA_PART_DRUMS;
+        if (n) c->sound = v[0];
+    }
+    own_clear(c, 0);
+    c->hits = hits;
+    c->acc = (uint16_t)(acc & hits);
+    if (!hits) c->type = SA_T_NONE;                /* (nothing on it: the row leaves with SEQ) */
+}
+
+static void comp_drums(sa_groove *g, uint32_t *r)
+{
+    const sa_settings *s = &g->s;
+    float e = fl01(s, SA_PART_DRUMS, SA_FL_ENERGY), dn = fl01(s, SA_PART_DRUMS, SA_FL_DENSITY),
+          cx = fl01(s, SA_PART_DRUMS, SA_FL_COMPLEX);
+    static const uint8_t K[10][4] = {{0, 4, 8, 12}, {0, 10, 255, 255}, {0, 7, 10, 255}, {0, 8, 255, 255}, {0, 6, 8, 14},
+                                     {0, 3, 8, 10}, {0, 8, 11, 255}, {0, 6, 10, 255}, {0, 2, 8, 10}, {0, 4, 8, 12}};
+    int kv = e > 0.7f ? (rnd(r, 3) ? 0 : 9) : rnd(r, 10);
+    uint16_t kick = 0, snare = 0, clap = 0, hats = 0, rim = 0, perc = 0, ghost = 0;
+    for (int i = 0; i < 4; ++i) if (K[kv][i] < 16) kick |= (uint16_t)(1u << K[kv][i]);
+    if (kv == 9) kick |= 1u << 14;
+    int bv = rnd(r, 4);                            /* the backbeat: snare, clap, both, the snare with a pickup */
+    uint16_t bb = (1u << 4) | (1u << 12);
+    if (bv == 1) clap = bb; else snare = bb;
+    if (bv == 2) clap = bb;
+    if (bv == 3) snare |= 1u << 15;
+    for (int st = 1; st < 16; st += 2) if (rf(r) < dn * cx * 0.35f) ghost |= (uint16_t)(1u << st);
+    int hv = rnd(r, 5);                            /* the hats: eighths, sixteenths, offbeats, a skip, a shuffle */
+    if (dn < 0.35f && (hv == 0 || hv == 2)) hv = 1;
+    static const uint16_t H[5] = {0xFFFFu, 0x5555u, 0x4444u, 0x5575u, 0x6DB6u};
+    hats = hv == 1 ? 0x5555u : H[hv];
+    if (dn < 0.35f) hats &= 0x5555u;
+    if (dn > 0.3f) {                               /* a percussion voice */
+        static const uint16_t P[4] = {0x0808u, 0x2222u, 0x0480u, 0x9248u};
+        perc = P[rnd(r, 4)];
+    }
+    if (cx > 0.6f) rim = (uint16_t)(1u << (rnd(r, 2) ? 7 : 13));
+    drum_row(g, SA_DR_KICK, kick, 0x1111u);
+    drum_row(g, SA_DR_SNARE, (uint16_t)(snare | ghost), snare & ~ghost);
+    drum_row(g, SA_DR_CLAP, clap, clap);
+    drum_row(g, SA_DR_HATS, hats, e > 0.5f ? 0x4444u : 0);
+    drum_row(g, SA_DR_RIM, rim, 0);
+    drum_row(g, SA_DR_PERC, perc, 0);
+    drum_row(g, SA_DR_TOMS, 0, 0);
+}
+
+void sa_compose(sa_groove *g, int l, uint32_t seed)
+{
+    uint32_t r = seed * 2654435761u ^ 0x5bd1e995u ^ (uint32_t)l * 40503u;
+    if (!r) r = 1;
+    for (int i = 0; i < 3; ++i) rnd_next(&r);
+    if (l >= SA_L_DRUM0) { comp_drums(g, &r); return; }
+    sa_code *c = &g->ed[l];
+    if (c->type == SA_T_NONE) *c = g->s.code[l];
+    c->type = SA_T_SYNTH;
+    if (l == SA_L_BASS) comp_bass(c, &g->s, &r);
+    else if (l == SA_L_CHORD) comp_chords(c, &g->s, &r);
+    else comp_lead(c, &g->s, &r);
+}
+
+void sa_compose_groove(sa_groove *g, uint32_t seed)
+{
+    uint32_t r = seed * 2246822519u ^ 0x9E3779B9u;
+    if (!r) r = 1;
+    rnd_next(&r);
+    int p = g->ed_harm.prog;
+    for (int k = 0; k < 4 && p == g->ed_harm.prog; ++k) p = rnd(&r, SA_PROGS);   /* new chords */
+    g->ed_harm.prog = (uint8_t)p;
+    sa_compose(g, SA_L_DRUM0, seed * 3u + 1u);
+    sa_compose(g, SA_L_BASS, seed * 3u + 2u);
+    sa_compose(g, SA_L_CHORD, seed * 3u + 3u);
+    sa_compose(g, SA_L_LEAD, seed * 3u + 4u);
 }
