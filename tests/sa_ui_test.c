@@ -1398,6 +1398,29 @@ int main(int argc, char **argv)
     }
 
     CHECK(g.nheld == 0, "nothing left sounding");
+    {   /* (Overfall FM) COMPOSE A GROOVE, as the glue does it (sa_fw.c SV_SA_COMPOSE): every track it has plays notes */
+        static sa_settings base;
+        static sa_groove gc;
+        for (int st = 0; st < 6; ++st) {
+            uint32_t seed = 12345u + (uint32_t)st * 77u;
+            sas_style_apply(&base, st, seed, &(sa_pool){0}, sa_tracks_pick(seed));
+            sas_fix(&base);
+            sa_compose_settings(&base, seed, sa_tracks_of(&base));
+            base.arc = 2, base.evolve = 1;
+            sa_init(&gc, 44100.0f);
+            sa_set_sound(&gc, sound, 0);
+            sa_set_arm(&gc, &base);
+            sa_play(&gc, true);
+            int p0[SA_PARTS];
+            memcpy(p0, part_on, sizeof p0);
+            for (int b = 0; b < 12; ++b) for (int n = (int)(44100.0f * 60.0f / gc.s.bpm * 4.0f); n > 0; n -= 128) sa_process(&gc, 128);
+            uint8_t tk = sa_tracks_of(&gc.s);
+            int silent = 0;
+            for (int t = 0; t < SA_TRACKS; ++t)
+                if ((tk >> t) & 1u) silent += part_on[SV_TK_PART[t]] == p0[SV_TK_PART[t]];
+            CHECK(tk && !silent, "COMPOSE A GROOVE, style %d: every track it has plays (tracks %02x, %d silent)", st, tk, silent);
+        }
+    }
     CHECK(lint_findings == 0, "the layout lint: %d findings", lint_findings);
     printf("sa_ui: %d checks, %d failed, %d frames, %d notes on (parts %d %d %d, drums %d)\n", checks, fails,
            frames_written, notes_on, part_on[0], part_on[1], part_on[2], part_on[3]);
