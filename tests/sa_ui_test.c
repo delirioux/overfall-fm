@@ -195,16 +195,13 @@ int main(int argc, char **argv)
     CHECK(ui.page == SV_PG_START && ui.start_pick == 0, "power-on: the start page, NEW EMPTY GROOVE first");
     shot("00_start");
     sv_knob(&ui, SV_K_PRESETS, 3);
+    CHECK(ui.start_pick == SV_STARTS - 1 && SV_STARTS == 3, "(Overfall FM) three ways in: EMPTY, COMPOSE A GROOVE, STEP BY STEP");
     press(SV_B_SEQ);
     CHECK(ui.page == SV_PG_WIZ && !ui.wz_mode, "STEP BY STEP: NEW SONG");
     sv_init(&ui, &g);
-    sv_knob(&ui, SV_K1, 2);
-    press(SV_B_SEQ);
-    CHECK(ui.page == SV_PG_WIZ && ui.wz_mode, "COMPOSE: its page");
-    sv_init(&ui, &g);
     sv_knob(&ui, SV_K1, 1);
     press(SV_B_SEQ);
-    CHECK(ui.page == SV_PG_SETS, "LOAD: PATTERNS");
+    CHECK(ui.page == SV_PG_WIZ && ui.wz_mode, "COMPOSE A GROOVE: its page");
     sv_init(&ui, &g);
     press(SV_B_SEQ);
     CHECK(ui.req_act == SV_SA_EMPTY && ui.page == SV_PG_MAIN, "NEW EMPTY GROOVE: an empty groove asked, HOME");
@@ -1120,7 +1117,8 @@ int main(int argc, char **argv)
     CHECK(ui.req_act == SV_SA_STORE && ui.req_slot == 0, "LAST picked: SAVE into pattern 1, never LAST");
     ui.req_act = -1;
     /* (Overfall FM) NEW SONG: PATTERNS' ACTION SONG, SEQ: STYLE KEY TEMPO METER, SEQ writes it (STEP BY STEP) */
-    sv_knob(&ui, SV_K2, 4);
+    sv_knob(&ui, SV_K2, SV_SA_SONGW - ui.set_act);
+    CHECK(SV_SA_ACTS == 5, "(Overfall FM) PATTERNS' ACTIONS: LOAD SAVE CLEAR SONG COMPOSE (NEW gone)");
     press(SV_B_REC);
     CHECK(ui.page == SV_PG_SETS && ui.req_act == -1, "(Overfall FM) REC on PATTERNS: nothing, SEQ is ENTER");
     press(SV_B_SEQ);

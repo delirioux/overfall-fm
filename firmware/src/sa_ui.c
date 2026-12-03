@@ -253,6 +253,7 @@ static int sv_drum_rows(const sa_ui *u, int *rows)
     return SA_DROWS;
 }
 static int sv_drow_count(const sa_ui *u) { (void)u; return SA_DROWS; }
+#define SV_STARTS 3                                /* (Overfall FM: GENERATE A GROOVE and LOAD A PATTERN gone) */
 static void sv_msg(sa_ui *u, const char *m);
 static void sv_edit_live(sa_ui *u);
 /* a row's INSTR, turned: another drum of its channel, at once */
@@ -440,8 +441,8 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         return;
     }
     case SV_PG_START:                              /* (Overfall FM) the start page: KNOB 1 picks */
-        sv_card_txt(&c[0], "START", sv_clampi(u->start_pick, 0, 4) == 0 ? "EMPTY" : u->start_pick == 1 ? "LOAD" :
-                    u->start_pick == 2 ? "GENERATE" : u->start_pick == 3 ? "COMPOSE" : "STEPS", u->start_pick * 250, false);
+        sv_card_txt(&c[0], "START", sv_clampi(u->start_pick, 0, SV_STARTS - 1) == 0 ? "EMPTY" : u->start_pick == 1 ? "COMPOSE"
+                    : "STEPS", u->start_pick * 1000 / (SV_STARTS - 1), false);
         for (int i = 1; i < 4; ++i) sv_card_off(&c[i]);
         return;
     case SV_PG_WIZ: {                              /* (Overfall FM) NEW SONG, step by step */
@@ -480,7 +481,8 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         return;
     }
     case SV_PG_SETS: {
-        static const char *const ACT[SV_SA_ACTS] = {"LOAD", "SAVE", "NEW", "CLEAR", "SONG", "COMPOSE"};
+        static const char *const ACT[SV_SA_ACTS] = {"LOAD", "SAVE", "CLEAR", "SONG", "COMPOSE"};   /* (Overfall FM: NEW,
+                                                    * a generated groove, gone: COMPOSE writes one) */
         if (u->set_slot == SV_LAST) sv_cpy(t, "LAST", sizeof t);
         else sv_fmt_int(t, u->set_slot + 1);
         sv_card_txt(&c[0], "PATTERN", t, u->set_slot * 1000 / (SV_SLOTS - 1), false);
@@ -922,7 +924,7 @@ static void sv_draw_foot(sa_ui *u)
     } else if (u->page == SV_PG_WIZ) {
         sv_cpy(r, u->wz_mode ? "SEQ: START" : "SEQ: WRITE IT", sizeof r);
     } else if (u->page == SV_PG_SETS) {
-        static const char *const ACT[SV_SA_ACTS] = {"SEQ: PLAY IT", "SEQ: SAVE INTO IT", "SEQ: NEW", "SEQ: CLEAR", "SEQ: NEW SONG", "SEQ: COMPOSE"};
+        static const char *const ACT[SV_SA_ACTS] = {"SEQ: PLAY IT", "SEQ: SAVE INTO IT", "SEQ: CLEAR", "SEQ: NEW SONG", "SEQ: COMPOSE"};
         sv_cpy(r, g->set_next ? "IN ON THE 1" : ACT[sv_wrap(u->set_act, SV_SA_ACTS)], sizeof r);
     } else if (sv_add_on(u)) {                     /* (Overfall FM) SEQ enters: here it adds, armed it deletes */
         sv_cpy(r, "SEQ: ADD", sizeof r);
@@ -2156,8 +2158,7 @@ static void sv_panel_wiz(sa_ui *u)
 static void sv_goto(sa_ui *u, int page);
 static void sv_view(sa_ui *u, int v);
 /* (Overfall FM) the start page: what the session starts as */
-#define SV_STARTS 4                                /* (Overfall FM: GENERATE A GROOVE gone, COMPOSE writes one) */
-static const char *const SV_START_NAME[SV_STARTS] = {"NEW EMPTY GROOVE", "LOAD A PATTERN", "COMPOSE", "STEP BY STEP"};
+static const char *const SV_START_NAME[SV_STARTS] = {"NEW EMPTY GROOVE", "COMPOSE A GROOVE", "STEP BY STEP"};
 /* (Overfall FM) STEP BY STEP, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the sounds and the kit),
  * CHORDS, DONE; every step filled in from the style (a style picked: its tempo, scale, kit and first sounds), COMPOSE's
  * as STEP BY STEP's. PRESETS steps through them, SEQ writes it from any step */
@@ -2221,13 +2222,12 @@ static void sv_start_go(sa_ui *u)
         u->req_slot = 0;
         sv_view(u, SV_V_HOME);
         break;
-    case 1: u->sback = SV_PG_MAIN; sv_goto(u, SV_PG_SETS); break;   /* PATTERNS: pick one, SEQ plays it */
-    case 2: sv_wiz_open(u, 1); break;              /* COMPOSE */
+    case 1: sv_wiz_open(u, 1); break;              /* COMPOSE A GROOVE */
     default: sv_wiz_open(u, 0); break;
     }
 }
 
-/* the start page: the five ways in, the one picked lit */
+/* the start page: the ways in, the one picked lit */
 static void sv_panel_start(sa_ui *u)
 {
     int k = sv_clampi(u->start_pick, 0, SV_STARTS - 1);

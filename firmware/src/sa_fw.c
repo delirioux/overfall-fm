@@ -699,14 +699,7 @@ static void sa_set_do(int act, int k)
         break;
     }
     case SV_SA_LOAD:
-    case SV_SA_NEW:
-        if (act == SV_SA_NEW) {
-            uint32_t sd = sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame;   /* (Overfall FM: in the style playing, the
-                                                              * composer writing it) */
-            sas_style_apply(&sa_next, sa_g.s.style, sd, &sa_pl, sa_tracks_pick(sd));
-            sv_cpy(m, "A NEW GROOVE", sizeof m);
-            sa_keep_hand(&sa_next);
-        } else if (k < SV_SETS) {                            /* (Overfall FM) a pattern: from the bank */
+        if (k < SV_SETS) {                            /* (Overfall FM) a pattern: from the bank */
             if (!sa_bank_ok[k]) { sv_msg(&sa_u, "THAT PATTERN IS EMPTY"); return; }
             sa_next = sa_bank[k];
             if (!(sa_next.pad[0] & 1u)) sa_next.bpm = sa_g.s.bpm;   /* TEMPO SAME: the tempo as it is */
@@ -718,7 +711,7 @@ static void sa_set_do(int act, int k)
             return;
         }
         fm1_irq_off();
-        sa_g.set_keep = act == SV_SA_NEW;                    /* (a new groove: kept as it comes in; a set: its own) */
+        sa_g.set_keep = false;                               /* (a pattern: its own) */
         sa_set_arm(&sa_g, &sa_next);
         fm1_irq_on();
         sv_cat(m, sa_g.playing ? ": ON THE 1" : " IN", sizeof m);
@@ -787,7 +780,7 @@ static void sa_set_do(int act, int k)
             sv_cpy(m, "COMPOSED: IT GROWS, EVOLVES", sizeof m);
             break;
         }
-        if (act == SV_SA_EMPTY) {                            /* every track empty: ALGORITHM writes each */
+        if (act == SV_SA_EMPTY) {                            /* every track empty: added one by one */
             for (int l = 0; l < SA_LAYERS; ++l) {
                 sa_code *c = &base.code[l];
                 if (c->type == SA_T_SYNTH) { c->pat = SA_PAT_OFF; c->own = 0; }
