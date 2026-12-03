@@ -704,6 +704,13 @@ void sa_step_len(sa_groove *g, int l, int st, int d)
 {
     if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15) return;
     sa_code *c = &g->ed[l];
+    if (c->type == SA_T_DRUM) {                    /* (Overfall FM) a drum: a rest turned up, a hit; below 1, gone */
+        uint16_t b = (uint16_t)(1u << st);
+        if (!(c->hits & b)) { if (d > 0) sa_step_press(g, l, st, 0, false); return; }
+        if (c->sl[st] + d < 1) { sa_step_press(g, l, st, 0, true); return; }
+        c->sl[st] = (uint8_t)clampi(c->sl[st] + d, 1, 16 - st);
+        return;
+    }
     if (c->type != SA_T_SYNTH) return;
     if (d > 0 && !(sa_own_make(g, c), c->sn[st] != SA_NO_NOTE || ((c->chord >> st) & 1u))) {
         sa_step_turn(g, l, st, 1);                 /* (0.8.48) a rest: a note there first (the one before it; CHORD: the
@@ -718,7 +725,7 @@ void sa_step_len(sa_groove *g, int l, int st, int d)
         c->sl[st] = 1;
         return;
     }
-    c->sl[st] = (uint8_t)clampi(c->sl[st] + d, 1, 16);
+    c->sl[st] = (uint8_t)clampi(c->sl[st] + d, 1, 16 - st);   /* (Overfall FM: to the bar's end, as the keys) */
 }
 
 void sa_step_turn(sa_groove *g, int l, int st, int d)

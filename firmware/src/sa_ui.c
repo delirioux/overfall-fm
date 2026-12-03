@@ -254,6 +254,7 @@ static int sv_drum_rows(const sa_ui *u, int *rows)
 }
 static int sv_drow_count(const sa_ui *u) { (void)u; return SA_DROWS; }
 static void sv_msg(sa_ui *u, const char *m);
+static void sv_edit_live(sa_ui *u);
 /* a row's INSTR, turned: another drum of its channel, at once */
 static void sv_instr_turn(sa_ui *u, int d)
 {
@@ -578,13 +579,14 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     if (u->page == SV_PG_EDIT && u->view == SV_V_DRUMS) {
         int st = sv_clampi(u->scur, 0, 15);
         bool on = e->type == SA_T_DRUM && ((sv_ed_bits(u, l) >> st) & 1u);
-        sv_fmt_int(t, st + 1);
+        sv_fmt_int(t, st + 1);                     /* (Overfall FM) as a synth track's: STEP LENGTH .. FILL */
         sv_card_txt(&c[0], "STEP", t, st * 1000 / 15, false);
-        sv_card_txt(&c[1], "FILL", sv_fill_name(u, u->fill), u->fill * 1000 / (sv_fills(u) - 1), u->fill > 0);
-        if (on) { sv_fmt_int(t, e->own ? e->sl[st] : 1); sv_cat(t, "/16", sizeof t); }
-        sv_card_txt(&c[2], "HIT", on ? t : "OFF", -1, false);   /* (on: its length) */
-        sv_card_txt(&c[3], "SOLO", g->ed_solo == l + 1 ? "ON" : "OFF", g->ed_solo == l + 1 ? 1000 : 0,
+        int n = on ? (e->own ? e->sl[st] : 1) : 0;
+        if (on) { sv_fmt_int(t, n); sv_cat(t, "/16", sizeof t); }
+        sv_card_txt(&c[1], "LENGTH", on ? t : "-", on ? (n - 1) * 1000 / 15 : -1, false);
+        sv_card_txt(&c[2], "SOLO", g->ed_solo == l + 1 ? "ON" : "OFF", g->ed_solo == l + 1 ? 1000 : 0,
                     g->ed_solo == l + 1);              /* (0.8.39) the drum alone, while editing */
+        sv_card_txt(&c[3], "FILL", sv_fill_name(u, u->fill), u->fill * 1000 / (sv_fills(u) - 1), u->fill > 0);
         return;
     }
     if (sv_steps_on(u)) {
@@ -926,6 +928,8 @@ static void sv_draw_foot(sa_ui *u)
         sv_cpy(r, "SEQ: ADD", sizeof r);
     } else if (u->del_arm) {
         sv_cpy(r, "SEQ: DELETE", sizeof r);
+    } else if (u->page == SV_PG_EDIT) {            /* (Overfall FM) EDIT is live: SEQ keeps it, FILL's CURR takes it back */
+        sv_cpy(r, "SEQ: DONE", sizeof r);
     } else if (sa_pending(g)) {
         sv_cpy(r, g->drop_armed ? "DROPS ON THE 1" : "SEQ: DROP", sizeof r);
     } else if (u->rec) {
@@ -936,8 +940,6 @@ static void sv_draw_foot(sa_ui *u)
         sv_cat(r, sv_page_name(pg[(sv_clampi(u->fx, 0, np - 1) + 1) % np]), sizeof r);
     } else if (u->page == SV_PG_MAIN) {
         sv_cpy(r, u->home2 == 3 ? "HOME: BACK" : u->home2 == 4 ? "SEQ: ADD" : u->hsel > 0 ? "FX: OPEN" : u->home2 == 2 ? "FX: ADD TRACK" : u->home2 == 1 ? "FX: PARTS" : "FX: RESO", sizeof r);
-    } else if (u->page == SV_PG_EDIT) {
-        sv_cpy(r, "KEYS: WRITE", sizeof r);
     } else if (u->page == SV_PG_MIXER) {
         sv_cpy(r, u->mixmute == 5 ? "GLO: BACK" : u->mixmute == 4 ? (u->g->set_next ? "IN ON THE 1" : u->g->playing && sa_build_peek(u->g) >= 0 ? "SEQ: NEXT IN" : "SEQ: SET IT UP") : u->mixmute == 3 ? (u->g->set_next ? "IN ON THE 1" : "SEQ: A NEW GROOVE") : u->mixmute == 2 ? "GLO: STYLE" :
                   u->mixmute ? "GLO: SOLO" : "GLO: MUTE", sizeof r);
@@ -2857,23 +2859,22 @@ void sv_knob(sa_ui *u, int k, int d)
     sa_code *e = &g->ed[l];
     u->changed = true;
 #define SV_ADJ(f, step, lo, hi) (f) = (uint8_t)sv_clampi((f) + d * (step), (lo), (hi))
-    if (u->page == SV_PG_EDIT && i == (u->view == SV_V_DRUMS ? 1 : 3)) {   /* EDIT: FILL (CURR, the ready fills; a synth
-                                                    * layer's on KNOB 4, 0.8.48) */
+    if (u->page == SV_PG_EDIT && i == 3) {         /* EDIT: KNOB 4 FILL (CURR: the pattern as EDIT found it, the
+                                                    * cancel; the ready fills), drums and synths alike (Overfall FM) */
         u->fill = sv_clampi(u->fill + d, 0, sv_fills(u) - 1);
         sv_fill_apply(u);
+        sv_edit_live(u);
         return;
     }
-    if (u->page == SV_PG_EDIT && u->view == SV_V_DRUMS) {   /* EDIT, a drum: KNOB 1 the step, KNOB 3 its hit */
+    if (u->page == SV_PG_EDIT && u->view == SV_V_DRUMS) {   /* EDIT, a drum: KNOB 1 the step, KNOB 2 its length (a rest
+                                                    * up: a hit; below 1: off), KNOB 3 SOLO */
         if (i == 0) u->scur = sv_wrap(u->scur + d, 16);
-        else if (i == 2 && g->ed[l].type == SA_T_DRUM) {
-            int st = sv_clampi(u->scur, 0, 15);
-            bool on = (sv_ed_bits(u, l) >> st) & 1u;
-            if (on != (d > 0)) sa_step_drum(g, l, st);
-        }
-        else if (i == 3) {                         /* SOLO: the drum edited alone (EDIT only: off on leaving it) */
+        else if (i == 1 && g->ed[l].type == SA_T_DRUM) sa_step_len(g, l, sv_clampi(u->scur, 0, 15), d);
+        else if (i == 2) {                         /* SOLO: the drum edited alone (EDIT only: off on leaving it) */
             g->ed_solo = d > 0 ? (uint8_t)(l + 1) : 0;
             sv_msg(u, g->ed_solo ? "SOLO: THIS DRUM ALONE" : "SOLO OFF");
         }
+        sv_edit_live(u);
         return;
     }
     if (sv_steps_on(u)) {                          /* (0.8.48) KNOB 1 the step, KNOB 2 its length, KNOB 3 its note */
@@ -2881,6 +2882,7 @@ void sv_knob(sa_ui *u, int k, int d)
         else if (i == 1) sa_step_len(g, l, sv_clampi(u->scur, 0, 15), d);
         else if (i == 2) sa_step_turn(g, l, sv_clampi(u->scur, 0, 15), d);   /* NOTE */
         u->changed = true;
+        sv_edit_live(u);
         return;
     }
     switch (sv_page_now(u)) {
@@ -3155,6 +3157,15 @@ void sv_button(sa_ui *u, int b, bool down)
             sv_track_inout(u, t, false);
             break;
         }
+        if (u->page == SV_PG_EDIT) {               /* (Overfall FM) EDIT: SEQ is ENTER, done: kept (it is in the loop
+                                                    * already), back to the track's page */
+            sv_edit_live(u);
+            u->page = SV_PG_LAYER;
+            u->rec = false;
+            u->force = true;
+            sv_msg(u, "EDIT: KEPT");
+            break;
+        }
         if (u->page == SV_PG_WIZ) {                /* (Overfall FM) NEW SONG: STEP BY STEP writes the song, COMPOSE an
                                                     * empty groove to write part by part */
             u->req_act = u->wz_mode ? SV_SA_COMPOSE : SV_SA_SONG;
@@ -3299,6 +3310,19 @@ void sv_button(sa_ui *u, int b, bool down)
 /* (Overfall FM) EDIT's keys, as Overfall's: a key (or a MIDI note) on a step, heard as it goes down; let go, the step's
  * note (a drum's hit), the same again a sixteenth longer up to the bar's end; held SV_EDIT_HOLD, the step's note off.
  * A drum: the 16 lowest keys are the steps; a synth track: the key is the note, on the step KNOB 1 picked */
+/* (Overfall FM) EDIT is live, as Overfall's and every step sequencer's: what the page changes is in the loop at once
+ * (heard the next time round), nothing waits for SEQ; FILL's CURR takes it back */
+static void sv_edit_live(sa_ui *u)
+{
+    sa_groove *g = u->g;
+    int l = u->layer;
+    if (u->page != SV_PG_EDIT || l < 0 || l >= SA_LAYERS) return;
+    if (!memcmp(&g->ed[l], &g->s.code[l], sizeof g->ed[l])) return;
+    SV_LOCK();
+    g->s.code[l] = g->ed[l];
+    SV_UNLOCK();
+    u->changed = true;
+}
 static void sv_edit_down(sa_ui *u, int id, bool midi, int st, int pitch)
 {
     for (int i = 0; i < SV_EH; ++i) {
@@ -3315,6 +3339,7 @@ static bool sv_edit_up(sa_ui *u, int id, bool midi)
         u->eh[i].on = 0;
         if (!u->eh[i].done) sa_step_press(u->g, u->eh[i].layer, u->eh[i].st, u->eh[i].pitch, false);
         u->changed = true;
+        sv_edit_live(u);
         return true;
     }
     return false;
@@ -3336,6 +3361,7 @@ static void sv_edit_held(sa_ui *u, int ms)
         sv_cat(m, ": OFF", sizeof m);
         sv_msg(u, m);
         u->changed = true;
+        sv_edit_live(u);
     }
 }
 /* a key on EDIT (k: the key, pitch: what it sounds; MIDI: k from the note) */
@@ -3574,6 +3600,7 @@ void sv_tick(sa_ui *u, int ms)
     if (u->hot_ms > 0) u->hot_ms -= ms;
     if (u->msg_ms > 0) u->msg_ms -= ms;
     sv_edit_held(u, ms);
+    sv_edit_live(u);                               /* (EDIT: GENERATE, a fill: in the loop too) */
     if (u->main_ms > 0) u->main_ms -= ms;
     if (u->seq_down && !u->seq_fired && (u->seq_ms += ms) >= SV_NEW_MS && u->req_act < 0) {   /* SEQ held: NEW */
         u->seq_fired = true;
