@@ -207,7 +207,7 @@ int main(int argc, char **argv)
     CHECK(ui.page == SV_PG_SETS, "LOAD: PATTERNS");
     sv_init(&ui, &g);
     press(SV_B_SEQ);
-    CHECK(ui.req_act == SV_SA_COMPOSE && ui.page == SV_PG_MAIN, "NEW EMPTY GROOVE: an empty groove asked, HOME");
+    CHECK(ui.req_act == SV_SA_EMPTY && ui.page == SV_PG_MAIN, "NEW EMPTY GROOVE: an empty groove asked, HOME");
     ui.req_act = -1;
     sv_init(&ui, &g);
     sv_knob(&ui, SV_K1, 2);
@@ -273,6 +273,12 @@ int main(int argc, char **argv)
     press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MAIN && ui.home2 == 0, "VIEW, HOME: back to HOME");
     /* (Overfall FM) PRESETS on HOME: the rows GROOVE DRUMS BASS CHORDS LEAD, FX opens the one picked */
+    {   /* (Overfall FM) the GROOVE picked: the keys play nothing */
+        int was = g.keys;
+        sv_key(&ui, 60, true);
+        CHECK(ui.hsel == 0 && g.keys == was && ui.key_home[60 - SV_KEY_LO] == -1, "HOME, GROOVE picked: the keys off");
+        sv_key(&ui, 60, false);
+    }
     sv_knob(&ui, SV_K_PRESETS, 1);
     CHECK(ui.page == SV_PG_MAIN && ui.hsel == 1, "PRESETS on HOME: DRUMS picked, still HOME");
     shot("02e_home_drums_picked");
@@ -1165,9 +1171,9 @@ int main(int argc, char **argv)
     press(SV_B_REC);
     CHECK(ui.page == SV_PG_WIZ && ui.wz_mode, "ACTION COMPOSE, REC: COMPOSE");
     sv_knob(&ui, SV_K_PRESETS, 2);
-    CHECK(ui.wz_step == SV_WZ_CHORDS, "COMPOSE: no TRACKS step (TEMPO, then CHORDS)");
+    CHECK(ui.wz_step == SV_WZ_TRACKS, "COMPOSE: its TRACKS too (TEMPO, then TRACKS)");
     press(SV_B_SEQ);
-    CHECK(ui.req_act == SV_SA_COMPOSE && ui.page == SV_PG_MAIN, "SEQ: an empty groove asked, HOME to write it");
+    CHECK(ui.req_act == SV_SA_COMPOSE && ui.page == SV_PG_MAIN, "SEQ: a composed groove asked, HOME");
     ui.req_act = -1;
     for (int k = 0; k < 6 && ui.page != SV_PG_SETS; ++k) press(SV_B_GLO);
     sv_knob(&ui, SV_K2, -9);

@@ -60,7 +60,8 @@ enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KI
 #define SV_LAST SV_SETS                       /* the ninth slot: the last groove, kept by itself (LOAD only) */
 #define SV_SLOTS (SV_SETS + 1)
 enum { SV_SA_LOAD, SV_SA_STORE, SV_SA_NEW, SV_SA_CLEAR, SV_SA_SONGW, SV_SA_COMPW, SV_SA_ACTS, SV_SA_STYLE = 9, SV_SA_LIVE = 10, SV_SA_MIX = 11,
-       SV_SA_PART = 12, SV_SA_TEMPO = 13, SV_SA_SONG = 14, SV_SA_COMPOSE = 15 };   /* (SONGW COMPW: PATTERNS' actions that
+       SV_SA_PART = 12, SV_SA_TEMPO = 13, SV_SA_SONG = 14, SV_SA_COMPOSE = 15,
+       SV_SA_EMPTY = 16 };   /* (SONGW COMPW: PATTERNS' actions that
                                                     * open NEW SONG; SONG: STEP BY STEP, COMPOSE: an empty groove) */   /* (Overfall FM) TEMPO: a pattern's own tempo or SAME */   /* (STYLE, LIVE, STYLE MIX:
                                                                                                   * GLO's pages) */
 typedef struct {
@@ -194,6 +195,7 @@ int sv_page_button(const sa_ui *u);       /* the button whose LED shows the page
 /* the keys' LEDs while editing (bit k: the key SV_KEY_LO + k): DRUMS lights the 16 step keys dim and the steps set
  * full; STEPS lights the scale's keys dim and the step's note full. False: no editing (the glue's own) */
 enum { SV_WZ_STYLE, SV_WZ_TEMPO, SV_WZ_TRACKS, SV_WZ_CHORDS, SV_WZ_DONE, SV_WZ_N };   /* (Overfall FM) STEP BY STEP's steps */
+bool sv_lead_picked(const sa_ui *u);   /* (Overfall FM) LEAD picked on HOME or open: the keys light its chord */
 bool sv_key_leds(const sa_ui *u, uint32_t *full, uint32_t *dim);
 /* DRUMS: the drum picked's key; else the notes the open synth layer sounds now, on the keys (bit k: SV_KEY_LO + k; an octave out of the keys' reach
  * folded into it). 0: not on a synth layer */

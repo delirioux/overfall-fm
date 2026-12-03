@@ -9,7 +9,7 @@ on top of [Felucca](https://github.com/hugelton/Felucca) 1.8.4.
 - **The workflow:** HOME with the GROOVE and a row per track; the picked track opens wide and the keys play it. Each
   track's pages (TRACK, SOUND, ARP, GATE, SPACE with Siren Space, PUMP, FEEL, MOD); the composer on ALGORITHM.
 - **Songs:** 8 patterns, SAVE from any page, CHAIN; STEP BY STEP writes a whole song (STYLE, TEMPO, TRACKS, CHORDS),
-  COMPOSE an empty groove to write track by track; time signatures beyond 4/4.
+  COMPOSE a groove that grows from an intro and keeps evolving; time signatures beyond 4/4.
 - **REC:** the keys or MIDI into a track after a bar's count-in, bar after bar.
 - **Live:** STYLE MIX, LIVE, fills, breaks, sweep, wash, throw, wobble, fade.
 - **The start page** at power-on and with HOME held; MENU with the CPU load and its highest, MIDI OUT per track, and

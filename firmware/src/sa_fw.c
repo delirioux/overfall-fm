@@ -693,14 +693,15 @@ static void sa_set_do(int act, int k)
         }
         break;
     case SV_SA_SONG:                                         /* (Overfall FM) STEP BY STEP: a song, intro to outro */
-    case SV_SA_COMPOSE: {                                    /* (Overfall FM) COMPOSE: an empty groove, part by part */
+    case SV_SA_EMPTY:                                        /* (Overfall FM) NEW EMPTY GROOVE: every track empty */
+    case SV_SA_COMPOSE: {                                    /* (Overfall FM) COMPOSE: a groove written, growing, evolving */
         static sa_settings base __attribute__((section(".pool")));
         uint32_t seed = sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame;
         sas_style_apply(&base, sa_u.wz_style, seed, &sa_pl);
         base.harm.key = (uint8_t)(sa_u.wz_key % 12);
         base.harm.scale = (uint8_t)(sa_u.wz_scale % SA_SCALES);   /* (Overfall FM) STEP BY STEP's steps */
         base.harm.prog = (uint8_t)(sa_u.wz_prog % SA_PROGS);
-        if (act == SV_SA_SONG) {                             /* its TRACKS: the sounds and the kit */
+        if (act != SV_SA_EMPTY) {                            /* its TRACKS: the sounds and the kit */
             static const uint8_t SL[3] = {SA_L_BASS, SA_L_CHORD, SA_L_LEAD};
             for (int i = 0; i < 3; ++i)
                 if (sa_u.wz_snd[i] >= 0 && sa_u.wz_snd[i] < SAS_NSOUNDS) {
@@ -716,7 +717,20 @@ static void sa_set_do(int act, int k)
         base.arc = 0;
         base.palette = sa_g.s.palette;
         base.look = sa_g.s.look;
-        if (act == SV_SA_COMPOSE) {                          /* every track empty: ALGORITHM writes each */
+        if (act == SV_SA_COMPOSE) {                          /* as Overfall's COMPOSE A GROOVE: every track written, an
+                                                              * ARC from an intro (32 bars), EVOLVE on */
+            sa_compose_settings(&base, seed);
+            base.arc = 2;
+            base.evolve = 1;
+            fm1_irq_off();
+            sa_g.set_keep = false;
+            sa_set_arm(&sa_g, &base);
+            fm1_irq_on();
+            sa_u.song.on = 0;
+            sv_cpy(m, "COMPOSED: IT GROWS, EVOLVES", sizeof m);
+            break;
+        }
+        if (act == SV_SA_EMPTY) {                            /* every track empty: ALGORITHM writes each */
             for (int l = 0; l < SA_LAYERS; ++l) {
                 sa_code *c = &base.code[l];
                 if (c->type == SA_T_SYNTH) { c->pat = SA_PAT_OFF; c->own = 0; }
@@ -728,7 +742,7 @@ static void sa_set_do(int act, int k)
             sa_set_arm(&sa_g, &base);
             fm1_irq_on();
             sa_u.song.on = 0;
-            sv_cpy(m, "COMPOSE: TRACK BY TRACK", sizeof m);
+            sv_cpy(m, "EMPTY: TRACK BY TRACK", sizeof m);
             break;
         }
         sa_song_sections(&base, seed);
@@ -1235,7 +1249,8 @@ static void sa_leds(void)
     for (k = 0; k < NB; k++)
         led_put(nd, panel.btn[k], 1);
     uint32_t lit = editing ? 0u : sv_play_dim(&sa_u);   /* DRUMS: the drum's steps dim; else the chord's tones */
-    if (sa_g.playing && !editing && !lit)
+    if ((sa_g.playing || sv_lead_picked(&sa_u)) && !editing && !lit)   /* (Overfall FM: LEAD picked, stopped too: the
+                                                                          * chord to play over, half lit) */
         for (k = 0; k < 27u; k++)
             for (int t = 0; t < 3; ++t)
                 if ((SV_KEY_LO + k) % 12u == sa_g.chord_pc[t]) lit |= 1u << k;

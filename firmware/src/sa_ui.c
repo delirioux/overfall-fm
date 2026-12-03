@@ -2183,9 +2183,9 @@ static void sv_panel_wiz(sa_ui *u)
         break;
     default:
         if (u->wz_mode) {
-            sv_label(10, 30, "AN EMPTY GROOVE IN THIS STYLE,", T_TEXT);
-            sv_label(10, 46, "KEY, TEMPO AND TIME. THEN, TRACK", T_TEXT);
-            sv_label(10, 62, "BY TRACK: ALGORITHM WRITES IT.", T_TEXT);
+            sv_label(10, 30, "A GROOVE, EVERY TRACK WRITTEN,", T_TEXT);
+            sv_label(10, 46, "THAT GROWS FROM AN INTRO AND", T_TEXT);
+            sv_label(10, 62, "KEEPS EVOLVING AS IT PLAYS.", T_TEXT);
         } else {
             sv_label(10, 30, "PATTERNS 1-5: INTRO VERSE CHORUS", T_TEXT);
             sv_label(10, 46, "BREAK OUTRO; THE CHAIN FROM THE", T_TEXT);
@@ -2203,9 +2203,9 @@ static void sv_view(sa_ui *u, int v);
 static const char *const SV_START_NAME[SV_STARTS] = {"NEW EMPTY GROOVE", "LOAD A PATTERN", "GENERATE A GROOVE", "COMPOSE",
                                                      "STEP BY STEP"};
 /* (Overfall FM) STEP BY STEP, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the sounds and the kit),
- * CHORDS, DONE; every step filled in from the style (a style picked: its tempo, scale, kit and first sounds). COMPOSE:
- * no TRACKS (its tracks start empty). PRESETS steps through them, SEQ writes it from any step */
-static int sv_wz_ok(const sa_ui *u, int st) { return st >= 0 && st < SV_WZ_N && !(u->wz_mode && st == SV_WZ_TRACKS); }
+ * CHORDS, DONE; every step filled in from the style (a style picked: its tempo, scale, kit and first sounds), COMPOSE's
+ * as STEP BY STEP's. PRESETS steps through them, SEQ writes it from any step */
+static int sv_wz_ok(const sa_ui *u, int st) { (void)u; return st >= 0 && st < SV_WZ_N; }
 static void sv_wiz_style(sa_ui *u)                 /* a style picked: what it brings */
 {
     const sas_style *y = &SAS_STYLE[sv_clampi(u->wz_style, 0, SAS_NSTYLES - 1)];
@@ -2262,7 +2262,7 @@ static void sv_start_go(sa_ui *u)
         u->wz_meter = u->g->s.meter;
         u->wz_scale = u->g->s.harm.scale;
         u->wz_prog = u->g->s.harm.prog;
-        u->req_act = SV_SA_COMPOSE;
+        u->req_act = SV_SA_EMPTY;                  /* (every track empty) */
         u->req_slot = 0;
         sv_view(u, SV_V_HOME);
         break;
@@ -3282,6 +3282,8 @@ void sv_key(sa_ui *u, int note, bool down)
         u->key_sent[k] = -1;
         return;
     }
+    if (down && u->page == SV_PG_MAIN && u->home2 != 3 && u->hsel == 0)
+        return;                                    /* (Overfall FM) HOME, the GROOVE picked: the keys play nothing */
     if (down && u->page == SV_PG_MAIN && u->home2 != 3 && u->hsel > 0) {
         /* (Overfall FM) HOME, a track picked: the keys play along on it, or try its sound when stopped, as Overfall's */
         int v = SV_ORD[sv_clampi(u->hsel, 0, SV_NTRACKS - 1)];
@@ -3390,6 +3392,12 @@ void sv_key(sa_ui *u, int note, bool down)
         sa_key(u->g, k, u->key_sent[k], false, layer);
         u->key_sent[k] = -1;
     }
+}
+
+bool sv_lead_picked(const sa_ui *u)
+{
+    if (u->page == SV_PG_MAIN) return u->home2 != 3 && SV_ORD[sv_clampi(u->hsel, 0, SV_NTRACKS - 1)] == SV_V_LEAD;
+    return (u->page == SV_PG_LAYER || u->page == SV_PG_EDIT) && u->view == SV_V_LEAD;
 }
 
 bool sv_key_leds(const sa_ui *u, uint32_t *full, uint32_t *dim)

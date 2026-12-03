@@ -42,9 +42,9 @@ What comes next is on the [roadmap](docs/ROADMAP.md).
 
 ## At power-on
 
-The start page, as on Overfall: NEW EMPTY GROOVE, LOAD A PATTERN, GENERATE A GROOVE, COMPOSE (an empty groove in a
-style, key, tempo and time, written track by track) and STEP BY STEP (a whole song, intro to outro, as patterns in a
-chain). PRESETS or KNOB 1 picks, SEQ starts; HOME skips to the fresh groove.
+The start page, as on Overfall: NEW EMPTY GROOVE, LOAD A PATTERN, GENERATE A GROOVE, COMPOSE (a groove in a style, key,
+tempo and time, every track written, growing from an intro and evolving) and STEP BY STEP (a whole song, intro to
+outro, as patterns in a chain). PRESETS or KNOB 1 picks, SEQ starts; HOME skips to the fresh groove.
 
 ## Controls
 
@@ -67,11 +67,11 @@ chain). PRESETS or KNOB 1 picks, SEQ starts; HOME skips to the fresh groove.
 
 The keys only play music or enter steps; they never change settings. On HOME they play the track picked (its lane
 opens wide, as Overfall's): along with the band, or to try its sound when stopped; the DRUMS: the kit across the keys,
-kick lowest.
+kick lowest; the GROOVE: nothing. With LEAD picked, the chord playing is half lit on the keys.
 
 **STEP BY STEP**, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead sounds and
 the kit), CHORDS, DONE; each step starts filled in from the style. PRESETS goes through the steps, SEQ writes the song
-from any of them. COMPOSE has the same steps but TRACKS.
+from any of them. COMPOSE has the same steps.
 
 **MENU** (HOME held: the start page, HOME again: MENU): COLOR, LOOK, SNAP, CLOCK and the CPU (now, the highest since power-on, the worst audio block);
 HOME again: MIDI OUT (each track's channel); again: SYSTEM (CORE 2: Felucca's second core, from the next power-on).
