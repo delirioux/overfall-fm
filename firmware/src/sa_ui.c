@@ -911,7 +911,7 @@ static void sv_draw_head(sa_ui *u)
     }
     uint32_t sig = sv_hash(sv_hash((uint32_t)g->playing * 3u + (uint32_t)g->s.bpm * 101u + ux.gen * 13u +
                                    (uint32_t)u->batt * 7777u + (uint32_t)hot * 23u + (uint32_t)ab * 50021u +
-                                   (uint32_t)to_b * 4099u, m), bd);
+                                   (uint32_t)to_b * 4099u + (uint32_t)sv_clampi(u->cpu, 0, 999) * 65537u, m), bd);
     if (!u->force && sig == u->sig_head)
         return;
     u->sig_head = sig;
@@ -920,6 +920,15 @@ static void sv_draw_head(sa_ui *u)
     sv_fmt_int(b, g->s.bpm);
     cv_text_on(28, CAP_IN(M, SV_HEAD), &AF_M, b, hot ? T_ACCENT : T_TEXT, T_BG);
     int32_t right = 208;
+    {   /* (Overfall FM) the CPU, beside the battery: the audio's load now, in % (85 and up: the accent, voices go) */
+        char c[8];
+        int cp = sv_clampi(u->cpu, 0, 999);
+        sv_fmt_int(c, cp);
+        sv_cat(c, "%", sizeof c);
+        int32_t w = text_w(&AF_S, c);
+        cv_text_on(199 - w, CAP_IN(S, SV_HEAD), &AF_S, c, cp >= 85 ? T_ACCENT : cp >= 70 ? T_TEXT : T_MID, T_BG);
+        right = 199 - w - 6;
+    }
     if (bd[0]) {
         int32_t w = text_w(&AF_S, bd) + 10;
         cv_rrect(right - w, 4, w, SV_HEAD - 8, 3, T_ACCENT, T_BG);
