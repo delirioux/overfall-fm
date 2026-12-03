@@ -197,6 +197,7 @@ typedef struct {
     int32_t pm_w; float pm_lp, pm_lp2, pm_t, pm_len;
     float md[4][2], mc[4][2], mg[4];
     int16_t pid;                                  /* the patch it plays (another one: it ends) */
+    uint8_t kill;                                 /* (the side's, dropped under load: out over its next block) */
     float gain;                                   /* its trim */
     union { int16_t s[OFS_PN]; float f[OFS_PN / 2]; } b;   /* the string's or the pipe's line; nature's state */
 } ofs_voice_t;
@@ -948,6 +949,7 @@ static void ofs_side_on(int sd, int note, int vel)
         for (int i = 1; i < OFS_SIDE_N[sd]; i++)
             if ((int32_t)(v[i].age - o->age) < 0) o = &v[i];
     }
+    o->kill = 0;
     ofs_start(o, ofs_side_pid[sd], note, vel, NPART + sd);
 }
 static void ofs_side_off(int sd, int note)
@@ -986,10 +988,30 @@ static int ofs_side_render(int sd, float fb, float *y, int n)
         for (int k = 0; k < n; k++) t[k] = 0.0f;
         ofs_run(o, pp, NPART + sd, fb, t, n);
         float g = OFS_GAIN * o->gain;
-        for (int k = 0; k < n; k++) y[k] += t[k] * g;
+        if (o->kill) {                             /* (dropped: faded out over this block, then gone) */
+            for (int k = 0; k < n; k++) y[k] += t[k] * g * (float)(n - k) / (float)n;
+            o->active = 0;
+            o->kill = 0;
+        } else {
+            for (int k = 0; k < n; k++) y[k] += t[k] * g;
+        }
         any = 1;
     }
     return any;
+}
+/* the CPU over its budget (audio.c shed_voice): one of the side's voices dropped, the oldest; held 0: only one already
+ * let go. 1: one was */
+static int ofs_side_shed(int held)
+{
+    ofs_voice_t *best = 0;
+    for (int i = 0; i < OFS_SIDE_N[0] + OFS_SIDE_N[1]; i++) {
+        ofs_voice_t *o = &ofs_side_v[i];
+        if (!o->active || o->kill || (o->held && !held)) continue;
+        if (!best || (int32_t)(o->age - best->age) < 0) best = o;
+    }
+    if (!best) return 0;
+    best->kill = 1;
+    return 1;
 }
 
 static const preset_t OFS_PRESETS[] = {

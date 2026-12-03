@@ -101,6 +101,13 @@ static void shed_voice(void)
         shed_count++;
         return;
     }
+#if FELUCCA_SARDINE
+    if (ofs_side_shed(0) || ofs_side_shed(1)) {        /* (Overfall FM) ARP's and SFX's voices, outside the parts: one
+                                                        * let go, else one held, before a part's held note */
+        shed_count++;
+        return;
+    }
+#endif
     for (p = 0; p < NPART; p++) {
         const track_t *t = &trk[p];
         uint32_t mode = trk_vmode(t), low = mode == V_POLY ? lowest_held(t) : 0u;
