@@ -166,13 +166,11 @@ static void bars(int n)
 }
 static void open_track(int v)                     /* (Overfall FM) HOME, PRESETS to the track's row, FX opens it */
 {
-    static const int ORD[5] = {SV_V_HOME, SV_V_DRUMS, SV_V_BASS, SV_V_CHORD, SV_V_LEAD};
-    int at = 0;
-    for (int i = 0; i < 5; ++i) if (ORD[i] == v) at = i;
+    int at = sv_ord_of(&ui, v);                    /* (the rows: the tracks the groove has) */
     if (ui.page != SV_PG_MAIN) press(SV_B_HOME);
     if (ui.page != SV_PG_MAIN) press(SV_B_HOME);
     if (ui.home2 == 3) press(SV_B_HOME);           /* (VIEW: back to HOME) */
-    sv_knob(&ui, SV_K_PRESETS, -8);
+    sv_knob(&ui, SV_K_PRESETS, -9);
     sv_knob(&ui, SV_K_PRESETS, at);
     if (at) press(SV_B_FX);
 }
@@ -879,14 +877,14 @@ int main(int argc, char **argv)
         sas_pool_make(&pool);
         int acid = 0;
         while (acid < SAS_NSTYLES - 1 && strcmp(SAS_STYLE[acid].name, "ACID")) acid++;
-        sas_style_apply(&t, acid, 3, &pool);       /* ACID */
+        sas_style_apply(&t, acid, 3, &pool, 0x3F);       /* ACID */
         CHECK(!strcmp(sas_of(t.code[SA_L_BASS].sound)->name, "ACID") && t.bpm >= 128 && t.bpm <= 134 && t.style == acid,
               "ACID: the ACID bass, its tempo (%s %d)", sas_of(t.code[SA_L_BASS].sound)->name, t.bpm);
         int longs = 0, tries = 0, mel = 0;         /* (0.8.43) a fresh groove's LEAD: mostly one that holds its notes;
                                                     * its line mostly a melody over bars */
         for (int k = 0; k < SAS_NSTYLES; ++k)
             for (uint32_t sd = 1; sd <= 10; ++sd) {
-                sas_style_apply(&t, k, sd * 977u, &pool);
+                sas_style_apply(&t, k, sd * 977u, &pool, 0x3F);
                 longs += !sas_short(sas_of(t.code[SA_L_LEAD].sound)->name);
                 mel += t.code[SA_L_LEAD].pat >= sas_pat(SA_T_SYNTH, "SKYLINE");
                 tries++;
@@ -1030,7 +1028,7 @@ int main(int argc, char **argv)
         if (!g.playing) sa_play(&g, true);
         bars(1);
         g.s.bpm = 120;
-        sas_style_apply(&nx, ui.mix_pick, 4242u, &pool);
+        sas_style_apply(&nx, ui.mix_pick, 4242u, &pool, 0x3F);
         sas_fix(&nx);
         nx.bpm = 132;
         nx.live[SA_L_LEAD].level = nx.live[SA_L_BASS].level = 95;   /* (the new style's own levels: never heard) */
@@ -1244,6 +1242,77 @@ int main(int argc, char **argv)
     CHECK(ui.cpu2 == 0, "2ND CORE OFF");
     press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MAIN, "HOME again: back HOME");
+    {   /* (Overfall FM) the tracks: TRACKS adds and removes, ARP and SFX on their own parts, a LEAD never an FX sound */
+        sa_track_remove(&g, SA_TK_ARP);
+        sa_track_remove(&g, SA_TK_SFX);
+        int nr0 = sv_nrows(&ui), to = sv_ord_of(&ui, SV_V_TRACKS);
+        CHECK(to == nr0 - 1 && sv_row_view(&ui, to) == SV_V_TRACKS, "HOME: TRACKS the last row");
+        sv_knob(&ui, SV_K_PRESETS, 9);
+        CHECK(ui.hsel == to, "PRESETS down to TRACKS");
+        sv_knob(&ui, SV_K1, -9);
+        sv_knob(&ui, SV_K1, SA_TK_ARP);
+        CHECK(ui.tk_pick == SA_TK_ARP, "TRACKS: KNOB 1 to ARP");
+        shot("21_tracks");
+        sv_knob(&ui, SV_K2, 1);
+        CHECK(sa_track_in(&g, SA_TK_ARP) && sv_nrows(&ui) == nr0 + 1, "KNOB 2: ARP in, a row more");
+        CHECK(sas_fits(SA_PART_ARP, g.s.code[SA_L_ARP].sound), "ARP: a sound it takes (%s)", sas_of(g.s.code[SA_L_ARP].sound)->name);
+        CHECK(ui.hsel == sv_ord_of(&ui, SV_V_TRACKS) && ui.tk_pick == SA_TK_SFX, "still on TRACKS, the next out shown");
+        press(SV_B_FX);
+        CHECK(sa_track_in(&g, SA_TK_SFX), "FX on TRACKS: SFX in");
+        CHECK(sas_of(g.s.code[SA_L_SFX].sound)->role == SAS_R_FX, "SFX: an FX sound (%s)", sas_of(g.s.code[SA_L_SFX].sound)->name);
+        shot("21b_home_six");
+        if (!g.playing) press(SV_B_PLAY);
+        int a0 = part_on[SA_PART_ARP];
+        bars(2);
+        CHECK(part_on[SA_PART_ARP] > a0, "ARP plays on part 4 (%d)", part_on[SA_PART_ARP] - a0);
+        open_track(SV_V_ARP);
+        CHECK(ui.page == SV_PG_LAYER && ui.view == SV_V_ARP && ui.layer == SA_L_ARP, "FX opens ARP");
+        shot("21c_arp");
+        sv_knob(&ui, SV_K_PRESETS, 1);
+        CHECK(ui.view == SV_V_SFX && ui.layer == SA_L_SFX, "PRESETS: SFX next");
+        open_track(SV_V_LEAD);
+        int fx = -1;
+        for (int i = 0; i < SAS_NSOUNDS && fx < 0; ++i) if (sas_of(i)->role == SAS_R_FX) fx = i;
+        g.s.code[SA_L_LEAD].sound = g.ed[SA_L_LEAD].sound = (uint16_t)fx;   /* (an FX sound left on LEAD, as before) */
+        sv_track_knob(&ui, SA_L_LEAD, 0, 1);
+        CHECK(sas_fits(0, g.s.code[SA_L_LEAD].sound), "LEAD's INSTR: out of the FX, into its own (%s)",
+              sas_of(g.s.code[SA_L_LEAD].sound)->name);
+        for (int k = 0; k < 20; ++k) {
+            sv_track_knob(&ui, SA_L_LEAD, 0, 7);
+            CHECK(sas_of(g.s.code[SA_L_LEAD].sound)->role != SAS_R_FX, "LEAD's INSTR never an FX sound");
+        }
+        sa_settings z = g.s;
+        z.code[SA_L_LEAD].sound = (uint16_t)fx;
+        z.code[SA_L_SFX].pat = SA_PAT_OFF;
+        sas_fix(&z);
+        CHECK(sas_of(z.code[SA_L_LEAD].sound)->role != SAS_R_FX && z.code[SA_L_SFX].sound == fx, "sas_fix: an FX sound to SFX");
+        press(SV_B_GLO);
+        CHECK(ui.page == SV_PG_MIXER && ui.mixmute == 0, "GLO: the MIXER");
+        sv_knob(&ui, SV_K_PRESETS, 2);
+        CHECK(ui.mix_off == 2, "PRESETS: the knobs on BASS .. SFX");
+        shot("21d_mixer");
+        press(SV_B_GLO);
+        sv_knob(&ui, SV_K4, 1);
+        CHECK(g.s.live[SA_L_SFX].mute, "MUTE: KNOB 4 mutes SFX");
+        sv_knob(&ui, SV_K4, -1);
+        press(SV_B_HOME);
+        if (ui.page != SV_PG_MAIN) press(SV_B_HOME);
+        if (ui.home2 == 3) press(SV_B_HOME);
+        CHECK(ui.page == SV_PG_MAIN && ui.home2 != 3, "back HOME");
+        for (int t = 0; t < SA_TRACKS; ++t) {
+            sv_knob(&ui, SV_K_PRESETS, 9);
+            sv_knob(&ui, SV_K1, -9);
+            sv_knob(&ui, SV_K1, t);
+            sv_knob(&ui, SV_K2, -1);
+        }
+        CHECK(sv_nrows(&ui) == 2 && !sa_tracks_of(&g.s), "every track out: the GROOVE and TRACKS (%d rows)", sv_nrows(&ui));
+        shot("21e_empty");
+        int n0 = notes_on, p0[SA_PARTS];
+        memcpy(p0, part_on, sizeof p0);
+        bars(1);
+        CHECK(notes_on == n0, "no tracks: silent (%d: %d %d %d %d %d %d)", notes_on - n0, part_on[0] - p0[0], part_on[1] - p0[1],
+              part_on[2] - p0[2], part_on[3] - p0[3], part_on[4] - p0[4], part_on[5] - p0[5]);
+    }
     press(SV_B_PLAY);
     CHECK(!g.playing, "PLAY stops");
     CHECK(g.nheld == 0, "nothing left sounding");

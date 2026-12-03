@@ -1078,7 +1078,8 @@ static void gate_default(sa_gate *gt)
  * sixteenth late by FEEL, as the notes), down by DEPTH between them, the edges faded by SMOOTH */
 static void gate_block(sa_groove *g, int frames)
 {
-    float target[SA_SYNTHS] = {1.0f, 1.0f, 1.0f}, fade[SA_SYNTHS] = {1.0f, 1.0f, 1.0f};
+    float target[SA_SYNTHS], fade[SA_SYNTHS];
+    for (int p = 0; p < SA_SYNTHS; ++p) target[p] = fade[p] = 1.0f;
     float tf = g->sr * 60.0f / (float)clampi(g->s.bpm, 60, 200) / 24.0f;
     float pos = (float)(g->tick < 0 ? 0 : g->tick) + 1.0f - (tf > 0.0f ? g->wait / tf : 0.0f);   /* ticks into the bar */
     if (pos < 0.0f) pos = 0.0f;
@@ -1219,8 +1220,9 @@ void sa_defaults(sa_settings *s)
     s->kit = SA_KIT_TECH;
     {   /* (Overfall FM) Siren Space's starting places, as a band on a stage: the drums and the bass in the middle, the
          * chords to the left, the lead to the right, a little apart */
-        static const int8_t AZ[SA_PARTS] = {6, -8, 0, 0};          /* (LEAD CHORD BASS DRUMS: 30, -40, 0, 0 degrees) */
-        static const uint8_t DI[SA_PARTS] = {20, 30, 10, 15};
+        static const int8_t AZ[SA_PARTS] = {6, -8, 0, 0, -14, 18};  /* (LEAD CHORD BASS DRUMS ARP SFX: 30, -40, 0, 0, -70,
+                                                                    * 90 degrees) */
+        static const uint8_t DI[SA_PARTS] = {20, 30, 10, 15, 35, 50};
         for (int p = 0; p < SA_PARTS; ++p) { s->sp[p].az = AZ[p]; s->sp[p].dist = DI[p]; }
     }
     s->ktune = 50;
@@ -1244,7 +1246,7 @@ void sa_defaults(sa_settings *s)
     for (int p = 0; p < SA_SYNTHS; ++p) s->d3rate[p] = SA_PRATE_2BARS;
     s->dvol = 70;
     for (int p = 0; p < SA_SYNTHS; ++p) {          /* LEAD 10 %, CHORD 80 %, BASS 50 % until the glue sets it by type */
-        static const uint8_t DEP[SA_SYNTHS] = {10, 80, 50};
+        static const uint8_t DEP[SA_SYNTHS] = {10, 80, 50, 0, 60, 0};   /* (ARP 60 %, SFX 0 %) */
         s->pl[p].depth = DEP[p];
         s->pl[p].rel = 50;
         s->pl[p].src = SA_PS_KICK;
@@ -1253,6 +1255,8 @@ void sa_defaults(sa_settings *s)
     code_synth(&s->code[SA_L_LEAD], SA_DEF_BASS, pat_find(SA_T_SYNTH, "RIFF"), SA_L_LEAD);   /* (in after a pattern: arrange) */
     code_synth(&s->code[SA_L_CHORD], SA_DEF_STAB, 13, SA_L_CHORD);   /* STAB 2 */
     code_synth(&s->code[SA_L_BASS], SA_DEF_BASS, 1, SA_L_BASS);      /* ROLLER */
+    code_synth(&s->code[SA_L_ARP], 0, SA_PAT_OFF, SA_PART_ARP);      /* (Overfall FM) ARP and SFX: out, till added */
+    code_synth(&s->code[SA_L_SFX], 0, SA_PAT_OFF, SA_PART_SFX);
     for (int r = 0; r < SA_DROWS; ++r)
         code_drum(&s->code[SA_L_DRUM0 + r], ROW_DEF[r], SA_PAT_OFF);
     s->code[SA_L_DRUM0 + SA_DR_KICK].pat = 0;                         /* 4 FLOOR */
@@ -1261,7 +1265,8 @@ void sa_defaults(sa_settings *s)
     sa_make_b(s, 1);
 }
 
-/* the fixed layers: LEAD CHORD BASS in slots 0..2 on parts 0..2 (a synth layer elsewhere, or a drum there, moves:
+/* the fixed layers: LEAD CHORD BASS in slots 0..2 on parts 0..2, ARP and SFX in slots 10 and 11 on parts 4 and 5 (Overfall
+ * FM; a synth layer elsewhere, or a drum there, moves:
  * its code, sound, gate and pan with it); a slot of them empty: that synth, OFF */
 static void canon(sa_settings *s)
 {
@@ -1269,7 +1274,7 @@ static void canon(sa_settings *s)
     sa_live v[SA_LAYERS];
     sa_gate gt[SA_LAYERS];
     sa_pan pn[SA_LAYERS];
-    bool have[3] = {false, false, false}, row[SA_DROWS] = {false};
+    bool have[SA_SYNTHS] = {false}, row[SA_DROWS] = {false};
     memset(c, 0, sizeof c);
     for (int l = 0; l < SA_LAYERS; ++l) {
         live_default(&v[l]);
@@ -1281,18 +1286,18 @@ static void canon(sa_settings *s)
     for (int l = 0; l < SA_LAYERS; ++l) {           /* the synths to their parts' slots (the first of a part wins) */
         const sa_code *o = &s->code[l];
         int to = -1;
-        if (o->type == SA_T_SYNTH && o->part < 3 && !have[o->part]) to = o->part;
+        if (o->type == SA_T_SYNTH && SA_IS_SYN(o->part) && !have[o->part]) to = sa_part_layer(o->part);
         else if (o->type == SA_T_DRUM && !row[DV_ROW[o->sound % SA_DVS]]) to = SA_L_DRUM0 + DV_ROW[o->sound % SA_DVS];
         if (to < 0) continue;                      /* (a second drum on a row's channel: it goes) */
-        if (o->type == SA_T_SYNTH) have[to] = true;
+        if (o->type == SA_T_SYNTH) have[o->part] = true;
         else row[to - SA_L_DRUM0] = true;
         c[to] = *o;
         v[to] = s->live[l];
         gt[to] = s->gate[l];
         pn[to] = s->pan[l];
     }
-    for (int p = 0; p < 3; ++p)
-        if (!have[p]) code_synth(&c[p], 0, SA_PAT_OFF, p);
+    for (int p = 0; p < SA_SYNTHS; ++p)
+        if (SA_IS_SYN(p) && !have[p]) code_synth(&c[sa_part_layer(p)], 0, SA_PAT_OFF, p);
     for (int r = 0; r < SA_DROWS; ++r)              /* every row there: OFF if the groove has none */
         if (!row[r]) code_drum(&c[SA_L_DRUM0 + r], ROW_DEF[r], SA_PAT_OFF);
     memcpy(s->code, c, sizeof c);
@@ -1348,22 +1353,14 @@ void sa_settings_fix(sa_settings *s)
     s->harm.scale = (uint8_t)clampi(s->harm.scale, 0, SA_SCALES - 1);
     s->harm.prog = (uint8_t)clampi(s->harm.prog, 0, SA_PROGS - 1);
     s->harm.bars = (uint8_t)(s->harm.bars >= 4 ? 4 : s->harm.bars >= 2 ? 2 : 1);
-    int synths = 0;
-    uint8_t parts = 0;
     for (int l = 0; l < SA_LAYERS; ++l) {
         sa_code *c = &s->code[l];
         sa_live *v = &s->live[l];
         if (c->type > SA_T_SYNTH) c->type = SA_T_NONE;
-        if (c->type == SA_T_SYNTH) {             /* three at most, each on a part of its own */
-            if (synths >= SA_SYNTHS || c->part >= SA_SYNTHS || (parts >> c->part) & 1u) {
-                int p = 0;
-                while (p < SA_SYNTHS && ((parts >> p) & 1u)) ++p;
-                if (synths >= SA_SYNTHS || p >= SA_SYNTHS) c->type = SA_T_NONE;
-                else c->part = (uint8_t)p;
-            }
-            if (c->type == SA_T_SYNTH) {
-                parts |= (uint8_t)(1u << c->part);
-                synths++;
+        if (c->type == SA_T_SYNTH) {             /* (canon put each on its part's slot) */
+            if (!sa_syn_layer(l)) c->type = SA_T_NONE;
+            else {
+                c->part = (uint8_t)(l < 3 ? l : l == SA_L_ARP ? SA_PART_ARP : SA_PART_SFX);
                 if (c->pat != SA_PAT_OFF) c->pat %= (uint8_t)NSPAT;
             }
         }
@@ -1460,6 +1457,9 @@ static const char *const BASS[] = {"OFFBEAT", "ROLLER", "ROOT 8THS", "OCTAVE", "
 static const char *const STABS[] = {"STAB 1", "STAB 2", "OFFBEATS", "HOUSE", "CHARLESTON", "DOWNBEAT", "PUSH",
                                     "DOTTED"};
 static const char *const PADS[] = {"WASH", "TWO HALVES", "SWELL"};
+/* (Overfall FM) ARP: a chord held for its arpeggiator; SFX: now and then a sound */
+static const char *const ARPS[] = {"HOLD CHORD", "WASH", "TWO HALVES", "STAB 2"};
+static const char *const SFXS[] = {"HOLD NOTE", "BLIPS", "ECHOES", "TWO NOTES"};
 static const char *const LEADS[] = {"TONES UP", "RIFF", "PLUCKS", "CALL", "HOOK", "ECHOES", "ANTHEM", "UPBEATS",
                                    "TWO NOTES", "SKYLINE", "SIGH", "LADDER", "ANSWER", "SWING HOOK", "LONG TONES",
                                    "PULSE RIFF", "FLOAT", "RISE", "QUESTION", "GLIDE", "NIGHT BIRD", "ELECTRIC",
@@ -1484,7 +1484,7 @@ void sa_make_b(sa_settings *s, uint32_t seed)
     uint32_t r = seed * 2654435761u ^ 0xB5297A4Du;
     if (!r) r = 1;
     memset(s->patb, 0, sizeof s->patb);
-    for (int l = 0; l < SA_SYNTHS; ++l) {
+    for (int l = 0; l < 3; ++l) {
         const sa_code *c = &s->code[l];
         if (c->type != SA_T_SYNTH || c->pat == SA_PAT_OFF) continue;
         int b = -1, cur = c->own ? -1 : c->pat;
@@ -1533,8 +1533,10 @@ static bool renew_layer(sa_groove *g, int l, bool b, uint32_t *r)
         int pad = 0;
         for (int i = 0; i < NL(PADS); ++i) pad |= pat_find(SA_T_SYNTH, PADS[i]) == cur;
         n = pad ? other_in(r, PADS, NL(PADS), cur) : other_in(r, STABS, NL(STABS), cur);
-    } else if (l == SA_L_DRUM0 + SA_DR_HATS) n = other_drum(r, HATS2, NL(HATS2), cur);
-    else if (l >= SA_L_DRUM0 + SA_DR_TOMS) n = other_drum(r, EXTRA, NL(EXTRA), cur);   /* (TOMS RIM PERC; the kick,
+    } else if (l == SA_L_ARP) n = other_in(r, ARPS, NL(ARPS), cur);
+    else if (l == SA_L_SFX) n = other_in(r, SFXS, NL(SFXS), cur);
+    else if (l == SA_L_DRUM0 + SA_DR_HATS) n = other_drum(r, HATS2, NL(HATS2), cur);
+    else if (l >= SA_L_DRUM0 + SA_DR_TOMS && l < SA_L_ARP) n = other_drum(r, EXTRA, NL(EXTRA), cur);   /* (TOMS RIM PERC; the kick,
                                                      * the snare and the clap are the backbone: left) */
     if (n < 0 || n == cur) return false;
     if (b) g->s.patb[l] = g->ed_patb[l] = (uint8_t)(n + 1);
@@ -1692,10 +1694,10 @@ int sa_synth_free_part(const sa_groove *g, int except)
 {
     uint8_t used = 0;
     for (int l = 0; l < SA_LAYERS; ++l)
-        if (l != except && g->ed[l].type == SA_T_SYNTH && g->ed[l].part < SA_SYNTHS)
+        if (l != except && g->ed[l].type == SA_T_SYNTH && SA_IS_SYN(g->ed[l].part))
             used |= (uint8_t)(1u << g->ed[l].part);
     for (int p = 0; p < SA_SYNTHS; ++p)
-        if (!((used >> p) & 1u)) return p;
+        if (SA_IS_SYN(p) && !((used >> p) & 1u)) return p;
     return -1;
 }
 
@@ -1855,7 +1857,7 @@ const char *sa_build_name(const sa_groove *g, int l)
 {
     static const char *const S[3] = {"LEAD", "CHORD", "BASS"};
     (void)g;
-    return l < 0 ? "" : l < SA_SYNTHS ? S[l] : sa_row_name(l - SA_L_DRUM0);
+    return l < 0 ? "" : l < 3 ? S[l] : l == SA_L_ARP ? "ARP" : l == SA_L_SFX ? "SFX" : sa_row_name(l - SA_L_DRUM0);
 }
 static void build_in(sa_groove *g)
 {
@@ -2000,12 +2002,16 @@ static void mix_kept(sa_settings *a, sa_settings *b, uint16_t keep, bool swap)
         MXF(gate[l]);
         MXF(pan[l]);
         MXF(patb[l]);
-        if (l < SA_SYNTHS) {
-            MXF(d3[l]);
-            MXF(pl[l]);
-            MXF(d3rate[l]);
+        if (sa_syn_layer(l)) {
+            int p = l < 3 ? l : l == SA_L_ARP ? SA_PART_ARP : SA_PART_SFX;
+            MXF(d3[p]);
+            MXF(pl[p]);
+            MXF(d3rate[p]);
+            MXF(trans[p]);
+            MXF(fl[p]);
+            MXF(sp[p]);
         }
-        drums |= l >= SA_L_DRUM0;
+        drums |= l >= SA_L_DRUM0 && l < SA_L_DRUM0 + SA_DROWS;
     }
     if (drums) {
         MXF(kit);
@@ -2055,7 +2061,7 @@ static void mix_bar(sa_groove *g)
         uint8_t pal = g->s.palette, look = g->s.look, bpm = g->s.bpm;
         uint8_t key = (uint8_t)sa_mix_key(g->s.harm.key, g->s.harm.scale, n->harm.scale);
         for (int p = 0; p < SA_SYNTHS; ++p)
-            if (!((g->mx_keep >> p) & 1u)) part_off(g, p);
+            if (SA_IS_SYN(p) && !((g->mx_keep >> sa_part_layer(p)) & 1u)) part_off(g, p);
         g->mx_bpm0 = bpm;
         g->mx_bpm1 = n->bpm;
         mix_kept(&g->s, n, g->mx_keep, true);
@@ -2084,7 +2090,7 @@ static void mix_bar(sa_groove *g)
     if (g->mx_state != 2) return;
     if (b >= g->mx_in) {                           /* over: the kept layers the new ones too, on this 1 */
         for (int p = 0; p < SA_SYNTHS; ++p)
-            if ((g->mx_keep >> p) & 1u) part_off(g, p);
+            if (SA_IS_SYN(p) && ((g->mx_keep >> sa_part_layer(p)) & 1u)) part_off(g, p);
         mix_levels(n, &g->s, 0xFFFFu);             /* (the levels as they are set now, kept through the swap) */
         mix_kept(&g->s, n, g->mx_keep, false);
         g->s.bpm = g->mx_bpm1;
@@ -2107,19 +2113,20 @@ static void mix_block(sa_groove *g)
         if (!((g->mx_keep >> l) & 1u)) {
             if (g->mx_state == 1) v = g->bar < g->mx_bar0 ? 1.0f : 1.0f - smooth01(x);
             else {
-                float at = l >= SA_L_DRUM0 ? 0.0f : l == SA_L_BASS ? 0.15f : l == SA_L_CHORD ? 0.35f : 0.6f;
+                float at = l >= SA_L_DRUM0 && l < SA_L_ARP ? 0.0f : l == SA_L_BASS ? 0.15f : l == SA_L_CHORD ? 0.35f
+                         : l == SA_L_ARP ? 0.5f : 0.6f;
                 v = smooth01((x - at) / (1.0f - at));
             }
         }
         g->mx_gain[l] = v;
     }
     for (int p = 0; p < SA_SYNTHS; ++p)
-        g->mx_off[p] = (uint8_t)((1.0f - g->mx_gain[p]) * 127.0f + 0.5f);
+        g->mx_off[p] = SA_IS_SYN(p) ? (uint8_t)((1.0f - g->mx_gain[sa_part_layer(p)]) * 127.0f + 0.5f) : 0;
 }
 /* a drum hit's velocity in the mix (0: not heard) */
 static int mix_vel(const sa_groove *g, int l, int vel)
 {
-    if (!g->mx_state || l < SA_L_DRUM0) return vel;
+    if (!g->mx_state || l < SA_L_DRUM0 || l >= SA_L_ARP) return vel;
     return (int)((float)vel * g->mx_gain[l] + 0.5f);
 }
 
@@ -2389,8 +2396,8 @@ static void arrange(sa_groove *g)
     }
     if (b < n) {
         for (int l = 0; l < SA_LAYERS; ++l) {
-            int at = l == SA_L_DRUM0 + SA_DR_KICK ? 0 : l >= SA_L_DRUM0 ? n / 4 : l == SA_L_BASS ? n / 2 :
-                     l == SA_L_CHORD ? 3 * n / 4 : n;
+            int at = l == SA_L_DRUM0 + SA_DR_KICK ? 0 : l >= SA_L_DRUM0 && l < SA_L_ARP ? n / 4 : l == SA_L_BASS ? n / 2 :
+                     l == SA_L_CHORD || l == SA_L_ARP ? 3 * n / 4 : n;
             if (b < at) g->arr_out |= (uint16_t)(1u << l);
         }
         g->arr_sw0 = 0.8f * (1.0f - (float)b / (float)n);
@@ -2495,7 +2502,7 @@ static void do_tick(sa_groove *g)
         if (!hand && (((g->arr_out | g->build_out) >> b->layer) & 1u)) continue;   /* INTRO, LIVE: not in yet */
         if (g->back_on && c->type == SA_T_DRUM && b->layer >= SA_L_DRUM0 &&
             g->back_bar * 4 + t / 24 < BACK_BEAT[(b->layer - SA_L_DRUM0) % SA_DROWS]) continue;   /* back one by one */
-        if (g->solo && !((g->solo >> (c->type == SA_T_DRUM ? 3 : b->layer)) & 1u)) continue;   /* SOLO: the others out */
+        if (g->solo && !((g->solo >> (c->type == SA_T_DRUM ? 3 : c->part)) & 1u)) continue;   /* SOLO: the others out */
         if (g->ed_solo && b->layer != g->ed_solo - 1) continue;   /* EDIT's SOLO: the drum edited alone */
         int part = c->type == SA_T_DRUM ? SA_PART_DRUMS : c->part;
         uint32_t len = c->type == SA_T_DRUM ? (uint32_t)(g->sr * (c->sound == SA_DV_CRASH ? 0.2f :
@@ -2770,6 +2777,31 @@ static void comp_lead(sa_code *c, const sa_settings *s, uint32_t *r)
     if (last < 0) own_note(c, 0, 0, 8, true);      /* (never silent) */
 }
 
+/* (Overfall FM) ARP: the bar's chord held for the arpeggiator, its mode and rate by ENERGY and DENSITY */
+static void comp_arp(sa_code *c, const sa_settings *s, uint32_t *r)
+{
+    float e = fl01(s, SA_PART_ARP, SA_FL_ENERGY), dn = fl01(s, SA_PART_ARP, SA_FL_DENSITY);
+    static const uint8_t MODE[6] = {SA_AR_UP, SA_AR_UPDOWN, SA_AR_DOWN, SA_AR_CONVERGE, SA_AR_RANDOM, SA_AR_PINKY};
+    own_clear(c, 4);
+    if (dn < 0.6f || rnd(r, 2)) { c->chord = 1u; c->sl[0] = 16; }
+    else { c->chord = 1u | 1u << 8; c->sl[0] = c->sl[8] = 8; }
+    c->acc = 1u;
+    c->amode = MODE[rnd(r, 6)];
+    c->arate = (uint8_t)(e > 0.7f ? SA_RATE_16 : e < 0.3f ? SA_RATE_8 : rnd(r, 3) ? SA_RATE_16 : SA_RATE_8T);
+    c->arange = (uint8_t)(1 + rnd(r, 2) + (e > 0.6f));
+    c->agate = (uint8_t)(40 + rnd(r, 4) * 10);
+}
+/* (Overfall FM) SFX: a sound now and then, on the 1 every two or four bars (DENSITY up: more often) */
+static void comp_sfx(sa_code *c, const sa_settings *s, uint32_t *r)
+{
+    float dn = fl01(s, SA_PART_SFX, SA_FL_DENSITY), mo = fl01(s, SA_PART_SFX, SA_FL_MOOD);
+    own_clear(c, mo > 0.6f ? 5 : 4);
+    own_note(c, 0, rnd(r, 3) * 2, 16, true);
+    if (dn > 0.7f) own_note(c, 8 + rnd(r, 2) * 2, 4, 6, false);
+    c->mod[0].type = SA_M_SLOW;
+    c->mod[0].val = (uint8_t)(dn > 0.45f ? 2 : 4);
+}
+
 /* (the time signature: the composer writes the bar's first sixteenths, at most 16 (a longer bar runs on into the
  * part's start); its groups where the beats fall) */
 static int comp_n(const sa_settings *s) { int n = sa_meter_steps(s->meter); return n > 16 ? 16 : n; }
@@ -2856,12 +2888,15 @@ static void compose_into(sa_code *dst, const sa_code *was, const sa_settings *s,
     uint32_t r = seed * 2654435761u ^ 0x5bd1e995u ^ (uint32_t)l * 40503u;
     if (!r) r = 1;
     for (int i = 0; i < 3; ++i) rnd_next(&r);
-    if (l >= SA_L_DRUM0) { comp_drums(dst, was, s, &r); return; }
+    if (l >= SA_L_DRUM0 && l < SA_L_ARP) { comp_drums(dst, was, s, &r); return; }
     sa_code *c = &dst[l];
     if (c->type == SA_T_NONE) *c = was[l];
     c->type = SA_T_SYNTH;
+    c->part = (uint8_t)(l < 3 ? l : l == SA_L_ARP ? SA_PART_ARP : SA_PART_SFX);
     if (l == SA_L_BASS) comp_bass(c, s, &r);
     else if (l == SA_L_CHORD) comp_chords(c, s, &r);
+    else if (l == SA_L_ARP) { comp_arp(c, s, &r); comp_cut(c, s); return; }
+    else if (l == SA_L_SFX) { comp_sfx(c, s, &r); comp_cut(c, s); return; }
     else comp_lead(c, s, &r);
     if (s->meter != SA_MT_44) {                    /* another time: a note on each group's start (BASS, CHORDS) */
         uint16_t beats = (uint16_t)(sa_meter_beats(s->meter) & comp_mask(s));
@@ -2876,6 +2911,78 @@ static void compose_into(sa_code *dst, const sa_code *was, const sa_settings *s,
 
 void sa_compose(sa_groove *g, int l, uint32_t seed) { compose_into(g->ed, g->s.code, &g->s, l, seed); }
 
+/* (Overfall FM) the tracks: DRUMS (every drum row), BASS, CHORD, LEAD, ARP, SFX. A track is in the groove while it has
+ * a pattern (a drum row any); out, its pattern OFF */
+static const uint8_t TRACK_L[SA_TRACKS] = {SA_L_DRUM0, SA_L_BASS, SA_L_CHORD, SA_L_LEAD, SA_L_ARP, SA_L_SFX};
+int sa_track_layer(int t) { return TRACK_L[(unsigned)t % SA_TRACKS]; }
+static bool code_in(const sa_code *c, int l)
+{
+    if (l >= SA_L_DRUM0 && l < SA_L_ARP) {
+        for (int r = 0; r < SA_DROWS; ++r)
+            if (c[SA_L_DRUM0 + r].type == SA_T_DRUM && c[SA_L_DRUM0 + r].pat != SA_PAT_OFF) return true;
+        return false;
+    }
+    return c[l].type == SA_T_SYNTH && c[l].pat != SA_PAT_OFF;
+}
+bool sa_track_in(const sa_groove *g, int t)
+{
+    int l = sa_track_layer(t);
+    return code_in(g->s.code, l) || code_in(g->ed, l);
+}
+uint8_t sa_tracks_of(const sa_settings *s)
+{
+    uint8_t m = 0;
+    for (int t = 0; t < SA_TRACKS; ++t) if (code_in(s->code, TRACK_L[t])) m |= (uint8_t)(1u << t);
+    return m;
+}
+static void code_out(sa_code *c, int l)
+{
+    if (l >= SA_L_DRUM0 && l < SA_L_ARP) {
+        for (int r = 0; r < SA_DROWS; ++r) { c[SA_L_DRUM0 + r].pat = SA_PAT_OFF; c[SA_L_DRUM0 + r].own = 0; }
+        return;
+    }
+    c[l].pat = SA_PAT_OFF;
+    c[l].own = 0;
+}
+/* a track in, written by the composer, playing from the next bar (stopped: at once) */
+void sa_track_add(sa_groove *g, int t, uint32_t seed)
+{
+    int l = sa_track_layer(t);
+    compose_into(g->ed, g->s.code, &g->s, l, seed);
+    if (l == SA_L_DRUM0)
+        for (int r = 0; r < SA_DROWS; ++r) g->s.code[SA_L_DRUM0 + r] = g->ed[SA_L_DRUM0 + r];
+    else g->s.code[l] = g->ed[l];
+    g->s.live[l].mute = 0;
+    g->sound_sig++;
+}
+/* a track out, at once */
+void sa_track_remove(sa_groove *g, int t)
+{
+    int l = sa_track_layer(t);
+    code_out(g->s.code, l);
+    code_out(g->ed, l);
+    for (int i = g->bn_at; i < g->nbn; ++i)        /* (the rest of this bar's notes on it: gone too) */
+        if (l == SA_L_DRUM0 ? g->bn[i].layer >= SA_L_DRUM0 && g->bn[i].layer < SA_L_DRUM0 + SA_DROWS : g->bn[i].layer == l)
+            g->bn[i].vel = 0;
+    if (l == SA_L_DRUM0) part_off(g, SA_PART_DRUMS);
+    else part_off(g, g->s.code[l].part);
+    g->sound_sig++;
+}
+/* the tracks a fresh groove has: the drums and the bass mostly, the others now and then (three at least) */
+uint8_t sa_tracks_pick(uint32_t seed)
+{
+    static const uint8_t P[SA_TRACKS] = {90, 85, 70, 50, 35, 25};   /* (in %: DRUMS BASS CHORD LEAD ARP SFX) */
+    uint32_t r = seed * 2654435761u ^ 0x2545F491u;
+    if (!r) r = 1;
+    for (;;) {
+        uint8_t m = 0;
+        int n = 0;
+        for (int t = 0; t < SA_TRACKS; ++t)
+            if (rnd(&r, 100) < P[t]) { m |= (uint8_t)(1u << t); n++; }
+        if (n >= 3 && (m & 0x0Eu)) return m;       /* (three or more, one of them BASS CHORD or LEAD) */
+    }
+}
+
 void sa_compose_groove(sa_groove *g, uint32_t seed)
 {
     uint32_t r = seed * 2246822519u ^ 0x9E3779B9u;
@@ -2884,21 +2991,23 @@ void sa_compose_groove(sa_groove *g, uint32_t seed)
     int p = g->ed_harm.prog;
     for (int k = 0; k < 4 && p == g->ed_harm.prog; ++k) p = rnd(&r, SA_PROGS);   /* new chords */
     g->ed_harm.prog = (uint8_t)p;
-    sa_compose(g, SA_L_DRUM0, seed * 3u + 1u);
-    sa_compose(g, SA_L_BASS, seed * 3u + 2u);
-    sa_compose(g, SA_L_CHORD, seed * 3u + 3u);
-    sa_compose(g, SA_L_LEAD, seed * 3u + 4u);
+    uint8_t m = 0;                                 /* (the tracks there; none: some picked) */
+    for (int t = 0; t < SA_TRACKS; ++t) if (sa_track_in(g, t)) m |= (uint8_t)(1u << t);
+    if (!m) m = sa_tracks_pick(seed);
+    for (int t = 0; t < SA_TRACKS; ++t)
+        if ((m >> t) & 1u) sa_compose(g, TRACK_L[t], seed * 3u + 1u + (uint32_t)t);
 }
 
-/* (Overfall FM) a groove written whole, into s (its style, key, tempo and time already in it): every part */
-void sa_compose_settings(sa_settings *s, uint32_t seed)
+/* (Overfall FM) a groove written whole, into s (its style, key, tempo and time already in it): the tracks of m (a bit a
+ * track, SA_TRACKS' order), the others out */
+void sa_compose_settings(sa_settings *s, uint32_t seed, uint8_t m)
 {
     sa_code was[SA_LAYERS];
     memcpy(was, s->code, sizeof was);
-    compose_into(s->code, was, s, SA_L_DRUM0, seed * 3u + 1u);
-    compose_into(s->code, was, s, SA_L_BASS, seed * 3u + 2u);
-    compose_into(s->code, was, s, SA_L_CHORD, seed * 3u + 3u);
-    compose_into(s->code, was, s, SA_L_LEAD, seed * 3u + 4u);
+    for (int t = 0; t < SA_TRACKS; ++t) {
+        if ((m >> t) & 1u) compose_into(s->code, was, s, TRACK_L[t], seed * 3u + 1u + (uint32_t)t);
+        else code_out(s->code, TRACK_L[t]);
+    }
 }
 
 /* ---- (Overfall FM) REC: as Overfall's, a track recorded from the keys or MIDI. A bar's count-in (a click on each
@@ -2917,10 +3026,10 @@ static void rec_bar_line(sa_groove *g)
 {
     if (g->rec_state != SA_REC_COUNT || g->rec_layer < 0) return;
     if (g->rec_wait > 1) { g->rec_wait--; return; }
-    for (int l = g->rec_all ? SA_L_DRUM0 : g->rec_layer; l < (g->rec_all ? SA_LAYERS : g->rec_layer + 1); ++l) {
+    for (int l = g->rec_all ? SA_L_DRUM0 : g->rec_layer; l < (g->rec_all ? SA_L_DRUM0 + SA_DROWS : g->rec_layer + 1); ++l) {
         if (g->s.code[l].type == SA_T_SYNTH && !g->s.code[l].own)   /* (its octave: the pattern's own, kept) */
             sa_own_make(g, &g->s.code[l]);
-        if (g->s.code[l].type == SA_T_NONE) g->s.code[l].type = l >= SA_L_DRUM0 ? SA_T_DRUM : SA_T_SYNTH;
+        if (g->s.code[l].type == SA_T_NONE) g->s.code[l].type = sa_syn_layer(l) ? SA_T_SYNTH : SA_T_DRUM;
         rec_clear(&g->s.code[l]);
         g->ed[l] = g->s.code[l];
         memset(g->rec_step[l], -1, sizeof g->rec_step[l]);
@@ -2947,7 +3056,7 @@ void sa_rec(sa_groove *g, int layer, bool on)
 void sa_rec_note(sa_groove *g, int layer, int note, int vel, bool down)
 {
     if (g->rec_state != SA_REC_ON || layer < 0 || layer >= SA_LAYERS || note < 0 || note > 127) return;
-    if (layer != g->rec_layer && !(g->rec_all && layer >= SA_L_DRUM0)) return;
+    if (layer != g->rec_layer && !(g->rec_all && layer >= SA_L_DRUM0 && layer < SA_L_ARP)) return;
     int n = sa_meter_steps(g->s.meter);
     if (n < 1 || n > 16) n = 16;
     int st = ((g->tick + SA_TPS / 2) / SA_TPS) % n;   /* (the nearest sixteenth: late in the bar, the next bar's 1) */

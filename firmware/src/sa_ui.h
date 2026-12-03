@@ -49,7 +49,9 @@ enum {
     SV_B_OCTDN, SV_B_OCTUP, SV_BUTTONS
 };
 enum { SV_PG_MAIN, SV_PG_LAYER, SV_PG_KEY, SV_PG_MENU, SV_PG_SETS, SV_PG_MIXER, SV_PG_EDIT, SV_PG_WIZ, SV_PG_START, SV_PAGES };   /* (WIZ: Overfall FM's NEW SONG) */
-enum { SV_V_HOME, SV_V_LEAD, SV_V_CHORD, SV_V_BASS, SV_V_DRUMS, SV_VIEWS };       /* what PRESETS turns through */
+enum { SV_V_HOME, SV_V_LEAD, SV_V_CHORD, SV_V_BASS, SV_V_ARP, SV_V_SFX, SV_V_DRUMS, SV_VIEWS };   /* what PRESETS turns
+                                                                                       * through (the synths LEAD..SFX) */
+#define SV_V_TRACKS SV_VIEWS                  /* (Overfall FM) HOME's last row, TRACKS: a track in or out (not a view) */
 enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KIT, SVP_3D, SVP_PUMP, SVP_HAND,
        SVP_TRACK, SVP_FEEL, SVP_FEEL2, SVP_SPACE, SVP_MOVE };  /* (Overfall FM) TRACK: INSTR VOLUME TRANSPOSE VARIATION; FEEL's two pages */  /* a layer's pages (FX) */
 #define SV_KEY_LO 53                      /* F3: the FM-1's lowest key */
@@ -112,8 +114,11 @@ typedef struct {
     int wz_style, wz_key, wz_bpm, wz_meter, wz_mode;   /* (Overfall FM) NEW SONG: STYLE KEY TEMPO METER; 0 STEP BY STEP, 1 COMPOSE */
     int wz_step, wz_scale, wz_kit, wz_prog;           /* (Overfall FM) its step (SV_WZ_*), SCALE, KIT, CHORDS */
     int wz_snd[3];                                    /* (Overfall FM) BASS CHORDS LEAD sounds (sa_sounds.h) */
-    int gen[5];                           /* (Overfall FM) GENERATE's take per track (GROOVE DRUMS BASS CHORDS LEAD): ALGORITHM turns it */
-    int hsel;                             /* (Overfall FM) HOME's track picked (PRESETS): 0 GROOVE, then DRUMS BASS CHORDS LEAD */
+    int gen[1 + SA_TRACKS];               /* (Overfall FM) GENERATE's take per track (GROOVE, then SA_TK_*): ALGORITHM turns it */
+    int hsel;                             /* (Overfall FM) HOME's row picked (PRESETS): 0 GROOVE, then the groove's tracks
+                                           * (DRUMS BASS CHORDS LEAD ARP SFX, those it has), then TRACKS */
+    int tk_pick;
+    int mix_off;                          /* (Overfall FM) the MIXER's first channel under KNOB 1 (PRESETS moves it: 0..2) */                          /* (Overfall FM) TRACKS: the track KNOB 1 shows (SA_TK_*) */
     int home2;                            /* HOME's page (FX turns them): 0 FILTER FEEL PUMP SPACE, 1 SPACE (RESO, WIDTH),
                                            * 2 PARTS (PHRASE, A/B, EVOLVE), 3 VIEW (HOME again: the scopes, what comes) */
     bool menu2;                           /* MENU's second page (FX): MIDI */

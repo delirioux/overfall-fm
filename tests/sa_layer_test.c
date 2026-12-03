@@ -9,12 +9,12 @@
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-typedef struct { int on[4][128]; int total_on, total_off; int per_part[4]; } log_t;
+typedef struct { int on[8][128]; int total_on, total_off; int per_part[8]; } log_t;
 static log_t LG;
 static void snd(void *ctx, const sa_event *e)
 {
     (void)ctx;
-    if (e->on) { LG.on[e->part & 3][e->note & 127]++; LG.total_on++; LG.per_part[e->part & 3]++; }
+    if (e->on) { LG.on[e->part & 7][e->note & 127]++; LG.total_on++; LG.per_part[e->part & 7]++; }
     else LG.total_off++;
 }
 
@@ -222,7 +222,7 @@ int main(void)
 
     /* the fixed layers: LEAD CHORD BASS on parts 0 1 2, the drums after them; a moved synth layer goes back */
     sa_init(&g, SR);
-    CHECK(sa_synth_count(&g) == 3 && g.s.code[SA_L_LEAD].pat != SA_PAT_OFF, "first groove: three synth layers, LEAD on (in after a pattern)");
+    CHECK(sa_synth_count(&g) == 5 && g.s.code[SA_L_LEAD].pat != SA_PAT_OFF && g.s.code[SA_L_ARP].pat == SA_PAT_OFF, "first groove: five synth slots (ARP SFX out), LEAD on (in after a pattern)");
     {
         sa_settings t = g.s;
         sa_code bass = t.code[SA_L_BASS];
@@ -591,6 +591,60 @@ int main(void)
         sa_settings z;
         sa_random(&z, 7, &(sa_pool){0});
         CHECK(z.progb != 0 && z.patb[BS] != 0 && z.patb[BS] != z.code[BS].pat + 1, "a fresh groove has a B");
+    }
+
+    {   /* (Overfall FM) the tracks: built up from none; ARP and SFX on their own parts (4, 5), muted silent */
+        static sa_groove t;
+        sa_init(&t, SR);
+        sa_set_sound(&t, snd, 0);
+        for (int k = 0; k < SA_TRACKS; ++k) sa_track_remove(&t, k);
+        CHECK(sa_tracks_of(&t.s) == 0, "EMPTY: no track (%02x)", sa_tracks_of(&t.s));
+        for (int k = 0; k < SA_TRACKS; ++k) CHECK(!sa_track_in(&t, k), "EMPTY: track %d out", k);
+        sa_play(&t, true);
+        clear_log();
+        run_bars(&t, 2);
+        CHECK(LG.total_on == 0, "no tracks: silent (%d notes)", LG.total_on);
+        sa_track_add(&t, SA_TK_ARP, 5);
+        CHECK(sa_tracks_of(&t.s) == 1u << SA_TK_ARP && t.s.code[SA_L_ARP].part == SA_PART_ARP, "ARP in, on its part");
+        clear_log();
+        run_bars(&t, 2);
+        CHECK(LG.per_part[SA_PART_ARP] >= 8 && LG.total_on == LG.per_part[SA_PART_ARP], "ARP plays on part 4 alone (%d of %d)",
+              LG.per_part[SA_PART_ARP], LG.total_on);
+        sa_track_add(&t, SA_TK_SFX, 6);
+        sa_track_add(&t, SA_TK_DRUMS, 7);
+        clear_log();
+        run_bars(&t, 4);
+        CHECK(LG.per_part[SA_PART_SFX] >= 1 && LG.per_part[SA_PART_SFX] <= 4, "SFX now and then on part 5 (%d)", LG.per_part[SA_PART_SFX]);
+        CHECK(LG.per_part[SA_PART_DRUMS] > 8, "DRUMS in (%d)", LG.per_part[SA_PART_DRUMS]);
+        sa_mute(&t, SA_L_ARP, true);
+        clear_log();
+        run_bars(&t, 2);
+        CHECK(LG.per_part[SA_PART_ARP] == 0 && LG.per_part[SA_PART_DRUMS] > 0, "ARP muted: none of its notes (%d)",
+              LG.per_part[SA_PART_ARP]);
+        sa_mute(&t, SA_L_ARP, false);
+        t.solo = 1u << SA_PART_SFX;
+        clear_log();
+        run_bars(&t, 4);
+        CHECK(LG.total_on == LG.per_part[SA_PART_SFX] && LG.total_on > 0, "SOLO SFX: it alone (%d of %d)", LG.per_part[SA_PART_SFX],
+              LG.total_on);
+        t.solo = 0;
+        sa_track_remove(&t, SA_TK_DRUMS);
+        CHECK(!sa_track_in(&t, SA_TK_DRUMS) && sa_tracks_of(&t.s) == (1u << SA_TK_ARP | 1u << SA_TK_SFX), "DRUMS out at once");
+        sa_settings z = t.s;
+        sa_settings_fix(&z);
+        CHECK(sa_tracks_of(&z) == sa_tracks_of(&t.s) && z.code[SA_L_SFX].part == SA_PART_SFX, "fix keeps ARP and SFX");
+        for (uint32_t sd = 1; sd < 200; ++sd) {
+            uint8_t m = sa_tracks_pick(sd);
+            int n = 0;
+            for (int k = 0; k < SA_TRACKS; ++k) n += (m >> k) & 1u;
+            CHECK(n >= 3 && (m & 0x0Eu), "a fresh groove's tracks: three or more (%02x)", m);
+            if (n < 3) break;
+        }
+        sa_settings c;
+        sa_random(&c, 3, &(sa_pool){0});
+        sa_compose_settings(&c, 9, 1u << SA_TK_BASS | 1u << SA_TK_ARP);
+        CHECK(sa_tracks_of(&c) == (1u << SA_TK_BASS | 1u << SA_TK_ARP), "COMPOSE: the tracks asked (%02x)", sa_tracks_of(&c));
+        CHECK(c.code[SA_L_ARP].amode != SA_AR_OFF && c.code[SA_L_ARP].chord, "the composed ARP: a chord, arpeggiated");
     }
 
     if (fails) { printf("sa_layer_test: %d failed\n", fails); return 1; }

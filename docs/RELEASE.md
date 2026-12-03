@@ -1,4 +1,13 @@
-# Overfall FM 0.1
+# Overfall FM 0.2
+
+- **Tracks built up one by one:** an empty groove has none; TRACKS (HOME's last row) takes DRUMS, BASS, CHORDS, LEAD,
+  ARP and SFX in or out. Generated grooves, styles and songs use only some of them.
+- **ARP and SFX:** two new tracks on Overfall voices of their own, outside Felucca's four parts: a chord arpeggiated,
+  and an FX sound now and then. Each with its own pages, volume, mute and solo; the MIXER has six channels.
+- **The right sounds per track:** INSTR turns through what suits the track; FX sounds only on SFX (a LEAD is never AIR).
+- Patterns saved by 0.1 are not read (the pattern format changed).
+
+## 0.1
 
 The first release: [Overfall](https://github.com/delirioux/overfall)'s sounds, styles and workflow on the M-VAVE FM-1,
 on top of [Felucca](https://github.com/hugelton/Felucca) 1.8.4.

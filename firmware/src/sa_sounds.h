@@ -429,43 +429,59 @@ static inline uint8_t sas_pump_of(int sound)
     static const uint8_t D[SAS_ROLES] = {50, 80, 100, 10, 0};   /* (SAS_R_BASS KEYS PAD LEAD FX) */
     return D[sas_of(sound)->role % SAS_ROLES];
 }
+/* (Overfall FM) the types of sound a synth part takes (a bit a SAS_R_*): BASS the basses, CHORD keys and pads, LEAD leads
+ * keys and pads, ARP keys and leads, SFX the FX (an FX sound nowhere else) */
+static inline uint8_t sas_roles_of(int part)
+{
+    static const uint8_t R[SA_SYNTHS] = {1u << SAS_R_LEAD | 1u << SAS_R_KEYS | 1u << SAS_R_PAD, 1u << SAS_R_KEYS | 1u << SAS_R_PAD,
+                                         1u << SAS_R_BASS, 0, 1u << SAS_R_KEYS | 1u << SAS_R_LEAD, 1u << SAS_R_FX};
+    return (unsigned)part < SA_SYNTHS ? R[part] : 0;
+}
+static inline bool sas_fits(int part, int sound)   /* (ARP, SFX: the side plays Overfall's sounds only) */
+{
+    return ((sas_roles_of(part) >> (sas_of(sound)->role % SAS_ROLES)) & 1u) && (!SA_IS_SIDE(part) || sas_of(sound)->engine == SAS_OF);
+}
+static inline int sas_default(int part)            /* a part's sound when it has none of its own */
+{
+    static const char *const DEF[SA_SYNTHS] = {"SAW LEAD", "DUB CHORD", "TECH BASS", "", "DIGI PLUCK", "RISER"};
+    int k = (unsigned)part < SA_SYNTHS ? sas_find(DEF[part]) : -1;
+    for (int i = 0; k < 0 && i < SAS_NSOUNDS; ++i)  /* (not found: the first that fits) */
+        if (sas_fits(part, i)) k = i;
+    return k < 0 ? 0 : k;
+}
+/* a groove's sounds put right: the layers into their slots (sa_settings_fix), an FX sound only on SFX (one elsewhere:
+ * to SFX, if SFX is not in the groove, and the track its default sound), SFX only an FX one; a track out with a sound
+ * that does not fit, its default */
 static inline void sas_fix(sa_settings *s)
 {
-    static const int8_t PART_OF[SAS_ROLES] = {SA_L_BASS, SA_L_CHORD, SA_L_CHORD, SA_L_LEAD, SA_L_LEAD};
-    uint8_t taken = 0;
-    for (int l = 0; l < SA_LAYERS; ++l) {
-        sa_code *c = &s->code[l];
-        if (c->type != SA_T_SYNTH) continue;
-        int want = PART_OF[sas_of(c->sound)->role % SAS_ROLES];
-        if ((taken >> want) & 1u) { c->part = 0xFF; continue; }
-        taken |= (uint8_t)(1u << want);
-        c->part = (uint8_t)want;
-    }
-    for (int l = 0; l < SA_LAYERS; ++l) {
-        sa_code *c = &s->code[l];
-        if (c->type != SA_T_SYNTH || c->part != 0xFF) continue;
-        c->type = SA_T_NONE;
-        for (int p = 0; p < 3; ++p)
-            if (!((taken >> p) & 1u)) { taken |= (uint8_t)(1u << p); c->part = (uint8_t)p; c->type = SA_T_SYNTH; break; }
-    }
-    bool had[3] = {false, false, false};
-    for (int l = 0; l < SA_LAYERS; ++l)
-        if (s->code[l].type == SA_T_SYNTH && s->code[l].part < 3) had[s->code[l].part] = true;
     for (int l = 0; l < SA_LAYERS; ++l)               /* 0.6's PUMP OFF: the layer's own pump off */
-        if (s->code[l].type == SA_T_SYNTH && s->code[l].part < 3 && s->live[l].nopump) {
+        if (s->code[l].type == SA_T_SYNTH && SA_IS_SYN(s->code[l].part) && s->live[l].nopump) {
             s->pl[s->code[l].part].on = 0;
             s->live[l].nopump = 0;
         }
     sa_settings_fix(s);
-    static const char *const DEF[3] = {"SAW LEAD", "DUB CHORD", "TECH BASS"};
-    for (int p = 0; p < 3; ++p)
-        if (!had[p]) {
-            int k = sas_find(DEF[p]);
-            s->code[p].sound = (uint16_t)(k < 0 ? 0 : k);
+    sa_code *x = &s->code[SA_L_SFX];
+    for (int p = 0; p < SA_SYNTHS; ++p) {
+        int l = sa_part_layer(p);
+        if (l < 0 || p == SA_PART_SFX) continue;
+        sa_code *c = &s->code[l];
+        if (sas_of(c->sound)->role != SAS_R_FX) continue;
+        if (x->pat == SA_PAT_OFF && c->pat != SA_PAT_OFF) x->sound = c->sound;
+        c->sound = (uint16_t)sas_default(p);
+        s->pl[p].on = 2;
+    }
+    for (int p = 0; p < SA_SYNTHS; ++p) {
+        int l = sa_part_layer(p);
+        if (l < 0) continue;
+        sa_code *c = &s->code[l];
+        if ((p == SA_PART_SFX || c->pat == SA_PAT_OFF) && !sas_fits(p, c->sound)) {
+            c->sound = (uint16_t)sas_default(p);
+            s->pl[p].on = 2;
         }
-    for (int p = 0; p < 3; ++p)                        /* a groove without its own pump: DEPTH by type */
-        if (s->pl[p].on == 2) {
-            s->pl[p].depth = sas_pump_of(s->code[p].sound);
+    }
+    for (int p = 0; p < SA_SYNTHS; ++p)                /* a groove without its own pump: DEPTH by type */
+        if (SA_IS_SYN(p) && s->pl[p].on == 2) {
+            s->pl[p].depth = sas_pump_of(s->code[sa_part_layer(p)].sound);
             s->pl[p].on = 1;
         }
 }
@@ -621,7 +637,8 @@ static inline bool sas_short(const char *name)
     }
     return false;
 }
-static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const sa_pool *pool)
+/* tracks: the tracks the groove gets (a bit a SA_TK_*), the others out */
+static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const sa_pool *pool, uint8_t tracks)
 {
     const sas_style *y = &SAS_STYLE[(unsigned)st % (unsigned)SAS_NSTYLES];
     if (!y->bass[0]) {                                 /* (Overfall FM) SURPRISE ME: another style, rolled */
@@ -662,6 +679,35 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
         s->gate[L3[k].slot].own = 0;
         s->pl[L3[k].slot].on = 2;                    /* (the pump by the sound's type: sas_fix) */
     }
+    {   /* (Overfall FM) ARP: the style's other chord sound (else keys), its chord held, arpeggiated */
+        static const uint8_t MODE[5] = {SA_AR_UP, SA_AR_UPDOWN, SA_AR_DOWN, SA_AR_CONVERGE, SA_AR_PINKY};
+        sa_code *c = &s->code[SA_L_ARP];
+        int a = SAS_R(2), k = y->chord[a] ? sas_find(y->chord[a]) : -1;
+        if (k < 0 || !sas_fits(SA_PART_ARP, k)) k = pool->nkeys ? pool->keys[SAS_R(pool->nkeys)] : sas_default(SA_PART_ARP);
+        c->sound = (uint16_t)k;
+        c->own = 0;
+        c->pat = (uint8_t)sas_pat(SA_T_SYNTH, SAS_R(3) ? "HOLD CHORD" : "TWO HALVES");
+        c->amode = MODE[SAS_R(5)];
+        c->arate = (uint8_t)(SAS_R(3) ? SA_RATE_16 : SA_RATE_8);
+        c->arange = (uint8_t)(1 + SAS_R(2));
+        c->agate = (uint8_t)(40 + SAS_R(4) * 10);
+        s->pl[SA_PART_ARP].on = 2;
+    }
+    {   /* (Overfall FM) SFX: one of the FX sounds, on the 1 every four bars */
+        sa_code *c = &s->code[SA_L_SFX];
+        int n = 0, k = -1;
+        for (int i = 0; i < SAS_NSOUNDS; ++i) n += sas_of(i)->role == SAS_R_FX;
+        for (int i = 0, w = n ? SAS_R(n) : 0; i < SAS_NSOUNDS && k < 0; ++i)
+            if (sas_of(i)->role == SAS_R_FX && !w--) k = i;
+        c->sound = (uint16_t)(k < 0 ? sas_default(SA_PART_SFX) : k);
+        c->own = 0;
+        c->pat = (uint8_t)sas_pat(SA_T_SYNTH, "HOLD NOTE");
+        c->amode = SA_AR_OFF;
+        for (int i = 0; i < SA_MODS; ++i) c->mod[i].type = SA_M_OFF;
+        c->mod[0].type = SA_M_SLOW;
+        c->mod[0].val = 4;
+        s->pl[SA_PART_SFX].on = 2;
+    }
     for (int row = 0; row < SA_DROWS; ++row) {         /* the drums: every row OFF, then the style's */
         sa_code *c = &s->code[SA_L_DRUM0 + row];
         c->pat = SA_PAT_OFF;
@@ -694,6 +740,12 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
     sa_make_b(s, seed);                                /* PART B: the style's other line for each synth layer */
     for (int k = 0; k < 3; ++k)
         if (b_alt[k] >= 0) s->patb[L3[k].slot] = (uint8_t)(b_alt[k] + 1);
+    for (int t = 0; t < SA_TRACKS; ++t) {              /* (Overfall FM) the tracks not wanted: out */
+        if ((tracks >> t) & 1u) continue;
+        int l = sa_track_layer(t);
+        if (t == SA_TK_DRUMS) for (int row = 0; row < SA_DROWS; ++row) s->code[SA_L_DRUM0 + row].pat = SA_PAT_OFF;
+        else s->code[l].pat = SA_PAT_OFF;
+    }
 #undef SAS_R
     sas_fix(s);
 }

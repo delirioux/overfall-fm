@@ -23,7 +23,7 @@ static sa_groove sa_g;
 static sa_ui sa_u;
 
 /* what the parts were last set to */
-static int16_t sa_loaded[SA_SYNTHS] = {-1, -1, -1};    /* the sound loaded on each synth part */
+static int16_t sa_loaded[SA_SYNTHS] = {-1, -1, -1, -1, -1, -1};    /* the sound loaded on each synth part */
 static sas_base sa_base[SA_SYNTHS];
 static uint32_t sa_applied_sig;
 static uint8_t sa_drums_ready;
@@ -32,19 +32,20 @@ static uint8_t sa_drums_ready;
 /* each synth part's sound as it renders (fx.c mix_part): every 4th sample, the last 256 (23 ms); and when it last
  * sounded */
 #define SA_SCOPE 256u
-static int16_t sa_scope[SA_SYNTHS + 1][SA_SCOPE];            /* (+1: the whole mix, SA_SCOPE_MIX, or (0.8.47) on HOME's
+#define SA_SCP 3u                                            /* (the rings: LEAD CHORD BASS, then the drums' or the mix's) */
+static int16_t sa_scope[SA_SCP + 1][SA_SCOPE];            /* (+1: the whole mix, SA_SCOPE_MIX, or (0.8.47) on HOME's
                                                               * VIEW the drums' part: never both on one screen) */
-static uint16_t sa_scope_w[SA_SYNTHS + 1];
-static uint32_t sa_scope_ms[SA_SYNTHS + 1];
+static uint16_t sa_scope_w[SA_SCP + 1];
+static uint32_t sa_scope_ms[SA_SCP + 1];
 static volatile uint8_t sa_scope_drums;                      /* (VIEW open: the last ring the drums') */
 static void sa_scope_take(uint32_t part, const int32_t *b, uint32_t n)
 {
-    if (part == SA_SYNTHS && !sa_scope_drums) return;        /* (the drums' part: only for VIEW) */
-    if (part == SA_SYNTHS + 1u) {                            /* (the mix: only when not) */
+    if (part == SA_SCP && !sa_scope_drums) return;           /* (the drums' part: only for VIEW) */
+    if (part == SA_SCP + 1u) {                               /* (the mix: only when not) */
         if (sa_scope_drums) return;
-        part = SA_SYNTHS;
+        part = SA_SCP;
     }
-    if (part > SA_SYNTHS) return;
+    if (part > SA_SCP) return;
     uint32_t w = sa_scope_w[part];
     for (uint32_t i = 0; i < n; i += 4u)
         sa_scope[part][w++ & (SA_SCOPE - 1u)] = (int16_t)clamp(b[i] >> 2, -32767, 32767);
@@ -80,7 +81,8 @@ static void sa_wave(void)
     if (!mix && ((sa_u.page != SV_PG_LAYER && sa_u.page != SV_PG_EDIT) || sa_u.view < SV_V_LEAD ||
                  sa_u.view > SV_V_BASS))
         return;
-    uint32_t p = mix ? SA_SYNTHS : sa_g.s.code[sa_u.layer].part % SA_SYNTHS;
+    if (!mix && sa_g.s.code[sa_u.layer].part >= SA_SCP) return;   /* (ARP, SFX: no ring) */
+    uint32_t p = mix ? SA_SCP : sa_g.s.code[sa_u.layer].part % SA_SCP;
     uint32_t st = mix ? 2u : sa_u.view == SV_V_BASS ? 2u : 1u;   /* (the bass: twice as long) */
     if (fm1_ms - sa_scope_ms[p] > 120u) return;                 /* (silent) */
     int16_t s[SA_SCOPE];
@@ -115,6 +117,11 @@ static void sa_sound(void *ctx, const sa_event *e)
         t = *e;
         t.note = (uint8_t)(n < 0 ? 0 : n > 127 ? 127 : n);
         e = &t;
+    }
+    if (SA_IS_SIDE(p)) {                               /* (Overfall FM) ARP, SFX: the side's voices (no MIDI out) */
+        if (e->on) ofs_side_on((int)p - SA_PART_ARP, e->note, e->vel);
+        else ofs_side_off((int)p - SA_PART_ARP, e->note);
+        return;
     }
     if (e->on && p == SA_PART_DRUMS && e->note == 36 && SA_KIT_INKEY(sa_g.s.kit))
         drum_lane_ov[SA_PART_DRUMS][0].semi = (int8_t)sv_clampi(sa_kick_semi0 + sa_kick_off(sa_g.chord_pc[0]), -12, 12);
@@ -223,6 +230,29 @@ static void sa_midi_rt(uint32_t status, uint32_t ms)
 }
 static void sa_clock_out(uint32_t st) { midi_out_event(0x0Fu | st << 8); }
 static uint8_t sa_moves_on;                                  /* the moves playing (sa_moves) */
+/* (Overfall FM) ARP's and SFX's mix for this block (fx.c sa_side_mix): as sas_synth sets a part's (LEVEL, the pump, the
+ * gate, a STYLE MIX's fade; CUTOFF, FILTER, SWEEP and FEEL's BRIGHT on Overfall's BRIGHT; the sends by the sound's
+ * type). MUTE or SOLO elsewhere: silent at once, the tails too */
+static void sa_side_set(void)
+{
+    static const uint8_t REV[SAS_ROLES] = {6, 30, 55, 35, 45}, DLY[SAS_ROLES] = {0, 20, 15, 30, 25};
+    const sa_settings *s = &sa_g.s;
+    for (int sd = 0; sd < 2; ++sd) {
+        int p = SA_PART_ARP + sd, l = sa_part_layer(p);
+        const sa_code *c = &s->code[l];
+        const sa_live *v = &s->live[l];
+        const sas_sound *snd = sas_of(c->sound);
+        bool out = c->type != SA_T_SYNTH || v->mute || (sa_g.solo && !((sa_g.solo >> p) & 1u)) || snd->engine != SAS_OF;
+        int lvl = sv_clampi((108 + snd->trim) * v->level / 80, 0, 127);
+        int up = (127 - sa_g.duck[p]) * (127 - sa_g.gate_off[p]) / 127 * (127 - sa_g.mx_off[p]) / 127;
+        sa_side_k[sd].gain = out ? 0.0f : (float)LEVEL_Q12[lvl] * (1.0f / 4096.0f) * (float)up * (1.0f / 127.0f);
+        float f = (float)v->cut * (0.2f + (float)s->filter * 0.008f) * (1.0f - 0.85f * sa_g.sweep) *
+                  (1.0f + (float)s->fl[p][SA_FL_BRIGHT] * 0.012f);   /* (0..160: 100 the sound as made) */
+        sa_side_k[sd].fb = f < 0.0f ? 0.0f : f > 199.0f ? 1.0f : f * (64.0f / 127.0f / 100.0f);
+        sa_side_k[sd].rev = (float)sv_clampi((snd->rev ? snd->rev : REV[snd->role % SAS_ROLES]) * s->reverb / 70, 0, 127) / 127.0f;
+        sa_side_k[sd].dly = (float)sv_clampi((snd->dly ? snd->dly : DLY[snd->role % SAS_ROLES]) * s->delay / 70, 0, 127) / 127.0f;
+    }
+}
 static void sa_audio_pre(uint32_t n)
 {
     static bool was;
@@ -256,6 +286,7 @@ static void sa_audio_pre(uint32_t n)
         }
     }
     sas_block(&sa_g);                                        /* the pump */
+    sa_side_set();                                           /* (Overfall FM) ARP and SFX: their level, tone, sends */
     {   /* (Overfall FM) Siren Space: each part's place for this block (sa_space.c), moving with the bars */
         const sa_settings *ss = &sa_g.s;
         float bars = sa_g.playing && sa_g.bar >= 0 ? (float)sa_g.bar + (float)sa_g.tick / (float)(sa_g.tpb > 0 ? sa_g.tpb : SA_TPB) : 0.0f;
@@ -295,7 +326,7 @@ static void sa_audio_post(int32_t *out, uint32_t n)
  * the code's: XIP, writing it while playing would stall the audio); read at any time (storage_hw.c reads in short
  * windows, the audio keeps up) ---- */
 #define SA_PREF_MAGIC 0x31504153u                            /* "SAP1" */
-#define SA_SET_MAGIC 0x32534153u                             /* "SAS2" (Overfall FM: a sound is 16 bits; SAS1 ones are not read) */
+#define SA_SET_MAGIC 0x33534153u                             /* "SAS3" (Overfall FM: ARP and SFX, six parts; SAS1, SAS2 ones are not read) */
 #define SA_REC_MAGIC 0x32524153u                             /* "SAR2": 0.2..0.5's groove, moved into set 1 once */
 typedef struct { uint32_t magic, boots; uint8_t look, pad[3]; sv_song song; uint8_t midi_ch[4], midi_ok, snap, clock, play; } sa_prefs;   /* (song, then MIDI: appended) */
 #define SA_PREFS_OLD 12u                                     /* (0.7's: no song) */
@@ -531,6 +562,8 @@ static void sa_song_sections(const sa_settings *base, uint32_t seed)
     /* the sections: INTRO VERSE CHORUS BREAK OUTRO into patterns 1..5, each a FEEL of its own over the style's */
     static const int8_t EN[5] = {-30, -10, 25, -40, -25}, DN[5] = {-30, -5, 15, -30, -30};
     uint32_t r = seed | 1u, intro_seed = 0;
+    uint8_t tracks = sa_tracks_of(base);                 /* (the style's tracks; none: some picked) */
+    if (!tracks) tracks = sa_tracks_pick(seed);
     uint8_t chorus_prog = (uint8_t)((base->harm.prog + 3u) % SA_PROGS);
     for (int i = 0; i < 5; ++i) {
         sa_settings *sec = &sa_bank[i];
@@ -542,7 +575,7 @@ static void sa_song_sections(const sa_settings *base, uint32_t seed)
         if (i == 2) sec->harm.prog = chorus_prog;        /* (the chorus: chords of its own) */
         r = r * 1664525u + 1013904223u;
         if (i == 0) intro_seed = r;
-        sa_compose_settings(sec, i == 4 ? intro_seed : r);   /* (the outro: the intro's parts again, as a close) */
+        sa_compose_settings(sec, i == 4 ? intro_seed : r, tracks);   /* (the outro: the intro's parts again, as a close) */
         if (i == 0 || i == 4) { sec->live[SA_L_LEAD].mute = 1; sec->live[SA_L_BASS].mute = i == 0; }
         if (i == 3) { sec->dmute = 1; sec->live[SA_L_BASS].mute = 1; }
         sec->pad[0] = 0;                                 /* (TEMPO SAME: the song's) */
@@ -593,7 +626,8 @@ static void sa_set_do(int act, int k)
     switch (act) {
     case SV_SA_STYLE: {                                      /* a fresh groove in a STYLE, INTRO and ARC kept */
         int k = sa_u.req_slot;
-        sas_style_apply(&sa_next, k, sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame, &sa_pl);
+        { uint32_t sd = sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame;
+          sas_style_apply(&sa_next, k, sd, &sa_pl, sa_tracks_pick(sd)); }
         sa_keep_hand(&sa_next);
         sa_next.intro = sa_g.s.intro;
         sa_next.arc = sa_g.s.arc;
@@ -608,7 +642,8 @@ static void sa_set_do(int act, int k)
     }
     case SV_SA_MIX: {                                        /* STYLE MIX: a fresh groove in a STYLE, mixed into */
         int k = sa_u.req_slot;
-        sas_style_apply(&sa_next, k, sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame, &sa_pl);
+        { uint32_t sd = sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame;
+          sas_style_apply(&sa_next, k, sd, &sa_pl, sa_tracks_pick(sd)); }
         sa_keep_hand(&sa_next);
         sa_next.intro = 0;
         sa_next.arc = sa_g.s.arc;
@@ -623,7 +658,8 @@ static void sa_set_do(int act, int k)
     }
     case SV_SA_LIVE: {                                       /* LIVE: a fresh groove in a STYLE, only its START in */
         int k = sa_u.req_slot, st = sa_u.live_start;
-        sas_style_apply(&sa_next, k, sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame, &sa_pl);
+        { uint32_t sd = sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame;
+          sas_style_apply(&sa_next, k, sd, &sa_pl, sa_tracks_pick(sd)); }
         sa_next.intro = 0;                                   /* (built by hand, or by BUILD) */
         sa_next.arc = sa_g.s.arc;
         if (st == SA_START_PAD) {                            /* PAD: CHORD a soft pad, its filter low */
@@ -697,7 +733,10 @@ static void sa_set_do(int act, int k)
     case SV_SA_COMPOSE: {                                    /* (Overfall FM) COMPOSE: a groove written, growing, evolving */
         static sa_settings base __attribute__((section(".pool")));
         uint32_t seed = sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame;
-        sas_style_apply(&base, sa_u.wz_style, seed, &sa_pl);
+        /* (the tracks: a SONG the wizard's three and the drums, now and then ARP or SFX too; COMPOSE some; EMPTY none) */
+        sas_style_apply(&base, sa_u.wz_style, seed, &sa_pl,
+                        act == SV_SA_EMPTY ? 0 : act == SV_SA_SONG ? (uint8_t)(0x0Fu | (sa_tracks_pick(seed) & 0x30u))
+                                                                   : sa_tracks_pick(seed));
         base.harm.key = (uint8_t)(sa_u.wz_key % 12);
         base.harm.scale = (uint8_t)(sa_u.wz_scale % SA_SCALES);   /* (Overfall FM) STEP BY STEP's steps */
         base.harm.prog = (uint8_t)(sa_u.wz_prog % SA_PROGS);
@@ -717,9 +756,9 @@ static void sa_set_do(int act, int k)
         base.arc = 0;
         base.palette = sa_g.s.palette;
         base.look = sa_g.s.look;
-        if (act == SV_SA_COMPOSE) {                          /* as Overfall's COMPOSE A GROOVE: every track written, an
+        if (act == SV_SA_COMPOSE) {                          /* as Overfall's COMPOSE A GROOVE: its tracks written, an
                                                               * ARC from an intro (32 bars), EVOLVE on */
-            sa_compose_settings(&base, seed);
+            sa_compose_settings(&base, seed, sa_tracks_of(&base));
             base.arc = 2;
             base.evolve = 1;
             fm1_irq_off();
@@ -867,7 +906,11 @@ static void sa_apply(void)
     }
     for (int l = 0; l < SA_LAYERS; ++l) {                    /* a synth layer's sound changed (a drop): load it */
         const sa_code *c = &s->code[l];
-        if (c->type == SA_T_SYNTH && c->part < SA_SYNTHS && sa_loaded[c->part] != c->sound) {
+        if (c->type == SA_T_SYNTH && SA_IS_SIDE(c->part) && sa_loaded[c->part] != c->sound) {
+            const sas_sound *snd = sas_of(c->sound);   /* (Overfall FM) ARP, SFX: Overfall's sounds only */
+            if (snd->engine == SAS_OF) ofs_side_sound(c->part - SA_PART_ARP, snd->ofs);
+            sa_loaded[c->part] = c->sound;
+        } else if (c->type == SA_T_SYNTH && c->part < 3 && sa_loaded[c->part] != c->sound) {
             sa_load_synth(c->part, c->sound);
             sa_loaded[c->part] = c->sound;
             sa_applied_sig = 0;
@@ -882,7 +925,7 @@ static void sa_apply(void)
         fm1_irq_off();
         for (int l = 0; l < SA_LAYERS; ++l) {
             const sa_code *c = &s->code[l];
-            if (c->type == SA_T_SYNTH && c->part < SA_SYNTHS && sa_loaded[c->part] == c->sound)
+            if (c->type == SA_T_SYNTH && c->part < 3 && sa_loaded[c->part] == c->sound)
             {
                 sa_3d now = s->d3[c->part];                  /* (3D where it is now: moving with ORBIT RANDOM FLY) */
                 now.az = sa_g.az_now[c->part];
@@ -922,8 +965,9 @@ static void sa_apply(void)
             }
         }
         for (int p = 0; p < SA_SYNTHS; ++p)          /* (Overfall FM) TRANSPOSE moved: the part's notes off, then on anew */
-            if (sa_trans_now[p] != s->trans[p]) {
-                trk_all_off(&trk[p]);
+            if (SA_IS_SYN(p) && sa_trans_now[p] != s->trans[p]) {
+                if (p < 3) trk_all_off(&trk[p]);
+                else ofs_side_all_off(p - SA_PART_ARP);
                 sa_trans_now[p] = s->trans[p];
             }
         sas_drums(&trk[SA_PART_DRUMS], s);

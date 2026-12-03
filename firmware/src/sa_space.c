@@ -68,10 +68,11 @@ typedef struct {
     int w;                                     /* (its delay line's write place) */
 } sp_state;
 /* (in the pool, not RAM: the build keeps 4 KB of RAM free; main.c clears the pool at power-on) */
-static sp_coef sp_k[NTRK] __attribute__((section(".pool")));
-static sp_state sp_s[NTRK] __attribute__((section(".pool")));
+#define SPC_N (NTRK + 2)                        /* (Felucca's parts, then ARP and SFX: the side's, fx.c sa_side_mix) */
+static sp_coef sp_k[SPC_N] __attribute__((section(".pool")));
+static sp_state sp_s[SPC_N] __attribute__((section(".pool")));
 static float sp_c700;
-static float sp_az_now[NTRK], sp_dist_now[NTRK], sp_h_now[NTRK];   /* where each part is now (moved): the screen's */
+static float sp_az_now[SPC_N], sp_dist_now[SPC_N], sp_h_now[SPC_N];   /* where each part is now (moved): the screen's */
 
 /* a part's coefficients for this block. az degrees, dist 0..1, h -1..1, move SP_*, speed 0..7, depth 0..1, amt 0..1,
  * bars the song's position in bars */
@@ -153,3 +154,10 @@ static inline void sa_space_tick(uint32_t i, float x, float *l, float *r)
     *r = (lor + z->sr) * k->gr * k->dg;
     z->w = (z->w + 1) % SP_D;
 }
+
+/* (Overfall FM) the side's two tracks, ARP and SFX (sa_ofsynth.c ofs_side_*): what sa_fw.c sets each block (sa_audio_pre),
+ * what fx.c's sa_side_mix reads. gain: the level, the pump, the gate, a STYLE MIX's fade (1: a Felucca part at LEVEL
+ * 100 %); fb: BRIGHT 0..1; rev, dly: the sends 0..1 (a part's P_REV, P_DLY / 127) */
+typedef struct { float gain, fb, rev, dly; } sa_side_t;
+static volatile sa_side_t sa_side_k[2];
+

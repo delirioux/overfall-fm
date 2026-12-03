@@ -882,6 +882,27 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, 67
 #include "sa_space.c"                                   /* (Overfall FM) Siren Space: each part placed round you */
 static void sa_scope_take(uint32_t part, const int32_t *b, uint32_t n);   /* (sa_fw.c: a layer's wave for its screen) */
 #define SA_SCOPE_MIX 4u                                 /* (its ring for the whole mix; 3: the drums' part, 0.8.47) */
+/* (Overfall FM) ARP and SFX, the side's voices, into the dry mix and the sends: placed by Siren Space (their parts 4 and
+ * 5, as a Felucca part's), at the level the glue set (sa_side_k) */
+static void sa_side_mix(uint32_t n)
+{
+    for (int sd = 0; sd < 2; ++sd) {
+        float y[CTL], g = sa_side_k[sd].gain, rv, dl = sa_side_k[sd].dly;
+        uint32_t i, sp = NTRK + (uint32_t)sd;
+        for (i = 0; i < n; i++) y[i] = 0.0f;
+        if (!ofs_side_render(sd, sa_side_k[sd].fb, y, (int)n) || g <= 0.0f) continue;
+        rv = sa_side_k[sd].rev * (1.0f + sp_k[sp].rs);
+        for (i = 0; i < n; i++) {
+            float x = y[i] * g, l, rr;
+            x = x > 8.0e6f ? 8.0e6f : x < -8.0e6f ? -8.0e6f : x;
+            if (dl > 0.0f) send_d[i] += (int32_t)(x * dl);
+            if (rv > 0.0f) send_r[i] += (int32_t)(x * rv);
+            sa_space_tick(sp, x * 1.4142136f, &l, &rr);
+            mix_l[i] += (int32_t)l;
+            mix_r[i] += (int32_t)rr;
+        }
+    }
+}
 #endif
 /* one synth part into the dry mix and the sends of sm (mx[0]; mx[1] on the second core); a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
@@ -1110,6 +1131,9 @@ static void mix_block(int32_t *out, uint32_t n)
 #else
     for (i = 0; i < NPART; i++)                         /* (one core: as 1.6) */
         mix_part(&trk[i], n);
+#endif
+#if FELUCCA_SARDINE
+    sa_side_mix(n);                                     /* (Overfall FM) ARP and SFX, outside the parts */
 #endif
     if (perf)
         perf_pre(mix_l, mix_r, send_d, send_r, n);

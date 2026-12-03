@@ -24,9 +24,17 @@
 #include <stdint.h>
 
 #define SA_LAYERS 12
-#define SA_SYNTHS 3                                 /* synth parts 0..2 */
+/* (Overfall FM) the parts: 0..2 Felucca's synth parts (LEAD CHORD BASS), 3 its drum part, 4 ARP and 5 SFX: the side
+ * parts, outside Felucca's four, played by the glue's own Overfall voices (sa_side.c). Arrays by synth part are
+ * SA_SYNTHS long (the drums' slot 3 in them unused) */
+#define SA_SYNTHS 6
 #define SA_PART_DRUMS 3
-#define SA_PARTS 4
+#define SA_PART_ARP 4
+#define SA_PART_SFX 5
+#define SA_PARTS 6
+#define SA_FPARTS 4                                 /* Felucca's parts (0..3) */
+#define SA_IS_SYN(p) ((unsigned)(p) < SA_SYNTHS && (p) != SA_PART_DRUMS)
+#define SA_IS_SIDE(p) ((p) == SA_PART_ARP || (p) == SA_PART_SFX)
 #define SA_MODS 4
 #define SA_TPB 96                                   /* ticks per bar */
 #define SA_TPS 6                                    /* ticks per sixteenth */
@@ -77,7 +85,10 @@ typedef struct {
 #define SA_NO_NOTE (-128)
 #define SA_PAT_OFF 255                              /* a layer's pattern OFF: it plays nothing (a ready pattern's place) */
 /* the fixed layers (0.7): LEAD, CHORD and BASS on the synth parts of the same number; the drums in the slots after */
-enum { SA_L_LEAD, SA_L_CHORD, SA_L_BASS, SA_L_DRUM0 };
+enum { SA_L_LEAD, SA_L_CHORD, SA_L_BASS, SA_L_DRUM0, SA_L_ARP = 10, SA_L_SFX = 11 };
+/* a synth part's layer (0..2 its own number, ARP and SFX the last two slots), -1 none */
+static inline int sa_part_layer(int p) { return p < 3 ? p : p == SA_PART_ARP ? SA_L_ARP : p == SA_PART_SFX ? SA_L_SFX : -1; }
+static inline bool sa_syn_layer(int l) { return l == SA_L_LEAD || l == SA_L_CHORD || l == SA_L_BASS || l == SA_L_ARP || l == SA_L_SFX; }
 /* the drum rows (0.7): seven, always there, each on a drum channel of its own (none choke another); a row's INSTR one
  * of its channel's drums */
 enum { SA_DR_KICK, SA_DR_SNARE, SA_DR_CLAP, SA_DR_HATS, SA_DR_TOMS, SA_DR_RIM, SA_DR_PERC, SA_DROWS };
@@ -375,7 +386,15 @@ void sa_process(sa_groove *g, int frames);
  * drum row), steered by its FEEL; the same seed, the same part. On the GROOVE: new chords and every part */
 void sa_compose(sa_groove *g, int l, uint32_t seed);
 void sa_compose_groove(sa_groove *g, uint32_t seed);
-void sa_compose_settings(sa_settings *s, uint32_t seed);   /* a groove written whole into s */
+/* (Overfall FM) the tracks, in HOME's order: a groove has any of them (none: EMPTY), each at most once */
+enum { SA_TK_DRUMS, SA_TK_BASS, SA_TK_CHORD, SA_TK_LEAD, SA_TK_ARP, SA_TK_SFX, SA_TRACKS };
+int sa_track_layer(int t);                          /* its layer (DRUMS: SA_L_DRUM0) */
+bool sa_track_in(const sa_groove *g, int t);        /* in the groove (or waiting for SEQ to come in) */
+uint8_t sa_tracks_of(const sa_settings *s);         /* the tracks s has, a bit a track */
+void sa_track_add(sa_groove *g, int t, uint32_t seed);   /* in, the composer's part, from the next bar */
+void sa_track_remove(sa_groove *g, int t);          /* out, at once */
+uint8_t sa_tracks_pick(uint32_t seed);              /* a fresh groove's tracks (three or more) */
+void sa_compose_settings(sa_settings *s, uint32_t seed, uint8_t tracks);   /* a groove written into s: those tracks */
 void sa_all_off(sa_groove *g);
 void sa_mute(sa_groove *g, int l, bool m);
 void sa_key(sa_groove *g, int k, int note, bool down, int layer);   /* a key on the layer (its part), snapped */

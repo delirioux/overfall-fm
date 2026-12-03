@@ -201,9 +201,10 @@ typedef struct {
     union { int16_t s[OFS_PN]; float f[OFS_PN / 2]; } b;   /* the string's or the pipe's line; nature's state */
 } ofs_voice_t;
 ENG_MEM_FITS("OVERFALL", sizeof(ofs_voice_t) * OFS_POLY);
-static uint32_t ofs_clock[NPART];                /* samples, a part's (REELTAPE's springs: differences only, so a wrap
+#define OFS_NP (NPART + 2)                       /* (Overfall FM: Felucca's parts, then ARP and SFX, the side's) */
+static uint32_t ofs_clock[OFS_NP];                /* samples, a part's (REELTAPE's springs: differences only, so a wrap
                                                   * after 27 hours is harmless) */
-static float ofs_wow[NPART][2];                  /* REELTAPE's motor: its two slow phases, in turns, kept within 0..1 (as
+static float ofs_wow[OFS_NP][2];                  /* REELTAPE's motor: its two slow phases, in turns, kept within 0..1 (as
                                                   * Overfall's from its clock, which loses its fractions after hours) */
 static uint32_t ofs_ages;
 
@@ -716,8 +717,8 @@ static void owt_render(ofs_voice_t *v, const ofs_wt *p, float fb, float *out, in
 #define OME_LO 43
 #define OME_HI 77
 #define OME_REWIND 12.0f
-static float ome_pos[NPART][OME_HI - OME_LO + 1];   /* where each key's tape was let go, in seconds of tape */
-static uint32_t ome_rel[NPART][OME_HI - OME_LO + 1];   /* and when (ofs_clock) */
+static float ome_pos[OFS_NP][OME_HI - OME_LO + 1];   /* where each key's tape was let go, in seconds of tape */
+static uint32_t ome_rel[OFS_NP][OME_HI - OME_LO + 1];   /* and when (ofs_clock) */
 static void ome_on(ofs_voice_t *v, const ofs_me *p, int part, int sounding)
 {
     int key = v->note;
@@ -821,20 +822,19 @@ static void ome_render(ofs_voice_t *v, const ofs_me *p, int part, float fb, floa
 }
 
 /* ---- the engine ---- */
-static void ofs_note_on(track_t *t, voice_t *v)
+/* a voice started: patch pid, the note, its velocity (0..127), on part (the clock and the tapes: OFS_NP) */
+static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int part)
 {
-    ofs_voice_t *o = ofs_voice_of(t, v);
-    if (!o) return;
-    const ofs_patch *pp = ofs_patch_of(t);
-    int part = (int)(t - trk) % NPART;
-    int sounding = o->active && o->pid == (int16_t)t->p[P_E0];
-    o->note = v->note;
-    o->vel = (float)v->vel * (1.0f / 127.0f);
-    o->freq = vd_mtof((float)v->note);
+    pid = clamp(pid, 0, OFS_NPATCH - 1);
+    const ofs_patch *pp = &OFS_PATCH[pid];
+    int sounding = o->active && o->pid == (int16_t)pid;
+    o->note = (uint8_t)note;
+    o->vel = (float)vel * (1.0f / 127.0f);
+    o->freq = vd_mtof((float)note);
     o->held = 1;
     o->age = ++ofs_ages;
-    o->pid = (int16_t)t->p[P_E0];
-    o->gain = OFS_TRIMS ? vd_exp2((float)OFS_TRIM[(uint32_t)clamp(t->p[P_E0], 0, OFS_NPATCH - 1)] * (0.5f / 6.0206f)) : 1.0f;
+    o->pid = (int16_t)pid;
+    o->gain = OFS_TRIMS ? vd_exp2((float)OFS_TRIM[pid] * (0.5f / 6.0206f)) : 1.0f;
     if (!o->nz.s) o->nz.s = 0x1234567u + o->age * 7919u;
     switch (pp->engine) {
     case OFE_AN: {
@@ -859,10 +859,27 @@ static void ofs_note_on(track_t *t, voice_t *v)
     o->active = 1;
 }
 
+static void ofs_note_on(track_t *t, voice_t *v)
+{
+    ofs_voice_t *o = ofs_voice_of(t, v);
+    if (o) ofs_start(o, t->p[P_E0], v->note, v->vel, (int)(t - trk) % NPART);
+}
+
 static int ofs_done(track_t *t, voice_t *v)
 {
     ofs_voice_t *o = ofs_voice_of(t, v);
     return !o || !o->active;
+}
+
+static void ofs_run(ofs_voice_t *o, const ofs_patch *pp, int part, float fb, float *y, int n)
+{
+    switch (pp->engine) {
+    case OFE_AN: oan_render(o, &pp->p.an, fb, y, n); break;
+    case OFE_FM: ofm_render(o, &pp->p.fm, fb, y, n); break;
+    case OFE_PM: opm_render(o, &pp->p.pm, fb, y, n); break;
+    case OFE_WT: owt_render(o, &pp->p.wt, fb, y, n); break;
+    default: ome_render(o, &pp->p.me, part, fb, y, n); break;
+    }
 }
 
 static void ofs_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -881,13 +898,7 @@ static void ofs_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     float fb = (float)clamp(t->p[P_E1], 0, 127) * (1.0f / 127.0f);   /* Overfall's BRIGHT */
     float y[CTL];
     for (uint32_t i = 0; i < n; i++) y[i] = 0.0f;
-    switch (pp->engine) {
-    case OFE_AN: oan_render(o, &pp->p.an, fb, y, (int)n); break;
-    case OFE_FM: ofm_render(o, &pp->p.fm, fb, y, (int)n); break;
-    case OFE_PM: opm_render(o, &pp->p.pm, fb, y, (int)n); break;
-    case OFE_WT: owt_render(o, &pp->p.wt, fb, y, (int)n); break;
-    default: ome_render(o, &pp->p.me, part, fb, y, (int)n); break;
-    }
+    ofs_run(o, pp, part, fb, y, (int)n);
     float g = OFS_GAIN / 32768.0f * o->gain;
     float a0 = (float)m->amp0 * g, da = ((float)m->amp1 - (float)m->amp0) * g / (float)n;
     for (uint32_t i = 0; i < n; i++, a0 += da) {
@@ -896,13 +907,84 @@ static void ofs_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     }
 }
 
-static void ofs_block(track_t *t)
+static void ofs_tick(uint32_t p)
 {
-    uint32_t p = (uint32_t)(t - trk) % NPART;
     ofs_clock[p] += CTL;
     ofs_wow[p][0] += CTL * (0.55f / OFS_SR);
     ofs_wow[p][1] += CTL * (0.23f / OFS_SR);
     for (int k = 0; k < 2; k++) if (ofs_wow[p][k] >= 1.0f) ofs_wow[p][k] -= 1.0f;
+}
+static void ofs_block(track_t *t) { ofs_tick((uint32_t)(t - trk) % NPART); }
+
+/* ---- (Overfall FM) the side: ARP's and SFX's voices, outside Felucca's parts (no track, no Felucca voice: the notes
+ * straight from the groove, the envelopes Overfall's own). Mono out, at the voices' level (Felucca's voice scale);
+ * fx.c sa_side_mix places and sends it. The voices in the pool ---- */
+#define OFS_SIDES 2
+static const uint8_t OFS_SIDE_N[OFS_SIDES] = {3, 2};   /* (ARP three, SFX two: a held sound and the next) */
+static ofs_voice_t ofs_side_v[5] __attribute__((section(".pool")));
+static int16_t ofs_side_pid[OFS_SIDES];
+static ofs_voice_t *ofs_side_first(int sd) { return &ofs_side_v[sd ? OFS_SIDE_N[0] : 0]; }
+static void ofs_side_sound(int sd, int pid)       /* its sound (another: its voices end) */
+{
+    if ((unsigned)sd >= OFS_SIDES) return;
+    ofs_side_pid[sd] = (int16_t)clamp(pid, 0, OFS_NPATCH - 1);
+}
+static void ofs_side_on(int sd, int note, int vel)
+{
+    if ((unsigned)sd >= OFS_SIDES) return;
+    ofs_voice_t *v = ofs_side_first(sd), *o = 0;
+    for (int i = 0; i < OFS_SIDE_N[sd] && !o; i++)   /* (the same note again: its voice; else a free one; else the
+                                                     * oldest) */
+        if (v[i].active && v[i].note == note) o = &v[i];
+    for (int i = 0; i < OFS_SIDE_N[sd] && !o; i++)
+        if (!v[i].active) o = &v[i];
+    if (!o) {
+        o = &v[0];
+        for (int i = 1; i < OFS_SIDE_N[sd]; i++)
+            if ((int32_t)(v[i].age - o->age) < 0) o = &v[i];
+    }
+    ofs_start(o, ofs_side_pid[sd], note, vel, NPART + sd);
+}
+static void ofs_side_off(int sd, int note)
+{
+    if ((unsigned)sd >= OFS_SIDES) return;
+    ofs_voice_t *v = ofs_side_first(sd);
+    for (int i = 0; i < OFS_SIDE_N[sd]; i++)
+        if (v[i].active && v[i].held && v[i].note == note) {
+            v[i].held = 0;
+            vd_env_gate(&v[i].amp, 0); vd_env_gate(&v[i].fenv, 0);
+        }
+}
+static void ofs_side_all_off(int sd)
+{
+    if ((unsigned)sd >= OFS_SIDES) return;
+    ofs_voice_t *v = ofs_side_first(sd);
+    for (int i = 0; i < OFS_SIDE_N[sd]; i++)
+        if (v[i].active && v[i].held) {
+            v[i].held = 0;
+            vd_env_gate(&v[i].amp, 0); vd_env_gate(&v[i].fenv, 0);
+        }
+}
+/* a block of side sd into y (added, n <= CTL), BRIGHT fb 0..1; 1: something sounded */
+static int ofs_side_render(int sd, float fb, float *y, int n)
+{
+    if ((unsigned)sd >= OFS_SIDES || n > CTL) return 0;
+    ofs_voice_t *v = ofs_side_first(sd);
+    const ofs_patch *pp = &OFS_PATCH[ofs_side_pid[sd]];
+    int any = 0;
+    float t[CTL];
+    ofs_tick(NPART + (uint32_t)sd);
+    for (int i = 0; i < OFS_SIDE_N[sd]; i++) {
+        ofs_voice_t *o = &v[i];
+        if (!o->active) continue;
+        if (o->pid != ofs_side_pid[sd]) { o->active = 0; continue; }
+        for (int k = 0; k < n; k++) t[k] = 0.0f;
+        ofs_run(o, pp, NPART + sd, fb, t, n);
+        float g = OFS_GAIN * o->gain;
+        for (int k = 0; k < n; k++) y[k] += t[k] * g;
+        any = 1;
+    }
+    return any;
 }
 
 static const preset_t OFS_PRESETS[] = {

@@ -99,6 +99,30 @@ int main(int argc, char **argv)
         }
         fclose(f);
     }
+    {   /* (Overfall FM) the side (ARP, SFX): every sound on each, a chord of four held (one voice stolen on ARP's three,
+         * two on SFX's two), let go: it sounds, stays finite, ends; all off ends it too */
+        static float y[CTL];
+        for (int sd = 0; sd < OFS_SIDES; sd++)
+            for (int i = 0; i < OFS_NPATCH; i += 7) {
+                double e = 0.0;
+                int ok = 1, any = 0;
+                ofs_side_sound(sd, i);
+                for (int k = 0; k < 4; k++) ofs_side_on(sd, 57 + k * 4, 100);
+                for (int b = 0; b < 400; b++) {
+                    for (int k = 0; k < CTL; k++) y[k] = 0.0f;
+                    if (b == 300) for (int k = 0; k < 4; k++) ofs_side_off(sd, 57 + k * 4);
+                    any |= ofs_side_render(sd, 0.5f, y, CTL);
+                    for (int k = 0; k < CTL; k++) { ok &= isfinite(y[k]) && fabsf(y[k]) < 1.0e7f; e += (double)y[k] * y[k]; }
+                }
+                ofs_side_all_off(sd);
+                for (int b = 0; b < 20000 && ofs_side_render(sd, 0.5f, y, CTL); b++) for (int k = 0; k < CTL; k++) y[k] = 0.0f;
+                for (int k = 0; k < CTL; k++) y[k] = 0.0f;
+                if (!ok || !any || e <= 0.0 || ofs_side_render(sd, 0.5f, y, CTL)) {
+                    printf("sa_ofsynth: side %d sound %d (%s): %s\n", sd, i, NAME[i], !ok ? "out of range" : !any || e <= 0.0 ? "silent" : "never ends");
+                    fails++;
+                }
+            }
+    }
     printf("sa_ofsynth: %d sounds, held rms %.0f (%s) .. %.0f (%s), %s\n", OFS_NPATCH, lo, NAME[ilo], hi, NAME[ihi],
            fails ? "FAILED" : "all passed");
     return fails ? 1 : 0;

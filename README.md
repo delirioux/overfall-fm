@@ -28,8 +28,9 @@ What comes next is on the [roadmap](docs/ROADMAP.md).
 
 ## What it does
 
-1. **Tracks:** a GROOVE track on top, a drum track and three synth tracks, each free to be a bass, chords, a pad,
-   a lead or anything else.
+1. **Tracks:** a GROOVE track on top, then up to six tracks, built up one by one: DRUMS, BASS, CHORDS, LEAD, ARP (a
+   chord arpeggiated) and SFX (risers, impacts, textures now and then). An empty groove has none; a generated one
+   only some. Each has its own sound, pages, volume, mute and solo.
 2. **Patterns:** SAVE stores the band exactly as it sounds into one of 8 patterns; nothing is saved until you do.
 3. **CHAIN:** patterns in order, each played as often as you set: that is the song.
 4. **The composer:** GENERATE writes a track's part, or a whole new groove, when you ask for it.
@@ -43,7 +44,7 @@ What comes next is on the [roadmap](docs/ROADMAP.md).
 ## At power-on
 
 The start page, as on Overfall: NEW EMPTY GROOVE, LOAD A PATTERN, GENERATE A GROOVE, COMPOSE (a groove in a style, key,
-tempo and time, every track written, growing from an intro and evolving) and STEP BY STEP (a whole song, intro to
+tempo and time, some tracks written, growing from an intro and evolving) and STEP BY STEP (a whole song, intro to
 outro, as patterns in a chain). PRESETS or KNOB 1 picks, SEQ starts; HOME skips to the fresh groove.
 
 ## Controls
@@ -68,6 +69,11 @@ outro, as patterns in a chain). PRESETS or KNOB 1 picks, SEQ starts; HOME skips 
 The keys only play music or enter steps; they never change settings. On HOME they play the track picked (its lane
 opens wide, as Overfall's): along with the band, or to try its sound when stopped; the DRUMS: the kit across the keys,
 kick lowest; the GROOVE: nothing. With LEAD picked, the chord playing is half lit on the keys.
+
+**TRACKS**, HOME's last row: KNOB 1 picks a track, KNOB 2 takes it in (the composer writes its part, it plays from
+the next bar) or out (at once); FX or ALGORITHM there adds it too. A track's INSTR turns through the sounds that suit
+it: LEAD the leads, keys and pads; CHORDS keys and pads; BASS the basses; ARP keys and leads; SFX the FX sounds (an FX
+sound goes nowhere else). The **MIXER** has all six channels; PRESETS moves which four the knobs turn.
 
 **STEP BY STEP**, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead sounds and
 the kit), CHORDS, DONE; each step starts filled in from the style. PRESETS goes through the steps, SEQ writes the song

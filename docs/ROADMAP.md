@@ -48,7 +48,8 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 
 ## After the CPU is measured
 
-- More tracks: a 5th and 6th part of their own (on a branch first), or more tracks sharing a part's sound
+- More tracks: done in 0.2 (ARP and SFX on Overfall voices of their own, outside Felucca's four parts); a second of a
+  kind would need another part
 - Overfall's pedals on each track's board (FX): FILTER, DRIVE, FUZZ, CHORUS, FLANGER, TAPE, CRUSH, TREMOLO, DELAY,
   COMP, WAH, AMP, SPRING; two or three a track to start
 
