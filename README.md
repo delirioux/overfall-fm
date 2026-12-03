@@ -54,7 +54,7 @@ outro, as patterns in a chain, every track the composer's). PRESETS or KNOB 1 pi
 | HOME | the tracks overview | the start page; then HOME: MENU, MIDI OUT, SYSTEM |
 | PRESETS | the next track | |
 | FX | the track's next page; on HOME: opens the track picked (the GROOVE: its pages, ADD TRACK the last) | on HOME, a track's row: arms DELETE (SEQ deletes it) |
-| GLO | the MIXER, MUTE, SOLO, STYLE, LIVE, then PATTERNS (KNOB 1 picks one, SEQ plays it from the next bar) and CHAIN (the patterns in order, each for its bars) | |
+| GLO | the MIXER, MUTE, SOLO, STYLE, LIVE, then PATTERNS (KNOB 1 picks a pattern, KNOB 2 the ACTION: PLAY, SAVE, NEW, CLEAR, SONG, COMPOSE; SEQ does it) and CHAIN (the patterns in order, each for its bars) | |
 | SCL | the key and the chords | |
 | SELECT | the tempo, from any page | |
 | ALGORITHM | | |

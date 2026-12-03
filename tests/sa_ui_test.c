@@ -1064,10 +1064,12 @@ int main(int argc, char **argv)
     press(SV_B_SAVE);
     CHECK(ui.req_act == SV_SA_STORE && ui.req_slot == 0, "LAST picked: SAVE into pattern 1, never LAST");
     ui.req_act = -1;
-    /* (Overfall FM) NEW SONG: PATTERNS' ACTION SONG, REC: STYLE KEY TEMPO METER, SEQ writes it (STEP BY STEP) */
+    /* (Overfall FM) NEW SONG: PATTERNS' ACTION SONG, SEQ: STYLE KEY TEMPO METER, SEQ writes it (STEP BY STEP) */
     sv_knob(&ui, SV_K2, 4);
     press(SV_B_REC);
-    CHECK(ui.page == SV_PG_WIZ && !ui.wz_mode, "ACTION SONG, REC: NEW SONG, STEP BY STEP");
+    CHECK(ui.page == SV_PG_SETS && ui.req_act == -1, "(Overfall FM) REC on PATTERNS: nothing, SEQ is ENTER");
+    press(SV_B_SEQ);
+    CHECK(ui.page == SV_PG_WIZ && !ui.wz_mode, "ACTION SONG, SEQ: NEW SONG, STEP BY STEP");
     CHECK(ui.wz_step == SV_WZ_STYLE, "STEP BY STEP: STYLE first");
     sv_knob(&ui, SV_K1, -60);
     sv_knob(&ui, SV_K1, 12);                       /* (JAZZ) */
@@ -1102,8 +1104,8 @@ int main(int argc, char **argv)
     CHECK(ui.req_act == SV_SA_SONG && ui.page == SV_PG_SETS, "SEQ: the song asked, PATTERNS shows it");
     ui.req_act = -1;
     sv_knob(&ui, SV_K2, 1);
-    press(SV_B_REC);
-    CHECK(ui.page == SV_PG_WIZ && ui.wz_mode, "ACTION COMPOSE, REC: COMPOSE");
+    press(SV_B_SEQ);
+    CHECK(ui.page == SV_PG_WIZ && ui.wz_mode, "ACTION COMPOSE, SEQ: COMPOSE");
     sv_knob(&ui, SV_K_PRESETS, 2);
     CHECK(ui.wz_step == SV_WZ_TRACKS, "COMPOSE: its TRACKS too (TEMPO, then TRACKS)");
     press(SV_B_SEQ);

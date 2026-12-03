@@ -10,6 +10,7 @@
   write every track, each style with its own beat and bass line (Overfall's). EVOLVE works as Overfall's: every 4 bars
   a track or two written anew. Gone: the pattern library, the modifiers (MOD), PART A/B, PHRASE, STYLE MIX,
   GENERATE A GROOVE; a track that still had a library pattern is written by the composer when it loads.
+- **SEQ is ENTER everywhere:** on PATTERNS too, SEQ does the ACTION picked (it was REC); REC only records.
 - ARC no longer throws everything into the reverb on a build's last bar.
 - Patterns saved by 0.1 are not read (the pattern format changed).
 

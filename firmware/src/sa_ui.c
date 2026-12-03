@@ -919,7 +919,7 @@ static void sv_draw_foot(sa_ui *u)
     } else if (u->page == SV_PG_WIZ) {
         sv_cpy(r, u->wz_mode ? "SEQ: START" : "SEQ: WRITE IT", sizeof r);
     } else if (u->page == SV_PG_SETS) {
-        static const char *const ACT[SV_SA_ACTS] = {"SEQ: PLAY IT", "SAVE: INTO IT", "REC: NEW", "REC: CLEAR", "REC: NEW SONG", "REC: COMPOSE"};
+        static const char *const ACT[SV_SA_ACTS] = {"SEQ: PLAY IT", "SEQ: SAVE INTO IT", "SEQ: NEW", "SEQ: CLEAR", "SEQ: NEW SONG", "SEQ: COMPOSE"};
         sv_cpy(r, g->set_next ? "IN ON THE 1" : ACT[sv_wrap(u->set_act, SV_SA_ACTS)], sizeof r);
     } else if (sv_add_on(u)) {                     /* (Overfall FM) SEQ enters: here it adds, armed it deletes */
         sv_cpy(r, "SEQ: ADD", sizeof r);
@@ -3128,10 +3128,22 @@ void sv_button(sa_ui *u, int b, bool down)
             else sv_goto(u, SV_PG_SETS);
             break;
         }
-        if (u->page == SV_PG_SETS) {               /* (Overfall FM) PATTERNS: the one picked, from the next bar */
+        if (u->page == SV_PG_SETS) {               /* (Overfall FM) PATTERNS: SEQ is ENTER, the ACTION picked on the
+                                                    * pattern picked (LOAD: it plays from the next bar); the glue does it */
             const sv_set_info *si = &u->sets[sv_clampi(u->set_slot, 0, SV_SLOTS - 1)];
-            if (!si->used && !si->wait) { sv_msg(u, "THAT PATTERN IS EMPTY"); break; }
-            u->req_act = SV_SA_LOAD;
+            if (u->set_slot == SV_LAST && (u->set_act == SV_SA_STORE || u->set_act == SV_SA_CLEAR)) {
+                sv_msg(u, "LAST KEEPS ITSELF");
+                break;
+            }
+            if ((u->set_act == SV_SA_LOAD || u->set_act == SV_SA_CLEAR) && !si->used && !si->wait) {
+                sv_msg(u, "THAT PATTERN IS EMPTY");
+                break;
+            }
+            if (u->set_act == SV_SA_SONGW || u->set_act == SV_SA_COMPW) {   /* (Overfall FM) NEW SONG's page */
+                sv_wiz_open(u, u->set_act == SV_SA_COMPW);
+                break;
+            }
+            u->req_act = u->set_act;
             u->req_slot = u->set_slot;
             break;
         }
@@ -3152,24 +3164,6 @@ void sv_button(sa_ui *u, int b, bool down)
         u->changed = true;
         break;
     case SV_B_REC:
-        if (u->page == SV_PG_SETS) {               /* SETS' action: the glue does it (the flash is its) */
-            const sv_set_info *si = &u->sets[sv_clampi(u->set_slot, 0, SV_SLOTS - 1)];
-            if (u->set_slot == SV_LAST && (u->set_act == SV_SA_STORE || u->set_act == SV_SA_CLEAR)) {
-                sv_msg(u, "LAST KEEPS ITSELF");
-                break;
-            }
-            if ((u->set_act == SV_SA_LOAD || u->set_act == SV_SA_CLEAR) && !si->used && !si->wait) {
-                sv_msg(u, "THAT SET IS EMPTY");
-                break;
-            }
-            if (u->set_act == SV_SA_SONGW || u->set_act == SV_SA_COMPW) {   /* (Overfall FM) NEW SONG's page */
-                sv_wiz_open(u, u->set_act == SV_SA_COMPW);
-                break;
-            }
-            u->req_act = u->set_act;
-            u->req_slot = u->set_slot;
-            break;
-        }
         if (u->page == SV_PG_LAYER && u->layer >= 0 && sv_page_now(u) == SVP_GATE) {   /* GATE: its steps on the keys */
             u->rec = !u->rec;
             u->force = true;
