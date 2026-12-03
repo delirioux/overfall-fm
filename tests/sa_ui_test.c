@@ -327,8 +327,9 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, 18);
     sv_knob(&ui, SV_K2, 20);
     sv_knob(&ui, SV_K3, 10);
-    CHECK(g.s.sp[SA_L_BASS].az == 18 && g.s.sp[SA_L_BASS].dist == 40 && g.s.sp[SA_L_BASS].h == 20 && !sa_pending(&g),
-          "SPACE: ANGLE +90, DIST 40, HEIGHT +20, at once");
+    CHECK(g.s.sp[SA_L_BASS].az == 18 && g.s.sp[SA_L_BASS].dist == 50 && g.s.sp[SA_L_BASS].h == 20 && !sa_pending(&g),
+          "SPACE: ANGLE +90, DIST 10 + 40, HEIGHT +20, at once (%d %d %d)", g.s.sp[SA_L_BASS].az, g.s.sp[SA_L_BASS].dist,
+          g.s.sp[SA_L_BASS].h);
     shot("07_bass_space");
     sv_knob(&ui, SV_K4, 1);
     CHECK(g.s.sp[SA_L_BASS].move == 1, "MOVE: ORBIT");
