@@ -181,7 +181,13 @@ typedef struct {
      * 0..100. The room: AMOUNT of the cues round 80 (-80..20), SIZE and TONE round the hall's own (-50..50) */
     struct { int8_t az; uint8_t dist; int8_t h; uint8_t move, speed, depth, pad[2]; } sp[SA_PARTS];
     int8_t sp_amt, room_size, room_tone, sp_pad;
+    uint8_t meter;                                  /* (Overfall FM) the time signature, SA_MT_* (0: 4/4) */
 } sa_settings;
+/* (Overfall FM) the time signatures: a bar of so many sixteenths, its groups (where the beats fall, a bit a sixteenth) */
+enum { SA_MT_44, SA_MT_34, SA_MT_68, SA_MT_128, SA_MT_54, SA_MT_78A, SA_MT_78B, SA_MT_58, SA_MT_88, SA_METERS };
+int sa_meter_steps(int m);                          /* sixteenths in a bar */
+uint32_t sa_meter_beats(int m);                     /* its groups' first sixteenths */
+const char *sa_meter_name(int m);
 enum { SA_FL_ENERGY, SA_FL_DENSITY, SA_FL_SWING, SA_FL_GROOVE, SA_FL_BRIGHT, SA_FL_MOOD, SA_FL_COMPLEX, SA_FL_HUMANIZE };
 #define SA_FL_FROM0(f) ((f) == SA_FL_SWING || (f) == SA_FL_HUMANIZE)   /* 0..100, else -50..50 round the middle */
 #define SA_PATB_OFF 255
@@ -209,7 +215,8 @@ typedef struct {
     bool playing;
     uint32_t clock;                                 /* frames since PLAY */
     float wait;                                     /* frames until the next tick */
-    int tick;                                       /* the tick sounding in its bar (0..95; -1 before the first) */
+    int tick;                                       /* the tick sounding in its bar (0..tpb-1; -1 before the first) */
+    int tpb;                                        /* (Overfall FM) ticks in this bar: its time signature's (96 in 4/4) */
     int bar;                                        /* bars since PLAY */
     sa_bar_note bn[SA_BAR_EVENTS];
     int nbn, bn_at;                                 /* the bar's notes, sorted by tick; the next to play */
@@ -358,6 +365,7 @@ void sa_process(sa_groove *g, int frames);
  * drum row), steered by its FEEL; the same seed, the same part. On the GROOVE: new chords and every part */
 void sa_compose(sa_groove *g, int l, uint32_t seed);
 void sa_compose_groove(sa_groove *g, uint32_t seed);
+void sa_compose_settings(sa_settings *s, uint32_t seed);   /* a groove written whole into s */
 void sa_all_off(sa_groove *g);
 void sa_mute(sa_groove *g, int l, bool m);
 void sa_key(sa_groove *g, int k, int note, bool down, int layer);   /* a key on the layer (its part), snapped */

@@ -381,7 +381,8 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             static const char *const EV[SA_EVOLVES] = {"OFF", "LIGHT", "MORE"};
             sv_card_txt(&c[0], "PHRASE", s->phrase ? "OFF" : "ON", s->phrase ? 0 : 1000, false);
             (void)AB;                              /* (Overfall FM: PART A/B retired, PATTERNS in its place) */
-            sv_card_off(&c[1]);
+            sv_card_txt(&c[1], "METER", sa_meter_name(s->meter), s->meter * 1000 / (SA_METERS - 1), false);
+            c[1].name = true;                      /* (Overfall FM: the time signature, from the next bar) */
             sv_card_txt(&c[2], "EVOLVE", EV[s->evolve % SA_EVOLVES], s->evolve * 500, false);
             sv_card_off(&c[3]);
             return;
@@ -1696,7 +1697,7 @@ static void sv_arc_draw(sa_ui *u, int32_t x0, int32_t y0, int32_t w, int32_t h, 
     int n = sa_intro_bars(g->s.intro), len = sa_arc_bars(g->s.arc), total = n + len;
     float now = -1.0f;
     if (g->playing && g->bar >= 0) {
-        now = (float)g->bar + (float)g->tick / (float)SA_TPB;
+        now = (float)g->bar + (float)g->tick / (float)(g->tpb > 0 ? g->tpb : SA_TPB);
         if (now >= (float)n) now = (float)n + (now - (float)n) - (float)len * (float)(int)((now - (float)n) / (float)len);
     }
     int32_t nx = now < 0.0f ? -1 : (int32_t)(now * (float)w / (float)total);
@@ -2417,6 +2418,7 @@ void sv_knob(sa_ui *u, int k, int d)
         if (u->home2 == 2) {
             if (i == 0) s->phrase = (uint8_t)(d > 0 ? 0 : 1);
 
+            else if (i == 1) s->meter = (uint8_t)sv_clampi(s->meter + d, 0, SA_METERS - 1);
             else if (i == 2) s->evolve = (uint8_t)sv_clampi(s->evolve + d, 0, SA_EVOLVES - 1);
             return;
         }

@@ -191,6 +191,15 @@ typedef struct { uint8_t t, d, tone; int8_t oct; uint8_t v; } sstep;
 typedef struct { uint16_t t; uint8_t d, tone, v; } mstep;
 #define SA_STEP0 40                                 /* (tones from SA_STEP0 - 20: scale steps, SA_STEP0 the root) */
 #define SA_STEP(k) ((uint8_t)(SA_STEP0 + (k)))
+/* (Overfall FM) the time signatures: sixteenths a bar and the groups' starts. A pattern is a bar of 4/4 in its own time:
+ * a shorter bar plays its first sixteenths, a longer one runs on into its next bar */
+static const struct { uint8_t n; uint32_t beats; const char *name; } METER[SA_METERS] = {
+    {16, 0x1111u, "4/4"}, {12, 0x111u, "3/4"}, {12, 0x41u, "6/8"}, {24, 0x41041u, "12/8"}, {20, 0x11111u, "5/4"},
+    {14, 0x111u, "7/8 2+2+3"}, {14, 0x441u, "7/8 3+2+2"}, {10, 0x41u, "5/8 3+2"}, {16, 0x1041u, "8/8 3+3+2"}};
+int sa_meter_steps(int m) { return METER[(unsigned)m % SA_METERS].n; }
+uint32_t sa_meter_beats(int m) { return METER[(unsigned)m % SA_METERS].beats; }
+const char *sa_meter_name(int m) { return METER[(unsigned)m % SA_METERS].name; }
+static int bar_ticks(const sa_groove *g) { return g->tpb > 0 ? g->tpb : SA_TPB; }
 typedef struct { const char *name; int8_t oct; uint8_t n; sstep s[16]; } spat;
 typedef struct { const mstep *m; uint8_t n, bars; } smel;   /* a melody: its notes over `bars` bars */
 #define N(i, len, tone, o, v) {(uint8_t)((i) * SA_TPS), (uint8_t)((len) * SA_TPS / 2), (tone), (o), (v)}
@@ -605,12 +614,13 @@ static void query(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a
     }
 }
 
+static int bar_query_len = SA_TPB;             /* (Overfall FM) the bar's ticks: layer_bar sets the time signature's */
 /* a layer's notes in bar `bar` into QB[depth] (sorted by tick); the count */
 static int bar_query(const sa_code *c, int layer, int bar, qev **out)
 {
     sa_mod m[SA_MODS];
     int k = active_mods(c, m);
-    query(c, m, k, layer, (int32_t)bar * SA_TPB, (int32_t)bar * SA_TPB + SA_TPB);
+    query(c, m, k, layer, (int32_t)bar * SA_TPB, (int32_t)bar * SA_TPB + bar_query_len);
     qev *e = QB[k];
     int n = QN[k];
     for (int i = 1; i < n; ++i) {                  /* insertion sort by tick */
@@ -695,7 +705,7 @@ static int tone_note(const sa_groove *g, int tone, int oct)
 /* ---- the bar's notes ------------------------------------------------------------------------------------------- */
 static void bn_add(sa_groove *g, int tick, int dur, int note, int vel, int layer)
 {
-    if (g->nbn >= SA_BAR_EVENTS || tick < 0 || tick >= SA_TPB) return;
+    if (g->nbn >= SA_BAR_EVENTS || tick < 0 || tick >= bar_ticks(g)) return;
     int i = g->nbn++;
     while (i > 0 && g->bn[i - 1].tick > tick) { g->bn[i] = g->bn[i - 1]; --i; }   /* kept sorted */
     sa_bar_note *b = &g->bn[i];
@@ -746,7 +756,7 @@ static int phrase_bar(sa_groove *g, int l, qev *e, int n, int32_t b0, int bar)
     bool mel = !c->own && c->pat != SA_PAT_OFF && mel_of(c->pat);   /* (a melody: a phrase of its own) */
     int ph = g->s.phrase == 0 && bar >= 0 && !g->s.live[l].hand && !mel ? bar % 4 : 0;
     if (ph < 2 || l >= SA_L_DRUM0) return n;
-    int half = SA_TPB / 2, last = 3 * SA_TPB / 4, m = 0, f = -1;
+    int half = bar_ticks(g) / 2, last = 3 * bar_ticks(g) / 4, m = 0, f = -1;
     for (int i = 0; i < n; ++i) {
         int tick = (int)(e[i].t - b0);
         if (ph == 2) {
@@ -760,7 +770,7 @@ static int phrase_bar(sa_groove *g, int l, qev *e, int n, int32_t b0, int bar)
             if (tick >= half && f >= 0) continue;
             if (tick >= half) {
                 f = m;
-                e[i].d = (uint8_t)clampi(SA_TPB - SA_TPS - tick, 1, 255);
+                e[i].d = (uint8_t)clampi(bar_ticks(g) - SA_TPS - tick, 1, 255);
             }
         } else {
             if (tick >= last) continue;
@@ -785,7 +795,9 @@ static void layer_bar(sa_groove *g, int l, int bar)
     const sa_code *c = code_now(g, l);
     if (c->type == SA_T_NONE || (c->pat == SA_PAT_OFF && !c->own)) return;
     qev *e;
+    bar_query_len = bar_ticks(g);                  /* (Overfall FM) the time signature's bar */
     int n = bar_query(c, l, bar, &e);
+    bar_query_len = SA_TPB;
     int32_t b0 = (int32_t)bar * SA_TPB;
     if (c->type == SA_T_DRUM) {                    /* LEVEL; ACCENT (env, 50: as written); CHANCE (cut) */
         const sa_live *v = &g->s.live[l];
@@ -829,7 +841,7 @@ static void layer_bar(sa_groove *g, int l, int bar)
         int rate = RATE_TICKS[clampi(c->arate, 0, SA_RATES - 1)];
         int gate = rate * clampi(c->agate, 10, 100) / 100;
         int end = tick + e[i].d;
-        if (end > SA_TPB) end = SA_TPB;
+        if (end > bar_ticks(g)) end = bar_ticks(g);
         for (int t = tick; t < end; t += rate) {
             if (c->amode == SA_AR_STRUM) {
                 for (int s = 0; s < ns; ++s)
@@ -1307,6 +1319,7 @@ void sa_settings_fix(sa_settings *s)
     }
     s->sp_amt = (int8_t)clampi(s->sp_amt, -80, 20);
     s->abauto = 0;                                 /* (Overfall FM: PART A/B retired, PATTERNS in its place) */
+    s->meter = (uint8_t)(s->meter % SA_METERS);
     s->room_size = (int8_t)clampi(s->room_size, -50, 50);
     s->room_tone = (int8_t)clampi(s->room_tone, -50, 50);
     if (s->progb > SA_PROGS) s->progb = 0;
@@ -2211,7 +2224,8 @@ void sa_play(sa_groove *g, bool on)
     g->clock = 0;
     g->wait = 0.0f;
     g->ext_credit = 0;                             /* (MIDI clock in: the first pulse after this, the 1) */
-    g->tick = SA_TPB - 1;                          /* the first tick wraps into bar 0 (its bar line) */
+    g->tpb = sa_meter_steps(g->s.meter) * SA_TPS;   /* (Overfall FM) the time signature's bar */
+    g->tick = g->tpb - 1;                          /* the first tick wraps into bar 0 (its bar line) */
     g->bar = -1;
     g->arr_out = 0;
     g->arr_brk = g->arr_fill = g->arr_wob = g->arr_wash = false;
@@ -2426,14 +2440,16 @@ static void fill_tick(sa_groove *g, int s)
 
 static void do_tick(sa_groove *g)
 {
-    if (++g->tick >= SA_TPB) {
+    if (++g->tick >= bar_ticks(g)) {
         g->tick = 0;
         g->bar++;
         bar_line(g);
+        g->tpb = sa_meter_steps(g->s.meter) * SA_TPS;   /* (Overfall FM) a new time signature: from this bar (the
+                                                         * groove dropped on the bar line has it) */
     }
     int t = g->tick;
     float tf = tick_frames(g);
-    if (t == 48 && g->arr_fill && !g->fill_on) {   /* ARC: a roll on the last half bar */
+    if (t == bar_ticks(g) / 2 && g->arr_fill && !g->fill_on) {   /* ARC: a roll on the last half bar */
         g->fill_on = 1;
         g->fill_step = 8;
         g->fill_kind = FILL_ROLL;
@@ -2561,14 +2577,14 @@ void sa_process(sa_groove *g, int frames)
         if (g->sweep_man > 1.0f) g->sweep_man = 1.0f;
     }
     {   /* INTRO, ARC: their sweep over the bar; the deeper of the two */
-        float a = g->playing ? g->arr_sw0 + (g->arr_sw1 - g->arr_sw0) * (float)(g->tick < 0 ? 0 : g->tick) / (float)SA_TPB
+        float a = g->playing ? g->arr_sw0 + (g->arr_sw1 - g->arr_sw0) * (float)(g->tick < 0 ? 0 : g->tick) / (float)bar_ticks(g)
                              : 0.0f;
         if (g->playing && (g->wobble || g->arr_wob)) {   /* WOBBLE (REC held, or ARC's build): a triangle on the eighths */
             float x = (float)((g->tick < 0 ? 0 : g->tick) % 12) / 12.0f, w = 0.65f * (x < 0.5f ? 2.0f * x : 2.0f - 2.0f * x);
             if (w > a) a = w;
         }
         if (g->playing && g->fill_on) {            /* a fill dips the filter towards its end, the 1 opens it */
-            float f = 0.55f * (float)(g->tick < 0 ? 0 : g->tick) / (float)SA_TPB;
+            float f = 0.55f * (float)(g->tick < 0 ? 0 : g->tick) / (float)bar_ticks(g);
             if (f > a) a = f;
         }
         g->sweep = g->sweep_man > a ? g->sweep_man : a;
@@ -2744,13 +2760,28 @@ static void comp_lead(sa_code *c, const sa_settings *s, uint32_t *r)
     if (last < 0) own_note(c, 0, 0, 8, true);      /* (never silent) */
 }
 
-static void drum_row(sa_groove *g, int row, uint16_t hits, uint16_t acc)
+/* (the time signature: the composer writes the bar's first sixteenths, at most 16 (a longer bar runs on into the
+ * part's start); its groups where the beats fall) */
+static int comp_n(const sa_settings *s) { int n = sa_meter_steps(s->meter); return n > 16 ? 16 : n; }
+static uint16_t comp_mask(const sa_settings *s) { return (uint16_t)((1u << comp_n(s)) - 1u); }
+static void comp_cut(sa_code *c, const sa_settings *s)   /* (nothing past the bar's end) */
 {
-    sa_code *c = &g->ed[SA_L_DRUM0 + row];
+    int n = comp_n(s);
+    for (int i = n; i < 16; ++i) { c->sn[i] = SA_NO_NOTE; c->sl[i] = 1; }
+    c->hits &= comp_mask(s);
+    c->acc &= comp_mask(s);
+    c->chord &= comp_mask(s);
+    for (int i = 0; i < n; ++i)                    /* (a note held past the bar's end: to it) */
+        if (c->sl[i] > n - i) c->sl[i] = (uint8_t)(n - i);
+}
+
+static void drum_row(sa_code *dst, const sa_code *was, int row, uint16_t hits, uint16_t acc)
+{
+    sa_code *c = &dst[SA_L_DRUM0 + row];
     if (c->type != SA_T_DRUM) {
         uint8_t v[SA_DVS];
         int n = sa_row_voices(row, v);
-        *c = g->s.code[SA_L_DRUM0 + row];
+        *c = was[SA_L_DRUM0 + row];
         c->type = SA_T_DRUM;
         c->part = SA_PART_DRUMS;
         if (n) c->sound = v[0];
@@ -2761,55 +2792,79 @@ static void drum_row(sa_groove *g, int row, uint16_t hits, uint16_t acc)
     if (!hits) c->type = SA_T_NONE;                /* (nothing on it: the row leaves with SEQ) */
 }
 
-static void comp_drums(sa_groove *g, uint32_t *r)
+static void comp_drums(sa_code *dst, const sa_code *was, const sa_settings *s, uint32_t *r)
 {
-    const sa_settings *s = &g->s;
     float e = fl01(s, SA_PART_DRUMS, SA_FL_ENERGY), dn = fl01(s, SA_PART_DRUMS, SA_FL_DENSITY),
           cx = fl01(s, SA_PART_DRUMS, SA_FL_COMPLEX);
-    static const uint8_t K[10][4] = {{0, 4, 8, 12}, {0, 10, 255, 255}, {0, 7, 10, 255}, {0, 8, 255, 255}, {0, 6, 8, 14},
-                                     {0, 3, 8, 10}, {0, 8, 11, 255}, {0, 6, 10, 255}, {0, 2, 8, 10}, {0, 4, 8, 12}};
-    int kv = e > 0.7f ? (rnd(r, 3) ? 0 : 9) : rnd(r, 10);
-    uint16_t kick = 0, snare = 0, clap = 0, hats = 0, rim = 0, perc = 0, ghost = 0;
-    for (int i = 0; i < 4; ++i) if (K[kv][i] < 16) kick |= (uint16_t)(1u << K[kv][i]);
-    if (kv == 9) kick |= 1u << 14;
+    uint16_t mask = comp_mask(s), kick = 0, snare = 0, clap = 0, hats = 0, rim = 0, perc = 0, ghost = 0;
+    uint16_t beats = (uint16_t)(sa_meter_beats(s->meter) & mask);
+    int ng = 0, gs[8];
+    for (int i = 0; i < 16; ++i) if ((beats >> i) & 1u) gs[ng++] = i;
+    if (s->meter == SA_MT_44) {                    /* 4/4: Overfall's ten kick figures */
+        static const uint8_t K[10][4] = {{0, 4, 8, 12}, {0, 10, 255, 255}, {0, 7, 10, 255}, {0, 8, 255, 255}, {0, 6, 8, 14},
+                                         {0, 3, 8, 10}, {0, 8, 11, 255}, {0, 6, 10, 255}, {0, 2, 8, 10}, {0, 4, 8, 12}};
+        int kv = e > 0.7f ? (rnd(r, 3) ? 0 : 9) : rnd(r, 10);
+        for (int i = 0; i < 4; ++i) if (K[kv][i] < 16) kick |= (uint16_t)(1u << K[kv][i]);
+        if (kv == 9) kick |= 1u << 14;
+        snare = (1u << 4) | (1u << 12);
+    } else {                                       /* another time: the kick on the first group (and some others),
+                                                    * the backbeat on the groups after it */
+        kick = 1u;
+        for (int k = 1; k < ng; ++k) if (k % 2 == 0 && (e > 0.5f || rnd(r, 2))) kick |= (uint16_t)(1u << gs[k]);
+        if (e > 0.6f && ng > 1) kick |= (uint16_t)(1u << (gs[ng - 1] + (gs[ng - 1] + 2 < comp_n(s) ? 2 : 0)));
+        for (int k = 1; k < ng; ++k)
+            if (ng <= 2 || k % 2 == 1 || (ng == 3 && s->meter == SA_MT_34)) snare |= (uint16_t)(1u << gs[k]);
+    }
     int bv = rnd(r, 4);                            /* the backbeat: snare, clap, both, the snare with a pickup */
-    uint16_t bb = (1u << 4) | (1u << 12);
-    if (bv == 1) clap = bb; else snare = bb;
-    if (bv == 2) clap = bb;
-    if (bv == 3) snare |= 1u << 15;
+    if (bv == 1) { clap = snare; snare = 0; }
+    if (bv == 2) clap = snare;
+    if (bv == 3 && comp_n(s) >= 16) snare |= 1u << 15;
     for (int st = 1; st < 16; st += 2) if (rf(r) < dn * cx * 0.35f) ghost |= (uint16_t)(1u << st);
     int hv = rnd(r, 5);                            /* the hats: eighths, sixteenths, offbeats, a skip, a shuffle */
     if (dn < 0.35f && (hv == 0 || hv == 2)) hv = 1;
     static const uint16_t H[5] = {0xFFFFu, 0x5555u, 0x4444u, 0x5575u, 0x6DB6u};
-    hats = hv == 1 ? 0x5555u : H[hv];
+    hats = H[hv];
+    if (s->meter != SA_MT_44 && hv == 2) hats = 0x5555u;   /* (offbeats are 4/4's: eighths in another time) */
     if (dn < 0.35f) hats &= 0x5555u;
     if (dn > 0.3f) {                               /* a percussion voice */
         static const uint16_t P[4] = {0x0808u, 0x2222u, 0x0480u, 0x9248u};
         perc = P[rnd(r, 4)];
     }
     if (cx > 0.6f) rim = (uint16_t)(1u << (rnd(r, 2) ? 7 : 13));
-    drum_row(g, SA_DR_KICK, kick, 0x1111u);
-    drum_row(g, SA_DR_SNARE, (uint16_t)(snare | ghost), snare & ~ghost);
-    drum_row(g, SA_DR_CLAP, clap, clap);
-    drum_row(g, SA_DR_HATS, hats, e > 0.5f ? 0x4444u : 0);
-    drum_row(g, SA_DR_RIM, rim, 0);
-    drum_row(g, SA_DR_PERC, perc, 0);
-    drum_row(g, SA_DR_TOMS, 0, 0);
+    drum_row(dst, was, SA_DR_KICK, (uint16_t)(kick & mask), beats);
+    drum_row(dst, was, SA_DR_SNARE, (uint16_t)((snare | ghost) & mask), snare & ~ghost);
+    drum_row(dst, was, SA_DR_CLAP, (uint16_t)(clap & mask), clap);
+    drum_row(dst, was, SA_DR_HATS, (uint16_t)(hats & mask), e > 0.5f ? (uint16_t)(beats << 2) : 0);
+    drum_row(dst, was, SA_DR_RIM, (uint16_t)(rim & mask), 0);
+    drum_row(dst, was, SA_DR_PERC, (uint16_t)(perc & mask), 0);
+    drum_row(dst, was, SA_DR_TOMS, 0, 0);
 }
 
-void sa_compose(sa_groove *g, int l, uint32_t seed)
+/* a part into dst (the edit copy, or a groove being made), the playing one was[] its sounds' */
+static void compose_into(sa_code *dst, const sa_code *was, const sa_settings *s, int l, uint32_t seed)
 {
     uint32_t r = seed * 2654435761u ^ 0x5bd1e995u ^ (uint32_t)l * 40503u;
     if (!r) r = 1;
     for (int i = 0; i < 3; ++i) rnd_next(&r);
-    if (l >= SA_L_DRUM0) { comp_drums(g, &r); return; }
-    sa_code *c = &g->ed[l];
-    if (c->type == SA_T_NONE) *c = g->s.code[l];
+    if (l >= SA_L_DRUM0) { comp_drums(dst, was, s, &r); return; }
+    sa_code *c = &dst[l];
+    if (c->type == SA_T_NONE) *c = was[l];
     c->type = SA_T_SYNTH;
-    if (l == SA_L_BASS) comp_bass(c, &g->s, &r);
-    else if (l == SA_L_CHORD) comp_chords(c, &g->s, &r);
-    else comp_lead(c, &g->s, &r);
+    if (l == SA_L_BASS) comp_bass(c, s, &r);
+    else if (l == SA_L_CHORD) comp_chords(c, s, &r);
+    else comp_lead(c, s, &r);
+    if (s->meter != SA_MT_44) {                    /* another time: a note on each group's start (BASS, CHORDS) */
+        uint16_t beats = (uint16_t)(sa_meter_beats(s->meter) & comp_mask(s));
+        for (int i = 0; i < 16; ++i) {
+            if (!((beats >> i) & 1u)) continue;
+            if (l == SA_L_CHORD && !(c->chord & (1u << i))) { c->chord |= (uint16_t)(1u << i); c->sl[i] = 2; }
+            if (l == SA_L_BASS && c->sn[i] == SA_NO_NOTE) own_note(c, i, i ? 4 : 0, 2, i == 0);
+        }
+    }
+    comp_cut(c, s);
 }
+
+void sa_compose(sa_groove *g, int l, uint32_t seed) { compose_into(g->ed, g->s.code, &g->s, l, seed); }
 
 void sa_compose_groove(sa_groove *g, uint32_t seed)
 {
@@ -2823,4 +2878,15 @@ void sa_compose_groove(sa_groove *g, uint32_t seed)
     sa_compose(g, SA_L_BASS, seed * 3u + 2u);
     sa_compose(g, SA_L_CHORD, seed * 3u + 3u);
     sa_compose(g, SA_L_LEAD, seed * 3u + 4u);
+}
+
+/* (Overfall FM) a groove written whole, into s (its style, key, tempo and time already in it): every part */
+void sa_compose_settings(sa_settings *s, uint32_t seed)
+{
+    sa_code was[SA_LAYERS];
+    memcpy(was, s->code, sizeof was);
+    compose_into(s->code, was, s, SA_L_DRUM0, seed * 3u + 1u);
+    compose_into(s->code, was, s, SA_L_BASS, seed * 3u + 2u);
+    compose_into(s->code, was, s, SA_L_CHORD, seed * 3u + 3u);
+    compose_into(s->code, was, s, SA_L_LEAD, seed * 3u + 4u);
 }
