@@ -387,21 +387,54 @@ static int sa_st_commit(uint32_t obj, uint32_t len, uint32_t to, uint32_t seq)
 }
 #endif
 
+/* (Overfall FM) a groove loaded, checked: every field in its range, the tracks in their slots, the sounds the right
+ * kind (sas_fix: sa_settings_fix, then the sounds); what is not, put right. The blob itself the storage checks (each
+ * object a header and a body CRC-32, two copies: a bad one, the other) and sa_set_read its record (magic, size).
+ * true: something had to be put right */
+static uint16_t sa_repaired, sa_corrupt;                     /* (the patterns put right, the ones past it, at the last scan) */
+enum { SA_RD_EMPTY, SA_RD_OK, SA_RD_OLD, SA_RD_CORRUPT };
+static uint8_t sa_rd;                                        /* (what the last sa_set_read found) */
+#if FELUCCA_FLASH
+static bool sa_set_check(sa_settings *s)
+{
+    uint32_t was = st_crc32(s, sizeof *s);
+    sas_fix(s);
+    return st_crc32(s, sizeof *s) != was;
+}
+#endif
+
 /* set k from the flash into *s (an older, shorter record: the new fields their defaults); false: empty */
 static bool sa_set_read(int k, sa_settings *s)
 {
 #if FELUCCA_FLASH
     st_hdr_t h;
-    uint32_t off = SA_SET_OFF(k);
+    uint32_t off = SA_SET_OFF(k), obj = SA_SET_OBJ(k);
     sa_record r;
-    if (!flash_ok || st_current(SA_SET_OBJ(k), &h) < 0 || h.len < off + 8u)
+    sa_rd = SA_RD_EMPTY;
+    if (!flash_ok)
+        return false;
+    if (st_current(obj, &h) < 0) {                           /* (a header there but no body with its CRC: corrupt; none:
+                                                              * never written) */
+        if (st_head(obj, 0, &h) == 0 || st_head(obj, 1, &h) == 0) sa_rd = SA_RD_CORRUPT;
+        return false;
+    }
+    if (h.len != SA_SET_LEN || h.len < off + 8u)             /* (another firmware's project there: empty to us) */
         return false;
     memcpy(&r, st_buf + off, 8u);
-    if (r.magic != SA_SET_MAGIC || r.size < 16u || r.size > SA_SET_STRIDE - 8u || h.len < off + 8u + r.size)
+    if (r.magic == 0u)                                       /* (cleared) */
         return false;
+    if (r.magic == 0x31534153u || r.magic == 0x32534153u) {  /* SAS1, SAS2: an older Overfall FM's */
+        sa_rd = SA_RD_OLD;
+        return false;
+    }
+    if (r.magic != SA_SET_MAGIC || r.size < 16u || r.size > SA_SET_STRIDE - 8u || h.len < off + 8u + r.size) {
+        sa_rd = SA_RD_CORRUPT;                               /* (not to be put right: not read) */
+        return false;
+    }
+    sa_rd = SA_RD_OK;
     sa_defaults(s);
     memcpy(s, st_buf + off + 8u, r.size < sizeof *s ? r.size : sizeof *s);
-    sas_fix(s);
+    if (sa_set_check(s) && (unsigned)k < 16u) sa_repaired |= (uint16_t)(1u << k);
     return true;
 #else
     (void)k;
@@ -463,10 +496,26 @@ static void sa_set_info_of(int k, const sa_settings *s)
 }
 static void sa_sets_scan(void)
 {
+    sa_repaired = sa_corrupt = 0;
     for (int k = 0; k < SV_SLOTS; ++k) {
         bool ok = sa_set_read(k, &sa_next);
+        if (sa_rd == SA_RD_CORRUPT && (unsigned)k < 16u) sa_corrupt |= (uint16_t)(1u << k);
         if (k < SV_SETS) { sa_bank_ok[k] = ok; if (ok) sa_bank[k] = sa_next; }
         sa_set_info_of(k, ok ? &sa_next : 0);
+    }
+    if (sa_corrupt) {                                        /* (past putting right: said, the first of them) */
+        int k = 0;
+        while (!((sa_corrupt >> k) & 1u)) ++k;
+        char t[28] = "PATTERN 0: FILE CORRUPT";
+        t[8] = (char)('1' + (k > 8 ? 8 : k));
+        sv_msg(&sa_u, t);
+    } else if (sa_repaired) {                                /* (said once; the flash keeps them as they were till saved) */
+        int n = 0;
+        for (uint16_t m = sa_repaired; m; m &= (uint16_t)(m - 1u)) ++n;
+        char t[24] = "PATTERNS REPAIRED: ";
+        t[19] = (char)('0' + (n > 9 ? 9 : n));
+        t[20] = 0;
+        sv_msg(&sa_u, t);
     }
 }
 /* (Overfall FM) the patterns saved while playing, to the flash once stopped */
@@ -519,7 +568,7 @@ static void sa_prefs_load(void)
         uint32_t k = sa_wait.size < sizeof sa_next ? sa_wait.size : sizeof sa_next;
         sa_defaults(&sa_next);
         memcpy(&sa_next, &sa_wait.s, k);
-        sas_fix(&sa_next);
+        sa_set_check(&sa_next);
         sa_pref.look = sa_next.look;
         sa_set_write(0, &sa_next);
     }
@@ -696,7 +745,8 @@ static void sa_set_do(int act, int k)
             sa_next.palette = sa_g.s.palette;               /* (the screen's colour is not the pattern's) */
             sa_next.look = sa_g.s.look;
         } else if (!sa_set_read(k, &sa_next)) {
-            sv_msg(&sa_u, "THAT SET IS EMPTY");
+            sv_msg(&sa_u, sa_rd == SA_RD_CORRUPT ? "FILE CORRUPT" : sa_rd == SA_RD_OLD ? "OLD FORMAT: NOT READ"
+                                                                                       : "THAT SET IS EMPTY");
             return;
         }
         fm1_irq_off();

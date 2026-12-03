@@ -1378,7 +1378,7 @@ void sa_settings_fix(sa_settings *s)
         }
         c->own = (uint8_t)(c->own ? 1 : 0);
         c->ooct = (uint8_t)clampi(c->ooct, 1, 6);
-        for (int i = 0; i < 16; ++i)
+        for (int i = 0; i < 16; ++i)               /* (a note sn: any int8 is one, relative (SA_REL0) or not) */
             c->sl[i] = (uint8_t)clampi(c->sl[i], 1, 16);
         c->amode = (uint8_t)(c->amode < (c->type == SA_T_DRUM ? SA_DVARS : SA_AR_MODES) ? c->amode : 0);   /* (a drum: its
                                                                                                    * variation) */
@@ -1416,15 +1416,15 @@ void sa_settings_fix(sa_settings *s)
         sa_3d *d = &s->d3[p];
         d->on = (uint8_t)(d->on % SA_3D_MODES);
         s->d3rate[p] = (uint8_t)(s->d3rate[p] % SA_PRATES);
-        s->dvol = (uint8_t)clampi(s->dvol, 0, 100);
-        s->mreso = (uint8_t)clampi(s->mreso, 0, 100);
-        s->intro %= SA_INTROS;
-        s->arc %= SA_ARCS;
-        s->dmute = (uint8_t)(s->dmute ? 1 : 0);
         d->az %= SA_AZ_STEPS;
         d->el = (int8_t)clampi(d->el, -50, 50);
         d->dist = (uint8_t)clampi(d->dist, 0, 100);
     }
+    s->dvol = (uint8_t)clampi(s->dvol, 0, 100);
+    s->mreso = (uint8_t)clampi(s->mreso, 0, 100);
+    s->intro %= SA_INTROS;
+    s->arc %= SA_ARCS;
+    s->dmute = (uint8_t)(s->dmute ? 1 : 0);
 }
 
 /* ---- a fresh groove ---------------------------------------------------------------------------------------------- */

@@ -1340,6 +1340,34 @@ int main(int argc, char **argv)
     }
     press(SV_B_PLAY);
     CHECK(!g.playing, "PLAY stops");
+    {   /* (Overfall FM) a groove loaded from noise: put right (every field in range), once is enough (a second pass changes
+         * nothing), and it plays */
+        static sa_settings z, z2;
+        uint32_t x = 0x1234567u;
+        for (int t = 0; t < 200; ++t) {
+            uint8_t *b = (uint8_t *)&z;
+            for (size_t i = 0; i < sizeof z; ++i) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; b[i] = (uint8_t)x; }
+            sas_fix(&z);
+            z2 = z;
+            sas_fix(&z2);
+            if (memcmp(&z, &z2, sizeof z)) { CHECK(0, "noise %d: a second fix changes it", t); break; }
+            bool ok = z.bpm >= 60 && z.bpm <= 200 && z.harm.key < 12 && z.style < SAS_NSTYLES && z.kit < SA_KITS;
+            for (int l = 0; l < SA_LAYERS; ++l) {
+                const sa_code *c = &z.code[l];
+                ok = ok && c->type <= SA_T_SYNTH && (c->type != SA_T_SYNTH || (c->sound < SAS_NSOUNDS && sa_syn_layer(l)));
+                ok = ok && (c->type != SA_T_DRUM || c->sound < SA_DVS) && z.live[l].level <= 100;
+                for (int i = 0; i < 16; ++i) ok = ok && c->sl[i] >= 1 && c->sl[i] <= 16;
+            }
+            if (!ok) { CHECK(0, "noise %d: a field out of range", t); break; }
+        }
+        static sa_groove gz;
+        sa_init(&gz, 44100);
+        gz.s = z;
+        sa_play(&gz, true);
+        for (int i = 0; i < 44100 * 4 / 32; ++i) sa_process(&gz, 32);
+        CHECK(gz.playing, "a groove from noise, put right, plays");
+    }
+
     CHECK(g.nheld == 0, "nothing left sounding");
     CHECK(lint_findings == 0, "the layout lint: %d findings", lint_findings);
     printf("sa_ui: %d checks, %d failed, %d frames, %d notes on (parts %d %d %d, drums %d)\n", checks, fails,

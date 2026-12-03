@@ -449,6 +449,7 @@ static inline int sas_default(int part)            /* a part's sound when it has
         if (sas_fits(part, i)) k = i;
     return k < 0 ? 0 : k;
 }
+static inline int sas_nstyles(void);
 /* a groove's sounds put right: the layers into their slots (sa_settings_fix), an FX sound only on SFX (one elsewhere:
  * to SFX, if SFX is not in the groove, and the track its default sound), SFX only an FX one; a track out with a sound
  * that does not fit, its default */
@@ -460,6 +461,10 @@ static inline void sas_fix(sa_settings *s)
             s->live[l].nopump = 0;
         }
     sa_settings_fix(s);
+    s->style = (uint8_t)(s->style % sas_nstyles());   /* (a style, a sound past the tables: the first, the track's own) */
+    for (int l = 0; l < SA_LAYERS; ++l)
+        if (s->code[l].type == SA_T_SYNTH && s->code[l].sound >= SAS_NSOUNDS)
+            s->code[l].sound = (uint16_t)sas_default(s->code[l].part);
     sa_code *x = &s->code[SA_L_SFX];
     for (int p = 0; p < SA_SYNTHS; ++p) {
         int l = sa_part_layer(p);
@@ -615,6 +620,7 @@ static const sas_style SAS_STYLE[] = {
      {"RISE", "SKYLINE"}, 70, "4 FLOOR", "OFFBEAT", "OPEN", "C", "RIM", "SYNCO"},
 };
 #define SAS_NSTYLES ((int)(sizeof SAS_STYLE / sizeof SAS_STYLE[0]))
+static inline int sas_nstyles(void) { return SAS_NSTYLES; }
 static inline int sas_pat(int type, const char *name)        /* a pattern by name; -1 none */
 {
     int n = type == SA_T_DRUM ? sa_drum_pats() : sa_synth_pats();
