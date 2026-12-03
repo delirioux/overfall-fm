@@ -1290,6 +1290,7 @@ static void sa_frame(void)
         if (now - cpu_at >= 500u) {
             cpu_at = now;
             sa_u.cpu = (int)(song.cpu_q8 * 100u / 256u);
+            if (sa_u.cpu > sa_u.cpu_high) sa_u.cpu_high = sa_u.cpu;   /* (the highest so far, since power-on) */
             sa_u.cpu_peak = (int)(audio_max_us * 100u / (HALF_FRAMES * 1000000u / FS));
             sa_u.shed = (int)shed_count;
         }

@@ -1230,18 +1230,22 @@ static void sv_panel_menu(sa_ui *u)
     }
     {   /* the CPU: the audio's load, its average over a tenth of a second, and its worst since the start (0.8.33: the
          * peak on a line of its own, under CPU: beside it, it ran into the percentage) */
-        char t[24], a[8];
+        char t[40], a[8];
         cv_rect(30, 82, 180, 1, T_LINE);
         cv_text_on(30, 88, &AF_M, "CPU", T_TEXT, T_SURF);
         sv_fmt_int(t, sv_clampi(u->cpu, 0, 100));
         sv_cat(t, " %", sizeof t);
         cv_text_r(210, 88, &AF_M, t, u->cpu >= 85 ? T_ACCENT : T_THEME, T_SURF);
-        sv_cpy(t, "PEAK ", sizeof t);
-        sv_fmt_int(a, sv_clampi(u->cpu_peak, 0, 999));
+        sv_cpy(t, "HIGHEST ", sizeof t);           /* (Overfall FM) the highest load shown so far; right, the worst block */
+        sv_fmt_int(a, sv_clampi(u->cpu_high, 0, 100));
         sv_cat(t, a, sizeof t);
         sv_cat(t, " %", sizeof t);
-        if (u->shed) { sv_cat(t, ", SHED ", sizeof t); sv_fmt_int(a, u->shed); sv_cat(t, a, sizeof t); }
-        cv_text_on(30, 108, &AF_S, t, T_DIM, T_SURF);
+        cv_text_on(30, 108, &AF_S, t, u->cpu_high >= 85 ? T_ACCENT : T_MID, T_SURF);
+        if (u->shed) { sv_cpy(t, "SHED ", sizeof t); sv_fmt_int(a, u->shed); }   /* (voices dropped: that first) */
+        else { sv_cpy(t, "BLOCK ", sizeof t); sv_fmt_int(a, sv_clampi(u->cpu_peak, 0, 999)); }
+        sv_cat(t, a, sizeof t);
+        if (!u->shed) sv_cat(t, " %", sizeof t);
+        cv_text_r(210, 108, &AF_S, t, u->shed ? T_ACCENT : T_DIM, T_SURF);
     }
 }
 

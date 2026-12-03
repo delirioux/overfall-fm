@@ -1133,10 +1133,12 @@ int main(int argc, char **argv)
     CHECK(ui.page == SV_PG_MENU, "HOME held: MENU");
     ui.cpu = 100;                                  /* (0.8.33: the longest it gets, the peak clear of the percentage) */
     ui.cpu_peak = 999;
+    ui.cpu_high = 100;
     ui.shed = 12;
     shot("20z_menu_full");
     ui.cpu = 42;
     ui.cpu_peak = 67;
+    ui.cpu_high = 58;
     ui.shed = 0;
     shot("20_menu");
     {   /* every one of Overfall's looks, its name on MENU's COLOR card */
