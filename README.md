@@ -64,7 +64,16 @@ chain). PRESETS or KNOB 1 picks, SEQ starts; HOME skips to the fresh groove.
 | OCT- / OCT+ | the keys' octave | wash / throw |
 | PLAY | start / stop | fade |
 
-The keys only play music or enter steps; they never change settings.
+The keys only play music or enter steps; they never change settings. On HOME they play the track picked (its lane
+opens wide, as Overfall's): along with the band, or to try its sound when stopped; the DRUMS: the kit across the keys,
+kick lowest.
+
+**STEP BY STEP**, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead sounds and
+the kit), CHORDS, DONE; each step starts filled in from the style. PRESETS goes through the steps, SEQ writes the song
+from any of them. COMPOSE has the same steps but TRACKS.
+
+**MENU** (HOME held): COLOR, LOOK, SNAP, CLOCK and the CPU (now, the highest since power-on, the worst audio block);
+HOME again: MIDI OUT (each track's channel); again: SYSTEM (CORE 2: Felucca's second core, from the next power-on).
 
 ## Licence
 

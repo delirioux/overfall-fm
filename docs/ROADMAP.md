@@ -11,6 +11,12 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 - **Overfall's ten looks** (MENU's COLOR), OVERFALL the default.
 - **HOME as Overfall's:** the GROOVE on top, a row per track (DRUMS, BASS, CHORDS, LEAD); PRESETS picks a row, FX
   opens it. Its VIEW: a scope per track.
+- **Tracks, the composer, PATTERNS, CHAIN, COMPOSE, STEP BY STEP (as Overfall's five steps), time signatures and the
+  start page** (1 to 6 below)
+- **The picked track** on HOME: its lane two rows tall, the keys play it (stopped: try its sound)
+- **MENU:** the CPU now and the highest so far; MIDI OUT without its note log; SYSTEM: CORE 2 (Felucca's second core)
+- **Cleaned up:** Felucca's song chain and the user sample slots off (some 14 KB of RAM back), Felucca's web editor out
+  of the repo; ARC's WASH closes a 16th before the drop
 
 ## Next, in this order
 
@@ -38,4 +44,10 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
   at one loudness (measured trims); Sardine's sounds after them, those of the same name dropped
 - Overfall's 25 styles first (SURPRISE ME rolls one of the others), then 14 of Sardine's club styles Overfall has none like
 - To measure on the FM-1: the CPU with Overfall's synths (five voices a part; the second core)
+
+## After the CPU is measured
+
+- More tracks: a 5th and 6th part of their own (on a branch first), or more tracks sharing a part's sound
+- Overfall's pedals on each track's board (FX): FILTER, DRIVE, FUZZ, CHORUS, FLANGER, TAPE, CRUSH, TREMOLO, DELAY,
+  COMP, WAH, AMP, SPRING; two or three a track to start
 

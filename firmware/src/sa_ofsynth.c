@@ -201,7 +201,10 @@ typedef struct {
     union { int16_t s[OFS_PN]; float f[OFS_PN / 2]; } b;   /* the string's or the pipe's line; nature's state */
 } ofs_voice_t;
 ENG_MEM_FITS("OVERFALL", sizeof(ofs_voice_t) * OFS_POLY);
-static uint32_t ofs_clock[NPART];                /* samples, a part's (REELTAPE's springs) */
+static uint32_t ofs_clock[NPART];                /* samples, a part's (REELTAPE's springs: differences only, so a wrap
+                                                  * after 27 hours is harmless) */
+static float ofs_wow[NPART][2];                  /* REELTAPE's motor: its two slow phases, in turns, kept within 0..1 (as
+                                                  * Overfall's from its clock, which loses its fractions after hours) */
 static uint32_t ofs_ages;
 
 static ofs_voice_t *ofs_voice_of(track_t *t, voice_t *v)
@@ -505,7 +508,7 @@ static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
     } else if (p->type == OPM_BLOWN) {
         for (int i = 0; i < OFS_PN; i++) v->b.s[i] = 0;
     } else if (p->type == OPM_SCRATCH) {
-        for (int k = 0; k < 4; k++) v->md[k][0] = v->md[k][1] = 0.0f;
+        for (int k = 0; k < 4; k++) v->md[k][0] = v->md[k][1] = 0.0f;   /* (md[3][1]: the strokes' phase) */
         if (!v->nz.s) v->nz.s = 0x2545F491u;
     } else {
         int t = opm_row(p->type);
@@ -579,7 +582,10 @@ static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, in
                 y = (v->md[1][0] + v->md[1][1] * 0.8f) * 0.55f;
             }
         } else if (p->type == OPM_SCRATCH) {
-            float rate = 1.5f + p->decay * 1.5f, ph = v->pm_t * rate;
+            float rate = 1.5f + p->decay * 1.5f;
+            v->md[3][1] += rate / OFS_SR;          /* (the strokes' phase, in turns, within 0..64: Overfall's from seconds) */
+            if (v->md[3][1] >= 64.0f) v->md[3][1] -= 64.0f;
+            float ph = v->md[3][1];
             float spd = vd_sin(ph), as = vd_absf(spd);
             float fi = pf * (0.15f + 1.85f * as);
             v->md[0][0] += fi / OFS_SR; if (v->md[0][0] >= 1.0f) v->md[0][0] -= 1.0f;
@@ -593,7 +599,6 @@ static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, in
             if (p->body > 0.05f) { float fp = ph * (1.0f + 3.0f * p->body); fp -= (int)fp; cut = fp < 0.5f ? 1.0f : 0.0f; }
             v->md[2][0] += (cut - v->md[2][0]) * 0.02f;
             y = v->md[1][1] * vd_sqrt(as) * v->md[2][0] * 2.2f;
-            v->pm_t += 1.0f / OFS_SR; if (v->pm_t > 1000.0f) v->pm_t -= 1000.0f;
             if (v->amp.stage == 3 && a < 0.0005f) { v->active = 0; return; }
         } else if (p->type == OPM_BLOWN) {
             float len = OFS_SR / (pf * 0.66667f) - 0.5f;
@@ -603,7 +608,8 @@ static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, in
             if (jl > OPM_JET - 6) jl = OPM_JET - 6;
             float breath = a * (0.75f + 0.2f * v->vel) * (1.0f + vib * 0.08f * vd_sin(v->pm_t * 5.0f));
             breath *= 1.0f + vd_noise_next(&v->nz) * (0.02f + 0.12f * p->hard);
-            v->pm_t += 1.0f / OFS_SR; if (v->pm_t > 1000.0f) v->pm_t -= 1000.0f;
+            v->pm_t += 1.0f / OFS_SR; if (v->pm_t >= 2.0f) v->pm_t -= 2.0f;   /* (ten vibrato turns: Overfall's 1000 s
+                                                                                * lost the 1 / SR steps after ~4 minutes) */
             int bw = v->pm_w % OPM_BORE, jw0 = v->pm_w % OPM_JET;
             float rb = (float)bw - len;
             while (rb < 0.0f) rb += (float)OPM_BORE;
@@ -641,13 +647,17 @@ static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, in
                 x = v->pm_t == 0.0f ? 1.0f : 0.0f;
                 if (v->pm_t < 0.002f) x += vd_noise_next(&v->nz) * p->hard * 0.3f;
             }
-            v->pm_t += 1.0f / OFS_SR;
+            if (v->pm_t < 1.0f) v->pm_t += 1.0f / OFS_SR;   /* (the strike's time: only its first 100 ms matter) */
             for (int k = 0; k < 4; k++) {
                 float s = v->mc[k][0] * v->md[k][0] + v->mc[k][1] * v->md[k][1] + x;
                 v->md[k][1] = v->md[k][0]; v->md[k][0] = s;
                 y += s * v->mg[k] * 4.0f;
             }
-            if (vib > 0.0f) y *= 1.0f - vib * 0.4f * (0.5f + 0.5f * vd_sin(v->pm_t * 5.5f));
+            if (vib > 0.0f && p->type != OPM_SLEIGH) {   /* the vibraphone's fans: their own phase (pm_lp) */
+                v->pm_lp += 5.5f / OFS_SR;
+                if (v->pm_lp >= 1.0f) v->pm_lp -= 1.0f;
+                y *= 1.0f - vib * 0.4f * (0.5f + 0.5f * vd_sin(v->pm_lp));
+            }
             if (v->amp.stage == 3 && a < 0.0005f) { v->active = 0; return; }
         }
         out[i] += y * a * v->vel * 0.5f;
@@ -676,8 +686,10 @@ static void owt_render(ofs_voice_t *v, const ofs_wt *p, float fb, float *out, in
         int m = n - s0 < OFS_SUB ? n - s0 : OFS_SUB;
         float pf = v->freq;
         int lvl = owt_lvl(pf);
-        v->pm_t += m / OFS_SR;
-        float lfo = vd_sin(v->pm_t * p->lfo_rate);
+        v->pm_t += m * p->lfo_rate / OFS_SR;      /* (the LFO's phase in turns, kept within 0..1: Overfall's seconds lose
+                                                   * their fractions on a pad held for hours) */
+        if (v->pm_t >= 1.0f) v->pm_t -= (float)(int)v->pm_t;
+        float lfo = vd_sin(v->pm_t);
         float pos = vd_clamp(p->pos + p->pos_env * v->fenv.level + p->lfo_pos * lfo, 0.0f, 1.0f) * (OWT_F - 1);
         int f0 = (int)pos;
         if (f0 > OWT_F - 2) f0 = OWT_F - 2;
@@ -731,6 +743,7 @@ static void ome_on(ofs_voice_t *v, const ofs_me *p, int part, int sounding)
     v->mg[1] = vd_exp2(u2 * 0.5f * spread);
     v->pm_lp = (float)(h >> 20 & 255) / 255.0f;
     v->md[0][0] = 0.0f;
+    v->md[2][0] = v->md[2][1] = 0.0f;
 }
 static void ome_render(ofs_voice_t *v, const ofs_me *p, int part, float fb, float *out, int n)
 {
@@ -746,7 +759,7 @@ static void ome_render(ofs_voice_t *v, const ofs_me *p, int part, float fb, floa
     float oct = vd_exp2(v->md[3][0] / 12.0f);
     for (int s0 = 0; s0 < n; s0 += OFS_SUB) {
         int m = n - s0 < OFS_SUB ? n - s0 : OFS_SUB;
-        v->pm_t += m / OFS_SR;
+        if (v->pm_t < 4096.0f) v->pm_t += m / OFS_SR;   /* (the tape's seconds: a tape for ever stops counting) */
         if (p->length > 0.05f && v->pm_t > p->length && v->amp.stage && v->amp.stage != 3) {
             vd_env_set(&v->amp, 0.01f, 0.2f, 1.0f, 0.06f, OFS_SR);
             vd_env_gate(&v->amp, 0);
@@ -759,14 +772,17 @@ static void ome_render(ofs_voice_t *v, const ofs_me *p, int part, float fb, floa
             }
             v->md[0][1] = -1.0f;
         }
-        float tm = (float)ofs_clock[part] / OFS_SR;
-        float wow = 0.0065f * vd_sin(tm * 0.55f + part * 0.13f) + 0.0025f * vd_sin(tm * 0.23f);
-        float flut = 0.0018f * vd_sin(v->pm_t * 7.3f + v->pm_lp);
+        float wow = 0.0065f * vd_sin(ofs_wow[part][0] + part * 0.13f) + 0.0025f * vd_sin(ofs_wow[part][1]);
+        v->md[2][0] += m * (7.3f / OFS_SR);       /* (flutter: its own phase, not the tape's seconds) */
+        if (v->md[2][0] >= 1.0f) v->md[2][0] -= 1.0f;
+        float flut = 0.0018f * vd_sin(v->md[2][0] + v->pm_lp);
         float grab = -0.010f * (0.4f + age) * vd_exp2(-v->pm_t / 0.035f * 1.4427f);
         float pf = v->freq * oct * v->mg[0] * (1.0f + wobble * (wow + flut) + grab);
         int lvl = owt_lvl(pf);
         float fx = FRAME[t] * (OWT_F - 1);
-        if (t == OME_CHOIR) fx += 0.4f * vd_sin(v->pm_t * 0.21f);
+        v->md[2][1] += m * (0.21f / OFS_SR);      /* (the choir's drift: its own phase, not the tape's seconds) */
+        if (v->md[2][1] >= 1.0f) v->md[2][1] -= 1.0f;
+        if (t == OME_CHOIR) fx += 0.4f * vd_sin(v->md[2][1]);
         int f0 = (int)fx;
         if (f0 > OWT_F - 2) f0 = OWT_F - 2;
         if (f0 < 0) f0 = 0;
@@ -882,7 +898,11 @@ static void ofs_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
 
 static void ofs_block(track_t *t)
 {
-    ofs_clock[(uint32_t)(t - trk) % NPART] += CTL;
+    uint32_t p = (uint32_t)(t - trk) % NPART;
+    ofs_clock[p] += CTL;
+    ofs_wow[p][0] += CTL * (0.55f / OFS_SR);
+    ofs_wow[p][1] += CTL * (0.23f / OFS_SR);
+    for (int k = 0; k < 2; k++) if (ofs_wow[p][k] >= 1.0f) ofs_wow[p][k] -= 1.0f;
 }
 
 static const preset_t OFS_PRESETS[] = {
