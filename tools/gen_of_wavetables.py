@@ -8,6 +8,7 @@ top octaves: here the 16 ones play there). The sine, 2^x and the rest are the VI
   tools/gen_of_wavetables.py OUT.h
 """
 import math
+import os
 import sys
 
 WT_T, WT_F, WT_N = 8, 8, 256
@@ -106,6 +107,7 @@ def main():
             lines.append("{" + ",".join(bands) + "},")
         lines.append("},")
     lines.append("};")
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w") as fh:
         fh.write("\n".join(lines) + "\n")
 

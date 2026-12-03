@@ -212,6 +212,13 @@ static void fl_plain_window_init(void) {}
 static uint32_t web_master_adc = 512;   /* MASTER, 0..1023 as the ADC reads it */
 enum { FM1_ADC_BATT = 3, FM1_ADC_MASTER = 4 };
 static int32_t fm1_adc_read(uint32_t ch) { return ch == FM1_ADC_MASTER ? (int32_t)web_master_adc : 620; }
+#if FELUCCA_CPU2
+/* the second core (felucca-bsp chip/fm1_cpu1.h): none here, one core whatever MENU > 2ND CORE says (before sa_fw.c: its 2ND CORE reads it; fx.c mix_block's
+ * C1_ON() is 0 without felucca.c's macros) */
+static uint8_t fm1_cpu1_on, fm1_cpu1_gave_up;
+static void fm1_cpu1_stop(void) {}
+static int fm1_cpu1_start(void) { return -1; }
+#endif
 #include "../../firmware/src/sa_fw.c"
 
 /* ------------------------------------------------- main.c and its HAL --- */
@@ -240,13 +247,6 @@ static void fm1_wdt_arm(uint32_t v) { (void)v; }
 static void fm1_mailbox_clear(void) {}
 static void fm1_guard_enable(uint32_t m) { (void)m; }
 enum { FM1_GUARD_STACK = 1, FM1_GUARD_WRITE = 2, FM1_GUARD_BUS = 4, FM1_GUARD_PC = 8 };
-#if FELUCCA_CPU2
-/* the second core (felucca-bsp chip/fm1_cpu1.h): none here, one core whatever MENU > 2ND CORE says (fx.c mix_block's
- * C1_ON() is 0 without felucca.c's macros) */
-static uint8_t fm1_cpu1_on, fm1_cpu1_gave_up;
-static void fm1_cpu1_stop(void) {}
-static int fm1_cpu1_start(void) { return -1; }
-#endif
 #if FELUCCA_CDC
 static void cdc_task(void) {}
 #endif

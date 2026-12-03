@@ -32,7 +32,17 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
-from make_site import product_of, strip_module  # noqa: E402  (Felucca's: the identity, the inlined modules)
+BLOCKS, BLK, KEEP = 20, 0x30, 0x2F               # (from Felucca's web/make_site.py, which is no longer in this repo)
+
+
+def strip_module(src):
+    src = re.sub(r"^export\s+", "", src, flags=re.M)
+    return re.sub(r"^import .*?;\n", "", src, flags=re.M)
+
+
+def product_of(raw):
+    """the package identity: one marker byte after each of the first 20 blocks (fm1pkg.js productOf)"""
+    return "".join(chr((m - i - 1) & 0xFF) for i in range(BLOCKS) if (m := raw[i * BLK + KEEP]) != 0x7D)
 
 
 def felucca_version():
