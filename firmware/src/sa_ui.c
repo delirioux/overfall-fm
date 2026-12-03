@@ -1682,9 +1682,10 @@ static void sv_panel_space(sa_ui *u)
     cv_rect(cx, cy - R, 1, 2 * R + 1, ux_mix(well, T_TEXT, 10));
     cv_rect(cx - 2, cy - 2, 5, 5, T_TEXT);         /* you */
     cv_rect(cx, cy - 5, 1, 3, T_TEXT);             /* (your nose: the front is up) */
-    for (int k = 0; k < 4; ++k) {
-        int p = (me + 1 + k) % 4;                  /* (this track drawn last, on top) */
-        float a = (float)s->sp[p].az * 5.0f / 360.0f, r = 10.0f + (float)s->sp[p].dist * 0.34f;
+    {   /* (only this track: where it is now, moving or not) */
+        int p = me;
+        float a = (u->sp_live ? (float)u->sp_az_now[p] : (float)s->sp[p].az * 5.0f) / 360.0f;
+        float r = 10.0f + (float)(u->sp_live ? u->sp_d_now[p] : s->sp[p].dist) * 0.34f, rr = 10.0f + (float)s->sp[p].dist * 0.34f;
         float sn = 0.0f, cs = 1.0f;
         {   /* (sine and cosine of a turn, small series: the screen's) */
             float x = a * 6.2831853f;
@@ -1702,7 +1703,7 @@ static void sv_panel_space(sa_ui *u)
                 float b2 = b > 3.1415927f ? b - 6.2831853f : b, bb = b2 * b2;
                 float ss = b2 * (1.0f - bb / 6.0f * (1.0f - bb / 20.0f * (1.0f - bb / 42.0f))),
                       cc = 1.0f - bb / 2.0f * (1.0f - bb / 12.0f * (1.0f - bb / 30.0f));
-                cv_rect(cx + (int32_t)(ss * r), cy - (int32_t)(cc * r), 1, 1, ux_mix(well, COL[p], 40));
+                cv_rect(cx + (int32_t)(ss * rr), cy - (int32_t)(cc * rr), 1, 1, ux_mix(well, COL[p], 40));
             }
         }
         cv_rect(px - sz / 2, py - sz / 2, sz, sz, c);

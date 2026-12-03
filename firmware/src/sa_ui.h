@@ -157,7 +157,10 @@ typedef struct {
     int8_t scopes[4][54];                 /* (0.8.47) HOME's VIEW: LEAD CHORD BASS DRUMS now (the glue fills them) */
     uint8_t scope_on[4];                  /* (each: sounding) */
     int cpu, cpu_peak, shed;              /* MENU: the audio's load now (its average) and its worst, in %; voices shed */
-    int cpu_high;                         /* (Overfall FM) MENU: the highest load shown so far (since power-on), in % */
+    int cpu_high;
+    bool sp_live;                         /* (Overfall FM) SPACE: the glue fills where each part is now (moving) */
+    int16_t sp_az_now[4];                 /* its angle now, degrees (0 in front, + right) */
+    uint8_t sp_d_now[4];                  /* its distance now, 0..100 */                         /* (Overfall FM) MENU: the highest load shown so far (since power-on), in % */
     bool changed;                         /* a setting changed: the glue applies it (and keeps the look) */
     sv_set_info sets[SV_SLOTS];           /* what each set holds, and LAST (the glue fills it) */
     int set_slot, set_act;                /* SETS: the set picked, the action (SV_SA_*) */

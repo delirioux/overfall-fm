@@ -1287,6 +1287,12 @@ static void sa_frame(void)
             sa_u.shed = (int)shed_count;
         }
     }
+    sa_u.sp_live = true;                                     /* (Overfall FM) SPACE: where each part is now (sa_space.c) */
+    for (int i = 0; i < 4 && i < NTRK; ++i) {
+        sa_u.sp_az_now[i] = (int16_t)sp_az_now[i];
+        float d = sp_dist_now[i] * 100.0f;
+        sa_u.sp_d_now[i] = (uint8_t)(d < 0.0f ? 0.0f : d > 100.0f ? 100.0f : d);
+    }
     sa_wave();
     sv_tick(&sa_u, dt > 100u ? 100 : (int)dt);
     if (first) {
