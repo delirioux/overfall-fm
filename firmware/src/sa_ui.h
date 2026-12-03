@@ -137,6 +137,11 @@ typedef struct {
     int play_ms;
     bool glo_down;                        /* GLO down: a tap turns GLO's pages (on letting go), held STYLE MIX */
     int glo_ms;
+    bool env_down, env_fired;             /* (Overfall FM) ENV down: a tap adds a track (TRACKS), held past SV_MOVE_MS the fill */
+    int env_ms;
+    bool fx_down, fx_fired;               /* (Overfall FM) FX down: a tap acts on letting go, held SV_MENU_HOLD_MS on a track's
+                                           * row (HOME) takes the track out */
+    int fx_ms;
     int live_start;                       /* LIVE: the START (SA_START_KICK PAD EMPTY), the BUILD (0 BY HAND, 1 8 BARS,
                                            * 2 16 BARS) */
     int live_build;

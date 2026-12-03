@@ -1249,14 +1249,19 @@ int main(int argc, char **argv)
         CHECK(to == nr0 - 1 && sv_row_view(&ui, to) == SV_V_TRACKS, "HOME: TRACKS the last row");
         sv_knob(&ui, SV_K_PRESETS, 9);
         CHECK(ui.hsel == to, "PRESETS down to TRACKS");
-        sv_knob(&ui, SV_K1, -9);
-        sv_knob(&ui, SV_K1, SA_TK_ARP);
-        CHECK(ui.tk_pick == SA_TK_ARP, "TRACKS: KNOB 1 to ARP");
+        sv_knob(&ui, SV_K1, 1);
+        CHECK(ui.tk_pick == SA_TK_ARP || ui.tk_pick == SA_TK_SFX, "TRACKS: KNOB 1 only the tracks out (%d)", ui.tk_pick);
+        if (ui.tk_pick != SA_TK_ARP) sv_knob(&ui, SV_K1, 1);
+        CHECK(ui.tk_pick == SA_TK_ARP, "TRACKS: KNOB 1 to ARP (%d)", ui.tk_pick);
         shot("21_tracks");
-        sv_knob(&ui, SV_K2, 1);
-        CHECK(sa_track_in(&g, SA_TK_ARP) && sv_nrows(&ui) == nr0 + 1, "KNOB 2: ARP in, a row more");
+        press(SV_B_ENV);
+        CHECK(sa_track_in(&g, SA_TK_ARP) && sv_nrows(&ui) == nr0 + 1, "ENV: ARP in, a row more");
+        CHECK(!g.fill_on, "ENV tapped: no fill");
         CHECK(sas_fits(SA_PART_ARP, g.s.code[SA_L_ARP].sound), "ARP: a sound it takes (%s)", sas_of(g.s.code[SA_L_ARP].sound)->name);
         CHECK(ui.hsel == sv_ord_of(&ui, SV_V_TRACKS) && ui.tk_pick == SA_TK_SFX, "still on TRACKS, the next out shown");
+        press(SV_B_HOME);                          /* (ENV elsewhere: HOME, TRACKS picked) */
+        press(SV_B_ENV);
+        CHECK(ui.page == SV_PG_MAIN && sv_hview(&ui) == SV_V_TRACKS && ui.tk_pick == SA_TK_SFX, "ENV from anywhere: TRACKS");
         press(SV_B_FX);
         CHECK(sa_track_in(&g, SA_TK_SFX), "FX on TRACKS: SFX in");
         CHECK(sas_of(g.s.code[SA_L_SFX].sound)->role == SAS_R_FX, "SFX: an FX sound (%s)", sas_of(g.s.code[SA_L_SFX].sound)->name);
@@ -1299,11 +1304,14 @@ int main(int argc, char **argv)
         if (ui.page != SV_PG_MAIN) press(SV_B_HOME);
         if (ui.home2 == 3) press(SV_B_HOME);
         CHECK(ui.page == SV_PG_MAIN && ui.home2 != 3, "back HOME");
-        for (int t = 0; t < SA_TRACKS; ++t) {
-            sv_knob(&ui, SV_K_PRESETS, 9);
-            sv_knob(&ui, SV_K1, -9);
-            sv_knob(&ui, SV_K1, t);
-            sv_knob(&ui, SV_K2, -1);
+        for (int t = 0; t < SA_TRACKS; ++t) {    /* FX held on a track's row: it out */
+            sv_knob(&ui, SV_K_PRESETS, -9);
+            sv_knob(&ui, SV_K_PRESETS, 1);
+            int v = sv_hview(&ui);
+            sv_button(&ui, SV_B_FX, true);
+            run_ms(700);
+            sv_button(&ui, SV_B_FX, false);
+            CHECK(ui.page == SV_PG_MAIN && !sa_track_in(&g, sv_track_of_view(v)), "FX held: %s out", SV_VIEW_NAME[v]);
         }
         CHECK(sv_nrows(&ui) == 2 && !sa_tracks_of(&g.s), "every track out: the GROOVE and TRACKS (%d rows)", sv_nrows(&ui));
         shot("21e_empty");
