@@ -295,7 +295,7 @@ static void sa_audio_post(int32_t *out, uint32_t n)
  * the code's: XIP, writing it while playing would stall the audio); read at any time (storage_hw.c reads in short
  * windows, the audio keeps up) ---- */
 #define SA_PREF_MAGIC 0x31504153u                            /* "SAP1" */
-#define SA_SET_MAGIC 0x31534153u                             /* "SAS1" */
+#define SA_SET_MAGIC 0x32534153u                             /* "SAS2" (Overfall FM: a sound is 16 bits; SAS1 ones are not read) */
 #define SA_REC_MAGIC 0x32524153u                             /* "SAR2": 0.2..0.5's groove, moved into set 1 once */
 typedef struct { uint32_t magic, boots; uint8_t look, pad[3]; sv_song song; uint8_t midi_ch[4], midi_ok, snap, clock, play; } sa_prefs;   /* (song, then MIDI: appended) */
 #define SA_PREFS_OLD 12u                                     /* (0.7's: no song) */
@@ -574,7 +574,7 @@ static void sa_set_do(int act, int k)
         if (st == SA_START_PAD) {                            /* PAD: CHORD a soft pad, its filter low */
             sa_code *c = &sa_next.code[SA_L_CHORD];
             int pad = sas_find("SOFT PAD"), wash = sas_pat(SA_T_SYNTH, "WASH");
-            if (sas_of(c->sound)->role != SAS_R_PAD && pad >= 0) c->sound = (uint8_t)pad;
+            if (sas_of(c->sound)->role != SAS_R_PAD && pad >= 0) c->sound = (uint16_t)pad;
             if (wash >= 0) c->pat = (uint8_t)wash, c->own = 0;
             sa_next.live[SA_L_CHORD].cut = 45;
             sas_fix(&sa_next);
@@ -748,6 +748,8 @@ static void sa_load_synth(uint32_t part, int sound)
     apply_preset_to(&trk[part], snd->preset);
     undo_depth--;
     fm1_irq_off();
+    if (snd->engine == SAS_OF)                               /* (Overfall FM) OVERFALL: which of Overfall's sounds */
+        trk[part].p[P_E0] = (int16_t)snd->ofs;
     if (snd->own)
         sa_apply_own(trk[part].p, snd->own);
     if (snd->engine == SAS_ANALOG) {                         /* (0.7.1) the engine presets detuned 20..30 cents beat

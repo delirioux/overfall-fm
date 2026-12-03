@@ -8,6 +8,10 @@
   synthesis and its sixteen kits (delirioux, GPL-3.0-only), with the maths of the
   [VIBE FM SDK](https://github.com/Vibe-FM-SDK/vibe-fm-sdk)'s `vibe_dsp` (Sven Trogus, Apache-2.0) that it is built on
 
+- **Overfall's synths and sounds** (`firmware/src/sa_ofsynth.c`, `sa_ofsounds.inc`, `tools/gen_of_wavetables.py`):
+  [Overfall](https://github.com/delirioux/overfall)'s analog, FM, physical, wavetable and tape-keyboard engines, its
+  wavetables and its 388 sounds (delirioux, GPL-3.0-only), with the same `vibe_dsp` maths (Sven Trogus, Apache-2.0)
+
 - **The drums**: the DRUM engine's model kits (Felucca's, below), all synthesised: Sardine's kits are their own
   settings of them; no drum samples
 - **HYPNO, RUMBLE, PUNCH, SOFT**: loosely after the kits of [HYP-1](https://github.com/rustypawz/fm1-HYP1) and

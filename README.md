@@ -35,7 +35,7 @@ drum layer's KIT; Overfall's workflow comes next (see the [roadmap](docs/ROADMAP
 5. **EVOLVE:** the band keeps varying a little as it plays.
 6. **Record from the keys:** REC records what you play on the keys or over MIDI into a track.
 7. **Step editing:** EDIT puts a track's steps on the keys.
-8. **Synth sounds:** synthesized instruments and Overfall's drum kits, shaped on the track itself.
+8. **Overfall's sounds and styles:** Overfall's own synths (analog, FM, physical models, wavetables, the tape keyboard) with its 388 sounds and its 16 drum kits; its 25 styles, from house to nu-metal, plus 14 club styles from [Sardine](https://github.com/delirioux/sardine).
 9. **Siren Space:** every track has its own place in the stereo field.
 10. **Live moves:** fills, breaks, sweeps and fades on held buttons.
 

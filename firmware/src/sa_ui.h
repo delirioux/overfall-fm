@@ -65,7 +65,7 @@ enum { SV_SA_LOAD, SV_SA_STORE, SV_SA_NEW, SV_SA_CLEAR, SV_SA_SONGW, SV_SA_COMPW
                                                                                                   * GLO's pages) */
 typedef struct {
     uint8_t used, bpm, key, scale, kit, nsyn;
-    uint8_t snd[SA_SYNTHS];                           /* its synth layers' sounds */
+    uint16_t snd[SA_SYNTHS];                          /* its synth layers' sounds */
     uint8_t wait;                                     /* stored while playing: written once stopped */
     uint8_t own_bpm;                                  /* (Overfall FM) the pattern brings its tempo (else SAME) */
 } sv_set_info;

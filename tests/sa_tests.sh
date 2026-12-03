@@ -20,5 +20,9 @@ build/host/sa_ofdrum_test
 # Siren Space (sa_space.c): placed, moved, finite
 cc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -o build/host/sa_space_test tests/sa_space_test.c -lm
 build/host/sa_space_test
+# (Overfall FM) Overfall's synths (sa_ofsynth.c): every sound sounds, stays in range, ends when let go
+[ -f build/gen/sa_ofwt.h ] || python3 tools/gen_of_wavetables.py build/gen/sa_ofwt.h
+cc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Ibuild/gen -o build/host/sa_ofsynth_test tests/sa_ofsynth_test.c -lm
+build/host/sa_ofsynth_test
 sh tests/sa_ui_test.sh build/sa_ui
 echo "sa_tests: all passed"

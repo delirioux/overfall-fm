@@ -305,11 +305,11 @@ static int sv_pat_list(const sa_ui *u, uint8_t *out)
 }
 
 /* the sounds of a type (SAS_R_*), in the table's order */
-static int sv_sounds_of(int role, uint8_t *out)
+static int sv_sounds_of(int role, uint16_t *out)
 {
     int n = 0;
     for (int i = 0; i < SAS_NSOUNDS; ++i)
-        if (sas_of(i)->role == role) out[n++] = (uint8_t)i;
+        if (sas_of(i)->role == role) out[n++] = (uint16_t)i;
     return n;
 }
 
@@ -326,7 +326,7 @@ static void sv_track_cards(sa_ui *u, int l, sv_card *c)
     const sa_code *lc = &g->s.code[l], *e = &g->ed[l];
     char t[24];
     int role = sas_of(lc->sound)->role % SAS_ROLES;
-    uint8_t list[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
+    uint16_t list[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
     int n = sv_sounds_of(role, list), at = 0;
     for (int k = 0; k < n; ++k) if (list[k] == lc->sound) at = k;
     sv_card_txt(&c[0], "INSTR", sas_of(lc->sound)->name, n > 1 ? at * 1000 / (n - 1) : -1, false);
@@ -445,6 +445,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         if (u->mixmute == 6) {                     /* STYLE MIX: TO KEEP OUT IN */
             int k = sv_clampi(u->mix_pick, 0, SAS_NSTYLES - 1);
             sv_card_txt(&c[0], "TO", SAS_STYLE[k].name, k * 1000 / (SAS_NSTYLES - 1), g->mx_state != 0);
+            c[0].name = true;                      /* (Overfall FM: Overfall's long style names) */
             sv_card_txt(&c[1], "KEEP", sv_mix_keep_name(u->mix_keep), u->mix_keep * 1000 / (SV_MIX_KEEPS - 1), false);
             sv_bars_txt(t, sv_mix_out_bars(u->mix_out));
             sv_card_txt(&c[2], "OUT", t, u->mix_out * 1000 / (SV_MIX_OUTS - 1), false);
@@ -457,6 +458,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
                                                                                                   "16 BARS"};
             int k = sv_clampi(u->style_pick, 0, SAS_NSTYLES - 1);
             sv_card_txt(&c[0], "STYLE", SAS_STYLE[k].name, k * 1000 / (SAS_NSTYLES - 1), g->set_next != 0);
+            c[0].name = true;
             sv_card_txt(&c[1], "START", ST[sv_clampi(u->live_start, 1, SA_STARTS - 1)], -1, false);
             sv_card_txt(&c[2], "BUILD", BU[sv_clampi(u->live_build, 0, 2)], u->live_build * 500, false);
             sv_card_off(&c[3]);
@@ -702,7 +704,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         } else {
             static const char *const ROLE[SAS_ROLES] = {"BASS", "KEYS", "PADS", "LEADS", "FX"};
             int role = sas_of(lc->sound)->role % SAS_ROLES;
-            uint8_t list[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
+            uint16_t list[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
             int n = sv_sounds_of(role, list), at = 0;
             char a[8];
             sv_card_txt(&c[1], "TYPE", ROLE[role], role * 1000 / (SAS_ROLES - 1), false);
@@ -2438,7 +2440,7 @@ static void sv_sound_turn(sa_ui *u, int knob, int d)
 {
     sa_groove *g = u->g;
     int l = u->layer, cur = g->s.code[l].sound, role = sas_of(cur)->role % SAS_ROLES;
-    uint8_t list[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
+    uint16_t list[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
     if (knob == 0) {
         role = sv_clampi(role + d, 0, SAS_ROLES - 1);
         if (role == sas_of(cur)->role) return;

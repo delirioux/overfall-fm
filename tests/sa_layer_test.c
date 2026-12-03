@@ -251,7 +251,7 @@ int main(void)
 
     /* a fresh groove: a kick, hats, a clap or snare; BASS on its part; CHORD stabs or a pad; LEAD mostly OFF */
     {
-        static const uint8_t PB[] = {10, 11, 12}, PK[] = {20, 21}, PP[] = {30, 31, 32}, PL[] = {40, 41};
+        static const uint16_t PB[] = {10, 11, 12}, PK[] = {20, 21}, PP[] = {30, 31, 32}, PL[] = {40, 41};
         sa_pool pool = {PB, PK, PP, PL, 3, 2, 3, 2};
         int differ = 0, gated = 0, leads = 0;
         sa_settings a, b;

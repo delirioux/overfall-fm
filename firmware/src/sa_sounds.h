@@ -22,7 +22,7 @@
 #include "sa_layer.h"
 
 enum { SAS_ANALOG = 0, SAS_PHASE = 2, SAS_LOFI = 3, SAS_SAMPLE = 4, SAS_VOICE = 5, SAS_TRIO = 6, SAS_WHEEL = 7,
-       SAS_GRAIN = 8, SAS_PHYS = 9, SAS_DRUM = 10, SAS_NOISE = 11, SAS_FM6 = 12 };
+       SAS_GRAIN = 8, SAS_PHYS = 9, SAS_DRUM = 10, SAS_NOISE = 11, SAS_FM6 = 12, SAS_OF = (int)ENGI_OVERFALL };   /* (OF: Overfall's synths) */
 enum { SAS_KEEP = -1 };
 enum { SAS_POLY = 0, SAS_MONO = 1, SAS_LEGATO = 2, SAS_UNISON = 3 };
 enum { SAS_R_BASS, SAS_R_KEYS, SAS_R_PAD, SAS_R_LEAD, SAS_R_FX, SAS_ROLES };
@@ -40,6 +40,7 @@ typedef struct {
     uint8_t vib;                          /* (0.8.23) a vibrato that fades in after the note's start: the LFO's pitch
                                            * depth (1: +-19 cents, 2: +-38), 5.4 Hz, a third of a second in; 0 none */
     const struct sas_motion *mo;          /* (0.8.24) a RAVE sound's movement (0: none) */
+    uint16_t ofs;                         /* (Overfall FM) an OVERFALL sound: Overfall's patch (sa_ofsounds.inc) */
 } sas_sound;
 /* (0.8.24) what moves in a RAVE sound: the envelope's pitch and shape depth (the pitch only on sounds without a
  * sustain: it ends on the note), the LFO (its tempo SYNC as Felucca's: 1 4BAR 2 2BAR 3 1/1 4 1/2 5 1/4 6 1/8 7 8T
@@ -206,16 +207,21 @@ static const sas_motion SAM_AURORA = {0, 0, 1, 1, 22, 0, 0};
 #define P SAS_R_PAD
 #define L SAS_R_LEAD
 #define F SAS_R_FX
-/* the synth sounds, in the SOUND chip's order (0 and 1: the first groove's bass and stab, sa_layer.c) */
+/* the synth sounds, in the SOUND chip's order (0 and 1: the first groove's bass and stab, sa_layer.c). (Overfall FM)
+ * Overfall's first: its built-in sounds, the SOUND page's hundred and its made library, on the OVERFALL engine (EDIT 1
+ * the sound, EDIT 2 its BRIGHT: CUTOFF); then Sardine's, those Overfall has no sound of the same name for */
+enum { SAS_OFS_BASE = __COUNTER__ };
+#define OFS(n, r, ...) {(n), (r), (uint8_t)SAS_OF, 0, 0, SAS_KEEP, (int8_t)((r) == B ? SAS_MONO : SAS_POLY), 0, 0, 1, -1, 0, \
+                        0, 0, 0, 0, 0, (uint16_t)(__COUNTER__ - SAS_OFS_BASE - 1)},
 static const sas_sound SAS_SOUND[] = {
+#include "sa_ofsounds.inc"
+#undef OFS
     SO("TECH BASS", B, SAS_ANALOG, SAS_TECHBASS, SAS_KEEP, SAS_MONO, 4, 5, 2),
     SO("DUB CHORD", K, SAS_ANALOG, SAS_DUBCHORD, SAS_KEEP, SAS_POLY, 4, 5, 6),
     /* BASS */
     S("SUB", B, SAS_ANALOG, 7, 4, 5, SAS_MONO, -13),
     S("SQUARE", B, SAS_ANALOG, 2, 4, 5, SAS_MONO, -1),
     SG("ACID", B, SAS_ANALOG, 4, 18, SAS_LEGATO, 4, 5, 6),
-    S("FM BASS", B, SAS_FM6, 2, 2, -1, SAS_MONO, -4),
-    SO("REESE", B, SAS_ANALOG, SAS_REESE, SAS_KEEP, SAS_MONO, 4, 5, -8),
     SO("OCTAVE", B, SAS_ANALOG, SAS_OCTAVE, SAS_KEEP, SAS_MONO, 4, 5, -1),
     SO("SINE BASS", B, SAS_ANALOG, SAS_SINEBASS, SAS_KEEP, SAS_MONO, -1, -1, -14),
     S("FAT BASS", B, SAS_TRIO, 0, 5, 6, SAS_MONO, 2),
@@ -227,28 +233,18 @@ static const sas_sound SAS_SOUND[] = {
     SG("ORGAN BASS", B, SAS_WHEEL, 1, SAS_KEEP, SAS_MONO, 3, -1, -4),
     /* KEYS */
     S("PIANO", K, SAS_SAMPLE, 0, 4, -1, SAS_POLY, -10),
-    S("ORGAN", K, SAS_WHEEL, 1, 3, -1, SAS_POLY, 0),
     S("FULL ORGAN", K, SAS_WHEEL, 0, 3, -1, SAS_POLY, 0),
     SF("TECH STAB", K, SA_FM6_TECHSTAB, SAS_KEEP, SAS_POLY, 12),
     SO("SUPER", K, SAS_ANALOG, SAS_SUPER, SAS_KEEP, SAS_POLY, 4, 5, -6),
     SO("TRANCE", K, SAS_ANALOG, SAS_TRANCESTAB, SAS_KEEP, SAS_POLY, 4, 5, 6),
-    S("PLUCK", K, SAS_ANALOG, 8, 4, 5, SAS_POLY, 4),
     S("E-PIANO", K, SAS_FM6, 0, 2, -1, SAS_POLY, -7),
-    S("MARIMBA", K, SAS_FM6, 5, 2, -1, SAS_POLY, 11),
-    S("KALIMBA", K, SAS_PHYS, 4, 2, -1, SAS_POLY, 10),
-    S("HARP", K, SAS_PHYS, 8, 2, -1, SAS_POLY, 8),
     S("HORNS", K, SAS_PHASE, 0, 2, -1, SAS_POLY, -17),
-    SF("ORCH HIT", K, SA_FM6_ORCHHIT, SAS_KEEP, SAS_POLY, 5),
     S("RAVE", K, SAS_ANALOG, 6, 4, 5, SAS_POLY, -5),
     S("SINE KEY", K, SAS_ANALOG, 5, 4, 5, SAS_POLY, -4),
-    S("FM PLUCK", K, SAS_FM6, 7, 2, -1, SAS_POLY, 6),
     S("GOSPEL", K, SAS_WHEEL, 2, 3, -1, SAS_POLY, -2),
     /* PADS */
-    S("SOFT PAD", P, SAS_ANALOG, 1, 4, 5, SAS_POLY, -11),
     S("STRINGS", P, SAS_ANALOG, 11, 4, 5, SAS_POLY, -11),
     S("PWM STR", P, SAS_ANALOG, 3, 4, 5, SAS_POLY, -9),
-    S("FM PAD", P, SAS_FM6, 4, 2, -1, SAS_POLY, 7),
-    S("CHOIR", P, SAS_VOICE, 0, -1, -1, SAS_POLY, -14),
     S("CLOUD", P, SAS_GRAIN, 0, 7, -1, SAS_POLY, 10),
     S("SHIMMER", P, SAS_GRAIN, 3, 7, -1, SAS_POLY, 6),
     S("FROZEN", P, SAS_GRAIN, 2, 7, -1, SAS_POLY, 12),
@@ -258,22 +254,16 @@ static const sas_sound SAS_SOUND[] = {
     /* LEADS */
     S("SAW LEAD", L, SAS_ANALOG, 0, 4, 5, SAS_MONO, -6),
     SO("SUPER LEAD", L, SAS_ANALOG, SAS_SUPERLEAD, 6, SAS_UNISON, 4, 5, -8),
-    SO("HOOVER", L, SAS_ANALOG, SAS_HOOVER, 14, SAS_LEGATO, 4, 5, -4),
-    S("SYNC LEAD", L, SAS_TRIO, 2, 5, 6, SAS_MONO, -3),
     S("ARP LEAD", L, SAS_TRIO, 1, 5, 6, SAS_MONO, -2),
     S("PULSE", L, SAS_LOFI, 0, 7, -1, SAS_MONO, -7),
     S("CHIP", L, SAS_LOFI, 2, 7, -1, SAS_MONO, -8),
     SG("VOX LEAD", L, SAS_VOICE, 1, 10, SAS_LEGATO, -1, -1, -22),
     SO("ROBOT", L, SAS_VOICE, SAS_ROBOT, SAS_KEEP, SAS_LEGATO, -1, -1, -24),
-    S("FLUTE", L, SAS_WHEEL, 3, 3, -1, SAS_MONO, -3),
-    SO("WHISTLE", L, SAS_ANALOG, SAS_WHISTLE, 16, SAS_LEGATO, -1, -1, -19),
     S("BRASS", L, SAS_ANALOG, 9, 4, 5, SAS_MONO, 1),
-    S("FM BRASS", L, SAS_FM6, 3, 2, -1, SAS_MONO, 2),
     S("WIRE", L, SAS_PHASE, 5, 2, -1, SAS_MONO, -4),
     S("RESO", L, SAS_PHASE, 3, 2, -1, SAS_MONO, 9),
     /* FX */
     S("WIND", F, SAS_NOISE, 0, 2, 3, SAS_POLY, 0),
-    S("RAIN", F, SAS_NOISE, 1, 2, 3, SAS_POLY, 0),
     S("ARCADE", F, SAS_NOISE, 2, 2, 3, SAS_POLY, 0),
     S("METAL", F, SAS_NOISE, 3, 2, 3, SAS_POLY, 0),
     S("GLITCH", F, SAS_GRAIN, 1, 7, -1, SAS_POLY, 0),
@@ -296,7 +286,6 @@ static const sas_sound SAS_SOUND[] = {
     SA("DEEP SUB", B, SAS_ANALOG, SAS_DEEPSUB, SAS_KEEP, SAS_MONO, -1, -1, -21, 1, 4, 1),
     SA("AIR LEAD", L, SAS_ANALOG, SAS_AIRLEAD, 10, SAS_LEGATO, -1, -1, -16, 60, 80, 70),
     /* LEADS of the styles (0.8.23, after the others: the saved layers keep their sounds) */
-    SL("SOFT LEAD", SAS_ANALOG, SAS_SOFTLEAD, 8, 4, 5, -5, 30, 0, 0, 1),
     SL("FILTER LEAD", SAS_ANALOG, SAS_FILTERLEAD, 6, 4, 5, -1, 30, 0, 0, 1),
     SL("BLIP", SAS_ANALOG, SAS_BLIP, SAS_KEEP, 4, 5, 8, 40, 0, 60, 0),
     SL("DARK SAW", SAS_ANALOG, SAS_DARKSAW, 6, 4, 5, 0, 20, 0, 0, 0),
@@ -307,7 +296,6 @@ static const sas_sound SAS_SOUND[] = {
     SL("SCREECH", SAS_ANALOG, SAS_SCREECH, 4, 4, 5, -11, 20, 0, 0, 0),
     SL("DUB LEAD", SAS_ANALOG, SAS_DUBLEAD, 10, 4, 5, 8, 70, 90, 100, 1),
     SL("STRING LEAD", SAS_ANALOG, SAS_STRINGLEAD, 6, 4, 5, -6, 80, 0, 0, 1),
-    SL("PAN FLUTE", SAS_ANALOG, SAS_PANFLUTE, 10, 4, 5, -18, 30, 60, 0, 2),
     SL("VOX CHOP", SAS_VOICE, SAS_VOXCHOP, SAS_KEEP, -1, -1, -3, 40, 0, 50, 0),
     /* RAVE (0.8.24) */
     SR("STORM", SAS_ANALOG, SAS_STORM, SAS_KEEP, 4, 5, 12, 60, 0, 70, &SAM_STORM),
@@ -387,19 +375,19 @@ static inline const char *sas_name(int type, int i)
 }
 
 /* ---- a fresh groove's sounds (sa_random): the ones that glue in a club mix, by name (a name not found is left out) */
-static const char *const SAS_POOL_BASS[] = {"TECH BASS", "SUB", "SQUARE", "ACID", "FM BASS", "REESE", "OCTAVE",
-                                            "SINE BASS", "FAT BASS", "GROWL", "WOW BASS", "ORGAN BASS", "RUMBLE",
-                                            "DEEP SUB"};
-static const char *const SAS_POOL_KEYS[] = {"DUB CHORD", "TECH STAB", "SUPER", "TRANCE", "PLUCK", "E-PIANO", "RAVE",
-                                            "ORGAN", "PIANO", "FM PLUCK", "GOSPEL", "DUB STAB", "SPACE STAB",
-                                            "ECHO CHORD"};
-static const char *const SAS_POOL_LEAD[] = {"SAW LEAD", "SUPER LEAD", "HOOVER", "SYNC LEAD", "ARP LEAD", "PULSE",
-                                            "VOX LEAD", "WHISTLE", "AIR LEAD", "FM BRASS", "SOFT LEAD",
-                                            "FILTER LEAD", "RAVE LEAD", "DUB LEAD", "PAN FLUTE",
-                                            "STRING LEAD"};
-static const char *const SAS_POOL_PAD[] = {"SOFT PAD", "STRINGS", "PWM STR", "FM PAD", "CLOUD", "SHIMMER", "FROZEN",
-                                           "WIDE PAD", "DARK PAD", "GLASS", "VAPOR", "SWELL", "NIGHT", "SKY",
-                                           "TAPE PAD", "CHOIR AIR"};
+/* (Overfall FM: Overfall's sounds first, then those of Sardine that glue in a club mix) */
+static const char *const SAS_POOL_BASS[] = {"SUB BASS", "ROUND BASS", "SQUARE BASS", "FM BASS", "BASIC BASS", "DIRTY BASS",
+                                            "PICK BASS", "MOOG ROUND", "SUEDE BASS", "WARM BASS SAW", "DARK BASS FM",
+                                            "TECH BASS", "REESE", "SINE BASS", "OCTAVE", "ACID"};
+static const char *const SAS_POOL_KEYS[] = {"POLY STAB", "E PIANO", "GLASS STAB", "WARM KEYS", "PPG KEYS", "GRAND PIANO",
+                                            "DIGI PLUCK", "FM PLUCK", "PLUCK", "VIBES", "NYLON", "CLEAN GUITAR",
+                                            "DX ELECTRIC", "DUB CHORD", "TECH STAB", "RAVE STAB"};
+static const char *const SAS_POOL_LEAD[] = {"BRIGHT LEAD", "VOWEL LEAD", "SYNC LEAD", "SOFT LEAD", "CS BRASS", "FM BRASS",
+                                            "FLUTE", "PAN FLUTE", "REEL FLUTE", "LEAD GUITAR", "SUPERSAW LEAD",
+                                            "MIAMI LEAD", "HOOVER", "SUPER LEAD", "AIR LEAD", "DUB LEAD"};
+static const char *const SAS_POOL_PAD[] = {"WARM PAD", "GLASS PAD", "HALO PAD", "CLOUD PAD", "SWEEP PAD", "STRING MACHINE",
+                                           "REEL STRINGS", "REEL CHOIR", "FM PAD", "SOFT PAD", "JUNO PAD",
+                                           "TRANCE ANTHEM", "WARM BLANKET", "WIDE PAD", "DARK PAD", "TAPE PAD"};
 static inline int sas_find(const char *name)
 {
     for (int i = 0; i < SAS_NSOUNDS; ++i) {
@@ -409,27 +397,27 @@ static inline int sas_find(const char *name)
     }
     return -1;
 }
-static inline uint8_t sas_pool_list(uint8_t *out, const char *const *names, int n)
+static inline uint8_t sas_pool_list(uint16_t *out, const char *const *names, int n)
 {
     uint8_t k = 0;
     for (int i = 0; i < n; ++i) {
         int s = sas_find(names[i]);
-        if (s >= 0) out[k++] = (uint8_t)s;
+        if (s >= 0) out[k++] = (uint16_t)s;
     }
     return k;
 }
 static inline void sas_pool_make(sa_pool *p)
 {
-    static uint8_t b[sizeof SAS_POOL_BASS / sizeof SAS_POOL_BASS[0]], k[sizeof SAS_POOL_KEYS / sizeof SAS_POOL_KEYS[0]],
+    static uint16_t b[sizeof SAS_POOL_BASS / sizeof SAS_POOL_BASS[0]], k[sizeof SAS_POOL_KEYS / sizeof SAS_POOL_KEYS[0]],
         d[sizeof SAS_POOL_PAD / sizeof SAS_POOL_PAD[0]], e[sizeof SAS_POOL_LEAD / sizeof SAS_POOL_LEAD[0]];
     p->lead = e;
-    p->nlead = sas_pool_list(e, SAS_POOL_LEAD, (int)sizeof e);
+    p->nlead = sas_pool_list(e, SAS_POOL_LEAD, (int)(sizeof e / sizeof e[0]));
     p->bass = b;
     p->keys = k;
     p->pad = d;
-    p->nbass = sas_pool_list(b, SAS_POOL_BASS, (int)sizeof b);
-    p->nkeys = sas_pool_list(k, SAS_POOL_KEYS, (int)sizeof k);
-    p->npad = sas_pool_list(d, SAS_POOL_PAD, (int)sizeof d);
+    p->nbass = sas_pool_list(b, SAS_POOL_BASS, (int)(sizeof b / sizeof b[0]));
+    p->nkeys = sas_pool_list(k, SAS_POOL_KEYS, (int)(sizeof k / sizeof k[0]));
+    p->npad = sas_pool_list(d, SAS_POOL_PAD, (int)(sizeof d / sizeof d[0]));
 }
 
 /* a groove into the fixed layers (a set of 0.6, a record from anywhere): each synth layer to the part of its role
@@ -473,7 +461,7 @@ static inline void sas_fix(sa_settings *s)
     for (int p = 0; p < 3; ++p)
         if (!had[p]) {
             int k = sas_find(DEF[p]);
-            s->code[p].sound = (uint8_t)(k < 0 ? 0 : k);
+            s->code[p].sound = (uint16_t)(k < 0 ? 0 : k);
         }
     for (int p = 0; p < 3; ++p)                        /* a groove without its own pump: DEPTH by type */
         if (s->pl[p].on == 2) {
@@ -493,18 +481,86 @@ typedef struct {
     const char *kick, *hats, *hat_dv, *clap, *xrow, *xpat;   /* hat_dv: HAT OPEN SHAKER; clap: "S" snare, "C" clap */
 } sas_style;
 static const sas_style SAS_STYLE[] = {
+    {"HOUSE", "WARM, BRIGHT KEYS, A FOUR", 123, 125, {SA_KIT_OF0 + 2, SA_KIT_OF0 + 0}, SA_SC_DORIAN, 6, 50, 60, 100, 10,
+     {"WARM BASS SAW", "ROUND BASS"}, {"OFFBEAT", "ROLLER"}, {"BRIGHT KEYS FM", "E PIANO"}, {"HOUSE", "STAB 2"}, {"WARM PAD SAW", "BRIGHT LEAD"},
+     {"WASH", "SWING HOOK"}, 50, "4 FLOOR", "OFFBEAT", "OPEN", "C", "RIM", "SYNCO"},
+    {"TECH HOUSE", "ROLLING, DARK FM BASS", 125, 127, {SA_KIT_OF0 + 5, SA_KIT_OF0 + 0}, SA_SC_PHRYGIAN, 4, 55, 50, 90, 20,
+     {"DARK BASS FM", "DARK BASS SAW"}, {"ROLLER", "SYNCO"}, {"HARD KEYS DIGI", "GLASS STAB"}, {"STAB 1", "STAB 2"}, {"COLD DRONE GLASS", "VOWEL LEAD"},
+     {"HOLD NOTE", "QUESTION"}, 40, "4 FLOOR", "OFFBEAT", "HAT", "C", "RIM", "SYNCO"},
+    {"DEEP HOUSE", "SOFT, SWUNG, WARM KEYS", 119, 121, {SA_KIT_OF0 + 3, SA_KIT_OF0 + 2}, SA_SC_DORIAN, 14, 40, 80, 85, 0,
+     {"WARM BASS SOFT", "SUB BASS"}, {"OFFBEAT", "SYNCO"}, {"WARM KEYS FM", "E PIANO"}, {"STAB 2", "DOTTED"}, {"DREAMY PAD SOFT", "WARM PLUCK FM"},
+     {"WASH", "SIGH"}, 50, "4 FLOOR", "SKIP", "HAT", "C", "RIM", "SYNCO"},
+    {"FRENCH DISCO", "FILTERED, FUNKY, BRIGHT", 117, 119, {SA_KIT_OF0 + 7, SA_KIT_OF0 + 2}, SA_SC_MAJOR, 5, 50, 60, 95, 10,
+     {"WARM BASS SQUARE", "FM BASS"}, {"OCTAVE", "WALK"}, {"BRIGHT KEYS SAW", "POLY STAB"}, {"CHARLESTON", "HOUSE"}, {"WARM MELODY VOWEL", "WARM PAD TAPE"},
+     {"SWING HOOK", "DISCO RUN"}, 60, "4 FLOOR", "OFFBEAT", "OPEN", "C", 0, 0},
+    {"EURODANCE", "HANDS UP, BIG HOOKS", 135, 137, {SA_KIT_OF0 + 0, SA_KIT_OF0 + 2}, SA_SC_MINOR, 0, 60, 60, 100, 10,
+     {"HARD BASS SAW", "BRIGHT BASS SAW"}, {"OCTAVE", "OFFBEAT"}, {"BRIGHT KEYS SQUARE", "GRAND PIANO"}, {"OFFBEATS", "HOUSE"}, {"BRIGHT MELODY SAW", "BRIGHT PAD SAW"},
+     {"ANTHEM", "RISE"}, 75, "4 FLOOR", "OFFBEAT", "OPEN", "C", "RIM", "SYNCO"},
+    {"TRANCE", "UPLIFTING, WIDE", 137, 139, {SA_KIT_OF0 + 2, SA_KIT_OF0 + 0}, SA_SC_MINOR, 0, 55, 90, 100, 0,
+     {"COLD BASS SAW", "BRIGHT BASS SAW"}, {"ROLLER", "OFFBEAT"}, {"TRANCE ANTHEM", "BRIGHT PLUCK DIGI"}, {"OFFBEATS", "PLUCKS"}, {"SUPERSAW LEAD", "BRIGHT PLUCK DIGI"},
+     {"SKYLINE", "LADDER"}, 75, "4 FLOOR", "OFFBEAT", "OPEN", "C", "RIM", "SYNCO"},
+    {"AMBIENT TECHNO", "DEEP, GLASSY, SPACIOUS", 116, 120, {SA_KIT_OF0 + 1, SA_KIT_OF0 + 3}, SA_SC_DORIAN, 0, 40, 100, 80, 10,
+     {"DARK BASS SOFT", "SUB BASS"}, {"SUB HOLD", "HALF"}, {"DREAMY PAD GLASS", "DREAMY PAD TAPE"}, {"WASH", "TWO HALVES"}, {"COLD PLUCK DIGI", "COLD DRONE VOWEL"},
+     {"ECHOES", "FLOAT"}, 50, "HALF", "SPARSE", "HAT", "C", 0, 0},
+    {"OLDSKOOL", "RAVE, BREAKS, HOOVERS", 124, 126, {SA_KIT_OF0 + 6, SA_KIT_OF0 + 0}, SA_SC_MINOR, 0, 50, 60, 100, 30,
+     {"ACID LINE", "ACID"}, {"ACID", "OCTAVE"}, {"RAVE STAB", "BRIGHT PAD VOWEL"}, {"STAB 1", "PUSH"}, {"HOOVER", "HARD PLUCK SQUARE"},
+     {"SAW HYMN", "RISE"}, 70, "BROKEN", "8THS", "HAT", "S", "RIM", "SYNCO"},
+    {"80S POP", "BRIGHT, GATED, DX KEYS", 106, 110, {SA_KIT_OF0 + 9, SA_KIT_OF0 + 1}, SA_SC_MAJOR, 0, 20, 70, 100, 0,
+     {"BRIGHT BASS FM", "FM BASS"}, {"OCTAVE", "ROOT 8THS"}, {"DX ELECTRIC", "WARM PAD SAW"}, {"PUSH", "HOLD CHORD"}, {"WARM MELODY SQUARE", "BRIGHT PLUCK MALLET"},
+     {"HOOK", "CALL"}, 70, "HALF", "8THS", "HAT", "S", "TOMS", "ROLL END"},
+    {"SYNTHWAVE", "NIGHT DRIVE, NEON", 98, 102, {SA_KIT_OF0 + 1, SA_KIT_OF0 + 9}, SA_SC_MINOR, 0, 25, 80, 90, 10,
+     {"DARK BASS SAW", "MOOG ROUND"}, {"ROLLER", "ROOT 8THS"}, {"JUNO PAD", "DARK KEYS SQUARE"}, {"WASH", "PUSH"}, {"MIAMI LEAD", "BRIGHT LEAD"},
+     {"SKYLINE", "LONG TONES"}, 75, "HALF", "8THS", "HAT", "S", "TOMS", "ROLL END"},
+    {"LO-FI", "DUSTY, SWUNG, MELLOW", 82, 86, {SA_KIT_OF0 + 6, SA_KIT_OF0 + 3}, SA_SC_DORIAN, 28, 15, 70, 70, 10,
+     {"WARM BASS SOFT", "WARM BASS PLUCKED"}, {"SYNCO", "HALF"}, {"WARM KEYS FM", "E PIANO"}, {"DOTTED", "STAB 2"}, {"WARM PLUCK PLUCKED", "DREAMY DRONE TAPE"},
+     {"SIGH", "DREAM"}, 50, "BROKEN", "8THS", "HAT", "S", "RIM", "SYNCO"},
+    {"LATIN", "CLAVE, BRASS, NYLON", 98, 102, {SA_KIT_OF0 + 7, SA_KIT_OF0 + 14}, SA_SC_MAJOR, 0, 15, 60, 100, 0,
+     {"WARM BASS PLUCKED", "PICK BASS"}, {"SYNCO", "OCTAVE"}, {"WARM KEYS FM", "NYLON"}, {"CHARLESTON", "PUSH"}, {"FM BRASS", "REEL BRASS"},
+     {"CALL", "HOOK"}, 70, "TRESILLO", "8THS", "SHAKER", 0, "RIM", "CLAVE"},
+    {"JAZZ", "SWUNG, WALKING, BRUSHES", 116, 124, {SA_KIT_OF0 + 10, SA_KIT_OF0 + 14}, SA_SC_DORIAN, 36, 0, 60, 90, 0,
+     {"WARM BASS PLUCKED", "PICK BASS"}, {"WALK", "WALK"}, {"E PIANO", "GRAND PIANO"}, {"PUSH", "DOTTED"}, {"WARM MELODY FM", "FLUTE"},
+     {"SWING HOOK", "QUESTION"}, 60, "ONE", "SHUFFLE", "HAT", 0, "RIM", "LAST BEAT"},
+    {"CHAMBER", "STRINGS, PIANO, NO DRUMS", 72, 80, {SA_KIT_OF0 + 3, SA_KIT_OF0 + 3}, SA_SC_MINOR, 0, 0, 90, 85, 0,
+     {"DARK BASS SOFT", "SUB BASS"}, {"SUB HOLD", "HALF"}, {"REEL STRINGS", "GRAND PIANO"}, {"HOLD CHORD", "DOTTED"}, {"FLUTE", "HARP"},
+     {"LONG TONES", "SIGH"}, 80, 0, 0, "HAT", 0, 0, 0},
+    {"DRUM & BASS", "FAST, REESE, DARK PADS", 170, 174, {SA_KIT_OF0 + 5, SA_KIT_OF0 + 2}, SA_SC_MINOR, 0, 40, 70, 90, 20,
+     {"REESE", "DARK BASS GROWL"}, {"SUB HOLD", "GROWL"}, {"DARK PAD GLASS", "COLD KEYS DIGI"}, {"WASH", "STAB 2"}, {"COLD DRONE VOWEL", "VOWEL LEAD"},
+     {"FLOAT", "ECHOES"}, 40, "BROKEN", "16THS", "HAT", "S", "RIM", "SYNCO"},
+    {"SURPRISE ME", "ANY STYLE, ROLLED", 120, 120, {SA_KIT_OF0, SA_KIT_OF0}, SA_SC_MINOR, 0, 0, 0, 0, 0},   /* (sas_style_apply: another style) */
+    {"BIG BAND", "SWUNG HARD, THE HORNS", 146, 154, {SA_KIT_OF0 + 11, SA_KIT_OF0 + 10}, SA_SC_MAJOR, 40, 0, 60, 100, 0,
+     {"WARM BASS PLUCKED", "PICK BASS"}, {"WALK", "WALK"}, {"FM BRASS", "REEL BRASS"}, {"PUSH", "CHARLESTON"}, {"REEL BRASS", "GRAND PIANO"},
+     {"SWING HOOK", "CALL"}, 80, "ONE", "SHUFFLE", "HAT", "S", "RIM", "LAST BEAT"},
+    {"FANFARE", "A STREET BAND, A MARCH", 110, 114, {SA_KIT_OF0 + 12, SA_KIT_OF0 + 12}, SA_SC_MAJOR, 0, 0, 50, 100, 0,
+     {"FM BASS", "BASIC BASS"}, {"HALF", "OCTAVE"}, {"REEL BRASS", "FM BRASS"}, {"DOWNBEAT", "PUSH"}, {"FM BRASS", "REEL BRASS"},
+     {"CALL", "HOOK"}, 90, "HALF", "SPARSE", "HAT", "S", "TOMS", "ROLL END"},
+    {"LOUNGE", "PARIS DEEP HOUSE, JAZZY", 121, 123, {SA_KIT_OF0 + 14, SA_KIT_OF0 + 3}, SA_SC_DORIAN, 18, 30, 70, 85, 0,
+     {"WARM BASS PLUCKED", "SUB BASS"}, {"WALK", "OFFBEAT"}, {"E PIANO", "DREAMY PAD SOFT"}, {"DOTTED", "STAB 2"}, {"FM BRASS", "FLUTE"},
+     {"QUESTION", "SWING HOOK"}, 50, "4 FLOOR", "SKIP", "HAT", "C", "RIM", "SYNCO"},
+    {"AMBIENT", "NO BEAT, LONG TAILS", 64, 72, {SA_KIT_OF0 + 13, SA_KIT_OF0 + 3}, SA_SC_MAJOR, 0, 0, 100, 80, 0,
+     {"DEEP DRONE", "SUB BASS"}, {"SUB HOLD", "HALF"}, {"HALO PAD", "CLOUD PAD"}, {"WASH", "TWO HALVES"}, {"HARP", "AIR"},
+     {"LONG TONES", "FLOAT"}, 60, 0, 0, "HAT", 0, 0, 0},
+    {"COSMIC SYNTH", "70S SYNTHS, A SEQUENCER", 102, 106, {SA_KIT_OF0 + 4, SA_KIT_OF0 + 4}, SA_SC_MINOR, 0, 30, 80, 95, 15,
+     {"MOOG ROUND", "SEQ SQUARE"}, {"ROLLER", "OCTAVE"}, {"STRING MACHINE", "CS BRASS"}, {"HOLD CHORD", "SWELL"}, {"CS BRASS", "BRIGHT PLUCK SQUARE"},
+     {"SKYLINE", "LONG TONES"}, 80, "4 FLOOR", "8THS", "HAT", "C", 0, 0},
+    {"BOSSA NOVA", "BRUSHES, NYLON, VIBES", 94, 98, {SA_KIT_OF0 + 14, SA_KIT_OF0 + 10}, SA_SC_DORIAN, 8, 0, 60, 90, 0,
+     {"WARM BASS PLUCKED", "PICK BASS"}, {"HALF", "SYNCO"}, {"NYLON", "E PIANO"}, {"DOTTED", "PUSH"}, {"FLUTE", "VIBES"},
+     {"QUESTION", "SIGH"}, 60, "HALF", "8THS", "SHAKER", 0, "RIM", "CLAVE"},
+    {"DOWNTEMPO", "WIDE, SLOW, WARM", 86, 90, {SA_KIT_OF0 + 13, SA_KIT_OF0 + 3}, SA_SC_DORIAN, 10, 5, 90, 80, 0,
+     {"SUEDE BASS", "SUB BASS"}, {"SUB HOLD", "SYNCO"}, {"WARM BLANKET", "TINE PIANO"}, {"WASH", "DOTTED"}, {"BREATHY FLUTE", "NYLON PLUCK"},
+     {"FLOAT", "SIGH"}, 60, "BROKEN", "8THS", "SHAKER", "S", "RIM", "SYNCO"},
+    {"NU-METAL", "DROP-TUNED RIFFS, HEAVY", 98, 102, {SA_KIT_OF0 + 15, SA_KIT_OF0 + 15}, SA_SC_MINOR, 0, 0, 40, 100, 0,
+     {"DIRTY BASS", "PICK BASS"}, {"RIFF", "ROOT 8THS"}, {"DIST GUITAR", "CLEAN GUITAR"}, {"RIFF", "STAB 1"}, {"GRAND PIANO", "STRING MACHINE"},
+     {"HOOK", "LONG TONES"}, 70, "GALLOP", "8THS", "HAT", "S", "TOMS", "ROLL END"},
+    {"NU-METAL BALLAD", "SLOW, A GRAND, STRINGS", 68, 72, {SA_KIT_OF0 + 15, SA_KIT_OF0 + 9}, SA_SC_MINOR, 0, 0, 60, 90, 0,
+     {"PICK BASS", "DIRTY BASS"}, {"HALF", "SUB HOLD"}, {"GRAND PIANO", "CLEAN GUITAR"}, {"HOLD CHORD", "PLUCKS"}, {"REEL STRINGS", "CLEAN GUITAR"},
+     {"LONG TONES", "SIGH"}, 70, "HALF", "8THS", "HAT", "S", "TOMS", "ROLL END"},
+    /* Sardine's club styles Overfall has none like */
     {"NIGHT", "SLOW, DARK, FILTERED", 98, 104, {SA_KIT_HYPNO, SA_KIT_SOFT}, SA_SC_MINOR, 12, 20, 90, 62, 30,
      {"VELVET SUB", "DEEP SUB"}, {"SUB HOLD", "HALF"}, {"MIST PAD", "DARK PAD"}, {"WASH", "TWO HALVES"}, {"AIR LEAD", "DUB LEAD"},
      {"LONG TONES", "FLOAT"}, 35, "HALF", "SPARSE", "HAT", "C", "RIM", "SYNCO"},
     {"FILTER", "FRENCH TOUCH, FILTERED DISCO", 122, 126, {SA_KIT_DISCO, SA_KIT_HOUSE}, SA_SC_DORIAN, 18, 50, 60, 55, 45,
      {"DISCO BASS", "FAT BASS"}, {"OCTAVE", "ROOT 8THS"}, {"FILTER STAB", "E-PIANO"}, {"HOUSE", "CHARLESTON"}, {"FILTER LEAD", "VOX CHOP"},
      {"SWING HOOK", "HOOK"}, 50, "4 FLOOR", "OFFBEAT", "OPEN", "C", "HATS", 0},
-    {"DEEP", "WARM, SOFT, DEEP HOUSE", 120, 122, {SA_KIT_SOFT, SA_KIT_HYPNO}, SA_SC_MINOR, 22, 30, 80, 85, 0,
-     {"WARM BASS", "SINE BASS"}, {"ROLLER", "SYNCO"}, {"DEEP CHORD", "E-PIANO"}, {"STAB 2", "WASH"}, {"SOFT LEAD", "PAN FLUTE"},
-     {"SIGH", "DREAM"}, 50, "4 FLOOR", "SKIP", "HAT", "C", "RIM", "SYNCO"},
-    {"TECH", "TECH HOUSE, ROLLING", 124, 127, {SA_KIT_PUNCH, SA_KIT_TECH}, SA_SC_MINOR, 16, 40, 60, 100, 0,
-     {"TECH PLUCK", "TECH BASS"}, {"ROLLER", "SYNCO"}, {"HOUSE STAB", "DUB CHORD"}, {"STAB 1", "STAB 2"}, {"SYNC LEAD", "VOX CHOP"},
-     {"QUESTION", "HEARTBEAT"}, 50, "4 FLOOR", "OFFBEAT", "HAT", "C", "RIM", "SYNCO"},
     {"MINIMAL", "SPARSE, CLICKY", 124, 126, {SA_KIT_MINIMAL, SA_KIT_PUNCH}, SA_SC_PHRYGIAN, 10, 30, 50, 90, 20,
      {"CLICK BASS", "SUB"}, {"SYNCO", "2-STEP"}, {"BLIP CHORD", "PLUCK"}, {"STAB 1", "PUSH"}, {"PULSE", "BLIP"},
      {"HEARTBEAT", "BLIPS"}, 50, "4 FLOOR", "SKIP", "HAT", "C", "RIM", "CLAVE"},
@@ -520,15 +576,9 @@ static const sas_style SAS_STYLE[] = {
     {"ACID", "A 303 LINE, SQUELCHING", 128, 134, {SA_KIT_ACID, SA_KIT_TECH}, SA_SC_MINOR, 14, 40, 60, 80, 70,
      {"ACID SQUARE", "ACID"}, {"ACID", "ACID"}, {"ACID CHORD", "DUB STAB"}, {"STAB 1", "PUSH"}, {"ACID LEAD", "RUBBER"},
      {"GLIDE", "SQUELCH"}, 50, "4 FLOOR", "16THS", "HAT", "C", "HATS", 0},
-    {"TRANCE", "UPLIFTING, WIDE", 136, 140, {SA_KIT_PUNCH, SA_KIT_TIGHT}, SA_SC_MINOR, 0, 55, 90, 100, 0,
-     {"ROLLING", "OCTAVE"}, {"OFFBEAT", "PUMP 16"}, {"GATED SUPER", "SUPER"}, {"OFFBEATS", "WASH"}, {"SUPER LEAD", "PLUCK LEAD"},
-     {"SKYLINE", "LADDER"}, 75, "4 FLOOR", "OFFBEAT", "OPEN", "C", "RIM", "SYNCO"},
     {"PROG", "PROGRESSIVE, BUILDING", 122, 124, {SA_KIT_HYPNO, SA_KIT_SOFT}, SA_SC_MINOR, 10, 40, 80, 90, 20,
      {"PROG BASS", "TECH BASS"}, {"ROLLER", "OFFBEAT"}, {"PROG PAD", "SWELL"}, {"SWELL", "WASH"}, {"PLUCK LEAD", "SOFT LEAD"},
      {"LADDER", "ANSWER"}, 50, "4 FLOOR", "SKIP", "HAT", "C", "RIM", "SYNCO"},
-    {"DISCO", "BRIGHT, STRINGS AND BASS", 116, 120, {SA_KIT_DISCO, SA_KIT_CLASSIC}, SA_SC_MAJOR, 20, 25, 60, 100, 0,
-     {"FUNK BASS", "FRETLESS"}, {"WALK", "OCTAVE"}, {"DISCO STRINGS", "STRINGS"}, {"CHARLESTON", "PUSH"}, {"STRING LEAD", "BRASS"},
-     {"SWING HOOK", "DISCO RUN"}, 50, "4 FLOOR", "OFFBEAT", "OPEN", "C", "TOMS", "TRESILLO"},
     {"AFRO", "AFRO HOUSE, PERCUSSIVE", 120, 124, {SA_KIT_AFRO, SA_KIT_DEEP}, SA_SC_DORIAN, 24, 30, 70, 95, 0,
      {"LOG DRUM", "SUB"}, {"SYNCO", "ROLLER"}, {"SOFT KEYS", "MARIMBA"}, {"DOTTED", "HOUSE"}, {"PAN FLUTE", "WHISTLE"},
      {"NIGHT BIRD", "ANSWER"}, 25, "4 FLOOR", "SHAKE", "SHAKER", "C", "TOMS", "TRESILLO"},
@@ -541,18 +591,12 @@ static const sas_style SAS_STYLE[] = {
     {"DUB", "DUB TECHNO, ECHOES", 118, 122, {SA_KIT_SOFT, SA_KIT_RUMBLE}, SA_SC_MINOR, 12, 30, 100, 80, 20,
      {"DUB SUB", "RUMBLE"}, {"HALF", "SUB HOLD"}, {"DUB SKANK", "DUB STAB"}, {"STAB 2", "OFFBEATS"}, {"DUB WOB", "DUB LEAD"},
      {"FLOAT", "SIGH"}, 50, "4 FLOOR", "SKIP", "HAT", "C", "RIM", "SYNCO"},
-    {"AMBIENT", "SPACE, BARELY A BEAT", 88, 96, {SA_KIT_SOFT, SA_KIT_ROOM}, SA_SC_MAJOR, 10, 10, 100, 80, 10,
-     {"BOWED BASS", "DEEP SUB"}, {"SUB HOLD", "HALF"}, {"AURORA", "GLASS"}, {"WASH", "TWO HALVES"}, {"AIR LEAD", "PAN FLUTE"},
-     {"LONG TONES", "DREAM"}, 50, "ONE", "SPARSE", "SHAKER", 0, 0, 0},
     {"ELECTRO", "ROBOTIC, BROKEN", 126, 130, {SA_KIT_VOLT, SA_KIT_BOOM}, SA_SC_MINOR, 10, 30, 50, 100, 30,
      {"ZAP BASS", "FM BASS"}, {"SYNCO", "OCTAVE"}, {"ROBOT CHOIR", "FM PLUCK"}, {"STAB 1", "PUSH"}, {"VOX LEAD", "ROBOT"},
      {"ELECTRIC", "QUESTION"}, 50, "BROKEN", "16THS", "HAT", "S", "TOMS", "SYNCO"},
     {"HAPPY", "BRIGHT, EURO, HANDS UP", 138, 142, {SA_KIT_VINTAGE, SA_KIT_CLASSIC}, SA_SC_MAJOR, 0, 50, 70, 100, 0,
      {"DONK", "OCTAVE"}, {"OCTAVE", "OFFBEAT"}, {"HAPPY STAB", "PIANO"}, {"HOUSE", "OFFBEATS"}, {"RAVE LEAD", "STORM"},
      {"RISE", "SKYLINE"}, 70, "4 FLOOR", "OFFBEAT", "OPEN", "C", "RIM", "SYNCO"},
-    {"LOFI", "LO-FI HOUSE, DUSTY", 116, 120, {SA_KIT_LOFI, SA_KIT_DUSTY}, SA_SC_DORIAN, 30, 25, 70, 70, 20,
-     {"LOFI BASS", "FAT BASS"}, {"ROOT 8THS", "SYNCO"}, {"TAPE PAD", "DUSTY KEYS"}, {"WASH", "STAB 2"}, {"SOFT LEAD", "PAN FLUTE"},
-     {"DREAM", "SIGH"}, 50, "4 FLOOR", "SKIP", "HAT", "C", "RIM", "SYNCO"},
 };
 #define SAS_NSTYLES ((int)(sizeof SAS_STYLE / sizeof SAS_STYLE[0]))
 static inline int sas_pat(int type, const char *name)        /* a pattern by name; -1 none */
@@ -580,6 +624,12 @@ static inline bool sas_short(const char *name)
 static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const sa_pool *pool)
 {
     const sas_style *y = &SAS_STYLE[(unsigned)st % (unsigned)SAS_NSTYLES];
+    if (!y->bass[0]) {                                 /* (Overfall FM) SURPRISE ME: another style, rolled */
+        int o = (int)((unsigned)st % (unsigned)SAS_NSTYLES);
+        st = (int)((seed * 2654435761u >> 8) % (unsigned)(SAS_NSTYLES - 1));
+        if (st >= o) st++;
+        y = &SAS_STYLE[st];
+    }
     uint32_t r = seed * 2246822519u + 0x165667B1u;
 #define SAS_R(n) ((int)((r = r * 1664525u + 1013904223u) >> 16) % (n))
     sa_random(s, seed, pool);
@@ -602,7 +652,7 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
             a = 1 - a;                                /* (0.8.43) LEAD: mostly the sound that holds its notes */
         int snd = sas_find(L3[k].snd[a] ? L3[k].snd[a] : ""),
             pat = sas_pat(SA_T_SYNTH, L3[k].pat[pi]), alt = sas_pat(SA_T_SYNTH, L3[k].pat[1 - pi]);
-        if (snd >= 0) c->sound = (uint8_t)snd;
+        if (snd >= 0) c->sound = (uint16_t)snd;
         c->own = 0;
         c->amode = SA_AR_OFF;
         if (pat >= 0 || L3[k].slot != SA_L_LEAD)     /* (a style with no lead line: sa_random's, a song has a lead) */

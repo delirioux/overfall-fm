@@ -35,8 +35,12 @@
 #if FELUCCA_ADPCM && !FELUCCA_SLICE
 #error "FELUCCA_ADPCM needs FELUCCA_SLICE (ADPCM is engine 14, after SLICE)"
 #endif
-#define NENGINES (13 + FELUCCA_SLICE + FELUCCA_ADPCM)   /* SLICE (13), then ADPCM (14): the other engines keep their
-                                                         * numbers */
+#ifndef FELUCCA_SARDINE
+#define FELUCCA_SARDINE 0
+#endif
+#define NENGINES (13 + FELUCCA_SLICE + FELUCCA_ADPCM + FELUCCA_SARDINE)   /* SLICE (13), then ADPCM (14): the other
+                                                         * engines keep their numbers; (Overfall FM) OVERFALL last */
+#define ENGI_OVERFALL (13u + FELUCCA_SLICE + FELUCCA_ADPCM)   /* (Overfall FM) OVERFALL: after the others */
 #define ENGI_ADPCM 14u
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
 #define NENG_SHOWN (NENGINES - !FELUCCA_FM4)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,

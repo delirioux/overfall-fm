@@ -1190,7 +1190,7 @@ static void code_synth(sa_code *c, int sound, int pat, int part)
 {
     memset(c, 0, sizeof *c);
     c->type = SA_T_SYNTH;
-    c->sound = (uint8_t)sound;
+    c->sound = (uint16_t)sound;
     c->pat = (uint8_t)pat;
     c->part = (uint8_t)part;
     c->arate = SA_RATE_16;
@@ -1453,7 +1453,7 @@ static int pat_find(int type, const char *name)
     return 0;
 }
 static int pick_pat(uint32_t *r, int type, const char *const *names, int n) { return pat_find(type, names[rnd(r, n)]); }
-static int pick_sound(uint32_t *r, const uint8_t *list, int n) { return n > 0 ? list[rnd(r, n)] : 0; }
+static int pick_sound(uint32_t *r, const uint16_t *list, int n) { return n > 0 ? list[rnd(r, n)] : 0; }
 
 static const char *const BASS[] = {"OFFBEAT", "ROLLER", "ROOT 8THS", "OCTAVE", "PUMP 16", "SYNCO", "ACID",
                                    "GROWL", "2-STEP", "HALF"};
@@ -1798,8 +1798,8 @@ void sa_sound_now(sa_groove *g, int l, int sound)
 {
     if (l < 0 || l >= SA_LAYERS || g->s.code[l].type != SA_T_SYNTH) return;
     part_off(g, g->s.code[l].part);
-    g->s.code[l].sound = (uint8_t)sound;
-    g->ed[l].sound = (uint8_t)sound;
+    g->s.code[l].sound = (uint16_t)sound;
+    g->ed[l].sound = (uint16_t)sound;
     g->sound_sig++;
 }
 

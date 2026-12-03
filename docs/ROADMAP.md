@@ -29,3 +29,13 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 7. **REC:** the keys or MIDI recorded into a track, with a count-in.
 8. **LIVE and the held moves:** fills, breaks, sweeps, wash, throw, fade.
 9. **Docs:** the manual and the cheat sheet; then 1.0.
+
+## Overfall's sounds and styles (in)
+
+- Overfall's synth engines on the FM-1 as one Felucca engine, OVERFALL (`sa_ofsynth.c`): ANALOG, FM, PHYS, WAVE and
+  REELTAPE, Overfall's own code; GRAIN (it needs Overfall's sources and samples) as WAVE pads close to it
+- Overfall's 388 sounds (its built-in ones, the SOUND page's hundred, the made library), first in the sound list, each
+  at one loudness (measured trims); Sardine's sounds after them, those of the same name dropped
+- Overfall's 25 styles first (SURPRISE ME rolls one of the others), then 14 of Sardine's club styles Overfall has none like
+- To measure on the FM-1: the CPU with Overfall's synths (five voices a part; the second core)
+

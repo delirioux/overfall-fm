@@ -60,8 +60,8 @@ typedef struct { uint8_t type, val; } sa_mod;
 /* a layer's code: what REC drops in */
 typedef struct {
     uint8_t type;                                   /* SA_T_* */
-    uint8_t sound;                                  /* SA_DV_* or a synth sound (sa_sounds.h) */
     uint8_t pat;                                    /* the pattern, in its type's list */
+    uint16_t sound;                                 /* SA_DV_* or a synth sound (sa_sounds.h; Overfall FM: over 255) */
     uint8_t part;                                   /* a synth layer's part, 0..2 (drums: 3) */
     sa_mod mod[SA_MODS];                            /* applied in order; OFF ones are skipped */
     uint8_t amode, arate, arange, agate;            /* the arpeggiator (synth): SA_AR_*, SA_RATE_*, 1..4 octaves, 10..100 % */
@@ -354,7 +354,7 @@ float sa_mix_pos(const sa_groove *g);
 int sa_mix_key(int key, int scale_from, int scale_to);   /* the key a mix goes into: next door on the circle of fifths */               /* 0..1 through the phase playing (mx_state) */
 /* a fresh groove from a seed: a kick, hats, a clap or snare and maybe more, a bass, stabs or a pad, now and then a
  * lead, a key, scale, progression, kit, tempo and swing that suit a club. The sounds come from the glue's lists */
-typedef struct { const uint8_t *bass, *keys, *pad, *lead; uint8_t nbass, nkeys, npad, nlead; } sa_pool;
+typedef struct { const uint16_t *bass, *keys, *pad, *lead; uint8_t nbass, nkeys, npad, nlead; } sa_pool;
 void sa_random(sa_settings *s, uint32_t seed, const sa_pool *p);
 void sa_make_b(sa_settings *s, uint32_t seed);      /* PART B from A: another line of the same kind on each synth layer,
                                                      * busier hats, another progression */

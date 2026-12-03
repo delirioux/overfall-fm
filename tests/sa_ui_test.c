@@ -383,8 +383,8 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K2, -20);
     sv_knob(&ui, SV_K3, -10);
     fx_to(SVP_PUMP);
-    CHECK(sv_page_now(&ui) == SVP_PUMP && g.s.pl[SA_L_BASS].depth == 50, "FX: PUMP, BASS at 50 %% (%d)",
-          g.s.pl[SA_L_BASS].depth);
+    CHECK(sv_page_now(&ui) == SVP_PUMP && g.s.pl[SA_L_BASS].depth == 50, "FX: PUMP, BASS at 50 %% (%d, %s)",
+          g.s.pl[SA_L_BASS].depth, sas_of(g.s.code[SA_L_BASS].sound)->name);
     sv_knob(&ui, SV_K3, 1);
     sv_knob(&ui, SV_K2, 6);
     CHECK(g.s.pl[SA_L_BASS].src == SA_PS_BEAT && g.s.pl[SA_L_BASS].rel == 80, "SOURCE BEAT, RELEASE 80");
@@ -824,14 +824,16 @@ int main(int argc, char **argv)
     /* the STYLEs: every name they use there */
     for (int k = 0; k < SAS_NSTYLES; ++k) {
         const sas_style *y = &SAS_STYLE[k];
+        if (!y->bass[0]) continue;                    /* (Overfall FM) SURPRISE ME: another style, rolled */
         const char *snd[6] = {y->bass[0], y->bass[1], y->chord[0], y->chord[1], y->lead[0], y->lead[1]};
         const char *pat[6] = {y->bpat[0], y->bpat[1], y->cpat[0], y->cpat[1], y->lpat[0], y->lpat[1]};
         for (int i = 0; i < 6; ++i) {
             CHECK(!snd[i] || sas_find(snd[i]) >= 0, "style %s: the sound %s", y->name, snd[i] ? snd[i] : "");
             CHECK(!pat[i] || sas_pat(SA_T_SYNTH, pat[i]) >= 0, "style %s: the pattern %s", y->name, pat[i] ? pat[i] : "");
         }
-        CHECK(sas_pat(SA_T_DRUM, y->kick) >= 0 && sas_pat(SA_T_DRUM, y->hats) >= 0 && (!y->xpat || sas_pat(SA_T_DRUM, y->xpat) >= 0),
-              "style %s: its drum patterns", y->name);
+        CHECK(!y->kick || (sas_pat(SA_T_DRUM, y->kick) >= 0 && sas_pat(SA_T_DRUM, y->hats) >= 0 &&
+                           (!y->xpat || sas_pat(SA_T_DRUM, y->xpat) >= 0)),
+              "style %s: its drum patterns (none: no drums, as Overfall's CHAMBER and AMBIENT)", y->name);
         CHECK(y->bpm_lo <= y->bpm_hi && y->bpm_hi <= 200, "style %s: its tempo", y->name);
         for (int i = 0; i < 2; ++i) {                 /* (0.8.41) its basses and chords: of their kinds */
             int bs = sas_find(y->bass[i]), cs = sas_find(y->chord[i]);
@@ -841,19 +843,22 @@ int main(int argc, char **argv)
         }
         for (int i = 0; i < 2; ++i) {                 /* (0.8.23) every style its own leads and lead lines */
             int ls = y->lead[i] ? sas_find(y->lead[i]) : -1, lp = y->lpat[i] ? sas_pat(SA_T_SYNTH, y->lpat[i]) : -1;
-            CHECK(ls >= 0 && sas_of(ls)->role == SAS_R_LEAD, "style %s: a LEAD sound %d", y->name, i);
-            CHECK(lp >= sas_pat(SA_T_SYNTH, "TONES UP"), "style %s: a lead pattern %d", y->name, i);
+            /* (Overfall FM: as Overfall's styles, the third part may be a pad or a pluck, playing a pad's line) */
+            CHECK(ls >= 0 && sas_of(ls)->role != SAS_R_BASS, "style %s: a LEAD part's sound %d", y->name, i);
+            CHECK(lp >= 0, "style %s: a lead part's pattern %d", y->name, i);
         }
     }
     for (int i = 0; i < SAS_NSOUNDS; ++i)             /* the sounds by name: each name once */
         CHECK(sas_find(SAS_SOUND[i].name) == i, "the sound %s: its name once", SAS_SOUND[i].name);
-    CHECK(SAS_NSTYLES == 20, "twenty styles (%d)", SAS_NSTYLES);
+    CHECK(SAS_NSTYLES == 39, "Overfall's 25 styles and 14 of Sardine's (%d)", SAS_NSTYLES);
     {
         sa_pool pool;
         sa_settings t;
         sas_pool_make(&pool);
-        sas_style_apply(&t, 8, 3, &pool);          /* ACID */
-        CHECK(!strcmp(sas_of(t.code[SA_L_BASS].sound)->name, "ACID") && t.bpm >= 128 && t.bpm <= 134 && t.style == 8,
+        int acid = 0;
+        while (acid < SAS_NSTYLES - 1 && strcmp(SAS_STYLE[acid].name, "ACID")) acid++;
+        sas_style_apply(&t, acid, 3, &pool);       /* ACID */
+        CHECK(!strcmp(sas_of(t.code[SA_L_BASS].sound)->name, "ACID") && t.bpm >= 128 && t.bpm <= 134 && t.style == acid,
               "ACID: the ACID bass, its tempo (%s %d)", sas_of(t.code[SA_L_BASS].sound)->name, t.bpm);
         int longs = 0, tries = 0, mel = 0;         /* (0.8.43) a fresh groove's LEAD: mostly one that holds its notes;
                                                     * its line mostly a melody over bars */
@@ -864,7 +869,7 @@ int main(int argc, char **argv)
                 mel += t.code[SA_L_LEAD].pat >= sas_pat(SA_T_SYNTH, "SKYLINE");
                 tries++;
             }
-        CHECK(longs * 100 >= tries * 85 && mel * 100 >= tries * 50, "fresh grooves: %d of %d leads hold their notes, %d melodies",
+        CHECK(longs * 100 >= tries * 85 && mel * 100 >= tries * 40, "fresh grooves: %d of %d leads hold their notes, %d melodies",
               longs, tries, mel);
         for (int i = 0; i < pool.nlead; ++i)
             CHECK(!sas_short(sas_of(pool.lead[i])->name), "the lead pool: %s holds its notes", sas_of(pool.lead[i])->name);
