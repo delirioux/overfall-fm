@@ -1622,7 +1622,8 @@ static void sv_panel_synth_home(sa_ui *u)
 static void sv_panel_drums(sa_ui *u)
 {
     sa_groove *g = u->g;
-    int rows[SA_LAYERS], n = sv_drum_rows(u, rows), total = sv_drow_count(u), now = sv_now(g);
+    int rows[SA_LAYERS], total = sv_drow_count(u), now = sv_now(g);
+    (void)sv_drum_rows(u, rows);
     int vis = 7, first = u->drow >= vis ? u->drow - vis + 1 : 0;
     cv_rrect(5, 5 + (u->drow - first) * 16 - 2, 230, 15, 3, ux_mix(T_SURF, T_THEME, 22), T_SURF);   /* (first: under it all) */
     for (int i = first; i < total && i < first + vis; ++i) {

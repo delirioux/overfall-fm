@@ -1135,7 +1135,12 @@ static __attribute__((noinline)) uint32_t seq_time(track_t *t, uint32_t idx, uin
 static const motion_store_t *chain_motion(const track_t *t)
 {
     uint32_t s = chain.lane[trk_index(t)];
+#if FELUCCA_SARDINE
+    (void)s;
+    return !chain.running ? &motion : 0;     /* (Overfall FM: Felucca's song never runs) */
+#else
     return !chain.running ? &motion : s < 4u ? &chain.source[s].motion : 0;
+#endif
 }
 
 /* step idx plays: its chance (the one roll, as seq_step made it: a step that does not play applies no lock), the

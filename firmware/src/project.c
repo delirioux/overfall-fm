@@ -1227,6 +1227,9 @@ static int project_used(uint32_t slot) { return proj_import(&proj_scratch, &proj
 /* Main loop only: no flash access or copies when the ISR changes rows. */
 static uint32_t chain_prepare(void)
 {
+#if FELUCCA_SARDINE
+    return 1;                                /* (Overfall FM: its own CHAIN; Felucca's song is not kept, song_chain.c) */
+#else
     uint32_t i, k, j, used = 0;
     if (transport_busy())
         return 2;
@@ -1271,6 +1274,7 @@ static uint32_t chain_prepare(void)
     chain.armed = 1;
     transport_req = 1;
     return 0;
+#endif
 }
 
 static void settings_poll(void)
