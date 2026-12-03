@@ -597,7 +597,12 @@ static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, in
             float hp = src - v->md[1][0] - q * v->md[1][1];
             v->md[1][1] += f1 * hp; v->md[1][0] += f1 * v->md[1][1];
             float cut = 1.0f;
-            if (p->body > 0.05f) { float fp = ph * (1.0f + 3.0f * p->body); fp -= (int)fp; cut = fp < 0.5f ? 1.0f : 0.0f; }
+            if (p->body > 0.05f) {                 /* (the fader: a phase of its own, in turns within 0..1; from the strokes'
+                                                    * one it jumped at their wrap) */
+                v->md[3][0] += rate * (1.0f + 3.0f * p->body) / OFS_SR;
+                if (v->md[3][0] >= 1.0f) v->md[3][0] -= 1.0f;
+                cut = v->md[3][0] < 0.5f ? 1.0f : 0.0f;
+            }
             v->md[2][0] += (cut - v->md[2][0]) * 0.02f;
             y = v->md[1][1] * vd_sqrt(as) * v->md[2][0] * 2.2f;
             if (v->amp.stage == 3 && a < 0.0005f) { v->active = 0; return; }
