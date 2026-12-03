@@ -222,6 +222,7 @@ static void sa_midi_rt(uint32_t status, uint32_t ms)
     }
 }
 static void sa_clock_out(uint32_t st) { midi_out_event(0x0Fu | st << 8); }
+static uint8_t sa_moves_on;                                  /* the moves playing (sa_moves) */
 static void sa_audio_pre(uint32_t n)
 {
     static bool was;
@@ -244,6 +245,16 @@ static void sa_audio_pre(uint32_t n)
         sent = sa_g.tick_n;
     }
     sa_process(&sa_g, (int)n);
+    {   /* (0.8.49) ARC's WASH on the build's last bar. (Overfall FM) closed here, in the audio, a 16th before the drop:
+         * the main loop closed it after the bar line, so the drop's first hits went full into the reverb */
+        static uint8_t arc_wash;
+        int tpb = sa_g.tpb > 0 ? sa_g.tpb : SA_TPB;
+        uint8_t aw = sa_g.arr_wash && sa_g.playing && sa_g.tick < tpb - tpb / 16;
+        if (aw != arc_wash) {
+            if (!(sa_moves_on & (1u << SV_MV_WASH))) perf_press(PF_RTHR, aw);   /* (a WASH held by hand: left be) */
+            arc_wash = aw;
+        }
+    }
     sas_block(&sa_g);                                        /* the pump */
     {   /* (Overfall FM) Siren Space: each part's place for this block (sa_space.c), moving with the bars */
         const sa_settings *ss = &sa_g.s;
@@ -1068,7 +1079,6 @@ static int sa_midi_ours(uint32_t ch)
 }
 
 /* ---- MOVES: the UI's held moves onto Felucca's PERFORM effects (perform.c) and the groove ---- */
-static uint8_t sa_moves_on;                                  /* the moves playing */
 static int sa_wash_bar = -1;                                 /* WASH let go: off on the next 1 (this bar) */
 static void sa_perf(uint32_t e, int down) { fm1_irq_off(); perf_press(e, down); fm1_irq_on(); }
 static void sa_moves(void)
@@ -1094,14 +1104,6 @@ static void sa_moves(void)
             sa_perf(PF[mv], w);
         }
         sa_moves_on = (uint8_t)(w ? sa_moves_on | bit : sa_moves_on & ~bit);
-    }
-    {   /* (0.8.49) ARC's WASH on its last bar, dry on the drop; under a WASH held by hand it leaves it be */
-        static uint8_t arc_wash;
-        uint8_t aw = sa_g.arr_wash && sa_g.playing;
-        if (aw != arc_wash) {
-            if (!(sa_moves_on & (1u << SV_MV_WASH))) sa_perf(PF_RTHR, aw);
-            arc_wash = aw;
-        }
     }
 }
 
