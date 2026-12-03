@@ -56,7 +56,12 @@ typedef struct {
     uint32_t data_len, crc, rsv2[2];
     smp_zone_t zone[16];
 } smp_user_hdr_t;                                   /* 32 + 16 x 28 = 480 B, data at +512 */
+#if FELUCCA_SARDINE                                 /* (Overfall FM: no editor to upload with: the slots stay empty, their
+                                                     * zones in flash, all zero, not RAM) */
+static const smp_zone_t usr_zone[SMP_USER_SLOTS][16];
+#else
 static smp_zone_t usr_zone[SMP_USER_SLOTS][16];     /* RAM copy, off rebased onto SMP_DATA */
+#endif
 static uint8_t usr_nz[SMP_USER_SLOTS];
 static const char *const SMP_ALL_NAMES[SMP_NALL] = {SMP_SET_NAMES_INIT, "USR1", "USR2", "USR3"};
 
@@ -82,6 +87,10 @@ static void smp_user_scan(uint32_t k)
     smp_user_gen++;
     usr_nz[k] = 0;
     slc_user_scan(k, 0);
+#if FELUCCA_SARDINE
+    (void)h, (void)zt, (void)i, (void)base, (void)nz;
+    return;
+#else
     if (h->magic == SMP_USER_MAGIC && h->version == 1 && h->nz && h->nz <= 16u &&
         h->data_len <= SMP_USER_SIZE - SMP_USER_DATA) {
         base = (uint32_t)(uintptr_t)(smp_user_xip(k) + SMP_USER_DATA) - (uint32_t)(uintptr_t)SMP_DATA;
@@ -102,6 +111,7 @@ static void smp_user_scan(uint32_t k)
         return;
     usr_nz[k] = (uint8_t)nz;
     slc_user_scan(k, 1);
+#endif
 }
 
 /* A missing sample (SAMPLE, GRAIN, SLICE: an empty or invalid user slot, a set this build has no data for) plays
