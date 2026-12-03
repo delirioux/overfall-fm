@@ -109,6 +109,8 @@ typedef struct {
     int mback;                            /* the page the MIXER goes back to */
     int start_pick;                       /* (Overfall FM) the start page's row: NEW EMPTY GROOVE LOAD GENERATE COMPOSE STEP BY STEP */
     int wz_style, wz_key, wz_bpm, wz_meter, wz_mode;   /* (Overfall FM) NEW SONG: STYLE KEY TEMPO METER; 0 STEP BY STEP, 1 COMPOSE */
+    int wz_step, wz_scale, wz_kit, wz_prog;           /* (Overfall FM) its step (SV_WZ_*), SCALE, KIT, CHORDS */
+    int wz_snd[3];                                    /* (Overfall FM) BASS CHORDS LEAD sounds (sa_sounds.h) */
     int gen[5];                           /* (Overfall FM) GENERATE's take per track (GROOVE DRUMS BASS CHORDS LEAD): ALGORITHM turns it */
     int hsel;                             /* (Overfall FM) HOME's track picked (PRESETS): 0 GROOVE, then DRUMS BASS CHORDS LEAD */
     int home2;                            /* HOME's page (FX turns them): 0 FILTER FEEL PUMP SPACE, 1 SPACE (RESO, WIDTH),
@@ -190,6 +192,7 @@ void sv_draw_all(sa_ui *u);
 int sv_page_button(const sa_ui *u);       /* the button whose LED shows the page (SV_B_*), -1 none */
 /* the keys' LEDs while editing (bit k: the key SV_KEY_LO + k): DRUMS lights the 16 step keys dim and the steps set
  * full; STEPS lights the scale's keys dim and the step's note full. False: no editing (the glue's own) */
+enum { SV_WZ_STYLE, SV_WZ_TEMPO, SV_WZ_TRACKS, SV_WZ_CHORDS, SV_WZ_DONE, SV_WZ_N };   /* (Overfall FM) STEP BY STEP's steps */
 bool sv_key_leds(const sa_ui *u, uint32_t *full, uint32_t *dim);
 /* DRUMS: the drum picked's key; else the notes the open synth layer sounds now, on the keys (bit k: SV_KEY_LO + k; an octave out of the keys' reach
  * folded into it). 0: not on a synth layer */

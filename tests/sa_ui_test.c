@@ -1112,17 +1112,44 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K2, 4);
     press(SV_B_REC);
     CHECK(ui.page == SV_PG_WIZ && !ui.wz_mode, "ACTION SONG, REC: NEW SONG, STEP BY STEP");
-    sv_knob(&ui, SV_K1, 2);
-    sv_knob(&ui, SV_K2, 3);
+    CHECK(ui.wz_step == SV_WZ_STYLE, "STEP BY STEP: STYLE first");
+    sv_knob(&ui, SV_K1, -60);
+    sv_knob(&ui, SV_K1, 12);                       /* (JAZZ) */
+    CHECK(ui.wz_style == 12 && ui.wz_bpm >= 116 && ui.wz_bpm <= 124 && !strcmp(sas_of(ui.wz_snd[0])->name, "WARM BASS PLUCKED"),
+          "STYLE: JAZZ, its tempo and its sounds (%d %s)", ui.wz_bpm, sas_of(ui.wz_snd[0])->name);
+    shot("19a_step_style");
+    sv_knob(&ui, SV_K_PRESETS, 1);
+    CHECK(ui.wz_step == SV_WZ_TEMPO, "PRESETS: TEMPO");
+    int k0 = ui.wz_key;
+    sv_knob(&ui, SV_K1, 3);
+    sv_knob(&ui, SV_K2, 1);
     sv_knob(&ui, SV_K4, 2);
-    CHECK(ui.wz_meter == SA_MT_68 && ui.wz_bpm >= 60 && ui.wz_bpm <= 200, "NEW SONG: a style (its tempo), a key, 6/8");
+    CHECK(ui.wz_meter == SA_MT_68 && ui.wz_key == (k0 + 3) % 12 && ui.wz_scale == SAS_STYLE[12].scale + 1, "TEMPO: a key, a scale, 6/8");
     shot("19b_new_song");
+    sv_knob(&ui, SV_K_PRESETS, 1);
+    CHECK(ui.wz_step == SV_WZ_TRACKS, "PRESETS: TRACKS");
+    int b0 = ui.wz_snd[0];
+    sv_knob(&ui, SV_K1, 1);
+    sv_knob(&ui, SV_K3, 1);
+    CHECK(ui.wz_snd[0] != b0 && sas_of(ui.wz_snd[0])->role == SAS_R_BASS && sas_of(ui.wz_snd[2])->role != SAS_R_BASS,
+          "TRACKS: another bass, a lead that is no bass");
+    shot("19c_step_tracks");
+    sv_knob(&ui, SV_K_PRESETS, 1);
+    int pr = ui.wz_prog;
+    sv_knob(&ui, SV_K1, 1);
+    CHECK(ui.wz_step == SV_WZ_CHORDS && ui.wz_prog == (pr + 1) % SA_PROGS, "CHORDS: other chords");
+    shot("19d_step_chords");
+    sv_knob(&ui, SV_K_PRESETS, 1);
+    CHECK(ui.wz_step == SV_WZ_DONE, "DONE");
+    shot("19e_step_done");
     press(SV_B_SEQ);
     CHECK(ui.req_act == SV_SA_SONG && ui.page == SV_PG_SETS, "SEQ: the song asked, PATTERNS shows it");
     ui.req_act = -1;
     sv_knob(&ui, SV_K2, 1);
     press(SV_B_REC);
     CHECK(ui.page == SV_PG_WIZ && ui.wz_mode, "ACTION COMPOSE, REC: COMPOSE");
+    sv_knob(&ui, SV_K_PRESETS, 2);
+    CHECK(ui.wz_step == SV_WZ_CHORDS, "COMPOSE: no TRACKS step (TEMPO, then CHORDS)");
     press(SV_B_SEQ);
     CHECK(ui.req_act == SV_SA_COMPOSE && ui.page == SV_PG_MAIN, "SEQ: an empty groove asked, HOME to write it");
     ui.req_act = -1;

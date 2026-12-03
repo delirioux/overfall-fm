@@ -154,6 +154,8 @@ static void sv_draw_card(sa_ui *u, int i, const sv_card *c)
 
 /* ---- the layers ------------------------------------------------------------------------------------------------ */
 static const char *const SV_VIEW_NAME[SV_VIEWS] = {"HOME", "LEAD", "CHORDS", "BASS", "DRUMS"};
+static const char *const SV_WZ_NAME[SV_WZ_N] = {"STYLE", "TEMPO", "TRACKS", "CHORDS", "DONE"};   /* (STEP BY STEP) */
+static int sv_wz_ok(const sa_ui *u, int st);
 /* (Overfall FM) the tracks in Overfall's order: GROOVE on top (HOME itself), then DRUMS BASS CHORDS LEAD; PRESETS
  * turns through them, on HOME the row picked, on a track its pages */
 #define SV_NTRACKS 5
@@ -415,15 +417,39 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
                     u->start_pick == 2 ? "GENERATE" : u->start_pick == 3 ? "COMPOSE" : "STEPS", u->start_pick * 250, false);
         for (int i = 1; i < 4; ++i) sv_card_off(&c[i]);
         return;
-    case SV_PG_WIZ: {                              /* (Overfall FM) NEW SONG: STYLE KEY TEMPO METER */
-        int k = sv_clampi(u->wz_style, 0, SAS_NSTYLES - 1);
-        sv_card_txt(&c[0], "STYLE", SAS_STYLE[k].name, k * 1000 / (SAS_NSTYLES - 1), false);
-        c[0].name = true;
-        sv_card_txt(&c[1], "KEY", sa_note_name(u->wz_key), u->wz_key * 1000 / 11, false);
-        sv_fmt_int(t, u->wz_bpm);
-        sv_card_txt(&c[2], "TEMPO", t, (u->wz_bpm - 60) * 1000 / 140, false);
-        sv_card_txt(&c[3], "METER", sa_meter_name(u->wz_meter), u->wz_meter * 1000 / (SA_METERS - 1), false);
-        c[3].name = true;
+    case SV_PG_WIZ: {                              /* (Overfall FM) NEW SONG, step by step */
+        for (int i = 0; i < 4; ++i) sv_card_off(&c[i]);
+        switch (u->wz_step) {
+        case SV_WZ_STYLE: {
+            int k = sv_clampi(u->wz_style, 0, SAS_NSTYLES - 1);
+            sv_card_txt(&c[0], "STYLE", SAS_STYLE[k].name, k * 1000 / (SAS_NSTYLES - 1), false);
+            c[0].name = true;
+            break; }
+        case SV_WZ_TEMPO:
+            sv_card_txt(&c[0], "KEY", sa_note_name(u->wz_key), u->wz_key * 1000 / 11, false);
+            sv_card_txt(&c[1], "SCALE", sa_scale_name(u->wz_scale), u->wz_scale * 1000 / (SA_SCALES - 1), false);
+            c[1].name = true;
+            sv_fmt_int(t, u->wz_bpm);
+            sv_card_txt(&c[2], "TEMPO", t, (u->wz_bpm - 60) * 1000 / 140, false);
+            sv_card_txt(&c[3], "METER", sa_meter_name(u->wz_meter), u->wz_meter * 1000 / (SA_METERS - 1), false);
+            c[3].name = true;
+            break;
+        case SV_WZ_TRACKS: {
+            static const char *const L[3] = {"BASS", "CHORDS", "LEAD"};
+            for (int i = 0; i < 3; ++i) {
+                sv_card_txt(&c[i], L[i], sas_of(u->wz_snd[i])->name, -1, false);
+                c[i].name = true;
+            }
+            sv_card_txt(&c[3], "KIT", sa_kit_name(u->wz_kit), u->wz_kit * 1000 / (SA_KITS - 1), false);
+            c[3].name = true;
+            break; }
+        case SV_WZ_CHORDS:
+            sa_prog_name(u->wz_prog, t, sizeof t);
+            sv_card_txt(&c[0], "CHORDS", t, u->wz_prog * 1000 / (SA_PROGS - 1), false);
+            c[0].name = true;
+            break;
+        default: break;
+        }
         return;
     }
     case SV_PG_SETS: {
@@ -787,7 +813,10 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
         break;
     case SV_PG_KEY: sv_cpy(t, "KEY", n); break;
     case SV_PG_SETS: sv_cpy(t, "PATTERNS", n); break;
-    case SV_PG_WIZ: sv_cpy(t, u->wz_mode ? "COMPOSE" : "NEW SONG: STEP BY STEP", n); break;
+    case SV_PG_WIZ:
+        sv_cpy(t, u->wz_mode ? "COMPOSE: " : "STEP BY STEP: ", n);
+        sv_cat(t, SV_WZ_NAME[sv_clampi(u->wz_step, 0, SV_WZ_N - 1)], n);
+        break;
     case SV_PG_START: sv_cpy(t, "START", n); break;
     case SV_PG_MIXER: sv_cpy(t, u->mixmute == 6 ? "STYLE MIX" : u->mixmute == 5 ? "CHAIN" : u->mixmute == 4 ? "LIVE" : u->mixmute == 3 ? "STYLE" : u->mixmute == 2 ? "MIXER  SOLO" : u->mixmute ? "MIXER  MUTE" : "MIXER", n); break;
     case SV_PG_EDIT:
@@ -2102,16 +2131,65 @@ static void sv_panel_edit_drum(sa_ui *u)
 static void sv_panel_wiz(sa_ui *u)
 {
     int k = sv_clampi(u->wz_style, 0, SAS_NSTYLES - 1);
-    cv_free_text(10, 6, &AF_M, SAS_STYLE[k].name, T_THEME, T_SURF, 220);
-    cv_free_text(10, 28, &AF_S, SAS_STYLE[k].say, T_MID, T_SURF, 220);
-    if (u->wz_mode) {
-        sv_label(10, 52, "AN EMPTY GROOVE IN THIS STYLE,", T_TEXT);
-        sv_label(10, 68, "KEY, TEMPO AND TIME. THEN, TRACK", T_TEXT);
-        sv_label(10, 84, "BY TRACK: ALGORITHM WRITES IT.", T_TEXT);
-    } else {
-        sv_label(10, 52, "PATTERNS 1-5: INTRO VERSE CHORUS", T_TEXT);
-        sv_label(10, 68, "BREAK OUTRO; THE CHAIN FROM THE", T_TEXT);
-        sv_label(10, 84, "INTRO TO THE OUTRO. 6-8 STAY.", T_TEXT);
+    char t[40], a[8];
+    /* the steps, as Overfall's tabs: the one here lit, the ones done in the text colour */
+    for (int st = 0, x = 8; st < SV_WZ_N; ++st) {
+        if (!sv_wz_ok(u, st)) continue;
+        uint16_t c = st == u->wz_step ? T_ACCENT : st < u->wz_step ? T_TEXT : T_DIM;
+        cv_text_on(x, 4, &AF_S, SV_WZ_NAME[st], c, T_SURF);
+        x += (int)text_w(&AF_S, SV_WZ_NAME[st]) + 4;
+    }
+    cv_rect(10, 20, 220, 1, T_LINE);
+    switch (u->wz_step) {
+    case SV_WZ_STYLE:
+        cv_free_text(10, 28, &AF_M, SAS_STYLE[k].name, T_THEME, T_SURF, 220);
+        cv_free_text(10, 52, &AF_S, SAS_STYLE[k].say, T_MID, T_SURF, 220);
+        sv_label(10, 70, "EVERY STEP STARTS FILLED IN", T_TEXT);
+        sv_label(10, 86, "FROM THE STYLE. PRESETS: NEXT", T_TEXT);
+        break;
+    case SV_WZ_TEMPO:
+        sv_cpy(t, sa_note_name(u->wz_key), sizeof t);
+        sv_cat(t, " ", sizeof t);
+        sv_cat(t, sa_scale_name(u->wz_scale), sizeof t);
+        cv_text_on(10, 28, &AF_M, t, T_THEME, T_SURF);
+        sv_fmt_int(a, u->wz_bpm);
+        sv_cpy(t, a, sizeof t);
+        sv_cat(t, " BPM, ", sizeof t);
+        sv_cat(t, sa_meter_name(u->wz_meter), sizeof t);
+        sv_label(10, 54, t, T_TEXT);
+        sv_fmt_int(a, SAS_STYLE[k].bpm_lo);
+        sv_cpy(t, "THE STYLE PLAYS ", sizeof t);
+        sv_cat(t, a, sizeof t);
+        sv_fmt_int(a, SAS_STYLE[k].bpm_hi);
+        sv_cat(t, "-", sizeof t);
+        sv_cat(t, a, sizeof t);
+        sv_label(10, 76, t, T_MID);
+        break;
+    case SV_WZ_TRACKS: {
+        static const char *const L[4] = {"BASS", "CHORDS", "LEAD", "DRUMS"};
+        for (int i = 0; i < 4; ++i) {
+            int32_t y = 28 + i * 18;
+            sv_label(10, y, L[i], T_MID);
+            cv_free_text(80, y, &AF_S, i < 3 ? sas_of(u->wz_snd[i])->name : sa_kit_name(u->wz_kit), T_TEXT, T_SURF, 150);
+        }
+        break; }
+    case SV_WZ_CHORDS:
+        sa_prog_name(u->wz_prog, t, sizeof t);
+        cv_text_on(10, 28, &AF_M, t, T_THEME, T_SURF);
+        sv_label(10, 54, "THE VERSES PLAY THESE, THE", T_TEXT);
+        sv_label(10, 70, "CHORUS ITS OWN. KNOB 1: OTHERS", T_TEXT);
+        break;
+    default:
+        if (u->wz_mode) {
+            sv_label(10, 30, "AN EMPTY GROOVE IN THIS STYLE,", T_TEXT);
+            sv_label(10, 46, "KEY, TEMPO AND TIME. THEN, TRACK", T_TEXT);
+            sv_label(10, 62, "BY TRACK: ALGORITHM WRITES IT.", T_TEXT);
+        } else {
+            sv_label(10, 30, "PATTERNS 1-5: INTRO VERSE CHORUS", T_TEXT);
+            sv_label(10, 46, "BREAK OUTRO; THE CHAIN FROM THE", T_TEXT);
+            sv_label(10, 62, "INTRO TO THE OUTRO. 6-8 STAY.", T_TEXT);
+        }
+        break;
     }
     sv_label(10, 104, "THE GROOVE PLAYING IS REPLACED", T_DIM);
 }
@@ -2122,15 +2200,54 @@ static void sv_view(sa_ui *u, int v);
 #define SV_STARTS 5
 static const char *const SV_START_NAME[SV_STARTS] = {"NEW EMPTY GROOVE", "LOAD A PATTERN", "GENERATE A GROOVE", "COMPOSE",
                                                      "STEP BY STEP"};
+/* (Overfall FM) STEP BY STEP, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the sounds and the kit),
+ * CHORDS, DONE; every step filled in from the style (a style picked: its tempo, scale, kit and first sounds). COMPOSE:
+ * no TRACKS (its tracks start empty). PRESETS steps through them, SEQ writes it from any step */
+static int sv_wz_ok(const sa_ui *u, int st) { return st >= 0 && st < SV_WZ_N && !(u->wz_mode && st == SV_WZ_TRACKS); }
+static void sv_wiz_style(sa_ui *u)                 /* a style picked: what it brings */
+{
+    const sas_style *y = &SAS_STYLE[sv_clampi(u->wz_style, 0, SAS_NSTYLES - 1)];
+    u->wz_bpm = (y->bpm_lo + y->bpm_hi) / 2;
+    if (!y->bass[0]) return;                       /* (SURPRISE ME: the rest as it is) */
+    u->wz_scale = y->scale;
+    u->wz_kit = y->kit[0];
+    const char *const *n[3] = {y->bass, y->chord, y->lead};
+    for (int i = 0; i < 3; ++i) {
+        int k = sas_find(n[i][0]);
+        if (k >= 0) u->wz_snd[i] = k;
+    }
+}
 static void sv_wiz_open(sa_ui *u, int mode)
 {
     const sa_settings *s = &u->g->s;
     u->wz_mode = mode;
+    u->wz_step = SV_WZ_STYLE;
     u->wz_style = s->style;
     u->wz_key = s->harm.key;
+    u->wz_scale = s->harm.scale;
     u->wz_bpm = s->bpm;
     u->wz_meter = s->meter;
+    u->wz_kit = s->kit;
+    u->wz_prog = s->harm.prog;
+    u->wz_snd[0] = s->code[SA_L_BASS].sound;
+    u->wz_snd[1] = s->code[SA_L_CHORD].sound;
+    u->wz_snd[2] = s->code[SA_L_LEAD].sound;
     sv_goto(u, SV_PG_WIZ);
+}
+/* a TRACKS sound turned: BASS through the basses, CHORDS the keys and pads, LEAD anything but a bass */
+static void sv_wz_snd_turn(sa_ui *u, int i, int d)
+{
+    int cur = u->wz_snd[i], step = d > 0 ? 1 : -1;
+    for (int n = d > 0 ? d : -d; n > 0; --n) {
+        int k = cur;
+        for (int tries = 0; tries < SAS_NSOUNDS; ++tries) {
+            k = (k + step + SAS_NSOUNDS) % SAS_NSOUNDS;
+            int r = sas_of(k)->role;
+            if (i == 0 ? r == SAS_R_BASS : i == 1 ? (r == SAS_R_KEYS || r == SAS_R_PAD) : r != SAS_R_BASS) break;
+        }
+        cur = k;
+    }
+    u->wz_snd[i] = cur;
 }
 static void sv_start_go(sa_ui *u)
 {
@@ -2141,6 +2258,8 @@ static void sv_start_go(sa_ui *u)
         u->wz_key = u->g->s.harm.key;
         u->wz_bpm = u->g->s.bpm;
         u->wz_meter = u->g->s.meter;
+        u->wz_scale = u->g->s.harm.scale;
+        u->wz_prog = u->g->s.harm.prog;
         u->req_act = SV_SA_COMPOSE;
         u->req_slot = 0;
         sv_view(u, SV_V_HOME);
@@ -2501,6 +2620,16 @@ void sv_knob(sa_ui *u, int k, int d)
         }
         /* (Overfall FM) the tracks in Overfall's order: on HOME the row picked (FX opens it), on a track the next
          * track's page (past DRUMS up: HOME, GROOVE picked); elsewhere HOME, the row picked */
+        if (u->page == SV_PG_WIZ) {                /* (Overfall FM) STEP BY STEP: its steps */
+            for (int n = d > 0 ? d : -d; n > 0; --n) {   /* (a detent a step) */
+                int st = u->wz_step;
+                do st += d > 0 ? 1 : -1; while (st > 0 && st < SV_WZ_N - 1 && !sv_wz_ok(u, st));
+                if (st < 0 || st >= SV_WZ_N) break;
+                u->wz_step = st;
+            }
+            u->force = true;
+            return;
+        }
         if (u->page == SV_PG_START) {              /* (Overfall FM) the start page: PRESETS picks too */
             u->start_pick = sv_clampi(u->start_pick + d, 0, SV_STARTS - 1);
             u->force = true;
@@ -2599,12 +2728,30 @@ void sv_knob(sa_ui *u, int k, int d)
         if (i == 0) { u->start_pick = sv_clampi(u->start_pick + d, 0, SV_STARTS - 1); u->force = true; }
         return;
     case SV_PG_WIZ:
-        if (i == 0) {
-            u->wz_style = sv_clampi(u->wz_style + d, 0, SAS_NSTYLES - 1);
-            u->wz_bpm = (SAS_STYLE[u->wz_style].bpm_lo + SAS_STYLE[u->wz_style].bpm_hi) / 2;   /* (its tempo) */
-        } else if (i == 1) u->wz_key = (u->wz_key + d % 12 + 12) % 12;
-        else if (i == 2) u->wz_bpm = sv_clampi(u->wz_bpm + d, 60, 200);
-        else u->wz_meter = sv_clampi(u->wz_meter + d, 0, SA_METERS - 1);
+        switch (u->wz_step) {
+        case SV_WZ_STYLE:
+            if (i == 0) {
+                int was = u->wz_style;
+                u->wz_style = sv_clampi(u->wz_style + d, 0, SAS_NSTYLES - 1);
+                if (u->wz_style != was) sv_wiz_style(u);   /* (its tempo, scale, kit and sounds) */
+            }
+            break;
+        case SV_WZ_TEMPO:
+            if (i == 0) u->wz_key = (u->wz_key + d % 12 + 12) % 12;
+            else if (i == 1) u->wz_scale = sv_clampi(u->wz_scale + d, 0, SA_SCALES - 1);
+            else if (i == 2) u->wz_bpm = sv_clampi(u->wz_bpm + d, 60, 200);
+            else u->wz_meter = sv_clampi(u->wz_meter + d, 0, SA_METERS - 1);
+            break;
+        case SV_WZ_TRACKS:
+            if (i < 3) sv_wz_snd_turn(u, i, d);
+            else u->wz_kit = sv_clampi(u->wz_kit + d, 0, SA_KITS - 1);
+            break;
+        case SV_WZ_CHORDS:
+            if (i == 0) u->wz_prog = sv_wrap(u->wz_prog + d, SA_PROGS);
+            break;
+        default: break;
+        }
+        u->force = true;
         return;
     case SV_PG_SETS:
         if (i == 0) u->set_slot = sv_clampi(u->set_slot + d, 0, SV_SLOTS - 1);

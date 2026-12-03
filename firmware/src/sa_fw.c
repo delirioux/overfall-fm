@@ -643,6 +643,18 @@ static void sa_set_do(int act, int k)
         uint32_t seed = sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame;
         sas_style_apply(&base, sa_u.wz_style, seed, &sa_pl);
         base.harm.key = (uint8_t)(sa_u.wz_key % 12);
+        base.harm.scale = (uint8_t)(sa_u.wz_scale % SA_SCALES);   /* (Overfall FM) STEP BY STEP's steps */
+        base.harm.prog = (uint8_t)(sa_u.wz_prog % SA_PROGS);
+        if (act == SV_SA_SONG) {                             /* its TRACKS: the sounds and the kit */
+            static const uint8_t SL[3] = {SA_L_BASS, SA_L_CHORD, SA_L_LEAD};
+            for (int i = 0; i < 3; ++i)
+                if (sa_u.wz_snd[i] >= 0 && sa_u.wz_snd[i] < SAS_NSOUNDS) {
+                    base.code[SL[i]].type = SA_T_SYNTH;
+                    base.code[SL[i]].sound = (uint16_t)sa_u.wz_snd[i];
+                }
+            base.kit = (uint8_t)(sa_u.wz_kit % SA_KITS);
+            sas_fix(&base);
+        }
         base.bpm = (uint8_t)sa_u.wz_bpm;
         base.meter = (uint8_t)(sa_u.wz_meter % SA_METERS);
         base.intro = 0;
