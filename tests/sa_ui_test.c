@@ -1289,6 +1289,15 @@ int main(int argc, char **argv)
         press(SV_B_SEQ);
         CHECK(sa_track_in(&g, SA_TK_SFX), "SEQ: SFX in");
         CHECK(sas_of(g.s.code[SA_L_SFX].sound)->role == SAS_R_FX, "SFX: an FX sound (%s)", sas_of(g.s.code[SA_L_SFX].sound)->name);
+        {   /* SFX: no physical model (heavy, held for bars) on it, by INSTR either */
+            int nfx = 0;
+            for (int i = 0; i < SAS_NSOUNDS; ++i) {
+                bool phys = sas_of(i)->engine == SAS_OF && SAS_OF_PHYS[sas_of(i)->ofs];
+                CHECK(!(phys && sas_fits(SA_PART_SFX, i)), "SFX never PHYS (%s)", sas_of(i)->name);
+                nfx += sas_fits(SA_PART_SFX, i);
+            }
+            CHECK(nfx >= 2, "SFX: sounds left to pick (%d)", nfx);
+        }
         press(SV_B_ENV);
         CHECK(!sv_add_on(&ui), "every track in: ENV says so, no page");
         shot("21b_home_six");

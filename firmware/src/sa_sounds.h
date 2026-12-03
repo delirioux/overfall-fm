@@ -437,13 +437,28 @@ static inline uint8_t sas_roles_of(int part)
                                          1u << SAS_R_BASS, 0, 1u << SAS_R_KEYS | 1u << SAS_R_LEAD, 1u << SAS_R_FX};
     return (unsigned)part < SA_SYNTHS ? R[part] : 0;
 }
-static inline bool sas_fits(int part, int sound)   /* (ARP, SFX: the side plays Overfall's sounds only) */
+/* (Overfall FM) Overfall's sounds that are physical models (PHYS: rain, thunder, bells ...), by its patch: the heavy
+ * ones, never on SFX (it holds its notes for bars) */
+#define SAS_PHYS_OFE_AN 0
+#define SAS_PHYS_OFE_FM 0
+#define SAS_PHYS_OFE_PM 1
+#define SAS_PHYS_OFE_WT 0
+#define SAS_PHYS_OFE_ME 0
+static const uint8_t SAS_OF_PHYS[] = {
+#define OFS(n, r, e, ...) SAS_PHYS_##e,
+#include "sa_ofsounds.inc"
+#undef OFS
+};
+static inline bool sas_fits(int part, int sound)   /* (ARP, SFX: the side plays Overfall's sounds only; SFX no PHYS) */
 {
-    return ((sas_roles_of(part) >> (sas_of(sound)->role % SAS_ROLES)) & 1u) && (!SA_IS_SIDE(part) || sas_of(sound)->engine == SAS_OF);
+    const sas_sound *o = sas_of(sound);
+    if (!((sas_roles_of(part) >> (o->role % SAS_ROLES)) & 1u)) return false;
+    if (SA_IS_SIDE(part) && o->engine != SAS_OF) return false;
+    return part != SA_PART_SFX || !SAS_OF_PHYS[o->ofs % sizeof SAS_OF_PHYS];
 }
 static inline int sas_default(int part)            /* a part's sound when it has none of its own */
 {
-    static const char *const DEF[SA_SYNTHS] = {"SAW LEAD", "DUB CHORD", "TECH BASS", "", "DIGI PLUCK", "RISER"};
+    static const char *const DEF[SA_SYNTHS] = {"SAW LEAD", "DUB CHORD", "TECH BASS", "", "DIGI PLUCK", "AIR"};
     int k = (unsigned)part < SA_SYNTHS ? sas_find(DEF[part]) : -1;
     for (int i = 0; k < 0 && i < SAS_NSOUNDS; ++i)  /* (not found: the first that fits) */
         if (sas_fits(part, i)) k = i;
@@ -702,9 +717,9 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
     {   /* (Overfall FM) SFX: one of the FX sounds, on the 1 every four bars */
         sa_code *c = &s->code[SA_L_SFX];
         int n = 0, k = -1;
-        for (int i = 0; i < SAS_NSOUNDS; ++i) n += sas_of(i)->role == SAS_R_FX;
+        for (int i = 0; i < SAS_NSOUNDS; ++i) n += sas_fits(SA_PART_SFX, i);
         for (int i = 0, w = n ? SAS_R(n) : 0; i < SAS_NSOUNDS && k < 0; ++i)
-            if (sas_of(i)->role == SAS_R_FX && !w--) k = i;
+            if (sas_fits(SA_PART_SFX, i) && !w--) k = i;
         c->sound = (uint16_t)(k < 0 ? sas_default(SA_PART_SFX) : k);
         c->own = 0;
         c->pat = (uint8_t)sas_pat(SA_T_SYNTH, "HOLD NOTE");
