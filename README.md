@@ -14,13 +14,15 @@ music with it.
 It brings [Overfall](https://github.com/delirioux/overfall)'s sounds, styles and workflow to the FM-1, on top of
 [Felucca](https://github.com/hugelton/Felucca), built on the experience of [Sardine](https://github.com/delirioux/sardine).
 
-> **Status:** early development. The test build follows the dev branch: it changes often and is not a release.
+> **Status:** 0.1, the first release. The test build follows the dev branch: it changes often and is not a release.
 
 ## Try it
 
-- **[Try it in your browser](https://delirioux.github.io/overfall-fm/dev/try/)**: the test build, running as on the FM-1.
-- **[Install it on your FM-1](https://delirioux.github.io/overfall-fm/dev/install/)**: connect the FM-1 by USB and use
+- **[Try it in your browser](https://delirioux.github.io/overfall-fm/try/)**: the release, running as on the FM-1.
+- **[Install it on your FM-1](https://delirioux.github.io/overfall-fm/install/)**: connect the FM-1 by USB and use
   Chrome or Edge. Back up your projects and presets first.
+- The test build: [try it](https://delirioux.github.io/overfall-fm/dev/try/) or
+  [install it](https://delirioux.github.io/overfall-fm/dev/install/).
 
 What comes next is on the [roadmap](docs/ROADMAP.md).
 

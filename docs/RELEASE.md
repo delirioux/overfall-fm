@@ -1,0 +1,19 @@
+# Overfall FM 0.1
+
+The first release: [Overfall](https://github.com/delirioux/overfall)'s sounds, styles and workflow on the M-VAVE FM-1,
+on top of [Felucca](https://github.com/hugelton/Felucca) 1.8.4.
+
+- **Overfall's synths and sounds:** its analog, FM, physical-model, wavetable and tape-keyboard engines with its 388
+  sounds, and its 16 drum kits.
+- **Overfall's styles:** 25, from house to nu-metal (SURPRISE ME rolls one), plus 14 club styles.
+- **The workflow:** HOME with the GROOVE and a row per track; the picked track opens wide and the keys play it. Each
+  track's pages (TRACK, SOUND, ARP, GATE, SPACE with Siren Space, PUMP, FEEL, MOD); the composer on ALGORITHM.
+- **Songs:** 8 patterns, SAVE from any page, CHAIN; STEP BY STEP writes a whole song (STYLE, TEMPO, TRACKS, CHORDS),
+  COMPOSE an empty groove to write track by track; time signatures beyond 4/4.
+- **REC:** the keys or MIDI into a track after a bar's count-in, bar after bar.
+- **Live:** STYLE MIX, LIVE, fills, breaks, sweep, wash, throw, wobble, fade.
+- **The start page** at power-on and with HOME held; MENU with the CPU load and its highest, MIDI OUT per track, and
+  Felucca's second core (BETA) on SYSTEM.
+
+Install: connect the FM-1 by USB, open https://delirioux.github.io/overfall-fm/install/ in Chrome or Edge. Back up
+your projects and presets first.
