@@ -3520,7 +3520,9 @@ bool sv_key_leds(const sa_ui *u, uint32_t *full, uint32_t *dim)
         *full = sa_gate_on(e) ? sa_gate_mask(e) : 0;
         return true;
     }
-    const sa_code *e = &g->ed[l];
+    sa_code o = g->ed[l];                          /* (a composed note, relative to the chord: the note it is now) */
+    sa_own_make((sa_groove *)g, &o);
+    const sa_code *e = &o;
     int st = sv_clampi(u->scur, 0, 15);
     for (int k = 0; k < 27; ++k) {                 /* (Overfall FM) the chord's notes half lit, the step's note full */
         int nn = SV_KEY_LO + k + 12 * u->oct, pc = nn % 12;

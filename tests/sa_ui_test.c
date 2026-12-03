@@ -490,6 +490,22 @@ int main(int argc, char **argv)
     /* LEAD: OFF; EDIT: its steps from the keys (REC records, Overfall FM) */
     press(SV_B_EDIT);
     CHECK(ui.page == SV_PG_EDIT && sv_steps_on(&ui), "LEAD, EDIT: its EDIT, the keys its steps");
+    {   /* (Overfall FM) a composed note (relative to the chord): lit as the note it is now */
+        sa_code o = g.ed[SA_L_LEAD];
+        sa_own_make(&g, &o);
+        int lit = 0, want = 0;
+        for (int st = 0; st < 16; ++st) {
+            if (o.sn[st] == SA_NO_NOTE || ((o.chord >> st) & 1u)) continue;
+            int k = g.ed_harm.key + o.sn[st] - SV_KEY_LO - 12 * ui.oct;
+            if (k < 0 || k >= 27) continue;
+            uint32_t fl, dl;
+            ui.scur = st;
+            want++;
+            lit += sv_key_leds(&ui, &fl, &dl) && ((fl >> k) & 1u);
+        }
+        ui.scur = 0;
+        CHECK(want > 0 && lit == want, "a composed step's note lit on its key (%d of %d)", lit, want);
+    }
     sv_key(&ui, 69, true);
     sv_key(&ui, 69, false);
     sv_knob(&ui, SV_K1, 1);                        /* (Overfall FM: KNOB 1 the step; the keys stay on it) */
