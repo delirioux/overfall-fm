@@ -1061,16 +1061,26 @@ static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
 #define C1_SPLIT() mix_split()
 #endif
 static uint32_t c1_blocks;                              /* blocks the second core took parts of (console) */
+#ifdef FM1_CPU1
+static volatile uint32_t c1_busy;                       /* (Overfall FM) the second core's ticks at work, all told (only it
+                                                         * writes it; audio.c reads its load from it, a wrap harmless) */
+#endif
 
 static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k = part k) | n << 8 */
 {
     uint32_t i, n = arg >> 8;
     mixsum_t *sm = &mx[1];
+#ifdef FM1_CPU1
+    uint32_t t0 = fm1_ticks();
+#endif
     for (i = 0; i < n; i++)
         sm->l[i] = sm->r[i] = sm->c[i] = sm->d[i] = sm->v[i] = 0;
     for (i = 0; i < NPART; i++)
         if (arg >> i & 1u)
             mix_part(&trk[i], n, sm);
+#ifdef FM1_CPU1
+    c1_busy += fm1_ticks() - t0;
+#endif
 }
 
 /* which parts go to the second core: the split of the last block's costs that leaves the busier core the least; none

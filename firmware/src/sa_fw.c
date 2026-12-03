@@ -1471,6 +1471,10 @@ static void sa_frame(void)
             cpu_at = now;
             sa_u.cpu = (int)(song.cpu_q8 * 100u / 256u);
             if (sa_u.cpu > sa_u.cpu_high) sa_u.cpu_high = sa_u.cpu;   /* (the highest so far, since power-on) */
+#if FELUCCA_CPU2
+            sa_u.cpu1 = sa_u.cpu2_run ? (int)(cpu1_q8 * 100u / 256u) : 0;   /* (Overfall FM) the second core's too */
+            if (sa_u.cpu1 > sa_u.cpu1_high) sa_u.cpu1_high = sa_u.cpu1;
+#endif
             sa_u.cpu_peak = (int)(audio_max_us * 100u / (HALF_FRAMES * 1000000u / FS));
             sa_u.shed = (int)shed_count;
         }

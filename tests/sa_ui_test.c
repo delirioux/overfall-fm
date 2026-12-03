@@ -1193,7 +1193,9 @@ int main(int argc, char **argv)
     ui.cpu_peak = 999;
     ui.cpu_high = 100;
     ui.shed = 12;
+    ui.cpu2_run = 1, ui.cpu1 = 100, ui.cpu1_high = 100;   /* (Overfall FM) both cores, at their longest */
     shot("20z_menu_full");
+    ui.cpu2_run = 0, ui.cpu1 = ui.cpu1_high = 0;
     ui.cpu = 42;
     ui.cpu_peak = 67;
     ui.cpu_high = 58;

@@ -911,7 +911,8 @@ static void sv_draw_head(sa_ui *u)
     }
     uint32_t sig = sv_hash(sv_hash((uint32_t)g->playing * 3u + (uint32_t)g->s.bpm * 101u + ux.gen * 13u +
                                    (uint32_t)u->batt * 7777u + (uint32_t)hot * 23u + (uint32_t)ab * 50021u +
-                                   (uint32_t)to_b * 4099u + (uint32_t)sv_clampi(u->cpu, 0, 999) * 65537u, m), bd);
+                                   (uint32_t)to_b * 4099u + (uint32_t)sv_clampi(u->cpu, 0, 999) * 65537u +
+                                   (uint32_t)sv_clampi(u->cpu1, 0, 999) * 7919u + (uint32_t)u->cpu2_run * 31u, m), bd);
     if (!u->force && sig == u->sig_head)
         return;
     u->sig_head = sig;
@@ -920,10 +921,12 @@ static void sv_draw_head(sa_ui *u)
     sv_fmt_int(b, g->s.bpm);
     cv_text_on(28, CAP_IN(M, SV_HEAD), &AF_M, b, hot ? T_ACCENT : T_TEXT, T_BG);
     int32_t right = 208;
-    {   /* (Overfall FM) the CPU, beside the battery: the audio's load now, in % (85 and up: the accent, voices go) */
-        char c[8];
-        int cp = sv_clampi(u->cpu, 0, 999);
+    {   /* (Overfall FM) the CPU, beside the battery: the audio's load now, in % (85 and up: the accent, voices go); CORE 2
+         * running: both cores, the first's / the second's */
+        char c[12], a[6];
+        int cp = sv_clampi(u->cpu, 0, 999), c1 = sv_clampi(u->cpu1, 0, 999);
         sv_fmt_int(c, cp);
+        if (u->cpu2_run) { sv_cat(c, "/", sizeof c); sv_fmt_int(a, c1); sv_cat(c, a, sizeof c); if (c1 > cp) cp = c1; }
         sv_cat(c, "%", sizeof c);
         int32_t w = text_w(&AF_S, c);
         cv_text_on(199 - w, CAP_IN(S, SV_HEAD), &AF_S, c, cp >= 85 ? T_ACCENT : cp >= 70 ? T_TEXT : T_MID, T_BG);
@@ -1297,37 +1300,43 @@ static void sv_panel_menu(sa_ui *u)
         return;
     }
     if (u->menu2) { sv_panel_midi(u); return; }
-    cv_text_on(30, 10, &AF_M, "OVERFALL FM " SA_VERSION, T_TEXT, T_SURF);
-    cv_text_on(30, 34, &AF_S, "A LIVE MIXING GROOVEBOX", T_MID, T_SURF);
-    cv_text_on(30, 50, &AF_S, "A SMALLER OVERFALL, ON FELUCCA", T_MID, T_SURF);
+    cv_text_on(30, 6, &AF_M, "OVERFALL FM " SA_VERSION, T_TEXT, T_SURF);
+    cv_text_on(30, 28, &AF_S, "A LIVE MIXING GROOVEBOX", T_MID, T_SURF);
+    cv_text_on(30, 42, &AF_S, "A SMALLER OVERFALL, ON FELUCCA", T_MID, T_SURF);
     if (u->clock_ext) {                            /* (1.0.2) CLOCK EXT: the clock coming in, or none */
         char t[32], a[8];
         bool in = u->clock_in != 0;
         sv_cpy(t, "CLOCK IN: ", sizeof t);
         if (in) { sv_fmt_int(a, u->g->s.bpm); sv_cat(t, a, sizeof t); sv_cat(t, " BPM", sizeof t); }
         else sv_cat(t, "NONE YET", sizeof t);
-        cv_text_on(30, 66, &AF_S, t, in ? T_THEME : T_DIM, T_SURF);
+        cv_text_on(30, 56, &AF_S, t, in ? T_THEME : T_DIM, T_SURF);
     } else {
-        cv_text_on(30, 66, &AF_S, "GPL-3.0, HOME: MIDI OUT", T_DIM, T_SURF);
+        cv_text_on(30, 56, &AF_S, "GPL-3.0, HOME: MIDI OUT", T_DIM, T_SURF);
     }
     {   /* the CPU: the audio's load, its average over a tenth of a second, and its worst since the start (0.8.33: the
          * peak on a line of its own, under CPU: beside it, it ran into the percentage) */
         char t[40], a[8];
-        cv_rect(30, 82, 180, 1, T_LINE);
-        cv_text_on(30, 88, &AF_M, "CPU", T_TEXT, T_SURF);
-        sv_fmt_int(t, sv_clampi(u->cpu, 0, 100));
-        sv_cat(t, " %", sizeof t);
-        cv_text_r(210, 88, &AF_M, t, u->cpu >= 85 ? T_ACCENT : T_THEME, T_SURF);
-        sv_cpy(t, "HIGHEST ", sizeof t);           /* (Overfall FM) the highest load shown so far; right, the worst block */
-        sv_fmt_int(a, sv_clampi(u->cpu_high, 0, 100));
-        sv_cat(t, a, sizeof t);
-        sv_cat(t, " %", sizeof t);
-        cv_text_on(30, 108, &AF_S, t, u->cpu_high >= 85 ? T_ACCENT : T_MID, T_SURF);
+        cv_rect(30, 72, 180, 1, T_LINE);
+        for (int k = 0; k < 2; ++k) {              /* (Overfall FM) each core: now, and the highest so far */
+            int now = k ? u->cpu1 : u->cpu, hi = k ? u->cpu1_high : u->cpu_high;
+            bool off = k && !u->cpu2_run;
+            int32_t y = 77 + k * 13;
+            cv_text_on(30, y, &AF_S, k ? "CPU 1" : "CPU 0", off ? T_DIM : T_TEXT, T_SURF);
+            if (off) { cv_text_on(80, y, &AF_S, "OFF (SYSTEM: CORE 2)", T_DIM, T_SURF); continue; }
+            sv_fmt_int(t, sv_clampi(now, 0, 100));
+            sv_cat(t, " %", sizeof t);
+            cv_text_on(80, y, &AF_S, t, now >= 85 ? T_ACCENT : T_THEME, T_SURF);
+            sv_cpy(t, "HIGHEST ", sizeof t);       /* (the highest load shown so far) */
+            sv_fmt_int(a, sv_clampi(hi, 0, 100));
+            sv_cat(t, a, sizeof t);
+            sv_cat(t, " %", sizeof t);
+            cv_text_r(210, y, &AF_S, t, hi >= 85 ? T_ACCENT : T_MID, T_SURF);
+        }
         if (u->shed) { sv_cpy(t, "SHED ", sizeof t); sv_fmt_int(a, u->shed); }   /* (voices dropped: that first) */
         else { sv_cpy(t, "BLOCK ", sizeof t); sv_fmt_int(a, sv_clampi(u->cpu_peak, 0, 999)); }
         sv_cat(t, a, sizeof t);
         if (!u->shed) sv_cat(t, " %", sizeof t);
-        cv_text_r(210, 108, &AF_S, t, u->shed ? T_ACCENT : T_DIM, T_SURF);
+        cv_text_r(210, 104, &AF_S, t, u->shed ? T_ACCENT : T_DIM, T_SURF);
     }
 }
 

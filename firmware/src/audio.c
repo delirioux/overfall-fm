@@ -75,6 +75,7 @@ static volatile uint8_t shed_req;
 static uint8_t shed_over;                              /* bit k: the half k halves ago was over 85 % */
 #define SHED_TICKS ((HALF_FRAMES * 1000000u / FS) * 85u / 100u * FM1_TICKS_PER_US)   /* 85 % of a half */
 static uint32_t shed_count;
+static volatile uint32_t cpu1_q8;                      /* (Overfall FM) the second core's load, 1/256 (0: none running) */
 
 /* end of a half: all = its ticks, TIMER5 nested in it included -> the render alone in us. The deadline sees
  * both; shed after 2 overloaded halves in a row (out of line: keeps the ISR's render loops as they were) */
@@ -161,6 +162,16 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
             song.cpu_q8 = load / CPU_AVG;
             audio_cpu_rem = load % CPU_AVG;
         }
+#if FELUCCA_CPU2 && defined(FM1_CPU1)
+        {   /* (Overfall FM) the second core's load: its ticks at work this half, against a half's, averaged as the first's */
+            static uint32_t c1_seen, c1_rem;
+            uint32_t busy = c1_busy, d = busy - c1_seen, us1 = d / FM1_TICKS_PER_US;
+            c1_seen = busy;
+            uint32_t load = cpu1_q8 * (CPU_AVG - 1u) + (us1 * 256u) / (HALF_FRAMES * 1000000u / FS) + c1_rem;
+            cpu1_q8 = load / CPU_AVG;
+            c1_rem = load % CPU_AVG;
+        }
+#endif
         if (fm1_audio_free_half() != half)
             felucca_dbg.late++;                         /* the DMA moved on while we rendered */
         felucca_dbg.halves++;

@@ -174,6 +174,7 @@ typedef struct {
     int8_t scopes[4][54];                 /* (0.8.47) HOME's VIEW: LEAD CHORD BASS DRUMS now (the glue fills them) */
     uint8_t scope_on[4];                  /* (each: sounding) */
     int cpu, cpu_peak, shed;              /* MENU: the audio's load now (its average) and its worst, in %; voices shed */
+    int cpu1, cpu1_high;                  /* (Overfall FM) the second core's load now, its highest (CORE 2 running) */
     int cpu_high;
     bool sp_live;                         /* (Overfall FM) SPACE: the glue fills where each part is now (moving) */
     int16_t sp_az_now[4];                 /* its angle now, degrees (0 in front, + right) */
