@@ -308,8 +308,9 @@ _Static_assert(OBJ_PROJECT0 + 1u + (SV_SLOTS - 1u) / SA_SET_PER < OBJ_PROJECT0 +
 static uint32_t sa_last_sig;                                 /* the groove LAST holds (0: not written this start) */
 static sa_prefs sa_pref;
 static uint8_t sa_pref_look;                                 /* the look as last written */
-static sa_settings sa_next;                                  /* a groove armed for the bar line (a set, a fresh one) */
-static sa_record sa_wait;                                    /* a set stored while playing, written once stopped */
+/* (Overfall FM: the groove's copies here in the pool, not RAM; the build keeps 4 KB of RAM free) */
+static sa_settings sa_next __attribute__((section(".pool")));   /* a groove armed for the bar line (a set, a fresh one) */
+static sa_record sa_wait __attribute__((section(".pool")));  /* a set stored while playing, written once stopped */
 /* (Overfall FM) PATTERNS: the eight sets are the groove's patterns, all of them here (the pool: not RAM), saved at once
  * by SAVE, playing or not; the flash gets them once stopped (sa_bank_dirty) */
 static sa_settings sa_bank[SV_SETS] __attribute__((section(".pool")));
@@ -635,7 +636,7 @@ static void sa_set_do(int act, int k)
         break;
     case SV_SA_SONG:                                         /* (Overfall FM) STEP BY STEP: a song, intro to outro */
     case SV_SA_COMPOSE: {                                    /* (Overfall FM) COMPOSE: an empty groove, part by part */
-        static sa_settings base;
+        static sa_settings base __attribute__((section(".pool")));
         uint32_t seed = sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame;
         sas_style_apply(&base, sa_u.wz_style, seed, &sa_pl);
         base.harm.key = (uint8_t)(sa_u.wz_key % 12);
@@ -992,7 +993,7 @@ static void sa_fw_init(void)
 }
 
 /* ---- SONG: the steps' sets in turn, each armed a bar before its bar line ---- */
-static sa_settings sa_song_set;                              /* the step armed (kept until its bar line) */
+static sa_settings sa_song_set __attribute__((section(".pool")));   /* the step armed (kept until its bar line) */
 static int sa_song_end, sa_song_next = -1;
 static bool sa_song_primed;
 static bool sa_song_ok(int k)

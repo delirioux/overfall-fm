@@ -193,9 +193,13 @@ typedef struct { uint16_t t; uint8_t d, tone, v; } mstep;
 #define SA_STEP(k) ((uint8_t)(SA_STEP0 + (k)))
 /* (Overfall FM) the time signatures: sixteenths a bar and the groups' starts. A pattern is a bar of 4/4 in its own time:
  * a shorter bar plays its first sixteenths, a longer one runs on into its next bar */
+#define MB(a, b, c, d, e) ((1u << (a)) | (1u << (b)) | (1u << (c)) | (1u << (d)) | (1u << (e)))   /* (the groups' starts;
+                                                    * a start repeated where there are fewer) */
 static const struct { uint8_t n; uint32_t beats; const char *name; } METER[SA_METERS] = {
-    {16, 0x1111u, "4/4"}, {12, 0x111u, "3/4"}, {12, 0x41u, "6/8"}, {24, 0x41041u, "12/8"}, {20, 0x11111u, "5/4"},
-    {14, 0x111u, "7/8 2+2+3"}, {14, 0x441u, "7/8 3+2+2"}, {10, 0x41u, "5/8 3+2"}, {16, 0x1041u, "8/8 3+3+2"}};
+    {16, MB(0, 4, 8, 12, 12), "4/4"}, {12, MB(0, 4, 8, 8, 8), "3/4"}, {12, MB(0, 6, 6, 6, 6), "6/8"},
+    {24, MB(0, 6, 12, 18, 18), "12/8"}, {20, MB(0, 4, 8, 12, 16), "5/4"}, {14, MB(0, 4, 8, 8, 8), "7/8 2+2+3"},
+    {14, MB(0, 6, 10, 10, 10), "7/8 3+2+2"}, {10, MB(0, 6, 6, 6, 6), "5/8 3+2"}, {16, MB(0, 6, 12, 12, 12), "8/8 3+3+2"}};
+#undef MB
 int sa_meter_steps(int m) { return METER[(unsigned)m % SA_METERS].n; }
 uint32_t sa_meter_beats(int m) { return METER[(unsigned)m % SA_METERS].beats; }
 const char *sa_meter_name(int m) { return METER[(unsigned)m % SA_METERS].name; }
