@@ -48,7 +48,7 @@ enum {
     SV_B_HOME, SV_B_SAVE, SV_B_ARP, SV_B_SEQ, SV_B_PLAY, SV_B_REC,
     SV_B_OCTDN, SV_B_OCTUP, SV_BUTTONS
 };
-enum { SV_PG_MAIN, SV_PG_LAYER, SV_PG_KEY, SV_PG_MENU, SV_PG_SETS, SV_PG_MIXER, SV_PG_EDIT, SV_PG_WIZ, SV_PAGES };   /* (WIZ: Overfall FM's NEW SONG) */
+enum { SV_PG_MAIN, SV_PG_LAYER, SV_PG_KEY, SV_PG_MENU, SV_PG_SETS, SV_PG_MIXER, SV_PG_EDIT, SV_PG_WIZ, SV_PG_START, SV_PAGES };   /* (WIZ: Overfall FM's NEW SONG) */
 enum { SV_V_HOME, SV_V_LEAD, SV_V_CHORD, SV_V_BASS, SV_V_DRUMS, SV_VIEWS };       /* what PRESETS turns through */
 enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KIT, SVP_3D, SVP_PUMP, SVP_HAND,
        SVP_TRACK, SVP_FEEL, SVP_FEEL2, SVP_SPACE, SVP_MOVE };  /* (Overfall FM) TRACK: INSTR VOLUME TRANSPOSE VARIATION; FEEL's two pages */  /* a layer's pages (FX) */
@@ -107,6 +107,7 @@ typedef struct {
     int drow;                             /* DRUMS: the row picked (the last one: + ADD) */
     int back;                             /* the page KEY goes back to */
     int mback;                            /* the page the MIXER goes back to */
+    int start_pick;                       /* (Overfall FM) the start page's row: NEW EMPTY GROOVE LOAD GENERATE COMPOSE STEP BY STEP */
     int wz_style, wz_key, wz_bpm, wz_meter, wz_mode;   /* (Overfall FM) NEW SONG: STYLE KEY TEMPO METER; 0 STEP BY STEP, 1 COMPOSE */
     int gen[5];                           /* (Overfall FM) GENERATE's take per track (GROOVE DRUMS BASS CHORDS LEAD): ALGORITHM turns it */
     int hsel;                             /* (Overfall FM) HOME's track picked (PRESETS): 0 GROOVE, then DRUMS BASS CHORDS LEAD */

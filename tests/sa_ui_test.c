@@ -191,6 +191,28 @@ int main(int argc, char **argv)
     sv_init(&ui, &g);
     CHECK(!strcmp(UI_PALETTES[UI_SHOAL_INDEX].name, "OVERFALL") && UI_SHOAL_INDEX == 0u && UI_NPALETTES == 10u, "OVERFALL is Overfall FM's palette, the first of Overfall's ten");
     CHECK(SAS_NSOUNDS >= 60, "a ton of synth sounds (%d)", SAS_NSOUNDS);
+    /* (Overfall FM) power-on: the start page; PRESETS picks, SEQ goes */
+    CHECK(ui.page == SV_PG_START && ui.start_pick == 0, "power-on: the start page, NEW EMPTY GROOVE first");
+    shot("00_start");
+    sv_knob(&ui, SV_K_PRESETS, 4);
+    press(SV_B_SEQ);
+    CHECK(ui.page == SV_PG_WIZ && !ui.wz_mode, "STEP BY STEP: NEW SONG");
+    sv_init(&ui, &g);
+    sv_knob(&ui, SV_K1, 3);
+    press(SV_B_SEQ);
+    CHECK(ui.page == SV_PG_WIZ && ui.wz_mode, "COMPOSE: its page");
+    sv_init(&ui, &g);
+    sv_knob(&ui, SV_K1, 1);
+    press(SV_B_SEQ);
+    CHECK(ui.page == SV_PG_SETS, "LOAD: PATTERNS");
+    sv_init(&ui, &g);
+    press(SV_B_SEQ);
+    CHECK(ui.req_act == SV_SA_COMPOSE && ui.page == SV_PG_MAIN, "NEW EMPTY GROOVE: an empty groove asked, HOME");
+    ui.req_act = -1;
+    sv_init(&ui, &g);
+    sv_knob(&ui, SV_K1, 2);
+    press(SV_B_SEQ);
+    CHECK(ui.page == SV_PG_MAIN && ui.req_act == -1, "GENERATE: the fresh groove, HOME");
     shot("01_home_stopped");
     press(SV_B_PLAY);
     CHECK(g.playing, "PLAY plays");

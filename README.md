@@ -39,6 +39,12 @@ drum layer's KIT; Overfall's workflow comes next (see the [roadmap](docs/ROADMAP
 9. **Siren Space:** every track has its own place in the stereo field.
 10. **Live moves:** fills, breaks, sweeps and fades on held buttons.
 
+## At power-on
+
+The start page, as on Overfall: NEW EMPTY GROOVE, LOAD A PATTERN, GENERATE A GROOVE, COMPOSE (an empty groove in a
+style, key, tempo and time, written track by track) and STEP BY STEP (a whole song, intro to outro, as patterns in a
+chain). PRESETS or KNOB 1 picks, SEQ starts; HOME skips to the fresh groove.
+
 ## Controls
 
 | Button | Tap | Held |
