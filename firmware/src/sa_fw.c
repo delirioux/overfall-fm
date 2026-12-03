@@ -1249,6 +1249,22 @@ static void sa_frame(void)
         }
     }
     static bool was_playing;
+#if FELUCCA_CPU2
+    {   /* (Overfall FM) MENU > SYSTEM > 2ND CORE: Felucca's own bit (main.c starts core 1 from it at power-on) */
+        static uint8_t cpu2_seen = 0xFFu;
+        uint8_t on = (ui_prefs2 & (PREF_CPU2_ON >> 16)) != 0u;
+        if (on != cpu2_seen) {                               /* (power-on, or main.c turned it off after a misread) */
+            cpu2_seen = on;
+            sa_u.cpu2 = on;
+        } else if ((sa_u.cpu2 != 0) != on) {                 /* the card turned: kept for the next power-on */
+            if (sa_u.cpu2) ui_prefs2 |= (uint8_t)(PREF_CPU2_ON >> 16);
+            else ui_prefs2 &= (uint8_t)~(PREF_CPU2_ON >> 16);
+            cpu2_seen = (uint8_t)(sa_u.cpu2 != 0);
+            settings_save();
+        }
+        sa_u.cpu2_run = *(volatile uint8_t *)&fm1_cpu1_on;
+    }
+#endif
     if (was_playing && !sa_g.playing) sa_save_ms = now;     /* (stopped: the tails ring out before the flash) */
     /* (Overfall FM) the patterns saved while playing: once the tails have rung out (the flash stalls the audio) */
     if (sa_bank_dirty && !sa_g.playing && now - sa_save_ms > 1000u)

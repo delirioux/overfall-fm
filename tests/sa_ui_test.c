@@ -1173,6 +1173,14 @@ int main(int argc, char **argv)
     }
     shot("20b_midi");
     press(SV_B_HOME);
+    CHECK(ui.page == SV_PG_MENU && ui.menu3, "HOME again: SYSTEM");
+    ui.cpu2 = 0, ui.cpu2_run = 0;
+    sv_knob(&ui, SV_K1, 1);
+    CHECK(ui.cpu2 == 1, "2ND CORE ON (from the next power-on)");
+    shot("20c_system");
+    sv_knob(&ui, SV_K1, -1);
+    CHECK(ui.cpu2 == 0, "2ND CORE OFF");
+    press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MAIN, "HOME again: back HOME");
     press(SV_B_PLAY);
     CHECK(!g.playing, "PLAY stops");

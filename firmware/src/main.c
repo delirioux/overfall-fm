@@ -142,8 +142,8 @@ static void fm1_main(void)
 #endif
     master_boot();
     kb_boot_hold = 1;                         /* #137: no notes from the keys before the UI (seq.c keyboard_block) */
-#if FELUCCA_CPU2 && !FELUCCA_SARDINE
-    /* (Overfall FM: one core for now, as Tuna) */
+#if FELUCCA_CPU2
+    /* (Overfall FM: MENU > SYSTEM > 2ND CORE, sa_fw.c sa_cpu2_poll) */
     if (!bootguard.failed && (ui_prefs2 & (PREF_CPU2_ON >> 16))) {
         /* the second core (felucca-bsp chip/fm1_cpu1.h; fx.c mix_block hands it parts), at power-on, before the
          * audio and the timers (started later it never reaches its entry). It starts in the chip's ROM: fm1_cpu1_start

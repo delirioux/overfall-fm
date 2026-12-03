@@ -495,6 +495,11 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         }
         return;
     case SV_PG_MENU:
+        if (u->menu3) {                            /* (Overfall FM) SYSTEM: the 2ND CORE (Felucca's, BETA) */
+            sv_card_txt(&c[0], "CORE 2", u->cpu2 ? "ON" : "OFF", u->cpu2 ? 1000 : 0, u->cpu2 != u->cpu2_run);
+            for (int i = 1; i < 4; ++i) sv_card_off(&c[i]);
+            return;
+        }
         if (u->menu2) {                            /* MIDI: each layer's channel */
             static const char *const N[4] = {"LEAD", "CHORD", "BASS", "DRUMS"};
             for (int i = 0; i < 4; ++i) {
@@ -787,7 +792,7 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
         sv_cpy(t, SV_VIEW_NAME[u->view], n);
         sv_cat(t, "  EDIT", n);
         break;
-    case SV_PG_MENU: sv_cpy(t, u->menu2 ? "MIDI OUT" : "MENU", n); break;
+    case SV_PG_MENU: sv_cpy(t, u->menu3 ? "SYSTEM" : u->menu2 ? "MIDI OUT" : "MENU", n); break;
     default:
         sv_cpy(t, SV_VIEW_NAME[u->view], n);
         sv_cat(t, "  ", n);
@@ -1200,6 +1205,15 @@ static void sv_panel_midi(sa_ui *u)
 
 static void sv_panel_menu(sa_ui *u)
 {
+    if (u->menu3) {                                /* (Overfall FM) SYSTEM */
+        sv_label(10, 8, "2ND CORE: FELUCCA'S SECOND", T_TEXT);
+        sv_label(10, 24, "PROCESSOR TAKES SOME TRACKS.", T_TEXT);
+        sv_label(10, 44, "BETA. FROM THE NEXT POWER-ON;", T_MID);
+        sv_label(10, 60, "IF IT MISREADS IT TURNS ITSELF", T_MID);
+        sv_label(10, 76, "OFF AND ONE CORE PLAYS ON.", T_MID);
+        sv_label(10, 100, u->cpu2_run ? "RUNNING NOW: TWO CORES" : "RUNNING NOW: ONE CORE", T_THEME);
+        return;
+    }
     if (u->menu2) { sv_panel_midi(u); return; }
     cv_text_on(30, 10, &AF_M, "OVERFALL FM " SA_VERSION, T_TEXT, T_SURF);
     cv_text_on(30, 34, &AF_S, "A LIVE MIXING GROOVEBOX", T_MID, T_SURF);
@@ -2599,6 +2613,14 @@ void sv_knob(sa_ui *u, int k, int d)
         }
         return;
     case SV_PG_MENU:
+        if (u->menu3) {
+            if (i == 0 && (d > 0) != (u->cpu2 != 0)) {
+                u->cpu2 = d > 0;
+                sv_msg(u, u->cpu2 ? "2ND CORE ON: RESTART" : "2ND CORE OFF: RESTART");
+                u->changed = true;
+            }
+            return;
+        }
         if (u->menu2) {
             u->midi_ch[i] = (uint8_t)sv_clampi(u->midi_ch[i] + d, 0, 16);
             u->changed = true;
@@ -2834,6 +2856,9 @@ void sv_button(sa_ui *u, int b, bool down)
             u->home_down = false;
             if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu2) {   /* MENU: HOME its next page */
                 u->menu2 = true;
+                u->force = true;
+            } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu3) {   /* (Overfall FM) SYSTEM */
+                u->menu3 = true;
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page != SV_PG_MAIN) {
                 int from = u->page == SV_PG_LAYER || u->page == SV_PG_EDIT ? sv_ord_of(u->view) : u->hsel;
@@ -3216,6 +3241,7 @@ void sv_tick(sa_ui *u, int ms)
         if (u->home_ms >= SV_MENU_HOLD_MS && u->page != SV_PG_MENU) {
             sv_goto(u, SV_PG_MENU);
             u->menu2 = false;
+            u->menu3 = false;
             u->rec = false;
             u->home_down = false;
         }
