@@ -387,6 +387,8 @@ uint16_t sa_preview(const sa_groove *g, const sa_code *c, int layer, int bar);
 void sa_own_make(sa_groove *g, sa_code *c);
 bool sa_chordy(const sa_code *c);                    /* a synth layer whose steps are chords (a key toggles a chord) */
 void sa_step_drum(sa_groove *g, int layer, int step);           /* a drum hit on or off */
+void sa_step_press(sa_groove *g, int l, int st, int note, bool off);   /* (Overfall FM) EDIT's keys: a step's note, again
+                                                    * longer (to the bar's end), off: gone */
 void sa_step_note(sa_groove *g, int layer, int step, int note); /* a note (snapped) on, the same again off; a chord
                                                                  * layer: the chord on or off */
 void sa_step_len(sa_groove *g, int layer, int step, int d);   /* (a note's length; below 1: the note goes) */

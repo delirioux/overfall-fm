@@ -1204,6 +1204,10 @@ static int sa_midi_ours(uint32_t ch)
     return 0;
 }
 
+/* (Overfall FM) EDIT from MIDI: a note in, on EDIT, as a key there (a synth track: its note on the step picked; a drum:
+ * the step its key is); 1: taken, not played on */
+static int sa_midi_edit(uint32_t note, uint32_t vel) { return sa_u.g && sv_edit_midi(&sa_u, (int)note, vel != 0); }
+
 /* (Overfall FM) REC from MIDI: a note in on a part goes into the layer playing that part (the drums: the row whose drum
  * the note is, as General MIDI numbers it) */
 static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel)

@@ -129,12 +129,14 @@ static void midi_play(track_t *t, uint32_t ch, uint32_t note, uint32_t vel)
 #if FELUCCA_SARDINE
 static int sa_midi_ours(uint32_t ch);              /* (sa_fw.c: a channel Overfall FM sends its layers on) */
 static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel);   /* (sa_fw.c: REC, from MIDI) */
+static int sa_midi_edit(uint32_t note, uint32_t vel);   /* (sa_fw.c: EDIT, from MIDI) */
 #endif
 static void midi_note_event(uint32_t ch, uint32_t note, uint32_t vel)
 {
 #if FELUCCA_SARDINE
     if (sa_midi_ours(ch)) return;                  /* (Overfall FM: its own notes coming back, a DAW's thru: not played
                                                     * again, on whatever sound the channel would reach) */
+    if (sa_midi_edit(note, vel)) return;           /* (Overfall FM: EDIT takes it, as a key) */
 #endif
     midi_channel_t *c = midi_channel(ch);
     uint32_t id = midi_notes[ch][note] & 0x7Fu;

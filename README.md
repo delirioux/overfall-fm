@@ -36,7 +36,9 @@ What comes next is on the [roadmap](docs/ROADMAP.md).
 4. **The composer:** GENERATE writes a track's part, or a whole new groove, when you ask for it.
 5. **EVOLVE:** the band keeps varying a little as it plays.
 6. **Record from the keys:** REC records what you play on the keys or over MIDI into a track.
-7. **Step editing:** EDIT puts a track's steps on the keys.
+7. **Step editing:** EDIT opens a page per track, and one per drum of the kit (PRESETS turns through them). A drum: the
+   16 lowest keys are the steps. A synth track: KNOB 1 picks the step, the key is the note (the chord's notes half lit).
+   A key: the shortest note; again: a sixteenth longer, up to the bar's end; held: off. MIDI in works the same.
 8. **Overfall's sounds and styles:** Overfall's own synths (analog, FM, physical models, wavetables, the tape keyboard) with its 388 sounds and its 16 drum kits; its 25 styles, from house to nu-metal, plus 14 more club styles.
 9. **Siren Space:** every track has its own place in the stereo field.
 10. **Live moves:** fills, breaks, sweeps and fades on held buttons.
@@ -60,7 +62,7 @@ outro, as patterns in a chain, every track the composer's). PRESETS or KNOB 1 pi
 | ALGORITHM | | |
 | SEQ | enter: drops what waits on the next bar; on a page, its own (START, ADD TRACK, DELETE, PATTERNS) | GENERATE: the track picked or open written new by the composer, from the next bar (the GROOVE: new chords and every track) |
 | SAVE | the band, exactly as it sounds, into the picked pattern, from any page, playing or not | |
-| EDIT | the step editor | tape stop |
+| EDIT | the step editor: a page per track, per drum (PRESETS through them) | tape stop |
 | REC | records the keys or MIDI into the track picked (HOME) or open: a bar's count-in, then bar after bar until REC again (EDIT writes steps) | wobble |
 | ENV | ADD TRACK: opens it (again: closes it) | fill |
 | ARP / LFO | | break / sweep |

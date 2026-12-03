@@ -492,10 +492,31 @@ int main(int argc, char **argv)
     CHECK(ui.page == SV_PG_EDIT && sv_steps_on(&ui), "LEAD, EDIT: its EDIT, the keys its steps");
     sv_key(&ui, 69, true);
     sv_key(&ui, 69, false);
+    sv_knob(&ui, SV_K1, 1);                        /* (Overfall FM: KNOB 1 the step; the keys stay on it) */
     sv_key(&ui, 72, true);
     sv_key(&ui, 72, false);
     CHECK(g.ed[SA_L_LEAD].own && g.ed[SA_L_LEAD].sn[0] != SA_NO_NOTE && g.ed[SA_L_LEAD].sn[1] != SA_NO_NOTE &&
-          ui.scur == 2, "two notes on two steps");
+          ui.scur == 1 && g.ed[SA_L_LEAD].sl[1] == 1, "two notes on two steps, the shortest");
+    sv_key(&ui, 72, true);
+    sv_key(&ui, 72, false);
+    sv_key(&ui, 72, true);
+    sv_key(&ui, 72, false);
+    CHECK(g.ed[SA_L_LEAD].sl[1] == 3, "(Overfall FM) the same key again, twice: 3 sixteenths (%d)", g.ed[SA_L_LEAD].sl[1]);
+    for (int i = 0; i < 20; ++i) { sv_key(&ui, 72, true); sv_key(&ui, 72, false); }
+    CHECK(g.ed[SA_L_LEAD].sl[1] == 15, "...no further than the bar's end (%d)", g.ed[SA_L_LEAD].sl[1]);
+    sv_key(&ui, 72, true);
+    run_ms(SV_EDIT_HOLD + 50);
+    sv_key(&ui, 72, false);
+    CHECK(g.ed[SA_L_LEAD].sn[1] == SA_NO_NOTE && g.ed[SA_L_LEAD].sn[0] != SA_NO_NOTE, "a key held: the step's note off");
+    sv_key(&ui, 72, true);
+    sv_key(&ui, 72, false);
+    CHECK(g.ed[SA_L_LEAD].sn[1] != SA_NO_NOTE && g.ed[SA_L_LEAD].sl[1] == 1, "...again: back, the shortest");
+    bool mdn = sv_edit_midi(&ui, 74, true), mup = sv_edit_midi(&ui, 74, false);
+    CHECK(mdn && mup && g.ed[SA_L_LEAD].sn[1] == 74 - g.ed_harm.key,
+          "(Overfall FM) MIDI in on EDIT: a key there");
+    sv_view(&ui, SV_V_LEAD);
+    CHECK(!sv_edit_midi(&ui, 74, true), "MIDI in, not on EDIT: played as ever");
+    press(SV_B_EDIT);
     shot("12_lead_steps");
     press(SV_B_SEQ);
     bars(2);
@@ -617,14 +638,14 @@ int main(int argc, char **argv)
         int b0 = part_on[SA_L_BASS];
         sv_key(&ui, 62, true);
         run_ms(20);
-        CHECK(!ui.rec && g.ed[SA_L_BASS].sn[11] != SA_NO_NOTE && ui.scur == 12 && part_on[SA_L_BASS] > b0,
-              "EDIT: a key writes its note on the step and sounds (REC not needed)");
         sv_key(&ui, 62, false);
+        CHECK(!ui.rec && g.ed[SA_L_BASS].sn[11] != SA_NO_NOTE && ui.scur == 11 && part_on[SA_L_BASS] > b0,
+              "EDIT: a key writes its note on the step as it is let go, sounds as it goes down (REC not needed)");
     }
     sv_knob(&ui, SV_K1, 5 - ui.scur);
     sv_key(&ui, 60, true);
     sv_key(&ui, 60, false);
-    CHECK(g.ed[SA_L_BASS].own && g.ed[SA_L_BASS].sn[5] != SA_NO_NOTE && ui.scur == 6, "EDIT: a key, a note on step 6");
+    CHECK(g.ed[SA_L_BASS].own && g.ed[SA_L_BASS].sn[5] != SA_NO_NOTE && ui.scur == 5, "EDIT: a key, a note on step 6");
     sv_knob(&ui, SV_K4, 2);
     CHECK(!strcmp(sv_fill_name(&ui, ui.fill), "ARP UP") && g.ed[SA_L_BASS].sn[0] != SA_NO_NOTE &&
           g.ed[SA_L_BASS].sn[2] > g.ed[SA_L_BASS].sn[0], "FILL: ARP UP, a line up the scale");
@@ -651,7 +672,22 @@ int main(int argc, char **argv)
     }
     sv_key(&ui, SV_KEY_LO + 2, true);
     sv_key(&ui, SV_KEY_LO + 2, false);
-    CHECK(((sv_ed_bits(&ui, ui.layer) >> 2) & 1u) == 0, "EDIT, REC: the third key, step 3 off");
+    CHECK(((sv_ed_bits(&ui, ui.layer) >> 2) & 1u) && g.ed[ui.layer].sl[2] == 2, "(Overfall FM) the third key again: longer, 2");
+    sv_key(&ui, SV_KEY_LO + 2, true);
+    run_ms(SV_EDIT_HOLD + 50);
+    sv_key(&ui, SV_KEY_LO + 2, false);
+    CHECK(((sv_ed_bits(&ui, ui.layer) >> 2) & 1u) == 0, "EDIT: the third key held, step 3 off");
+    {   /* (Overfall FM) EDIT: a page each drum of the kit, PRESETS through them, then on to the next track's */
+        int l0 = ui.layer;
+        sv_knob(&ui, SV_K_PRESETS, 1);
+        CHECK(ui.page == SV_PG_EDIT && ui.view == SV_V_DRUMS && ui.layer == l0 + 1, "PRESETS on a drum's EDIT: the next drum's");
+        for (int i = 0; i < SA_DROWS && ui.view == SV_V_DRUMS; ++i) sv_knob(&ui, SV_K_PRESETS, 1);
+        CHECK(ui.page == SV_PG_EDIT && ui.view != SV_V_DRUMS, "...past the kit's last: the next track's EDIT");
+        sv_knob(&ui, SV_K_PRESETS, -1);
+        CHECK(ui.page == SV_PG_EDIT && ui.layer == SA_L_DRUM0 + SA_DROWS - 1, "...back: the kit's last drum (%d %d %d)", ui.view, ui.layer, ui.drow);
+        sv_knob(&ui, SV_K_PRESETS, -(SA_DROWS - 1 - (l0 - SA_L_DRUM0)));
+        CHECK(ui.layer == l0, "...and back to the drum it was on");
+    }
     shot("18e_edit_drum");
     if (!sv_ed_bits(&ui, ui.layer)) { sv_key(&ui, SV_KEY_LO, true); sv_key(&ui, SV_KEY_LO, false); }   /* (a hit to hear) */
     {   /* (0.8.39) EDIT, a drum: KNOB 4 SOLO, the drum edited alone; off on leaving EDIT */

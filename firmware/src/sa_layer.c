@@ -297,7 +297,8 @@ static void query(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a
                     if (t < a || t >= b) continue;
                     int v = (c->acc >> i) & 1u ? 124 : 104;
                     if (c->type == SA_T_DRUM) {
-                        if ((c->hits >> i) & 1u) qadd(0, t, 3, 0, 0, v, 0);
+                        if ((c->hits >> i) & 1u) qadd(0, t, c->sl[i] > 1 ? c->sl[i] * SA_TPS : 3, 0, 0, v, 0);   /* (a
+                                                    * length set: its note that long, MIDI out) */
                     } else if ((c->chord >> i) & 1u) {
                         qadd(0, t, c->sl[i] * SA_TPS, SA_CH, 0, v, 0);
                     } else if (SA_IS_REL(c->sn[i])) {
@@ -660,6 +661,43 @@ void sa_step_note(sa_groove *g, int l, int st, int note)
         }
     }
     if (c->sl[st] < 1) c->sl[st] = 1;
+}
+
+static void own_clear(sa_code *c, int oct);
+/* (Overfall FM) EDIT's keys, as Overfall's: a press on a step, its shortest note (a drum's hit; a synth's the note, CHORDS
+ * the chord); the same again, a sixteenth longer, up to the bar's end; off: the step's note gone (a key held) */
+void sa_step_press(sa_groove *g, int l, int st, int note, bool off)
+{
+    if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15) return;
+    sa_code *c = &g->ed[l];
+    if (c->type == SA_T_NONE) return;
+    uint16_t b = (uint16_t)(1u << st);
+    int max = 16 - st;
+    if (c->type == SA_T_DRUM) {
+        if (!c->own) own_clear(c, 0);
+        if (off) { c->hits &= (uint16_t)~b; c->acc &= (uint16_t)~b; c->sl[st] = 1; }
+        else if (c->hits & b) c->sl[st] = (uint8_t)clampi(c->sl[st] + 1, 1, max);
+        else { c->hits |= b; c->sl[st] = 1; }
+        c->pat = 0;
+        return;
+    }
+    bool chordy = sa_chordy(c);
+    sa_own_make(g, c);
+    c->pat = 0;
+    if (off) {
+        c->sn[st] = SA_NO_NOTE;
+        c->chord &= (uint16_t)~b;
+        c->sl[st] = 1;
+        return;
+    }
+    if (chordy) {
+        if (c->chord & b) c->sl[st] = (uint8_t)clampi(c->sl[st] + 1, 1, max);
+        else { c->chord |= b; c->sn[st] = SA_NO_NOTE; c->sl[st] = 1; }
+        return;
+    }
+    int rel = clampi((g->snap ? sa_snap(&g->ed_harm, note) : note) - g->ed_harm.key, -127, 127);
+    if (c->sn[st] == rel && !(c->chord & b)) c->sl[st] = (uint8_t)clampi(c->sl[st] + 1, 1, max);
+    else { c->sn[st] = (int8_t)rel; c->chord &= (uint16_t)~b; c->sl[st] = 1; }
 }
 
 void sa_step_len(sa_groove *g, int l, int st, int d)
@@ -1825,7 +1863,7 @@ static void do_tick(sa_groove *g)
         if (g->solo && !((g->solo >> (c->type == SA_T_DRUM ? 3 : c->part)) & 1u)) continue;   /* SOLO: the others out */
         if (g->ed_solo && b->layer != g->ed_solo - 1) continue;   /* EDIT's SOLO: the drum edited alone */
         int part = c->type == SA_T_DRUM ? SA_PART_DRUMS : c->part;
-        uint32_t len = c->type == SA_T_DRUM ? (uint32_t)(g->sr * (c->sound == SA_DV_CRASH ? 0.2f :
+        uint32_t len = c->type == SA_T_DRUM && b->dur <= 3 ? (uint32_t)(g->sr * (c->sound == SA_DV_CRASH ? 0.2f :
                                                                   c->sound == SA_DV_OPEN ? 0.4f : 0.3f))
                                             : (uint32_t)((float)b->dur * tf);
         int vel = b->vel;

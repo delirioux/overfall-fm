@@ -79,6 +79,8 @@ typedef struct {
 enum { SV_MV_WASH, SV_MV_THROW, SV_MV_STOP, SV_MV_WOBBLE, SV_MOVES };
 #define SV_MOVE_MS 300
 #define SV_NEW_MS 1000
+#define SV_EDIT_HOLD 500                  /* (Overfall FM) EDIT: a key held this long takes its step's note off */
+#define SV_EH 8                           /* .. the keys (and MIDI notes) held at once it follows */
 
 /* SONG (GLO's 5th page): up to eight steps, each a set for a number of bars, played in turn round and round
  * while SONG is ON (the glue loads each on its bar line); kept with the preferences */
@@ -156,6 +158,9 @@ typedef struct {
     bool home_down;
     int oct;
     int key_sent[27];
+    struct { int16_t id, ms; int8_t st, layer; uint8_t on, done, midi, pitch; } eh[SV_EH];   /* (Overfall FM) EDIT: a key
+                                          * or a MIDI note down, its step, how long; on its release: the step's note (again:
+                                          * longer); held SV_EDIT_HOLD: off */
     int8_t key_home[27];                  /* (Overfall FM) a key HOME's picked track played: its layer, or -2 - the drum voice; -1 none */
     uint32_t frame;
     int batt;
@@ -192,6 +197,7 @@ void sv_init(sa_ui *u, sa_groove *g);
 void sv_knob(sa_ui *u, int knob, int delta);
 void sv_button(sa_ui *u, int button, bool down);
 void sv_key(sa_ui *u, int note, bool down);
+bool sv_edit_midi(sa_ui *u, int note, bool down);   /* (Overfall FM) a MIDI note in on EDIT: as a key there; true: taken */
 void sv_tick(sa_ui *u, int ms);
 void sv_draw(sa_ui *u);
 void sv_draw_all(sa_ui *u);
