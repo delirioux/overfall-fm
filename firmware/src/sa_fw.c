@@ -946,13 +946,12 @@ static int sa_song_after(int k)                              /* the next step wi
 }
 static bool sa_song_arm(int k)
 {
-    int st = sa_u.song.set[k] - 1;
-    if (st == sa_wait_slot) {
-        if (sa_wait_clear) return false;
-        sa_song_set = sa_wait.s;
-    } else if (!sa_set_read(st, &sa_song_set)) {
-        return false;
-    }
+    int st = sa_u.song.set[k] - 1;                         /* (Overfall FM) CHAIN: a pattern, from the bank */
+    if (st < 0 || st >= (int)SV_SETS || !sa_bank_ok[st]) return false;
+    sa_song_set = sa_bank[st];
+    if (!(sa_song_set.pad[0] & 1u)) sa_song_set.bpm = sa_g.s.bpm;   /* (TEMPO SAME) */
+    sa_song_set.palette = sa_g.s.palette;
+    sa_song_set.look = sa_g.s.look;
     fm1_irq_off();
     sa_g.set_keep = false;                                   /* (SONG: each set its own) */
     sa_set_arm(&sa_g, &sa_song_set);
@@ -972,7 +971,7 @@ static void sa_song(void)
         sa_song_next = -1;
         if (!sa_song_primed) {
             int f = sa_song_after(SV_STEPS - 1);
-            if (f >= 0 && sa_song_arm(f)) sv_msg(&sa_u, "SONG: PLAY");
+            if (f >= 0 && sa_song_arm(f)) sv_msg(&sa_u, "CHAIN: PLAY");
             sa_song_primed = true;
         }
         return;

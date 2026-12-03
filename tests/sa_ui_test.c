@@ -926,8 +926,20 @@ int main(int argc, char **argv)
     }
     press(SV_B_GLO);                               /* (Overfall FM) after LIVE: PATTERNS (SONG retired) */
     CHECK(ui.page == SV_PG_SETS, "GLO past LIVE: PATTERNS");
+    press(SV_B_GLO);                               /* (Overfall FM) CHAIN: Sardine's SONG, of the patterns */
+    CHECK(ui.page == SV_PG_MIXER && ui.mixmute == 5, "GLO on PATTERNS: CHAIN");
+    CHECK(ui.song.set[0] == 1 && ui.song.set[3] == 4 && ui.song.set[4] == 0 && sv_song_bars(ui.song.bars[0]) == 16,
+          "CHAIN: patterns 1..4, 16 bars each");
+    sv_knob(&ui, SV_K1, 4);
+    sv_knob(&ui, SV_K2, 2);
+    sv_knob(&ui, SV_K3, 1);
+    CHECK(ui.song_pick == 4 && ui.song.set[4] == 2 && sv_song_bars(ui.song.bars[4]) == 8, "CHAIN: step 5, pattern 2, 8 bars");
+    sv_knob(&ui, SV_K4, 1);
+    CHECK(ui.song.on, "CHAIN ON");
+    shot("18i_chain");
+    sv_knob(&ui, SV_K4, -1);
     press(SV_B_GLO);
-    CHECK(ui.page == SV_PG_MAIN, "GLO on PATTERNS: back HOME");
+    CHECK(ui.page == SV_PG_MAIN, "GLO on CHAIN: back HOME");
     {   /* (0.8.31) A/B by itself: the badge in the header, two bars before and in the last bar */
         if (!g.playing) sa_play(&g, true);
         uint8_t ab0 = g.s.abauto;
@@ -1061,7 +1073,8 @@ int main(int argc, char **argv)
     CHECK(ui.req_act == SV_SA_STORE && ui.req_slot == 0, "LAST picked: SAVE into pattern 1, never LAST");
     ui.req_act = -1;
     press(SV_B_GLO);
-    CHECK(ui.page == SV_PG_MAIN, "GLO: back HOME");
+    press(SV_B_GLO);
+    CHECK(ui.page == SV_PG_MAIN, "GLO, GLO: CHAIN, back HOME");
     /* MENU */
     sv_button(&ui, SV_B_HOME, true);
     run_ms(700);

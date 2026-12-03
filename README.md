@@ -46,7 +46,7 @@ drum layer's KIT; Overfall's workflow comes next (see the [roadmap](docs/ROADMAP
 | HOME | the tracks overview | MENU |
 | PRESETS | the next track | |
 | FX | the track's next page | |
-| GLO | the MIXER, MUTE, SOLO, STYLE, LIVE, then PATTERNS (KNOB 1 picks one, SEQ plays it from the next bar) | |
+| GLO | the MIXER, MUTE, SOLO, STYLE, LIVE, then PATTERNS (KNOB 1 picks one, SEQ plays it from the next bar) and CHAIN (the patterns in order, each for its bars) | |
 | SCL | the key and the chords | |
 | SELECT | the tempo, from any page | |
 | ALGORITHM | GENERATE: the composer writes the track's part new, a take each turn (on the GROOVE: new chords and every part); waits for SEQ | |

@@ -450,11 +450,11 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             int k = sv_clampi(u->song_pick, 0, SV_STEPS - 1), st = u->song.set[k];
             sv_fmt_int(t, k + 1);
             sv_card_txt(&c[0], "STEP", t, k * 1000 / (SV_STEPS - 1), false);
-            if (st) { sv_cpy(t, "SET ", sizeof t); t[4] = (char)('0' + st); t[5] = 0; }
+            if (st) { sv_cpy(t, "PAT ", sizeof t); t[4] = (char)('0' + st); t[5] = 0; }
             else sv_cpy(t, "END", sizeof t);
-            sv_card_txt(&c[1], "SET", t, st * 1000 / SV_SETS, false);
+            sv_card_txt(&c[1], "PATTERN", t, st * 1000 / SV_SETS, false);
             sv_card_txt(&c[2], "BARS", BN[u->song.bars[k] % SV_SONG_BARS], u->song.bars[k] * 250, false);
-            sv_card_txt(&c[3], "SONG", u->song.on ? "ON" : "OFF", u->song.on ? 1000 : 0, u->song.on);
+            sv_card_txt(&c[3], "CHAIN", u->song.on ? "ON" : "OFF", u->song.on ? 1000 : 0, u->song.on);
             return;
         }
         if (u->mixmute == 3) {                     /* STYLE INTRO ARC */
@@ -763,7 +763,7 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
         break;
     case SV_PG_KEY: sv_cpy(t, "KEY", n); break;
     case SV_PG_SETS: sv_cpy(t, "PATTERNS", n); break;
-    case SV_PG_MIXER: sv_cpy(t, u->mixmute == 6 ? "STYLE MIX" : u->mixmute == 5 ? "SONG" : u->mixmute == 4 ? "LIVE" : u->mixmute == 3 ? "STYLE" : u->mixmute == 2 ? "MIXER  SOLO" : u->mixmute ? "MIXER  MUTE" : "MIXER", n); break;
+    case SV_PG_MIXER: sv_cpy(t, u->mixmute == 6 ? "STYLE MIX" : u->mixmute == 5 ? "CHAIN" : u->mixmute == 4 ? "LIVE" : u->mixmute == 3 ? "STYLE" : u->mixmute == 2 ? "MIXER  SOLO" : u->mixmute ? "MIXER  MUTE" : "MIXER", n); break;
     case SV_PG_EDIT:
         sv_cpy(t, SV_VIEW_NAME[u->view], n);
         sv_cat(t, "  EDIT", n);
@@ -849,7 +849,7 @@ static void sv_draw_foot(sa_ui *u)
         sv_cpy(l, SV_VIEW_NAME[u->view], sizeof l);
     } else {
         sv_cpy(l, u->page == SV_PG_MAIN ? "HOME" : u->page == SV_PG_KEY ? "KEY" : u->page == SV_PG_SETS ? "PATTERNS" :
-                  u->page == SV_PG_MIXER ? "MIXER" : u->page == SV_PG_EDIT ? SV_VIEW_NAME[u->view] : "MENU", sizeof l);
+                  u->page == SV_PG_MIXER ? (u->mixmute == 5 ? "CHAIN" : "MIXER") : u->page == SV_PG_EDIT ? SV_VIEW_NAME[u->view] : "MENU", sizeof l);
     }
     if (u->page == SV_PG_SETS) {
         static const char *const ACT[SV_SA_ACTS] = {"SEQ: PLAY IT", "SAVE: INTO IT", "REC: NEW", "REC: CLEAR"};
@@ -1941,7 +1941,7 @@ static void sv_panel_live(sa_ui *u)
     sv_label(10, 92, next < 0 ? "ALL IN" : "SEQ: THE NEXT IN, ON THE 1", next < 0 ? T_THEME : T_DIM);
 }
 
-/* SONG: the eight steps, two columns; the one picked lit, the one playing in the accent */
+/* CHAIN (Sardine's SONG): the eight steps, two columns; the one picked lit, the one playing in the accent */
 static void sv_panel_song(sa_ui *u)
 {
     for (int k = 0; k < SV_STEPS; ++k) {
@@ -1954,7 +1954,7 @@ static void sv_panel_song(sa_ui *u)
         cv_text_on(x + 2, y + 2, &AF_S, t, T_DIM, bg);
         int st = u->song.set[k];
         if (st) {
-            sv_cpy(t, "SET ", sizeof t);
+            sv_cpy(t, "PAT ", sizeof t);
             t[4] = (char)('0' + st);
             t[5] = 0;
             bool used = u->sets[st - 1].used || u->sets[st - 1].wait;
@@ -1965,7 +1965,7 @@ static void sv_panel_song(sa_ui *u)
             cv_text_on(x + 18, y + 2, &AF_S, "END", T_DIM, bg);
         }
     }
-    sv_label(10, 92, u->song.on ? "PLAY: THE STEPS IN TURN, ROUND" : "SONG ON: THE SETS IN TURN", T_DIM);
+    sv_label(10, 92, u->song.on ? "PLAY: THE STEPS IN TURN, ROUND" : "CHAIN ON: THE PATTERNS IN TURN", T_DIM);
     sv_label(10, 108, "EMPTY AND END ONES ARE PASSED", T_DIM);
 }
 
@@ -2839,7 +2839,7 @@ void sv_button(sa_ui *u, int b, bool down)
             u->force = true;
         }
         break;
-    case SV_B_GLO:                                 /* GLOBAL: MIXER, MUTE, SOLO, STYLE, LIVE, SONG, each press the next */
+    case SV_B_GLO:                                 /* GLOBAL: MIXER, MUTE, SOLO, STYLE, LIVE, PATTERNS, CHAIN, each press the next */
         if (u->page == SV_PG_MIXER && u->mixmute < 4) {
             u->mixmute++;
             if (u->mixmute == 3) u->style_pick = g->s.style;
@@ -2847,9 +2847,10 @@ void sv_button(sa_ui *u, int b, bool down)
         } else if (u->page == SV_PG_MIXER && u->mixmute == 4) {   /* (Overfall FM) after LIVE: PATTERNS (SONG retired) */
             u->sback = u->mback;
             sv_goto(u, SV_PG_SETS);
-        } else if (u->page == SV_PG_SETS) {        /* PATTERNS, GLO: back */
-            if (u->sback == SV_PG_LAYER) { u->page = SV_PG_LAYER; u->force = true; sv_view(u, u->view); }
-            else sv_view(u, SV_V_HOME);
+        } else if (u->page == SV_PG_SETS) {        /* PATTERNS, GLO: CHAIN (Sardine's SONG page) */
+            u->mback = u->sback;
+            u->mixmute = 5;
+            sv_goto(u, SV_PG_MIXER);
         } else if (u->page == SV_PG_MIXER) {
             if (u->mback == SV_PG_LAYER) { u->page = SV_PG_LAYER; u->force = true; }
             else sv_view(u, SV_V_HOME);
