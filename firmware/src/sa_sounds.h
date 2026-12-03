@@ -758,9 +758,7 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
             }
         }
     }
-    sa_make_b(s, seed);                                /* PART B: the style's other line for each synth layer */
-    for (int k = 0; k < 3; ++k)
-        if (b_alt[k] >= 0) s->patb[L3[k].slot] = (uint8_t)(b_alt[k] + 1);
+    (void)b_alt;                                       /* (Overfall FM: PART A/B gone) */
     for (int t = 0; t < SA_TRACKS; ++t) {              /* (Overfall FM) the tracks not wanted: out */
         if ((tracks >> t) & 1u) continue;
         int l = sa_track_layer(t);
@@ -768,6 +766,8 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
         else s->code[l].pat = SA_PAT_OFF;
     }
 #undef SAS_R
+    sa_compose_settings(s, seed, tracks);              /* (Overfall FM) every track it has written by the composer, as
+                                                        * Overfall's: the style's sounds, its parts the composer's */
     sas_fix(s);
 }
 

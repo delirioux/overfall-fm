@@ -423,7 +423,7 @@ int main(void)
         int nb[8];
         sa_play(&h, true);
         for (int b = 0; b < 8; ++b) { clear_log(); run_bars(&h, 1); nb[b] = LG.per_part[2]; }
-        CHECK(nb[3] < nb[0] && nb[7] < nb[4] && nb[1] == nb[0], "PHRASE: bar 4 the answer, room at its end (%d %d %d %d)",
+        CHECK(nb[3] == nb[0] && nb[7] == nb[4] && nb[1] == nb[0], "(Overfall FM) PHRASE gone: every bar as written (%d %d %d %d)",
               nb[0], nb[1], nb[2], nb[3]);
         h.s.phrase = 1;
         for (int b = 0; b < 4; ++b) { clear_log(); run_bars(&h, 1); nb[b] = LG.per_part[2]; }
@@ -590,7 +590,7 @@ int main(void)
         }
         sa_settings z;
         sa_random(&z, 7, &(sa_pool){0});
-        CHECK(z.progb != 0 && z.patb[BS] != 0 && z.patb[BS] != z.code[BS].pat + 1, "a fresh groove has a B");
+        CHECK(z.progb == 0 && z.patb[BS] == 0, "(Overfall FM) PART A/B gone: a fresh groove has no B");
     }
 
     {   /* (Overfall FM) the tracks: built up from none; ARP and SFX on their own parts (4, 5), muted silent */

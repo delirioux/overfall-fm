@@ -751,49 +751,6 @@ static const sa_code *code_now(const sa_groove *g, int l)
     return &tmp;
 }
 
-/* PHRASE: a synth layer's bar as the phrase has it (four bars: A A A' B). Bar 3: the second half's chord tones a
- * tone up (an own note a step up the scale). Bar 4, the answer: LEAD's first note of the second half on the root,
- * held, nothing after it; BASS and CHORD quiet over the last beat (the fill's room), BASS's last note on the root */
-static int phrase_bar(sa_groove *g, int l, qev *e, int n, int32_t b0, int bar)
-{
-    const sa_code *c = code_now(g, l);
-    bool mel = !c->own && c->pat != SA_PAT_OFF && mel_of(c->pat);   /* (a melody: a phrase of its own) */
-    int ph = g->s.phrase == 0 && bar >= 0 && !g->s.live[l].hand && !mel ? bar % 4 : 0;
-    if (ph < 2 || l >= SA_L_DRUM0) return n;
-    int half = bar_ticks(g) / 2, last = 3 * bar_ticks(g) / 4, m = 0, f = -1;
-    for (int i = 0; i < n; ++i) {
-        int tick = (int)(e[i].t - b0);
-        if (ph == 2) {
-            if (tick >= half && e[i].tone == SA_NOTE) e[i].n = (int8_t)(sa_snap(&g->s.harm, g->s.harm.key + e[i].n + 2) -
-                                                                       g->s.harm.key);
-            else if (tick >= half && e[i].tone < 3) e[i].tone = (uint8_t)(e[i].tone + 1);
-            e[m++] = e[i];
-            continue;
-        }
-        if (l == SA_L_LEAD) {
-            if (tick >= half && f >= 0) continue;
-            if (tick >= half) {
-                f = m;
-                e[i].d = (uint8_t)clampi(bar_ticks(g) - SA_TPS - tick, 1, 255);
-            }
-        } else {
-            if (tick >= last) continue;
-            if (tick >= half) f = m;
-        }
-        e[m++] = e[i];
-    }
-    if (ph == 3 && f >= 0 && (l == SA_L_LEAD || l == SA_L_BASS) && e[f].tone != SA_CH) {
-        if (e[f].tone == SA_NOTE) {                /* (an own note: the chord's root nearest it) */
-            int p = g->s.harm.key + e[f].n, dn = ((p - g->chord_pc[0]) % 12 + 12) % 12;
-            p += dn > 6 ? 12 - dn : -dn;
-            e[f].n = (int8_t)(p - g->s.harm.key);
-        } else {
-            e[f].tone = 0;
-        }
-    }
-    return m;
-}
-
 static void layer_bar(sa_groove *g, int l, int bar)
 {
     const sa_code *c = code_now(g, l);
@@ -821,7 +778,6 @@ static void layer_bar(sa_groove *g, int l, int bar)
         return;
     }
     int poct = c->own ? c->ooct : SPAT[c->pat % NSPAT].oct;
-    n = phrase_bar(g, l, e, n, b0, bar);
     for (int i = 0; i < n; ++i) {
         int tick = (int)(e[i].t - b0), oct = poct + e[i].oct;
         int own_note = e[i].tone == SA_NOTE ? g->s.harm.key + e[i].n + 12 * e[i].oct : -1;
@@ -1312,7 +1268,7 @@ void sa_settings_fix(sa_settings *s)
     for (int l = 0; l < SA_LAYERS; ++l)            /* no ride, no crash: a set that had one plays the tambourine */
         if (s->code[l].type == SA_T_DRUM && (s->code[l].sound == SA_DV_RIDE || s->code[l].sound == SA_DV_CRASH))
             s->code[l].sound = SA_DV_TAMB;
-    s->phrase = (uint8_t)(s->phrase ? 1 : 0);
+    s->phrase = 1;                                 /* (Overfall FM: PHRASE gone; 1 its OFF) */
     s->abauto = (uint8_t)(s->abauto % SA_ABAUTOS);
     s->evolve = (uint8_t)(s->evolve % SA_EVOLVES);
     for (int i = 0; i < SA_SYNTHS; ++i) s->trans[i] = (int8_t)clampi(s->trans[i], -24, 24);
@@ -1327,7 +1283,9 @@ void sa_settings_fix(sa_settings *s)
         s->sp[i].depth = (uint8_t)clampi(s->sp[i].depth, 0, 100);
     }
     s->sp_amt = (int8_t)clampi(s->sp_amt, -80, 20);
-    s->abauto = 0;                                 /* (Overfall FM: PART A/B retired, PATTERNS in its place) */
+    s->abauto = 0;                                 /* (Overfall FM: PART A/B gone, PATTERNS in its place) */
+    s->progb = 0;
+    memset(s->patb, 0, sizeof s->patb);
     s->meter = (uint8_t)(s->meter % SA_METERS);
     s->room_size = (int8_t)clampi(s->room_size, -50, 50);
     s->room_tone = (int8_t)clampi(s->room_tone, -50, 50);
@@ -1369,9 +1327,10 @@ void sa_settings_fix(sa_settings *s)
             c->sound %= SA_DVS;
             if (c->pat != SA_PAT_OFF) c->pat %= (uint8_t)NDPAT;
         }
-        for (int i = 0; i < SA_MODS; ++i) {
+        for (int i = 0; i < SA_MODS; ++i) {        /* (Overfall FM: the modifiers gone; the composer's SLOW on SFX, how
+                                                    * often it sounds, its one left) */
             sa_mod *m = &c->mod[i];
-            if (m->type >= SA_M_TYPES) m->type = SA_M_OFF;
+            if (m->type >= SA_M_TYPES || !(l == SA_L_SFX && i == 0 && m->type == SA_M_SLOW)) m->type = SA_M_OFF;
             for (int r = 0; r < NMODR; ++r)
                 if (MODS[r].type == m->type) m->val = (uint8_t)clampi(m->val, MODS[r].lo, MODS[r].hi);
             if (mod_skip(c->type, m->type, m->val)) m->type = SA_M_OFF;
@@ -1479,31 +1438,11 @@ static int other_in(uint32_t *r, const char *const *names, int n, int cur)
     return m ? c[rnd(r, m)] : -1;
 }
 
-void sa_make_b(sa_settings *s, uint32_t seed)
+void sa_make_b(sa_settings *s, uint32_t seed)      /* (Overfall FM: PART A/B gone: B as A) */
 {
-    uint32_t r = seed * 2654435761u ^ 0xB5297A4Du;
-    if (!r) r = 1;
+    (void)seed;
     memset(s->patb, 0, sizeof s->patb);
-    for (int l = 0; l < 3; ++l) {
-        const sa_code *c = &s->code[l];
-        if (c->type != SA_T_SYNTH || c->pat == SA_PAT_OFF) continue;
-        int b = -1, cur = c->own ? -1 : c->pat;
-        if (l == SA_L_LEAD) b = other_in(&r, LEADS, NL(LEADS), cur);
-        else if (l == SA_L_BASS) b = other_in(&r, BASS, NL(BASS), cur);
-        else {
-            int pad = 0;
-            for (int i = 0; i < NL(PADS); ++i) pad |= pat_find(SA_T_SYNTH, PADS[i]) == cur;
-            b = pad ? other_in(&r, PADS, NL(PADS), cur) : other_in(&r, STABS, NL(STABS), cur);
-        }
-        if (b >= 0) s->patb[l] = (uint8_t)(b + 1);
-    }
-    const sa_code *h = &s->code[SA_L_DRUM0 + SA_DR_HATS];   /* the hats busier */
-    if (h->type == SA_T_DRUM && h->pat != SA_PAT_OFF) {
-        int p = pat_find(SA_T_DRUM, "16THS");
-        if (p == h->pat) p = pat_find(SA_T_DRUM, "OFFBEAT");
-        if (p >= 0 && p != h->pat) s->patb[SA_L_DRUM0 + SA_DR_HATS] = (uint8_t)(p + 1);
-    }
-    s->progb = (uint8_t)((s->harm.prog + 1 + rnd(&r, SA_PROGS - 1)) % SA_PROGS + 1);
+    s->progb = 0;
 }
 
 /* ---- EVOLVE (0.8.32): a part renewed while it rests ---- */
@@ -1517,8 +1456,23 @@ static int other_drum(uint32_t *r, const char *const *names, int n, int cur)
     return m ? c[rnd(r, m)] : -1;
 }
 /* a layer of the part (b: B) its new line; false: none to give */
+static void compose_into(sa_code *dst, const sa_code *was, const sa_settings *s, int l, uint32_t seed);
 static bool renew_layer(sa_groove *g, int l, bool b, uint32_t *r)
 {
+    {   /* (Overfall FM) a part the composer wrote (or you): EVOLVE has it written anew, as Overfall's (a drum track
+         * once, on its hats' turn) */
+        sa_code *o = &g->s.code[l];
+        if (o->type != SA_T_NONE && o->own && o->pat != SA_PAT_OFF && !g->s.live[l].hand && !sa_layer_pending(g, l)) {
+            if (o->type == SA_T_DRUM && l != SA_L_DRUM0 + SA_DR_HATS) return false;
+            int t = o->type == SA_T_DRUM ? SA_L_DRUM0 : l;
+            compose_into(g->ed, g->s.code, &g->s, t, rnd_next(r));
+            if (t == SA_L_DRUM0)
+                for (int k = 0; k < SA_DROWS; ++k) g->s.code[SA_L_DRUM0 + k] = g->ed[SA_L_DRUM0 + k];
+            else g->s.code[l] = g->ed[l];
+            g->sound_sig++;
+            return true;
+        }
+    }
     static const char *const HATS2[] = {"OFFBEAT", "16THS", "SKIP", "8THS", "SHUFFLE"};
     static const char *const EXTRA[] = {"SYNCO", "CLAVE", "TRESILLO", "UPBEATS", "SPARSE", "GALLOP"};
     sa_settings *s = &g->s;
@@ -1824,13 +1778,14 @@ void sa_drop(sa_groove *g)
  * none), the rest out */
 static void build_setup(sa_groove *g)
 {
-    static const uint8_t KICK[10] = {SA_L_DRUM0 + SA_DR_KICK, SA_L_DRUM0 + SA_DR_HATS, SA_L_BASS,
+    static const uint8_t KICK[12] = {SA_L_DRUM0 + SA_DR_KICK, SA_L_DRUM0 + SA_DR_HATS, SA_L_BASS,
                                             SA_L_DRUM0 + SA_DR_CLAP, SA_L_DRUM0 + SA_DR_SNARE, SA_L_CHORD,
-                                            SA_L_DRUM0 + SA_DR_PERC, SA_L_DRUM0 + SA_DR_RIM, SA_L_DRUM0 + SA_DR_TOMS,
-                                            SA_L_LEAD};
-    static const uint8_t PAD[10] = {SA_L_CHORD, SA_L_DRUM0 + SA_DR_KICK, SA_L_BASS, SA_L_DRUM0 + SA_DR_HATS,
-                                           SA_L_DRUM0 + SA_DR_CLAP, SA_L_DRUM0 + SA_DR_SNARE, SA_L_LEAD,
-                                           SA_L_DRUM0 + SA_DR_PERC, SA_L_DRUM0 + SA_DR_RIM, SA_L_DRUM0 + SA_DR_TOMS};
+                                            SA_L_DRUM0 + SA_DR_PERC, SA_L_ARP, SA_L_DRUM0 + SA_DR_RIM,
+                                            SA_L_DRUM0 + SA_DR_TOMS, SA_L_LEAD, SA_L_SFX};   /* (Overfall FM: ARP, SFX too) */
+    static const uint8_t PAD[12] = {SA_L_CHORD, SA_L_DRUM0 + SA_DR_KICK, SA_L_BASS, SA_L_DRUM0 + SA_DR_HATS,
+                                           SA_L_DRUM0 + SA_DR_CLAP, SA_L_DRUM0 + SA_DR_SNARE, SA_L_ARP, SA_L_LEAD,
+                                           SA_L_DRUM0 + SA_DR_PERC, SA_L_DRUM0 + SA_DR_RIM, SA_L_DRUM0 + SA_DR_TOMS,
+                                           SA_L_SFX};
     int st = g->build_cue;
     g->build_cue = 0;
     g->build_out = 0;
@@ -1838,7 +1793,7 @@ static void build_setup(sa_groove *g)
     g->build_req = false;
     if (st == SA_START_FULL) return;
     const uint8_t *o = st == SA_START_PAD ? PAD : KICK;
-    for (int i = 0; i < 10; ++i) {                 /* (the four layers' ten slots: the synths and the drum rows) */
+    for (int i = 0; i < 12; ++i) {                 /* (every slot: the synths and the drum rows) */
         const sa_code *c = &g->s.code[o[i]];
         if (c->type == SA_T_NONE || (c->pat == SA_PAT_OFF && !c->own) || g->s.live[o[i]].hand) continue;   /* (MANUAL:
                                                     * in from the start, yours) */
@@ -2831,7 +2786,7 @@ static void drum_row(sa_code *dst, const sa_code *was, int row, uint16_t hits, u
     own_clear(c, 0);
     c->hits = hits;
     c->acc = (uint16_t)(acc & hits);
-    if (!hits) c->type = SA_T_NONE;                /* (nothing on it: the row leaves with SEQ) */
+    if (!hits) { c->pat = SA_PAT_OFF; c->own = 0; }   /* (nothing on it: the row OFF, still there to edit; Overfall FM) */
 }
 
 static void comp_drums(sa_code *dst, const sa_code *was, const sa_settings *s, uint32_t *r)

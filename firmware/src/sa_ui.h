@@ -151,7 +151,7 @@ typedef struct {
     sv_song song;                         /* SONG (the glue keeps it) */
     int song_pick;                        /* SONG: the step KNOB 1 picked */
     int song_step;                        /* SONG: the step playing (-1: none; the glue sets it) */
-    bool seq_down, seq_fired;            /* SEQ held (SV_NEW_MS): a whole new groove, as at power-on */
+    bool seq_down, seq_fired;            /* SEQ held (SV_NEW_MS): GENERATE (Overfall FM: as Overfall's F4) */
     int seq_ms;
     uint8_t hb_down, moves;               /* MOVES: OCT- OCT+ EDIT REC held (a bit each, SV_MV_*); the moves on */
     int hb_ms[4];                         /* .. how long each has been held */

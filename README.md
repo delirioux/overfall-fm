@@ -43,9 +43,9 @@ What comes next is on the [roadmap](docs/ROADMAP.md).
 
 ## At power-on
 
-The start page, as on Overfall: NEW EMPTY GROOVE, LOAD A PATTERN, GENERATE A GROOVE, COMPOSE (a groove in a style, key,
-tempo and time, some tracks written, growing from an intro and evolving) and STEP BY STEP (a whole song, intro to
-outro, as patterns in a chain). PRESETS or KNOB 1 picks, SEQ starts; HOME skips to the fresh groove.
+The start page, as on Overfall: NEW EMPTY GROOVE, LOAD A PATTERN, COMPOSE (a groove in a style, key, tempo and time,
+its tracks written by the composer, growing from an intro and evolving) and STEP BY STEP (a whole song, intro to
+outro, as patterns in a chain, every track the composer's). PRESETS or KNOB 1 picks, SEQ starts; HOME skips to the fresh groove.
 
 ## Controls
 
@@ -54,11 +54,11 @@ outro, as patterns in a chain). PRESETS or KNOB 1 picks, SEQ starts; HOME skips 
 | HOME | the tracks overview | the start page; then HOME: MENU, MIDI OUT, SYSTEM |
 | PRESETS | the next track | |
 | FX | the track's next page; on HOME: opens the track picked (the GROOVE: its pages, ADD TRACK the last) | on HOME, a track's row: arms DELETE (SEQ deletes it) |
-| GLO | the MIXER, MUTE, SOLO, STYLE, LIVE, then PATTERNS (KNOB 1 picks one, SEQ plays it from the next bar) and CHAIN (the patterns in order, each for its bars) | STYLE MIX |
+| GLO | the MIXER, MUTE, SOLO, STYLE, LIVE, then PATTERNS (KNOB 1 picks one, SEQ plays it from the next bar) and CHAIN (the patterns in order, each for its bars) | |
 | SCL | the key and the chords | |
 | SELECT | the tempo, from any page | |
-| ALGORITHM | GENERATE: the composer writes the track's part new, a take each turn (on the GROOVE: new chords and every part); waits for SEQ | |
-| SEQ | drops what waits on the next bar | a whole new groove |
+| ALGORITHM | | |
+| SEQ | enter: drops what waits on the next bar; on a page, its own (START, ADD TRACK, DELETE, PATTERNS) | GENERATE: the track picked or open written new by the composer, from the next bar (the GROOVE: new chords and every track) |
 | SAVE | the band, exactly as it sounds, into the picked pattern, from any page, playing or not | |
 | EDIT | the step editor | tape stop |
 | REC | records the keys or MIDI into the track picked (HOME) or open: a bar's count-in, then bar after bar until REC again (EDIT writes steps) | wobble |

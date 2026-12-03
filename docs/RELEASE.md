@@ -5,6 +5,10 @@
 - **ARP and SFX:** two new tracks on Overfall voices of their own, outside Felucca's four parts: a chord arpeggiated,
   and an FX sound now and then. Each with its own pages, volume, mute and solo; the MIXER has six channels.
 - **The right sounds per track:** INSTR turns through what suits the track; FX sounds only on SFX (a LEAD is never AIR).
+- **More Overfall, less Sardine:** GENERATE is SEQ held (the track picked or open; the GROOVE: new chords and every
+  track); VARIATION turns through the composer's takes. Styles, COMPOSE, STEP BY STEP and power-on have the composer
+  write every track. Gone: the pattern lists, the modifiers (MOD), PART A/B, PHRASE, STYLE MIX, GENERATE A GROOVE.
+- ARC no longer throws everything into the reverb on a build's last bar.
 - Patterns saved by 0.1 are not read (the pattern format changed).
 
 ## 0.1

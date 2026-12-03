@@ -192,11 +192,11 @@ int main(int argc, char **argv)
     /* (Overfall FM) power-on: the start page; PRESETS picks, SEQ goes */
     CHECK(ui.page == SV_PG_START && ui.start_pick == 0, "power-on: the start page, NEW EMPTY GROOVE first");
     shot("00_start");
-    sv_knob(&ui, SV_K_PRESETS, 4);
+    sv_knob(&ui, SV_K_PRESETS, 3);
     press(SV_B_SEQ);
     CHECK(ui.page == SV_PG_WIZ && !ui.wz_mode, "STEP BY STEP: NEW SONG");
     sv_init(&ui, &g);
-    sv_knob(&ui, SV_K1, 3);
+    sv_knob(&ui, SV_K1, 2);
     press(SV_B_SEQ);
     CHECK(ui.page == SV_PG_WIZ && ui.wz_mode, "COMPOSE: its page");
     sv_init(&ui, &g);
@@ -208,9 +208,8 @@ int main(int argc, char **argv)
     CHECK(ui.req_act == SV_SA_EMPTY && ui.page == SV_PG_MAIN, "NEW EMPTY GROOVE: an empty groove asked, HOME");
     ui.req_act = -1;
     sv_init(&ui, &g);
-    sv_knob(&ui, SV_K1, 2);
-    press(SV_B_SEQ);
-    CHECK(ui.page == SV_PG_MAIN && ui.req_act == -1, "GENERATE: the fresh groove, HOME");
+    sv_view(&ui, SV_V_HOME);                       /* (Overfall FM: GENERATE A GROOVE gone; the fresh groove, HOME) */
+    CHECK(ui.page == SV_PG_MAIN && ui.req_act == -1, "HOME: the fresh groove");
     shot("01_home_stopped");
     press(SV_B_PLAY);
     CHECK(g.playing, "PLAY plays");
@@ -319,19 +318,22 @@ int main(int argc, char **argv)
     int cut = g.s.live[SA_L_BASS].cut;
     sv_knob(&ui, SV_K1, -10);
     CHECK(g.s.live[SA_L_BASS].cut == cut - 20, "BASS's CUTOFF at once");
-    /* (Overfall FM) ALGORITHM: GENERATE, the composer writes BASS's part new in the copy; SEQ drops it on the bar line */
-    int pat = g.s.code[SA_L_BASS].pat;
-    sv_knob(&ui, SV_K_ALGO, 2);
-    CHECK(g.ed[SA_L_BASS].own && !g.s.code[SA_L_BASS].own && g.s.code[SA_L_BASS].pat == pat && sa_pending(&g) == 1,
-          "GENERATE: a new bass part waits");
+    /* (Overfall FM) SEQ held: GENERATE, the composer writes BASS's part new, in on the next bar line (ALGORITHM: nothing) */
+    {
+        sa_code was = g.ed[SA_L_BASS];
+        sv_knob(&ui, SV_K_ALGO, 2);
+        CHECK(!memcmp(&was, &g.ed[SA_L_BASS], sizeof was) && !sa_pending(&g), "ALGORITHM: nothing any more");
+    }
+    sv_button(&ui, SV_B_SEQ, true);
+    run_ms(1100);
+    sv_button(&ui, SV_B_SEQ, false);
+    CHECK(g.ed[SA_L_BASS].own && sa_pending(&g) == 1 && g.drop_armed, "SEQ held: GENERATE, a new bass part on the next bar");
     {
         int notes = 0;
         for (int i = 0; i < 16; ++i) notes += g.ed[SA_L_BASS].sn[i] != SA_NO_NOTE;
         CHECK(notes >= 2 && g.ed[SA_L_BASS].sn[0] != SA_NO_NOTE, "GENERATE: a bass line, on the one (%d notes)", notes);
     }
     shot("05_bass_pending");
-    press(SV_B_SEQ);
-    CHECK(g.drop_armed, "SEQ: armed");
     bars(1);
     CHECK(g.s.code[SA_L_BASS].pat == g.ed[SA_L_BASS].pat && !sa_pending(&g), "dropped on the bar line");
     {   /* (Overfall FM) REC: a bar's count-in, then the take: the keys into BASS on their sixteenths */
@@ -448,13 +450,11 @@ int main(int argc, char **argv)
     fx_to(SVP_FEEL);
     sv_knob(&ui, SV_K3, -10);
     sv_knob(&ui, SV_K4, -10);
-    fx_to(SVP_MOD);
-    CHECK(sv_page_now(&ui) == SVP_MOD, "FX: MOD");
-    sv_knob(&ui, SV_K1, 1);
-    CHECK(g.ed[SA_L_BASS].mod[0].type != SA_M_OFF && sa_pending(&g) == 1, "MOD 1: a modifier, waiting");
-    shot("08_bass_mod");
-    press(SV_B_SEQ);
-    bars(1);
+    {   /* (Overfall FM) no MOD page: the modifiers are gone */
+        int pg[SV_MAXPAGES], n = sv_pages(&ui, pg), mod = 0;
+        for (int i = 0; i < n; ++i) mod |= pg[i] == SVP_MOD;
+        CHECK(!mod, "no MOD page");
+    }
     fx_to(SVP_HAND);                               /* (MANUAL: the last page) */
     press(SV_B_FX);
     CHECK(ui.fx == 0, "FX past the last page: TRACK");
@@ -481,8 +481,8 @@ int main(int argc, char **argv)
     CHECK(g.ed_gate[SA_L_CHORD].own, "REC on GATE: a key, a gate step");
     shot("11_chord_gate_rec");
     press(SV_B_SEQ);
-    fx_to(SVP_MOD);
-    CHECK(sv_page_now(&ui) == SVP_MOD && ui.rec, "REC stays while FX turns");
+    fx_to(SVP_PUMP);
+    CHECK(sv_page_now(&ui) == SVP_PUMP && ui.rec, "REC stays while FX turns");
     sv_knob(&ui, SV_K_PRESETS, 1);
     CHECK(!ui.rec && ui.view == SV_V_LEAD, "another layer: REC off");
     /* LEAD: OFF; EDIT: its steps from the keys (REC records, Overfall FM) */
@@ -543,16 +543,15 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, 1);
     CHECK(ui.layer == SA_L_DRUM0 + SA_DR_TOMS && g.s.code[ui.layer].pat == SA_PAT_OFF, "TOMS: OFF");
     sv_knob(&ui, SV_K2, 2 * SA_DVARS);
-    sv_knob(&ui, SV_K4, 11);                       /* (Overfall FM) VARIATION: the row's pattern */
-    CHECK(g.ed[ui.layer].pat != SA_PAT_OFF && g.s.code[ui.layer].sound == SA_DV_CONGA, "a conga, a pattern waiting");
-    shot("15_drums_on");
-    press(SV_B_SEQ);
-    bars(1);
-    fx_to(SVP_MOD);
-    sv_knob(&ui, SV_K4, -10);
-    CHECK(g.s.live[ui.layer].cut == 50, "CHANCE: on MOD, beside the modifiers (%d)", g.s.live[ui.layer].cut);
-    shot("15b_drums_mod");
-    sv_knob(&ui, SV_K4, 10);
+    CHECK(g.s.code[ui.layer].sound == SA_DV_CONGA, "a conga on TOMS");
+    {   /* (Overfall FM) VARIATION: the composer's next take for the drums, in on the next bar */
+        int tk = ui.gen[1 + SA_TK_DRUMS];
+        sv_knob(&ui, SV_K4, 1);
+        CHECK(ui.gen[1 + SA_TK_DRUMS] == tk + 1 && sa_pending(&g) && g.drop_armed, "VARIATION: drum take %d, on the 1", tk + 1);
+        shot("15_drums_take");
+        bars(1);
+        CHECK(!sa_pending(&g), "the take in");
+    }
     fx_to(SVP_KIT);
     sv_knob(&ui, SV_K1, 3);
     CHECK(g.s.kit == SA_KIT_HARD, "KIT +3: HARD (%d)", g.s.kit);
@@ -652,6 +651,7 @@ int main(int argc, char **argv)
     sv_key(&ui, SV_KEY_LO + 2, false);
     CHECK(((sv_ed_bits(&ui, ui.layer) >> 2) & 1u) == 0, "EDIT, REC: the third key, step 3 off");
     shot("18e_edit_drum");
+    if (!sv_ed_bits(&ui, ui.layer)) { sv_key(&ui, SV_KEY_LO, true); sv_key(&ui, SV_KEY_LO, false); }   /* (a hit to hear) */
     {   /* (0.8.39) EDIT, a drum: KNOB 4 SOLO, the drum edited alone; off on leaving EDIT */
         if (!g.playing) sa_play(&g, true);
         sv_knob(&ui, SV_K4, 1);
@@ -691,56 +691,35 @@ int main(int argc, char **argv)
         sv_button(&ui, SV_B_ENV, false);
         CHECK(!g.fill_on && g.fill_kind == (k0 + 1) % 8, "let go: the groove, the next fill next time");
     }
-    /* DRUMS: a row with no pattern, ALGORITHM: the pattern waits, its name in the header; PART B: its B row */
-    {
-        press(SV_B_HOME);
-        open_track(SV_V_DRUMS);
-        int r = -1;
-        for (int k = 0; k < SA_DROWS && r < 0; ++k)
-            if (g.ed[SA_L_DRUM0 + k].pat == SA_PAT_OFF) r = k;
-        CHECK(r >= 0, "a drum row without a pattern (%d)", r);
-        if (r >= 0) {
-            int l = SA_L_DRUM0 + r;
-            sv_knob(&ui, SV_K1, r - ui.drow);
-            sv_knob(&ui, SV_K4, 1);
-            CHECK(ui.layer == l && g.ed[l].pat != SA_PAT_OFF && sa_layer_pending(&g, l) && ui.msg[0] && strcmp(ui.msg, "OFF"),
-                  "its pattern waits, named in the header (%s)", ui.msg);
-            shot("13c_drum_new");
-            sa_part(&g, true);
-            sv_knob(&ui, SV_K4, 1);
-            CHECK(g.ed_patb[l] != 0 && !strncmp(ui.msg, "B: ", 3), "PART B: the row's B pattern (%s)", ui.msg);
-            sa_part(&g, false);
-            sa_edit_reset(&g);
-            g.s.live[l].mute = 1;                   /* muted: a new pattern waits lit, SEQ brings it in with it */
-            sv_knob(&ui, SV_K4, 1);
-            press(SV_B_SEQ);
-            bars(2);
-            CHECK(!g.s.live[l].mute && g.s.code[l].pat != SA_PAT_OFF, "a muted row's new pattern: in with it");
-        }
-        press(SV_B_HOME);
-    }
-    /* (Overfall FM) GENERATE on HOME: the DRUMS picked, every drum row new; the GROOVE picked, new chords and every part */
+    /* (Overfall FM) GENERATE (SEQ held) on HOME: the DRUMS picked, every drum row new; the GROOVE picked, new chords and
+     * every part; in on the next bar, no SEQ to press */
     {
         press(SV_B_HOME);
         if (ui.page != SV_PG_MAIN) press(SV_B_HOME);
         if (ui.home2 == 3) press(SV_B_HOME);
         sa_edit_reset(&g);
         sv_knob(&ui, SV_K_PRESETS, -8);
-        sv_knob(&ui, SV_K_PRESETS, 1);
-        sv_knob(&ui, SV_K_ALGO, 1);
+        sv_knob(&ui, SV_K_PRESETS, sv_ord_of(&ui, SV_V_DRUMS));
+        sv_button(&ui, SV_B_SEQ, true);
+        run_ms(500);
+        CHECK(!sa_pending(&g), "SEQ held half a second: nothing yet");
+        run_ms(600);
+        sv_button(&ui, SV_B_SEQ, false);
         CHECK(g.ed[SA_L_DRUM0 + SA_DR_KICK].own && g.ed[SA_L_DRUM0 + SA_DR_KICK].hits & 1u &&
-              (g.ed[SA_L_DRUM0 + SA_DR_SNARE].hits | g.ed[SA_L_DRUM0 + SA_DR_CLAP].hits) & (1u << 4),
-              "GENERATE, DRUMS: a kick on the one, a backbeat");
+              (g.ed[SA_L_DRUM0 + SA_DR_SNARE].hits | g.ed[SA_L_DRUM0 + SA_DR_CLAP].hits) & (1u << 4) && g.drop_armed,
+              "SEQ held, DRUMS: a kick on the one, a backbeat, on the next bar (%s)", ui.msg);
+        bars(1);
         sa_edit_reset(&g);
-        sv_knob(&ui, SV_K_PRESETS, -1);
-        uint8_t prog = g.ed_harm.prog;
-        sv_knob(&ui, SV_K_ALGO, 1);
-        CHECK(g.ed_harm.prog != prog && g.ed[SA_L_LEAD].own && g.ed[SA_L_CHORD].own && g.ed[SA_L_CHORD].chord &&
-              sa_pending(&g) >= 4, "GENERATE, the GROOVE: new chords, every part (%d waiting)", sa_pending(&g));
+        sv_knob(&ui, SV_K_PRESETS, -8);
+        uint8_t prog = g.s.harm.prog;
+        sv_button(&ui, SV_B_SEQ, true);
+        run_ms(1100);
+        sv_button(&ui, SV_B_SEQ, false);
+        CHECK(g.ed_harm.prog != prog && g.ed[SA_L_LEAD].own && g.ed[SA_L_CHORD].own && g.drop_armed,
+              "SEQ held, the GROOVE: new chords, every part (%s)", ui.msg);
         shot("25_generate_groove");
-        press(SV_B_SEQ);
         bars(2);
-        CHECK(g.s.harm.prog == g.ed_harm.prog && part_on[SA_L_LEAD] > 0, "SEQ: the new groove plays");
+        CHECK(g.s.harm.prog == g.ed_harm.prog && part_on[SA_L_LEAD] > 0, "the new groove plays");
         int b0 = part_on[SA_L_BASS];
         bars(2);
         CHECK(part_on[SA_L_BASS] > b0, "the new bass line plays (%d)", part_on[SA_L_BASS] - b0);
@@ -756,24 +735,15 @@ int main(int argc, char **argv)
         ui.layer = keep;
         press(SV_B_HOME);
     }
-    /* SEQ held a second: a whole new groove, as at power-on (asked of the glue) */
+    /* (Overfall FM) SEQ held on a track's page: its GENERATE; on START (SEQ's own job) nothing more */
     {
-        ui.req_act = -1;
-        CHECK(ui.page == SV_PG_MAIN, "(on HOME)");
+        to_view(SV_V_BASS);
+        int tk = ui.gen[1 + SA_TK_BASS];
         sv_button(&ui, SV_B_SEQ, true);
         run_ms(1100);
-        CHECK(ui.req_act == SV_SA_PART && !strcmp(ui.msg, g.part_b ? "NEW A" : "NEW B"),
-              "SEQ held a second on HOME: the part resting, new (%s)", ui.msg);
         sv_button(&ui, SV_B_SEQ, false);
-        ui.req_act = -1;
-        to_view(SV_V_BASS);
-        sv_button(&ui, SV_B_SEQ, true);
-        run_ms(500);
-        CHECK(ui.req_act < 0, "SEQ held half a second: nothing yet");
-        run_ms(600);
-        CHECK(ui.req_act == SV_SA_NEW && !strcmp(ui.msg, "A NEW GROOVE"), "SEQ held a second on a layer: A NEW GROOVE");
-        sv_button(&ui, SV_B_SEQ, false);
-        ui.req_act = -1;
+        CHECK(ui.gen[1 + SA_TK_BASS] == tk + 1 && strstr(ui.msg, "BASS: TAKE"), "SEQ held on BASS: its next take (%s)", ui.msg);
+        bars(1);
         press(SV_B_HOME);
     }
     /* MOVES: a tap is the button's job; held past 300 ms a move, the button's job not done */
@@ -889,10 +859,14 @@ int main(int argc, char **argv)
             for (uint32_t sd = 1; sd <= 10; ++sd) {
                 sas_style_apply(&t, k, sd * 977u, &pool, 0x3F);
                 longs += !sas_short(sas_of(t.code[SA_L_LEAD].sound)->name);
-                mel += t.code[SA_L_LEAD].pat >= sas_pat(SA_T_SYNTH, "SKYLINE");
+                {   /* (Overfall FM) the LEAD the composer's: its own notes */
+                    int nn = 0;
+                    for (int st = 0; st < 16; ++st) nn += t.code[SA_L_LEAD].sn[st] != SA_NO_NOTE;
+                    mel += t.code[SA_L_LEAD].own && nn >= 1;   /* (a held note: the composer's too) */
+                }
                 tries++;
             }
-        CHECK(longs * 100 >= tries * 85 && mel * 100 >= tries * 40, "fresh grooves: %d of %d leads hold their notes, %d melodies",
+        CHECK(longs * 100 >= tries * 85 && mel == tries, "fresh grooves: %d of %d leads hold their notes, %d the composer's",
               longs, tries, mel);
         for (int i = 0; i < pool.nlead; ++i)
             CHECK(!sas_short(sas_of(pool.lead[i])->name), "the lead pool: %s holds its notes", sas_of(pool.lead[i])->name);
@@ -1010,73 +984,15 @@ int main(int argc, char **argv)
         shot("17z_ab_badge");
         g.s.abauto = ab0;
     }
-    /* STYLE MIX (0.8.25): GLO held; the layers not kept out, the next style in around the kept ones, then all of it */
-    sv_button(&ui, SV_B_GLO, true);
-    run_ms(300);
-    CHECK(ui.page == SV_PG_MAIN, "GLO down a moment: nothing yet");
-    run_ms(400);
-    CHECK(ui.page == SV_PG_MIXER && ui.mixmute == 6, "GLO held: STYLE MIX");
-    sv_button(&ui, SV_B_GLO, false);
-    CHECK(ui.page == SV_PG_MIXER && ui.mixmute == 6, "let go: STYLE MIX stays");
-    CHECK(sv_mix_keep_mask(ui.mix_keep) == (1u << SA_L_BASS) && sv_mix_out_bars(ui.mix_out) == 2 &&
-          sv_mix_in_bars(ui.mix_in) == 4 && ui.mix_pick != g.s.style, "STYLE MIX: another style, KEEP BASS, 2 out, 4 in");
-    shot("18j_stylemix");
-    press(SV_B_SEQ);
-    CHECK(ui.req_act == SV_SA_MIX && ui.req_slot == ui.mix_pick, "SEQ: the mix asked");
-    ui.req_act = -1;
-    {   /* (the glue: a groove in the style, mixed into) */
-        static sa_settings nx, nx0, old;
-        sa_pool pool;
-        sas_pool_make(&pool);
-        if (!g.playing) sa_play(&g, true);
-        bars(1);
-        g.s.bpm = 120;
-        sas_style_apply(&nx, ui.mix_pick, 4242u, &pool, 0x3F);
-        sas_fix(&nx);
-        nx.bpm = 132;
-        nx.live[SA_L_LEAD].level = nx.live[SA_L_BASS].level = 95;   /* (the new style's own levels: never heard) */
-        nx.dvol = 100;
-        g.s.live[SA_L_LEAD].level = 40;
-        g.s.live[SA_L_BASS].level = 55;
-        g.s.dvol = 50;
-        nx0 = nx;
-        old = g.s;
-        sa_mix(&g, &nx, sv_mix_keep_mask(ui.mix_keep), 2, 4);
-        CHECK(g.mx_state == 1 && g.mx_gain[SA_L_LEAD] == 1.0f, "MIX: waiting for the 1");
-        bars(1);
-        run_ms(400);
-        CHECK(g.mx_gain[SA_L_LEAD] < 1.0f && g.mx_gain[SA_L_LEAD] > 0.5f && g.mx_gain[SA_L_BASS] == 1.0f &&
-              g.mx_off[SA_L_LEAD] > 0, "OUT: the LEAD going (%d %%), the BASS kept", (int)(g.mx_gain[SA_L_LEAD] * 100.0f));
-        shot("18j2_stylemix_out");
-        bars(2);
-        CHECK(g.mx_state == 2 && !memcmp(&g.s.code[SA_L_BASS], &old.code[SA_L_BASS], sizeof old.code[0]) &&
-              g.s.code[SA_L_LEAD].sound == nx0.code[SA_L_LEAD].sound &&
-              g.s.harm.key == sa_mix_key(old.harm.key, old.harm.scale, nx0.harm.scale) && g.s.bpm == 120,
-              "IN: the new style around the old BASS, in a key next door, the old tempo");
-        CHECK(sa_mix_key(9, SA_SC_MINOR, SA_SC_MAJOR) == 0 && sa_mix_key(0, SA_SC_MAJOR, SA_SC_MINOR) == 9 &&
-              sa_mix_key(9, SA_SC_MINOR, SA_SC_DORIAN) == 4 && sa_mix_key(7, SA_SC_MAJOR, SA_SC_MAJOR) == 2,
-              "the mix's key: A minor to C major, C major to A minor, A minor to E dorian, G major to D major");
-        CHECK(g.mx_gain[SA_L_LEAD] < 0.05f && g.mx_gain[SA_L_DRUM0] < 0.5f, "IN: the LEAD silent, the drums coming");
-        CHECK(g.s.live[SA_L_LEAD].level == 40 && g.s.live[SA_L_BASS].level == 55 && g.s.dvol == 50,
-              "IN: the levels as set (LEAD %d, BASS %d, DRUMS %d), not the new style's", g.s.live[SA_L_LEAD].level,
-              g.s.live[SA_L_BASS].level, g.s.dvol);
-        int d0 = part_on[SA_PART_DRUMS];
-        bars(2);
-        CHECK(part_on[SA_PART_DRUMS] > d0 && g.mx_gain[SA_L_DRUM0] > 0.4f && g.s.bpm > 120 && g.s.bpm < 132,
-              "IN: the drums back (%d hits), the tempo on its way (%d)", part_on[SA_PART_DRUMS] - d0, g.s.bpm);
-        shot("18j3_stylemix_in");
-        bars(2);
-        CHECK(g.mx_state == 0 && g.s.code[SA_L_BASS].sound == nx0.code[SA_L_BASS].sound && g.s.bpm == 132 &&
-              g.mx_off[SA_L_LEAD] == 0 && g.mx_gain[SA_L_DRUM0] == 1.0f, "MIXED: the BASS the new one too, its tempo");
-        CHECK(g.s.live[SA_L_LEAD].level == 40 && g.s.live[SA_L_BASS].level == 55 && g.s.dvol == 50,
-              "MIXED: the levels still as set");
-        sa_mix(&g, &nx, 0, 1, 2);
-        sa_play(&g, false);
-        CHECK(g.mx_state == 0 && g.mx_off[0] == 0, "a mix waiting, stopped: over");
-        sa_play(&g, true);
+    {   /* (Overfall FM) STYLE MIX gone: GLO held is GLO */
+        int pg = ui.page;
+        sv_button(&ui, SV_B_GLO, true);
+        run_ms(800);
+        CHECK(ui.page == pg, "GLO held: no STYLE MIX");
+        sv_button(&ui, SV_B_GLO, false);
+        CHECK(ui.page == SV_PG_MIXER && ui.mixmute != 6, "let go: GLO's MIXER, as a tap");
+        while (ui.page != SV_PG_MAIN) press(SV_B_GLO);
     }
-    press(SV_B_GLO);
-    CHECK(ui.page == SV_PG_MAIN, "STYLE MIX, GLO: back");
     {   /* (0.8.38) PLAY: a tap stops; held, FADE: the mix down over a bar, then stopped, the level back for the keys */
         if (!g.playing) press(SV_B_PLAY);
         CHECK(g.playing, "PLAY: playing");

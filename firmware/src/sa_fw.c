@@ -714,9 +714,8 @@ static void sa_set_do(int act, int k)
         sa_next.arc = sa_g.s.arc;
         if (st == SA_START_PAD) {                            /* PAD: CHORD a soft pad, its filter low */
             sa_code *c = &sa_next.code[SA_L_CHORD];
-            int pad = sas_find("SOFT PAD"), wash = sas_pat(SA_T_SYNTH, "WASH");
+            int pad = sas_find("SOFT PAD");
             if (sas_of(c->sound)->role != SAS_R_PAD && pad >= 0) c->sound = (uint16_t)pad;
-            if (wash >= 0) c->pat = (uint8_t)wash, c->own = 0;
             sa_next.live[SA_L_CHORD].cut = 45;
             sas_fix(&sa_next);
         }
@@ -735,8 +734,9 @@ static void sa_set_do(int act, int k)
     case SV_SA_LOAD:
     case SV_SA_NEW:
         if (act == SV_SA_NEW) {
-            sa_random(&sa_next, sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame, &sa_pl);
-            sas_fix(&sa_next);
+            uint32_t sd = sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame;   /* (Overfall FM: in the style playing, the
+                                                              * composer writing it) */
+            sas_style_apply(&sa_next, sa_g.s.style, sd, &sa_pl, sa_tracks_pick(sd));
             sv_cpy(m, "A NEW GROOVE", sizeof m);
             sa_keep_hand(&sa_next);
         } else if (k < SV_SETS) {                            /* (Overfall FM) a pattern: from the bank */
@@ -1120,8 +1120,8 @@ static void sa_fw_init(void)
     sa_prefs_load();
     sa_pref.boots++;                                         /* each start its own groove (the count kept) */
     sa_prefs_save();
-    sa_random(&sa_g.s, sa_pref.boots, &sa_pl);
-    sas_fix(&sa_g.s);                                        /* (the pump by the sounds' types) */
+    sas_style_apply(&sa_g.s, (int)(sa_pref.boots * 2654435761u >> 8) % SAS_NSTYLES, sa_pref.boots * 7919u + 1u, &sa_pl,
+                    sa_tracks_pick(sa_pref.boots));          /* (Overfall FM) power-on's groove: a style, the composer's */
     sa_g.s.look = sa_pref.look;
     sa_g.s.palette = (uint8_t)(settings.palette % NPALETTES);
     sa_edit_reset(&sa_g);
