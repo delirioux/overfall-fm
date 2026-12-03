@@ -518,21 +518,6 @@ int main(void)
             run_bars(&m, 1);
             CHECK(m.s.bpm == st.bpm && m.s.abauto == 0 && m.s.evolve == 0, "a set in: its own A/B and EVOLVE");
         }
-        {   /* (1.0.2) STYLE MIX from stopped: in, playing, faded in over IN (the drums first), then all there */
-            static sa_groove m;
-            static sa_settings nx;
-            sa_init(&m, SR);
-            sa_set_sound(&m, snd, 0);
-            sa_random(&nx, 11, &(sa_pool){0});
-            sa_mix(&m, &nx, 0, 2, 4);
-            CHECK(m.playing && m.mx_state == 2 && m.s.bpm == nx.bpm && m.mx_gain[SA_L_LEAD] < 0.01f,
-                  "STYLE MIX stopped: playing, coming in from silence");
-            run_bars(&m, 2);
-            CHECK(m.mx_state == 2 && m.mx_gain[SA_L_DRUM0] > m.mx_gain[SA_L_LEAD], "...the drums before the LEAD (%.2f %.2f)",
-                  (double)m.mx_gain[SA_L_DRUM0], (double)m.mx_gain[SA_L_LEAD]);
-            run_bars(&m, 4);
-            CHECK(m.mx_state == 0 && m.mx_gain[SA_L_LEAD] > 0.99f && m.playing, "...then all in, the mix over");
-        }
         {   /* (0.8.43) a MELODY: its bars differ (a call, its answer), every note in the key, a phrase of its own */
             static sa_groove m;
             sa_init(&m, SR);

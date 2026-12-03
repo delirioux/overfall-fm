@@ -1585,7 +1585,6 @@ void sa_random(sa_settings *s, uint32_t seed, const sa_pool *p)
 void sa_init(sa_groove *g, float sample_rate)
 {
     memset(g, 0, sizeof *g);
-    sa_mix_end(g);
     g->fade_gain = 1.0f;
     g->sr = sample_rate;
     sa_defaults(&g->s);
@@ -1840,16 +1839,6 @@ void sa_build_next(sa_groove *g)
     msg(g, "IN ON THE 1");
 }
 
-/* (1.0.3) how a groove plays by itself, carried from the groove playing into a fresh one as it comes in (not on
- * request: turned on while the fresh one waits for its 1, it stays on too) */
-static void keep_play(sa_settings *to, const sa_settings *from)
-{
-    to->phrase = from->phrase;
-    to->abauto = from->abauto;
-    to->evolve = from->evolve;
-    to->arc = from->arc;
-    for (int l = 0; l < SA_LAYERS; ++l) to->live[l].hand = from->live[l].hand;
-}
 static void set_now(sa_groove *g)
 {
     const sa_settings *n = g->set_next;
@@ -1882,207 +1871,11 @@ static void set_now(sa_groove *g)
 
 void sa_set_arm(sa_groove *g, const sa_settings *s)
 {
-    sa_mix_end(g);                                 /* (a mix playing: over, what was armed instead) */
     g->set_next = s;
     if (!g->playing) {
         set_now(g);
         chord_of_bar(g, 0);
     }
-}
-
-/* ---- STYLE MIX (0.8.25) ------------------------------------------------------------------------------------- */
-static float smooth01(float x) { x = x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; return x * x * (3.0f - 2.0f * x); }
-void sa_mix_end(sa_groove *g)
-{
-    g->mx_state = 0;
-    g->mx_next = 0;
-    for (int l = 0; l < SA_LAYERS; ++l) g->mx_gain[l] = 1.0f;
-    for (int p = 0; p < SA_SYNTHS; ++p) g->mx_off[p] = 0;
-}
-static void mix_block(sa_groove *g);
-void sa_mix(sa_groove *g, sa_settings *next, uint16_t keep, int out_bars, int in_bars)
-{
-    if (!g->playing) {                             /* (1.0.2) stopped: in, and playing, faded in over IN as a mix comes in
-                                                    * (the drums first, then BASS, CHORD, LEAD) */
-        g->set_keep = true;
-        sa_set_arm(g, next);
-        sa_play(g, true);
-        g->mx_next = next;
-        g->mx_keep = 0;
-        g->mx_out = 1;
-        g->mx_in = (uint8_t)clampi(in_bars, 1, 32);
-        g->mx_bar0 = 0;
-        g->mx_from = g->s.style;
-        g->mx_bpm0 = g->mx_bpm1 = g->s.bpm;
-        g->mx_state = 2;
-        mix_block(g);                              /* (silent till its first 1) */
-        msg(g, "MIX: IN");
-        return;
-    }
-    g->set_next = 0;
-    g->drop_armed = false;
-    g->mx_next = next;
-    g->mx_keep = keep;
-    g->mx_out = (uint8_t)clampi(out_bars, 1, 16);
-    g->mx_in = (uint8_t)clampi(in_bars, 1, 32);
-    g->mx_bar0 = g->bar + 1;                       /* (from the next 1) */
-    g->mx_from = g->s.style;
-    g->mx_state = 1;
-    msg(g, "MIX: OUT ON THE 1");
-}
-float sa_mix_pos(const sa_groove *g)
-{
-    if (!g->mx_state || g->bar < g->mx_bar0) return 0.0f;
-    int n = g->mx_state == 1 ? g->mx_out : g->mx_in;
-    float tf = g->sr * 60.0f / (float)clampi(g->s.bpm, 60, 200) / 24.0f;
-    float pos = (float)(g->tick < 0 ? 0 : g->tick) + 1.0f - (tf > 0.0f ? g->wait / tf : 0.0f);
-    float x = ((float)(g->bar - g->mx_bar0) * (float)SA_TPB + pos) / ((float)n * (float)SA_TPB);
-    return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x;
-}
-/* a layer's slots kept with it: its code, its cards, its B pattern; a synth layer's 3D and pump; a drum row the kit
- * (swapped between two grooves, or copied) */
-static void mix_swap_b(void *a, void *b, size_t n)
-{
-    uint8_t *x = (uint8_t *)a, *y = (uint8_t *)b;
-    for (size_t i = 0; i < n; ++i) { uint8_t t = x[i]; x[i] = y[i]; y[i] = t; }
-}
-static void mix_kept(sa_settings *a, sa_settings *b, uint16_t keep, bool swap)
-{
-#define MXF(f) (swap ? mix_swap_b(&a->f, &b->f, sizeof a->f) : (void)memcpy(&a->f, &b->f, sizeof a->f))
-    bool drums = false;
-    for (int l = 0; l < SA_LAYERS; ++l) {
-        if (!((keep >> l) & 1u)) continue;
-        MXF(code[l]);
-        MXF(live[l]);
-        MXF(gate[l]);
-        MXF(pan[l]);
-        MXF(patb[l]);
-        if (sa_syn_layer(l)) {
-            int p = l < 3 ? l : l == SA_L_ARP ? SA_PART_ARP : SA_PART_SFX;
-            MXF(d3[p]);
-            MXF(pl[p]);
-            MXF(d3rate[p]);
-            MXF(trans[p]);
-            MXF(fl[p]);
-            MXF(sp[p]);
-        }
-        drums |= l >= SA_L_DRUM0 && l < SA_L_DRUM0 + SA_DROWS;
-    }
-    if (drums) {
-        MXF(kit);
-        MXF(ktune);
-        MXF(ktone);
-        MXF(kdecay);
-        MXF(kdrive);
-        MXF(dvol);
-        MXF(dmute);
-    }
-#undef MXF
-}
-/* (0.8.27) the levels a mix never goes past: each layer's LEVEL and MUTE, the MIXER's DRUMS, from src into dst for the
- * layers in mask (the drums' own when all the drum rows are): a mix fades from and to the volumes set, the new
- * style's own levels never in */
-static void mix_levels(sa_settings *dst, const sa_settings *src, uint16_t mask)
-{
-    for (int l = 0; l < SA_LAYERS; ++l)
-        if ((mask >> l) & 1u) {
-            dst->live[l].level = src->live[l].level;
-            dst->live[l].mute = src->live[l].mute;
-        }
-    uint16_t drums = (uint16_t)(((1u << SA_DROWS) - 1u) << SA_L_DRUM0);
-    if ((mask & drums) == drums) {                 /* (a drum row kept: the DRUMS' level kept with it already) */
-        dst->dvol = src->dvol;
-        dst->dmute = src->dmute;
-    }
-}
-/* the key a mix goes into (0.8.26): the next door one on the circle of fifths, so the two share six of their seven
- * notes: minor to major its relative major (a minor third up), major to minor its relative minor (a minor third down),
- * minor to minor or major to major a fifth up (the lift DJs mix into). DORIAN and PHRYGIAN count as minor */
-int sa_mix_key(int key, int scale_from, int scale_to)
-{
-    bool maj0 = scale_from == SA_SC_MAJOR, maj1 = scale_to == SA_SC_MAJOR;
-    int d = maj0 == maj1 ? 7 : maj1 ? 3 : 9;
-    return (key + d) % 12;
-}
-/* on the bar line: OUT over, the next groove in, the kept layers the old ones, in a key next door, the old tempo (no copy of a
- * whole groove: the kept slots swapped, then the two grooves, so mx_next holds the new kept ones for the end); IN
- * over, the kept ones the new ones; the tempo on the way, a step a bar */
-static void mix_bar(sa_groove *g)
-{
-    if (!g->mx_state || !g->mx_next || g->bar < g->mx_bar0) return;
-    int b = g->bar - g->mx_bar0;
-    sa_settings *n = g->mx_next;
-    if (g->mx_state == 1 && b >= g->mx_out) {
-        uint8_t pal = g->s.palette, look = g->s.look, bpm = g->s.bpm;
-        uint8_t key = (uint8_t)sa_mix_key(g->s.harm.key, g->s.harm.scale, n->harm.scale);
-        for (int p = 0; p < SA_SYNTHS; ++p)
-            if (SA_IS_SYN(p) && !((g->mx_keep >> sa_part_layer(p)) & 1u)) part_off(g, p);
-        g->mx_bpm0 = bpm;
-        g->mx_bpm1 = n->bpm;
-        mix_kept(&g->s, n, g->mx_keep, true);
-        mix_swap_b(&g->s, n, sizeof g->s);
-        keep_play(&g->s, n);                       /* (1.0.3: n now the old groove: how it played by itself, kept) */
-        mix_levels(&g->s, n, (uint16_t)~g->mx_keep);   /* (the new layers at the levels set, the old ones'; now in n) */
-        g->s.palette = pal;
-        g->s.look = look;
-        g->s.harm.key = key;                       /* (a key next door to the old one: the kept bass and the new layers
-                                                    * agree, the change heard as a lift) */
-        g->s.bpm = bpm;
-        sa_settings_fix(&g->s);
-        memset(g->arp_i, 0, sizeof g->arp_i);
-        g->part_b = g->part_cue = false;
-        g->build_out = 0;
-        bool nob = g->s.progb == 0;
-        for (int l = 0; l < SA_LAYERS; ++l) nob &= g->s.patb[l] == 0;
-        if (nob) sa_make_b(&g->s, (uint32_t)g->s.bpm * 977u + g->s.harm.key * 31u + g->s.harm.prog);
-        sa_edit_reset(g);
-        g->sound_sig++;
-        g->mx_state = 2;
-        g->mx_bar0 = g->bar;
-        msg(g, "MIX: IN");
-        return;
-    }
-    if (g->mx_state != 2) return;
-    if (b >= g->mx_in) {                           /* over: the kept layers the new ones too, on this 1 */
-        for (int p = 0; p < SA_SYNTHS; ++p)
-            if (SA_IS_SYN(p) && ((g->mx_keep >> sa_part_layer(p)) & 1u)) part_off(g, p);
-        mix_levels(n, &g->s, 0xFFFFu);             /* (the levels as they are set now, kept through the swap) */
-        mix_kept(&g->s, n, g->mx_keep, false);
-        g->s.bpm = g->mx_bpm1;
-        sa_settings_fix(&g->s);
-        sa_edit_reset(g);
-        g->sound_sig++;
-        sa_mix_end(g);
-        msg(g, "MIXED");
-        return;
-    }
-    g->s.bpm = (uint8_t)(g->mx_bpm0 + (g->mx_bpm1 - g->mx_bpm0) * (b + 1) / (g->mx_in + 1));
-}
-/* each block: the layers' levels in the mix (OUT: those not kept down; IN: drums first, then BASS, CHORD, LEAD) */
-static void mix_block(sa_groove *g)
-{
-    if (!g->mx_state) return;
-    float x = sa_mix_pos(g);
-    for (int l = 0; l < SA_LAYERS; ++l) {
-        float v = 1.0f;
-        if (!((g->mx_keep >> l) & 1u)) {
-            if (g->mx_state == 1) v = g->bar < g->mx_bar0 ? 1.0f : 1.0f - smooth01(x);
-            else {
-                float at = l >= SA_L_DRUM0 && l < SA_L_ARP ? 0.0f : l == SA_L_BASS ? 0.15f : l == SA_L_CHORD ? 0.35f
-                         : l == SA_L_ARP ? 0.5f : 0.6f;
-                v = smooth01((x - at) / (1.0f - at));
-            }
-        }
-        g->mx_gain[l] = v;
-    }
-    for (int p = 0; p < SA_SYNTHS; ++p)
-        g->mx_off[p] = SA_IS_SYN(p) ? (uint8_t)((1.0f - g->mx_gain[sa_part_layer(p)]) * 127.0f + 0.5f) : 0;
-}
-/* a drum hit's velocity in the mix (0: not heard) */
-static int mix_vel(const sa_groove *g, int l, int vel)
-{
-    if (!g->mx_state || l < SA_L_DRUM0 || l >= SA_L_ARP) return vel;
-    return (int)((float)vel * g->mx_gain[l] + 0.5f);
 }
 
 static void arrange(sa_groove *g);
@@ -2127,7 +1920,6 @@ static void bar_line(sa_groove *g)
             }
         }
     }
-    mix_bar(g);
     if (g->set_next) {
         set_now(g);
         msg(g, "IN ON THE 1");
@@ -2173,19 +1965,6 @@ void sa_play(sa_groove *g, bool on)
     g->fade_on = 0;                                /* (FADE: over; playing again at the full level) */
     if (on) g->fade_gain = 1.0f;
     sa_all_off(g);
-    if (g->mx_state == 1 && g->mx_next && g->bar >= g->mx_bar0) {   /* (a mix stopped on its way out: the next
-                                                                    * groove in, all of it; on its way in: done) */
-        g->set_next = g->mx_next;
-        g->set_keep = true;
-    } else if (g->mx_state == 2 && g->mx_next) {
-        mix_levels(g->mx_next, &g->s, 0xFFFFu);
-        mix_kept(&g->s, g->mx_next, g->mx_keep, false);
-        g->s.bpm = g->mx_bpm1;
-        sa_settings_fix(&g->s);
-        sa_edit_reset(g);
-        g->sound_sig++;
-    }
-    sa_mix_end(g);
     g->playing = on;
     g->clock = 0;
     g->wait = 0.0f;
@@ -2463,8 +2242,8 @@ static void do_tick(sa_groove *g)
         uint32_t len = c->type == SA_T_DRUM ? (uint32_t)(g->sr * (c->sound == SA_DV_CRASH ? 0.2f :
                                                                   c->sound == SA_DV_OPEN ? 0.4f : 0.3f))
                                             : (uint32_t)((float)b->dur * tf);
-        int vel = mix_vel(g, b->layer, b->vel);
-        if (vel < 1) continue;                     /* (STYLE MIX: faded all the way) */
+        int vel = b->vel;
+        if (vel < 1) continue;                     /* (a track deleted mid-bar: the rest of its notes zeroed) */
         /* (Overfall FM) the track's FEEL: SWING its off sixteenths later still; GROOVE over the middle laid back (up to
          * 20 ms), under it the beats leaning on (accented); HUMANIZE each note a little late and softer or harder */
         uint32_t delay = delay0;
@@ -2608,7 +2387,6 @@ void sa_process(sa_groove *g, int frames)
     }
     pump_block(g);
     gate_block(g, frames);
-    mix_block(g);
     pan_block(g);
 }
 

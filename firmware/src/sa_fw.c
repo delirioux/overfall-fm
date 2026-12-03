@@ -180,7 +180,7 @@ static void sa_midi_cc(void)
             if (c->type != SA_T_SYNTH || c->part >= SA_SYNTHS)
                 continue;
             int p = c->part;
-            float gn = sa_g.mx_state ? sa_g.mx_gain[l] : 1.0f;
+            float gn = 1.0f;
             v[0] = s->live[l].mute || solo_out ? 0 : (int)((float)(s->live[l].level * 127 / 100) * gn + 0.5f);
             const sas_sound *snd = sas_of(c->sound);
             if (snd->bright >= 0 && sa_loaded[p] == c->sound) {
@@ -251,7 +251,7 @@ static void sa_side_set(void)
         const sas_sound *snd = sas_of(c->sound);
         bool out = c->type != SA_T_SYNTH || v->mute || (sa_g.solo && !((sa_g.solo >> p) & 1u)) || snd->engine != SAS_OF;
         int lvl = sv_clampi((108 + snd->trim) * v->level / 80, 0, 127);
-        int up = (127 - sa_g.duck[p]) * (127 - sa_g.gate_off[p]) / 127 * (127 - sa_g.mx_off[p]) / 127;
+        int up = (127 - sa_g.duck[p]) * (127 - sa_g.gate_off[p]) / 127;
         sa_side_k[sd].gain = out ? 0.0f : (float)LEVEL_Q12[lvl] * (1.0f / 4096.0f) * (float)up * (1.0f / 127.0f);
         float f = (float)v->cut * (0.2f + (float)s->filter * 0.008f) * (1.0f - 0.85f * sa_g.sweep) *
                   (1.0f + (float)s->fl[p][SA_FL_BRIGHT] * 0.012f);   /* (0..160: 100 the sound as made) */
@@ -653,12 +653,7 @@ static void sa_set_do(int act, int k)
         sa_u.changed = true;
         return;
     }
-    if (act != SV_SA_STORE && act != SV_SA_CLEAR) {          /* (a STYLE MIX playing: over before sa_next is written) */
-        fm1_irq_off();
-        sa_mix_end(&sa_g);
-        fm1_irq_on();
-    }
-    if (act != SV_SA_STYLE && act != SV_SA_LIVE && act != SV_SA_MIX) k = k < 0 ? 0 : k >= SV_SLOTS ? SV_SLOTS - 1 : k;
+    if (act != SV_SA_STYLE && act != SV_SA_LIVE) k = k < 0 ? 0 : k >= SV_SLOTS ? SV_SLOTS - 1 : k;
     else k = 0;
     sv_cpy(m, "PATTERN ", sizeof m);
     m[8] = (char)('1' + k);
@@ -670,7 +665,7 @@ static void sa_set_do(int act, int k)
     /* (Overfall FM) a new style while the CHAIN plays: the whole song written again in it (patterns 1..5 and the
      * CHAIN, as STEP BY STEP), the groove going into the new version of the section playing; else the CHAIN's next
      * pattern took the old song back in on its bar line (STYLE MIX went back). LIVE builds from nothing: CHAIN off */
-    bool chain_new = sa_u.song.on && (act == SV_SA_STYLE || act == SV_SA_MIX);
+    bool chain_new = sa_u.song.on && act == SV_SA_STYLE;
     bool chain_off = sa_u.song.on && act == SV_SA_LIVE;
     if (chain_off) sa_u.song.on = 0;
     switch (act) {
@@ -688,22 +683,6 @@ static void sa_set_do(int act, int k)
         fm1_irq_on();
         sv_cpy(m, SAS_STYLE[k % SAS_NSTYLES].name, sizeof m);
         sv_cat(m, sa_g.playing ? ": ON THE 1" : " IN", sizeof m);
-        break;
-    }
-    case SV_SA_MIX: {                                        /* STYLE MIX: a fresh groove in a STYLE, mixed into */
-        int k = sa_u.req_slot;
-        { uint32_t sd = sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame;
-          sas_style_apply(&sa_next, k, sd, &sa_pl, sa_tracks_pick(sd)); }
-        sa_keep_hand(&sa_next);
-        sa_next.intro = 0;
-        sa_next.arc = sa_g.s.arc;
-        if (chain_new) sa_chain_restyle();
-        fm1_irq_off();
-        sa_mix(&sa_g, &sa_next, sv_mix_keep_mask(sa_u.mix_keep), sv_mix_out_bars(sa_u.mix_out),
-               sv_mix_in_bars(sa_u.mix_in));
-        fm1_irq_on();
-        sv_cpy(m, "MIX TO ", sizeof m);
-        sv_cat(m, SAS_STYLE[k % SAS_NSTYLES].name, sizeof m);
         break;
     }
     case SV_SA_LIVE: {                                       /* LIVE: a fresh groove in a STYLE, only its START in */

@@ -288,16 +288,6 @@ typedef struct {
     bool build_req;
     bool part_b, part_cue;                          /* PART B playing; the PART wanted (in on the next phrase) */
     uint8_t ed_patb[SA_LAYERS], ed_progb;           /* the edit copy of the B patterns and B's progression (SEQ drops) */
-    /* 0.8.25, STYLE MIX (GLO held): one groove into another. mx_state 1: the layers not kept fading out over mx_out
-     * bars from the bar line mx_bar0 (before it: waiting for it); 2: the next groove in, the kept layers still the
-     * old ones, the others fading in over mx_in bars, one after another, the tempo gliding over to the new; then the
-     * kept ones the new ones too, on the 1. mx_next: the next groove (the glue's: the mix's own till it is over) */
-    uint8_t mx_state, mx_out, mx_in, mx_bpm0, mx_bpm1, mx_from;   /* (mx_from: the style mixed from) */
-    uint16_t mx_keep;
-    int mx_bar0;
-    sa_settings *mx_next;                           /* (swapped with: holds the new kept layers in IN) */
-    float mx_gain[SA_LAYERS];                       /* each layer's level in the mix now, 0..1 */
-    uint8_t mx_off[SA_SYNTHS];                      /* 0..127: the synth parts' (the glue's block, with the pump) */
     /* 0.8.38, FADE (PLAY held): the whole mix down over a bar, then stopped. fade_gain: the master's gain now (the glue,
      * sa_audio_post), 0..1; after the stop it stays down a moment (the tails) and comes back for the keys */
     uint8_t fade_on;
@@ -370,10 +360,6 @@ int sa_arc_bars(int i);             /* SWEEP: held, the filter closes over two b
 void sa_set_arm(sa_groove *g, const sa_settings *s);
 /* STYLE MIX (0.8.25): into the groove next (kept as it is till the mix is over), keep the layers kept through it (a bit
  * per slot), out over out_bars from the next 1, in over in_bars; stopped: at once. Anything else armed ends it */
-void sa_mix(sa_groove *g, sa_settings *next, uint16_t keep, int out_bars, int in_bars);
-void sa_mix_end(sa_groove *g);                      /* over now: every layer at its level */
-float sa_mix_pos(const sa_groove *g);
-int sa_mix_key(int key, int scale_from, int scale_to);   /* the key a mix goes into: next door on the circle of fifths */               /* 0..1 through the phase playing (mx_state) */
 /* a fresh groove from a seed: a kick, hats, a clap or snare and maybe more, a bass, stabs or a pad, now and then a
  * lead, a key, scale, progression, kit, tempo and swing that suit a club. The sounds come from the glue's lists */
 typedef struct { const uint16_t *bass, *keys, *pad, *lead; uint8_t nbass, nkeys, npad, nlead; } sa_pool;
