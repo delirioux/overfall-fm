@@ -844,6 +844,39 @@ int main(int argc, char **argv)
     for (int i = 0; i < SAS_NSOUNDS; ++i)             /* the sounds by name: each name once */
         CHECK(sas_find(SAS_SOUND[i].name) == i, "the sound %s: its name once", SAS_SOUND[i].name);
     CHECK(SAS_NSTYLES == 39, "Overfall's 25 styles and 14 of Sardine's (%d)", SAS_NSTYLES);
+    {   /* (Overfall FM) every style its BEAT and BASS LINE (SURPRISE ME: another's); the composer writes by them */
+        for (int k = 0; k < SAS_NSTYLES; ++k) {
+            if (!SAS_STYLE[k].bass[0]) continue;
+            int f = 0;
+            for (unsigned i = 0; i < sizeof SAS_BEAT / sizeof SAS_BEAT[0]; ++i) f += !strcmp(SAS_BEAT[i].name, SAS_STYLE[k].name);
+            CHECK(f == 1, "style %s: its BEAT and BASS LINE once (%d)", SAS_STYLE[k].name, f);
+        }
+        sa_pool pl;
+        sas_pool_make(&pl);
+        static sa_settings t;
+        int house = -1, jazz = -1, latin = -1;
+        for (int k = 0; k < SAS_NSTYLES; ++k) {
+            if (!strcmp(SAS_STYLE[k].name, "HOUSE")) house = k;
+            if (!strcmp(SAS_STYLE[k].name, "JAZZ")) jazz = k;
+            if (!strcmp(SAS_STYLE[k].name, "LATIN")) latin = k;
+        }
+        sas_style_apply(&t, house, 11, &pl, 0x3F);
+        t.meter = SA_MT_44;
+        sa_compose_settings(&t, 5, 0x0F);
+        CHECK(SA_BEAT_OF(&t) == SA_DS_FOUR && (t.code[SA_L_DRUM0 + SA_DR_KICK].hits & 0x1111u) == 0x1111u &&
+              (t.code[SA_L_BASS].sn[2] != SA_NO_NOTE && t.code[SA_L_BASS].sn[0] == SA_NO_NOTE),
+              "HOUSE: four on the floor, the bass on the offbeats");
+        sas_style_apply(&t, jazz, 11, &pl, 0x3F);
+        t.meter = SA_MT_44;
+        sa_compose_settings(&t, 5, 0x0F);
+        int q = 0;
+        for (int st = 0; st < 16; st += 4) q += t.code[SA_L_BASS].sn[st] != SA_NO_NOTE;
+        CHECK(SA_BASS_OF(&t) == SA_BS_WALK && q == 4, "JAZZ: a walking bass, a note a beat (%d)", q);
+        sas_style_apply(&t, latin, 11, &pl, 0x3F);
+        t.meter = SA_MT_44;
+        sa_compose_settings(&t, 5, 0x0F);
+        CHECK(t.code[SA_L_DRUM0 + SA_DR_RIM].hits == 0x1449u, "LATIN: the son clave on the rim (%04x)", t.code[SA_L_DRUM0 + SA_DR_RIM].hits);
+    }
     {
         sa_pool pool;
         sa_settings t;

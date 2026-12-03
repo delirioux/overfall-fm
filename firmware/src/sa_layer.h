@@ -160,7 +160,8 @@ typedef struct {
     uint8_t bpm, filter, feel, kit;                 /* MAIN: 60..200, 0..100 (100 open), 0..60 % swing, SA_KIT_* */
     uint8_t ktune, ktone, kdecay, kdrive;           /* the kit's (a drum layer's cards) */
     uint8_t palette, look;
-    uint8_t pad[2];
+    uint8_t pad[2];                                 /* pad[0] bit 0: the pattern's own tempo; (Overfall FM) pad[1]: the
+                                                     * style's BEAT and BASS LINE for the composer (SA_BEAT_OF) */
     sa_harm harm;
     sa_code code[SA_LAYERS];
     sa_live live[SA_LAYERS];
@@ -386,6 +387,15 @@ void sa_process(sa_groove *g, int frames);
  * drum row), steered by its FEEL; the same seed, the same part. On the GROOVE: new chords and every part */
 void sa_compose(sa_groove *g, int l, uint32_t seed);
 void sa_compose_groove(sa_groove *g, uint32_t seed);
+/* (Overfall FM) a style's BEAT and BASS LINE, as Overfall's (of_comp.h DS_*, BS_*): how the composer writes the drums
+ * and the bass in 4/4 (AUTO: its own, by FEEL). Kept in sa_settings.pad[1]: the beat low, the bass line high */
+enum { SA_DS_AUTO, SA_DS_FOUR, SA_DS_DISCO, SA_DS_BREAK, SA_DS_80S, SA_DS_LATIN, SA_DS_SPARSE, SA_DS_DNB, SA_DS_SWING,
+       SA_DS_MARCH, SA_DS_BOSSA, SA_DS_METAL, SA_DSS };
+enum { SA_BS_AUTO, SA_BS_OFFBEAT, SA_BS_OCTAVE, SA_BS_ROLL, SA_BS_TUMBAO, SA_BS_SUSTAIN, SA_BS_WALK, SA_BS_OOMPAH,
+       SA_BS_BOSSA, SA_BS_RIFF, SA_BSS };
+#define SA_BEAT_OF(s) ((s)->pad[1] & 15u)
+#define SA_BASS_OF(s) ((s)->pad[1] >> 4)
+#define SA_BEAT_SET(s, ds, bs) ((s)->pad[1] = (uint8_t)(((ds) % SA_DSS) | ((bs) % SA_BSS) << 4))
 /* (Overfall FM) the tracks, in HOME's order: a groove has any of them (none: EMPTY), each at most once */
 enum { SA_TK_DRUMS, SA_TK_BASS, SA_TK_CHORD, SA_TK_LEAD, SA_TK_ARP, SA_TK_SFX, SA_TRACKS };
 int sa_track_layer(int t);                          /* its layer (DRUMS: SA_L_DRUM0) */

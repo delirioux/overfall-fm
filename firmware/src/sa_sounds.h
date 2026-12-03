@@ -658,6 +658,30 @@ static inline bool sas_short(const char *name)
     }
     return false;
 }
+/* (Overfall FM) each style's BEAT and BASS LINE for the composer: Overfall's styles as Overfall's table has them
+ * (of_style.h), Sardine's as they play (AUTO: the composer's own, by FEEL) */
+static const struct { const char *name; uint8_t ds, bs; } SAS_BEAT[] = {
+    {"HOUSE", SA_DS_FOUR, SA_BS_OFFBEAT}, {"TECH HOUSE", SA_DS_FOUR, SA_BS_ROLL}, {"DEEP HOUSE", SA_DS_FOUR, SA_BS_OFFBEAT},
+    {"FRENCH DISCO", SA_DS_DISCO, SA_BS_OCTAVE}, {"EURODANCE", SA_DS_FOUR, SA_BS_OCTAVE}, {"TRANCE", SA_DS_FOUR, SA_BS_ROLL},
+    {"AMBIENT TECHNO", SA_DS_SPARSE, SA_BS_SUSTAIN}, {"OLDSKOOL", SA_DS_BREAK, SA_BS_OCTAVE}, {"80S POP", SA_DS_80S, SA_BS_OCTAVE},
+    {"SYNTHWAVE", SA_DS_80S, SA_BS_ROLL}, {"LO-FI", SA_DS_BREAK, SA_BS_AUTO}, {"LATIN", SA_DS_LATIN, SA_BS_TUMBAO},
+    {"JAZZ", SA_DS_SWING, SA_BS_WALK}, {"CHAMBER", SA_DS_AUTO, SA_BS_SUSTAIN}, {"DRUM & BASS", SA_DS_DNB, SA_BS_SUSTAIN},
+    {"BIG BAND", SA_DS_SWING, SA_BS_WALK}, {"FANFARE", SA_DS_MARCH, SA_BS_OOMPAH}, {"LOUNGE", SA_DS_FOUR, SA_BS_WALK},
+    {"AMBIENT", SA_DS_SPARSE, SA_BS_SUSTAIN}, {"COSMIC SYNTH", SA_DS_FOUR, SA_BS_ROLL}, {"BOSSA NOVA", SA_DS_BOSSA, SA_BS_BOSSA},
+    {"DOWNTEMPO", SA_DS_BREAK, SA_BS_SUSTAIN}, {"NU-METAL", SA_DS_METAL, SA_BS_RIFF}, {"NU-METAL BALLAD", SA_DS_METAL, SA_BS_RIFF},
+    /* (Sardine's) */
+    {"NIGHT", SA_DS_SPARSE, SA_BS_SUSTAIN}, {"FILTER", SA_DS_DISCO, SA_BS_OCTAVE}, {"MINIMAL", SA_DS_FOUR, SA_BS_OFFBEAT},
+    {"TECHNO", SA_DS_FOUR, SA_BS_ROLL}, {"HARD", SA_DS_FOUR, SA_BS_ROLL}, {"GABBER", SA_DS_FOUR, SA_BS_OFFBEAT},
+    {"ACID", SA_DS_FOUR, SA_BS_ROLL}, {"PROG", SA_DS_FOUR, SA_BS_ROLL}, {"AFRO", SA_DS_LATIN, SA_BS_AUTO},
+    {"GARAGE", SA_DS_BREAK, SA_BS_AUTO}, {"BREAKS", SA_DS_BREAK, SA_BS_OCTAVE}, {"DUB", SA_DS_SPARSE, SA_BS_SUSTAIN},
+    {"ELECTRO", SA_DS_BREAK, SA_BS_AUTO}, {"HAPPY", SA_DS_FOUR, SA_BS_OCTAVE}};
+static inline void sas_beat_set(sa_settings *s, const char *style)
+{
+    SA_BEAT_SET(s, SA_DS_AUTO, SA_BS_AUTO);
+    for (unsigned i = 0; i < sizeof SAS_BEAT / sizeof SAS_BEAT[0]; ++i)
+        if (!strcmp(SAS_BEAT[i].name, style)) SA_BEAT_SET(s, SAS_BEAT[i].ds, SAS_BEAT[i].bs);
+}
+
 /* tracks: the tracks the groove gets (a bit a SA_TK_*), the others out */
 static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const sa_pool *pool, uint8_t tracks)
 {
@@ -672,6 +696,7 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
 #define SAS_R(n) ((int)((r = r * 1664525u + 1013904223u) >> 16) % (n))
     sa_random(s, seed, pool);
     s->style = (uint8_t)st;
+    sas_beat_set(s, y->name);                          /* (Overfall FM) the style's BEAT and BASS LINE, the composer's */
     s->bpm = (uint8_t)(y->bpm_lo + SAS_R(y->bpm_hi - y->bpm_lo + 1));
     s->kit = y->kit[SAS_R(2)];
     if (SAS_R(10) < 8) s->harm.scale = y->scale;

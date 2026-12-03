@@ -2669,8 +2669,65 @@ static void own_note(sa_code *c, int st, int k, int len, bool acc)
     if (acc) c->acc |= (uint16_t)(1u << st);
 }
 
+/* (Overfall FM) a style's BASS LINE (Overfall's gen_bass_style, a bar): the tones in steps of the scale from the chord's
+ * root (4 the fifth, 7 the octave), the lengths in sixteenths; false: AUTO, or not 4/4 */
+static bool comp_bass_style(sa_code *c, const sa_settings *s, uint32_t *r)
+{
+    int bs = (int)SA_BASS_OF(s);
+    float e = fl01(s, SA_L_BASS, SA_FL_ENERGY), cx = fl01(s, SA_L_BASS, SA_FL_COMPLEX);
+    if (!bs || s->meter != SA_MT_44) return false;
+    own_clear(c, 2);
+    switch (bs) {
+    case SA_BS_OFFBEAT: for (int st = 2; st < 16; st += 4) own_note(c, st, st == 14 && rf(r) < cx * 0.6f ? 7 : 0, 2, true); break;
+    case SA_BS_OCTAVE: for (int st = 0; st < 16; st += 2) own_note(c, st, st % 4 == 2 ? 7 : 0, 1, st % 4 == 0); break;
+    case SA_BS_ROLL: for (int st = 0; st < 16; ++st) if (st % 4) own_note(c, st, 0, 1, st % 4 == 2); break;
+    case SA_BS_TUMBAO:                             /* the anticipated bass: the fifth on the and of two, the root on four */
+        own_note(c, 6, 4, 6, true);
+        own_note(c, 12, 0, 4, false);
+        if (rf(r) < cx * 0.4f) own_note(c, 0, 0, 2, false);
+        break;
+    case SA_BS_SUSTAIN:
+        own_note(c, 0, 0, rf(r) < cx * 0.4f ? 12 : 16, true);
+        if (c->sl[0] == 12) own_note(c, 12, 4, 4, false);
+        break;
+    case SA_BS_OOMPAH:                             /* the tuba: the root on one, the fifth below on three, a pickup */
+        own_note(c, 0, 0, 2, true);
+        own_note(c, 8, -3, 2, false);
+        if (rf(r) < cx * 0.6f) own_note(c, 12, 7, 1, false);
+        break;
+    case SA_BS_BOSSA:                              /* root, the fifth on the and of two, the fifth, the root */
+        own_note(c, 0, 0, 3, true);
+        own_note(c, 6, 4, 1, false);
+        own_note(c, 8, 4, 3, false);
+        own_note(c, 14, 0, 1, false);
+        break;
+    case SA_BS_WALK:                               /* quarters: the root, a step, the fifth, a step towards the next */
+        own_note(c, 0, 0, 4, true);
+        own_note(c, 4, 1 + rnd(r, 2), 4, false);
+        own_note(c, 8, 4, 4, false);
+        own_note(c, 12, rnd(r, 2) ? 5 : -1, 4, false);
+        break;
+    case SA_BS_RIFF: {                             /* NU-METAL: on the riff, an octave down; calm: held */
+        static const char *const RIFF[6] = {"X..x..x.X..x.x..", "X.xx.xx.X.xx.x.x", "X...x.x.X...x.xx",
+                                            "X..X..X.x.x.X...", "Xxx.Xxx.Xx.xX...", "X.x.x..xX.x.x..x"};
+        if (e < 0.5f) { own_note(c, 0, -7, 8, true); own_note(c, 8, -7, 8, false); break; }
+        const char *R = RIFF[rnd(r, 6)];
+        for (int st = 0; st < 16; ++st) {
+            if (R[st] == '.') continue;
+            int nx = st + 1;
+            while (nx < 16 && R[nx] == '.') nx++;
+            own_note(c, st, -7, R[st] == 'X' ? nx - st : 1, R[st] == 'X');
+        }
+        break;
+    }
+    default: return false;
+    }
+    return true;
+}
+
 static void comp_bass(sa_code *c, const sa_settings *s, uint32_t *r)
 {
+    if (comp_bass_style(c, s, r)) return;          /* (Overfall FM) the style's BASS LINE */
     float e = fl01(s, SA_L_BASS, SA_FL_ENERGY), dn = fl01(s, SA_L_BASS, SA_FL_DENSITY), cx = fl01(s, SA_L_BASS, SA_FL_COMPLEX);
     static const int8_t T[5][8] = {{0, 8, -1}, {0, 3, 6, 8, 11, 14, -1}, {0, 2, 6, 10, 14, -1}, {0, 4, 7, 8, 12, 15, -1},
                                    {0, 6, 10, -1}};
@@ -2789,8 +2846,145 @@ static void drum_row(sa_code *dst, const sa_code *was, int row, uint16_t hits, u
     if (!hits) { c->pat = SA_PAT_OFF; c->own = 0; }   /* (nothing on it: the row OFF, still there to edit; Overfall FM) */
 }
 
+/* (Overfall FM) a style's BEAT in 4/4 (Overfall's gen_drums_style, a bar), on the rows: KICK SNARE CLAP HATS (closed,
+ * open, the ride: one row) TOMS RIM PERC (a shaker, a bell, the pedal hat). Its fill is the fills' (ENV, ARC); false:
+ * AUTO, or another time */
+static bool comp_drums_style(sa_code *dst, const sa_code *was, const sa_settings *s, uint32_t *r)
+{
+    int ds = (int)SA_BEAT_OF(s);
+    float e = fl01(s, SA_PART_DRUMS, SA_FL_ENERGY), dn = fl01(s, SA_PART_DRUMS, SA_FL_DENSITY),
+          cx = fl01(s, SA_PART_DRUMS, SA_FL_COMPLEX);
+    if (!ds || s->meter != SA_MT_44) return false;
+    uint16_t k = 0, sn = 0, cl = 0, hh = 0, tm = 0, rm = 0, pc = 0, ka = 0, sa = 0, ha = 0;
+#define B(st) ((uint16_t)(1u << (st)))
+    /* the hats' figures: sixteenths, eighths, x.xx, the offbeats and a pickup */
+    static const uint16_t HF[4] = {0xFFFFu, 0x5555u, 0xDDDDu, 0xCCCCu};
+    /* a percussion voice: a shaker in sixteenths, rims on the "a"s, a rim and clap answer */
+    switch (ds) {
+    case SA_DS_FOUR: case SA_DS_DISCO: case SA_DS_SPARSE: {
+        static const uint8_t XK[4] = {255, 14, 7, 15};
+        k = 0x1111u;
+        ka = k;
+        int xk = rnd(r, 4);
+        if (XK[xk] < 16 && ds != SA_DS_SPARSE) k |= B(XK[xk]);
+        if (ds != SA_DS_SPARSE) {
+            int bb = rnd(r, 4);                    /* clap, snare, both, the clap with a snare pickup */
+            uint16_t back = B(4) | B(12);
+            if (ds == SA_DS_DISCO || bb == 1) sn = back; else cl = back;
+            if (bb == 2) { sn = back; cl = back; }
+            if (bb == 3) sn |= B(15);
+            sa = back;
+        } else {
+            for (int st = 6; st < 16; st += 8) if (rf(r) < 0.5f + cx * 0.4f) rm |= B(st);
+        }
+        hh = 0x4444u;                              /* the open hats on the offbeats */
+        ha = hh;
+        if (ds == SA_DS_DISCO || dn > 0.45f) hh |= HF[ds == SA_DS_DISCO ? (rnd(r, 2) ? 0 : 2) : rnd(r, 4)] & (uint16_t)~0x4444u;
+        if (ds == SA_DS_SPARSE && dn > 0.3f) { for (int st = 1; st < 16; st += 2) if (rf(r) < dn) pc |= B(st); }
+        else if (ds != SA_DS_SPARSE && dn > 0.3f) {
+            int v = rnd(r, 4);
+            if (v == 1) pc = 0xFFFFu;
+            else if (v == 2) rm |= B(3) | B(11) | (rf(r) < 0.5f ? B(14) : 0);
+            else if (v == 3) { rm |= B(7) | B(10); cl |= B(15); }
+        }
+        break;
+    }
+    case SA_DS_METAL: {                            /* NU-METAL: the kick on the riff, the snare on two and four (calm: three) */
+        static const char *const RIFF[6] = {"X..x..x.X..x.x..", "X.xx.xx.X.xx.x.x", "X...x.x.X...x.xx",
+                                            "X..X..X.x.x.X...", "Xxx.Xxx.Xx.xX...", "X.x.x..xX.x.x..x"};
+        const char *R = RIFF[rnd(r, 6)];
+        bool half = e < 0.4f;
+        for (int st = 0; st < 16; ++st) if (R[st] == 'X' || (R[st] == 'x' && e > 0.6f)) { k |= B(st); if (R[st] == 'X') ka |= B(st); }
+        sn = half ? B(8) : B(4) | B(12);
+        sa = sn;
+        int step = dn < 0.3f ? 4 : dn > 0.65f ? 1 : 2;
+        for (int st = 0; st < 16; st += step) hh |= B(st);
+        ha = 0x1111u;
+        if (dn > 0.4f && !half) for (int st = 6; st < 16; st += 8) if (rf(r) < (dn - 0.3f) * 0.9f) sn |= B(st);
+        if (dn > 0.75f && !half) k |= 0xF000u;
+        break;
+    }
+    case SA_DS_BREAK: case SA_DS_DNB: {
+        static const uint8_t K[6][3] = {{0, 10, 255}, {0, 7, 10}, {0, 3, 10}, {0, 2, 10}, {0, 8, 10}, {0, 6, 11}};
+        static const uint8_t KD[4][3] = {{0, 10, 255}, {0, 10, 13}, {0, 3, 10}, {0, 6, 10}};
+        const uint8_t *kk = ds == SA_DS_DNB ? KD[rnd(r, 4)] : K[rnd(r, 6)];
+        for (int i = 0; i < 3; ++i) if (kk[i] < 16) k |= B(kk[i]);
+        ka = k;
+        sn = B(4) | B(12);
+        sa = sn;
+        hh = ds == SA_DS_DNB || dn > 0.6f ? 0xFFFFu : 0x5555u;
+        ha = 0x4444u;
+        static const uint8_t G[3][2] = {{7, 15}, {9, 14}, {3, 11}};
+        const uint8_t *gg = G[rnd(r, 3)];
+        for (int j = 0; j < 2; ++j) if (rf(r) < cx * 0.7f) sn |= B(gg[j]);
+        if (dn > 0.3f) { int v = rnd(r, 4); if (v == 1) pc = 0xFFFFu; else if (v == 2) rm = B(3) | B(11); else if (v == 3) { rm = B(7) | B(10); cl = B(15); } }
+        break;
+    }
+    case SA_DS_80S: {
+        static const uint8_t K[4][3] = {{0, 8, 255}, {0, 6, 8}, {0, 8, 10}, {0, 3, 8}};
+        const uint8_t *kk = K[rnd(r, 4)];
+        for (int j = 0; j < 3; ++j) if (kk[j] < 16 && (j == 0 || kk[j] == 8 || e > 0.4f)) k |= B(kk[j]);
+        ka = B(0) | B(8);
+        sn = B(4) | B(12);
+        sa = sn;
+        hh = HF[dn < 0.3f ? 1 : dn > 0.65f ? 0 : rnd(r, 2) ? 1 : 2];
+        ha = 0x5555u;
+        if (dn > 0.55f) { int v = rnd(r, 4); if (v == 1) pc = 0xFFFFu; else if (v == 2) rm = B(3) | B(11); }
+        if (dn > 0.75f) k |= B(10);
+        break;
+    }
+    case SA_DS_LATIN:                              /* son clave 3-2 on the rim, a soft bombo, the bell, the shaker, the
+                                                    * tumbao on the toms, bongos */
+        rm = B(0) | B(3) | B(6) | B(10) | B(12);
+        k = B(0) | B(10);
+        pc = 0x1111u;
+        hh = 0x5555u;
+        ha = 0x4444u;
+        tm = B(7) | B(14) | B(15);
+        for (int st = 2; st < 16; st += 4) if (rf(r) < 0.5f + dn * 0.4f) cl |= B(st);
+        break;
+    case SA_DS_SWING:                              /* the ride, its skip beats, the hat's foot on 2 and 4, feathered kicks */
+        hh = 0x1111u | (dn > 0.25f ? B(6) | B(14) : 0) | (dn > 0.7f ? B(2) | B(10) : 0);
+        ha = B(4) | B(12);
+        pc = B(4) | B(12);
+        for (int st = 0; st < 16; st += 4) if (rf(r) < 0.3f + e * 0.5f) k |= B(st);
+        for (int st = 2; st < 16; st += 4) if (rf(r) < dn * 0.6f) sn |= B(st);
+        if (e > 0.6f && rf(r) < 0.3f) k |= B(14);
+        break;
+    case SA_DS_MARCH: {                            /* the bass drum on 1 and 3, the cymbals on 2 and 4, the snare's cadence */
+        static const uint8_t CAD[2][9] = {{0, 3, 4, 6, 8, 10, 11, 12, 14}, {0, 2, 4, 6, 7, 8, 12, 13, 14}};
+        const uint8_t *cd = CAD[rnd(r, 2)];
+        k = B(0) | B(8);
+        ka = B(0);
+        pc = B(4) | B(12);
+        for (int i = 0; i < 9; ++i) if (cd[i] % 4 == 0 || rf(r) < 0.2f + dn) sn |= B(cd[i]);
+        sa = B(4) | B(12);
+        if (dn > 0.85f) sn |= 0xF000u;
+        break;
+    }
+    case SA_DS_BOSSA:                              /* the cross-stick's clave, a soft bass drum, the hats in eighths */
+        rm = B(0) | B(6) | B(12);
+        k = B(0) | B(6) | B(8) | B(14);
+        hh = 0x5555u;
+        ha = 0x1111u;
+        if (dn > 0.5f) for (int st = 1; st < 16; st += 2) if (rf(r) < dn * 0.6f) pc |= B(st);
+        break;
+    default: return false;
+    }
+#undef B
+    drum_row(dst, was, SA_DR_KICK, k, ka);
+    drum_row(dst, was, SA_DR_SNARE, sn, sa);
+    drum_row(dst, was, SA_DR_CLAP, cl, cl & sa);
+    drum_row(dst, was, SA_DR_HATS, hh, ha);
+    drum_row(dst, was, SA_DR_TOMS, tm, 0);
+    drum_row(dst, was, SA_DR_RIM, rm, 0);
+    drum_row(dst, was, SA_DR_PERC, pc, 0);
+    return true;
+}
+
 static void comp_drums(sa_code *dst, const sa_code *was, const sa_settings *s, uint32_t *r)
 {
+    if (comp_drums_style(dst, was, s, r)) return;   /* (Overfall FM) the style's BEAT */
     float e = fl01(s, SA_PART_DRUMS, SA_FL_ENERGY), dn = fl01(s, SA_PART_DRUMS, SA_FL_DENSITY),
           cx = fl01(s, SA_PART_DRUMS, SA_FL_COMPLEX);
     uint16_t mask = comp_mask(s), kick = 0, snare = 0, clap = 0, hats = 0, rim = 0, perc = 0, ghost = 0;
