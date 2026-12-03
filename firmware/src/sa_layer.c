@@ -2411,7 +2411,7 @@ static void arrange(sa_groove *g)
         }
         if (p == len - 1) g->arr_fill = true;
         if (p >= 3 * q + q / 2 && p < len - 1) g->arr_wob = true;   /* (0.8.49) the build's second half: WOBBLE */
-        if (p == len - 1) g->arr_wash = true;      /* its last bar: WASH, dry again on the drop (sa_fw.c) */
+        if (p == len - 1) g->arr_wash = true;      /* its last bar (Overfall FM: no WASH on it any more, sa_fw.c) */
     }
 }
 /* a drum note of a fill: the snare's and the clap's as their rows play them (their INSTR), the others as written */

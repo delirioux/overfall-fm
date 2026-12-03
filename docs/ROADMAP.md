@@ -17,7 +17,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 - **REC** (7 below): the keys or MIDI into the track, a bar's count-in, overdubbed bar after bar
 - **MENU:** the CPU now and the highest so far; MIDI OUT without its note log; SYSTEM: CORE 2 (Felucca's second core)
 - **Cleaned up:** Felucca's song chain and the user sample slots off (some 14 KB of RAM back), Felucca's web editor out
-  of the repo; ARC's WASH closes a 16th before the drop
+  of the repo; ARC's WASH removed (no reverb throw on the build's last bar)
 
 ## Next, in this order
 

@@ -282,19 +282,8 @@ static void sa_audio_pre(uint32_t n)
         sent = sa_g.tick_n;
     }
     sa_process(&sa_g, (int)n);
-    {   /* (0.8.49) ARC's WASH on the build's last bar. (Overfall FM) closed here, in the audio, a 16th before the drop:
-         * the main loop closed it after the bar line, so the drop's first hits went full into the reverb */
-        static uint8_t arc_wash;
-        int tpb = sa_g.tpb > 0 ? sa_g.tpb : SA_TPB;
-        uint8_t aw = sa_g.arr_wash && sa_g.playing && sa_g.tick < tpb - tpb / 16;
-        if (aw != arc_wash) {
-            if (!(sa_moves_on & (1u << SV_MV_WASH))) perf_press(PF_RTHR, aw);   /* (a WASH held by hand: left be) */
-            arc_wash = aw;
-        }
-        /* (Overfall FM) ARC's WASH washes the synths, not the drums: the build's fill stays dry (it drowned in it); a
-         * WASH held by hand takes every track, as ever */
-        sa_throw_dry = (uint8_t)(arc_wash && !(sa_moves_on & (1u << SV_MV_WASH)) ? 1u << SA_PART_DRUMS : 0u);
-    }
+    /* (Overfall FM) ARC's WASH (0.8.49: a reverb throw on the build's last bar) gone: it sent every track far away for a
+     * bar, the fill drowned in it. A WASH held by hand (OCT-) as ever */
     sas_block(&sa_g);                                        /* the pump */
     sa_side_set();                                           /* (Overfall FM) ARP and SFX: their level, tone, sends */
     {   /* (Overfall FM) Siren Space: each part's place for this block (sa_space.c), moving with the bars */
