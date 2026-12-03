@@ -1,7 +1,7 @@
 # Overfall FM 0.2
 
-- **Tracks built up one by one:** an empty groove has none; ENV adds a track (DRUMS, BASS, CHORDS, LEAD, ARP, SFX;
-  KNOB 1 on TRACKS, HOME's last row, picks which), FX held on a track's row takes it out. Generated grooves, styles and songs use only some of them.
+- **Tracks built up one by one:** an empty groove has none; ENV opens ADD TRACK (DRUMS, BASS, CHORDS, LEAD, ARP, SFX),
+  SEQ adds the one picked; FX held on a track, then SEQ, deletes it. Generated grooves, styles and songs use only some of them.
 - **ARP and SFX:** two new tracks on Overfall voices of their own, outside Felucca's four parts: a chord arpeggiated,
   and an FX sound now and then. Each with its own pages, volume, mute and solo; the MIXER has six channels.
 - **The right sounds per track:** INSTR turns through what suits the track; FX sounds only on SFX (a LEAD is never AIR).

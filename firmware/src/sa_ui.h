@@ -117,10 +117,12 @@ typedef struct {
     int gen[1 + SA_TRACKS];               /* (Overfall FM) GENERATE's take per track (GROOVE, then SA_TK_*): ALGORITHM turns it */
     int hsel;                             /* (Overfall FM) HOME's row picked (PRESETS): 0 GROOVE, then the groove's tracks
                                            * (DRUMS BASS CHORDS LEAD ARP SFX, those it has), then TRACKS */
-    int tk_pick;
-    int mix_off;                          /* (Overfall FM) the MIXER's first channel under KNOB 1 (PRESETS moves it: 0..2) */                          /* (Overfall FM) TRACKS: the track KNOB 1 shows (SA_TK_*) */
+    int tk_pick;                          /* (Overfall FM) ADD TRACK: the track picked (SA_TK_*) */
+    int mix_off;                          /* (Overfall FM) the MIXER's first channel under KNOB 1 (PRESETS moves it: 0..2) */
+    int del_arm, del_ms;                  /* (Overfall FM) FX held on a track: armed (track + 1), an FX within del_ms deletes */
     int home2;                            /* HOME's page (FX turns them): 0 FILTER FEEL PUMP SPACE, 1 SPACE (RESO, WIDTH),
-                                           * 2 PARTS (PHRASE, A/B, EVOLVE), 3 VIEW (HOME again: the scopes, what comes) */
+                                           * 2 PARTS (PHRASE, A/B, EVOLVE), 3 VIEW (HOME again: the scopes, what comes),
+                                           * 4 ADD TRACK (Overfall FM: the GROOVE's last page; ENV opens it) */
     bool menu2;                           /* MENU's second page (FX): MIDI */
     bool menu3;
     bool start_held;                      /* (Overfall FM) the start page from HOME held: HOME then goes to MENU */                           /* (Overfall FM) MENU's third page: SYSTEM, the 2ND CORE */

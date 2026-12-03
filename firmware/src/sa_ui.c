@@ -157,9 +157,9 @@ static const char *const SV_VIEW_NAME[SV_VIEWS + 1] = {"HOME", "LEAD", "CHORDS",
 static const char *const SV_WZ_NAME[SV_WZ_N] = {"STYLE", "TEMPO", "TRACKS", "CHORDS", "DONE"};   /* (STEP BY STEP) */
 static int sv_wz_ok(const sa_ui *u, int st);
 /* (Overfall FM) HOME's rows, in Overfall's order: GROOVE on top (HOME itself), then the tracks the groove has (DRUMS BASS
- * CHORDS LEAD ARP SFX, none of them always there: a groove is built up track by track), then TRACKS (a track in or
- * out). PRESETS turns through them, on HOME the row picked, on a track the tracks' pages */
-#define SV_ROWS (2 + SA_TRACKS)
+ * CHORDS LEAD ARP SFX, none of them always there: a groove is built up track by track, on the GROOVE's ADD TRACK page).
+ * PRESETS turns through them, on HOME the row picked, on a track the tracks' pages */
+#define SV_ROWS (1 + SA_TRACKS)
 static const uint8_t SV_TK_VIEW[SA_TRACKS] = {SV_V_DRUMS, SV_V_BASS, SV_V_CHORD, SV_V_LEAD, SV_V_ARP, SV_V_SFX};
 static int sv_track_of_view(int v)
 {
@@ -172,7 +172,6 @@ static int sv_rows(const sa_ui *u, int *out)
     out[n++] = SV_V_HOME;
     for (int t = 0; t < SA_TRACKS; ++t)
         if (sa_track_in(u->g, t)) out[n++] = SV_TK_VIEW[t];
-    out[n++] = SV_V_TRACKS;
     return n;
 }
 static int sv_nrows(const sa_ui *u) { int r[SV_ROWS]; return sv_rows(u, r); }
@@ -185,10 +184,11 @@ static int sv_ord_of(const sa_ui *u, int v)       /* a view's row (not there: 0)
     return 0;
 }
 static int sv_hview(const sa_ui *u) { return sv_row_view(u, u->hsel); }   /* HOME's row picked: its view */
+static bool sv_add_on(const sa_ui *u) { return u->page == SV_PG_MAIN && u->home2 == 4; }   /* the GROOVE's ADD TRACK */
 static bool sv_htrack(const sa_ui *u)             /* HOME, a track's row picked (not the GROOVE, not TRACKS) */
 {
     int v = sv_hview(u);
-    return u->page == SV_PG_MAIN && u->home2 != 3 && v != SV_V_HOME && v != SV_V_TRACKS;
+    return u->page == SV_PG_MAIN && u->home2 != 3 && u->home2 != 4 && v != SV_V_HOME;
 }
 static int sv_slot_of_view(int v)
 {
@@ -405,14 +405,10 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     char t[20];
     switch (u->page) {
     case SV_PG_MAIN:
-        if (u->home2 != 3 && sv_hview(u) == SV_V_TRACKS) {   /* (Overfall FM) TRACKS: a track (KNOB 1), in or out (KNOB 2) */
+        if (sv_add_on(u)) {                        /* (Overfall FM) ADD TRACK: KNOB 1 the track (ENV adds it) */
             int t = sv_clampi(u->tk_pick, 0, SA_TRACKS - 1);
-            bool in = sa_track_in(g, t);
-            sv_card_txt(&c[0], "ADD", in ? "-" : SV_VIEW_NAME[SV_TK_VIEW[t]], t * 1000 / (SA_TRACKS - 1), false);
-            sv_card_off(&c[1]);
-            (void)in;
-            sv_card_off(&c[2]);
-            sv_card_off(&c[3]);
+            sv_card_txt(&c[0], "TRACK", sa_track_in(g, t) ? "-" : SV_VIEW_NAME[SV_TK_VIEW[t]], t * 1000 / (SA_TRACKS - 1), false);
+            for (int i = 1; i < 4; ++i) sv_card_off(&c[i]);
             return;
         }
         if (u->hsel > 0 && u->home2 != 3) {        /* (Overfall FM) a track picked: its TRACK knobs (DRUMS: KIT, VOLUME) */
@@ -864,7 +860,8 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
     if (u->msg_ms > 0) { sv_cpy(t, u->msg, n); return; }
     switch (u->page) {
     case SV_PG_MAIN:
-        sv_cpy(t, u->home2 == 1 ? "HOME  SPACE" : u->home2 == 2 ? "HOME  PARTS" : u->home2 == 3 ? "HOME  VIEW" : u->g->playing ? u->g->chord_name : "HOME", n);
+        sv_cpy(t, u->home2 == 1 ? "HOME  SPACE" : u->home2 == 2 ? "HOME  PARTS" : u->home2 == 3 ? "HOME  VIEW" :
+                  u->home2 == 4 ? "ADD TRACK" : u->g->playing ? u->g->chord_name : "HOME", n);
         sv_cat(t, u->g->part_b ? "  B" : u->g->part_cue ? "  >B" : "  A", n);
         if (u->g->part_b && !u->g->part_cue) sv_cat(t, ">A", n);
         break;
@@ -960,7 +957,7 @@ static void sv_draw_foot(sa_ui *u)
         np = sv_pages(u, pg);
         sv_cpy(l, SV_VIEW_NAME[u->view], sizeof l);
     } else {
-        sv_cpy(l, u->page == SV_PG_MAIN ? "HOME" : u->page == SV_PG_KEY ? "KEY" : u->page == SV_PG_SETS ? "PATTERNS" : u->page == SV_PG_WIZ ? "NEW SONG" : u->page == SV_PG_START ? "START" :
+        sv_cpy(l, u->page == SV_PG_MAIN ? (u->home2 == 4 ? "ADD TRACK" : "HOME") : u->page == SV_PG_KEY ? "KEY" : u->page == SV_PG_SETS ? "PATTERNS" : u->page == SV_PG_WIZ ? "NEW SONG" : u->page == SV_PG_START ? "START" :
                   u->page == SV_PG_MIXER ? (u->mixmute == 5 ? "CHAIN" : "MIXER") : u->page == SV_PG_EDIT ? SV_VIEW_NAME[u->view] : "MENU", sizeof l);
     }
     if (g->rec_state) {                            /* (Overfall FM) REC */
@@ -972,6 +969,10 @@ static void sv_draw_foot(sa_ui *u)
     } else if (u->page == SV_PG_SETS) {
         static const char *const ACT[SV_SA_ACTS] = {"SEQ: PLAY IT", "SAVE: INTO IT", "REC: NEW", "REC: CLEAR", "REC: NEW SONG", "REC: COMPOSE"};
         sv_cpy(r, g->set_next ? "IN ON THE 1" : ACT[sv_wrap(u->set_act, SV_SA_ACTS)], sizeof r);
+    } else if (sv_add_on(u)) {                     /* (Overfall FM) SEQ enters: here it adds, armed it deletes */
+        sv_cpy(r, "SEQ: ADD", sizeof r);
+    } else if (u->del_arm) {
+        sv_cpy(r, "SEQ: DELETE", sizeof r);
     } else if (sa_pending(g)) {
         sv_cpy(r, g->drop_armed ? "DROPS ON THE 1" : "SEQ: DROP", sizeof r);
     } else if (u->rec) {
@@ -981,7 +982,7 @@ static void sv_draw_foot(sa_ui *u)
         sv_name_view = u->view;
         sv_cat(r, sv_page_name(pg[(sv_clampi(u->fx, 0, np - 1) + 1) % np]), sizeof r);
     } else if (u->page == SV_PG_MAIN) {
-        sv_cpy(r, u->home2 == 3 ? "HOME: BACK" : u->hsel > 0 ? (sv_hview(u) == SV_V_TRACKS ? "FX: ADD" : "FX: OPEN") : u->home2 == 2 ? "FX: FILTER" : u->home2 == 1 ? "FX: PARTS" : "FX: RESO", sizeof r);
+        sv_cpy(r, u->home2 == 3 ? "HOME: BACK" : u->home2 == 4 ? "SEQ: ADD" : u->hsel > 0 ? "FX: OPEN" : u->home2 == 2 ? "FX: ADD TRACK" : u->home2 == 1 ? "FX: PARTS" : "FX: RESO", sizeof r);
     } else if (u->page == SV_PG_EDIT) {
         sv_cpy(r, "KEYS: WRITE", sizeof r);
     } else if (u->page == SV_PG_MIXER) {
@@ -1370,9 +1371,30 @@ static void sv_mini_strip(int32_t x, int32_t y, uint16_t bits, int now, uint16_t
 /* HOME, as Overfall's: the GROOVE on top (its style, key and tempo), then a row per track: its number and colour, its
  * name, its instrument, its bar and its level. PRESETS picks a row (lit), FX opens it. VIEW (HOME again): as before */
 static void sv_panel_view(sa_ui *u);
+/* (Overfall FM) the GROOVE's ADD TRACK page, as Overfall's ADD: the six tracks, what each plays; the ones in the groove
+ * dim. PRESETS or KNOB 1 picks, ENV adds (the composer writes its part, from the next bar) */
+static void sv_panel_add(sa_ui *u)
+{
+    static const char *const WHAT[SA_TRACKS] = {"KICK, SNARE, HATS", "THE LOW END", "THE HARMONY", "A MELODY ON TOP",
+                                                "CHORDS ARPEGGIATED", "RISERS AND HITS"};
+    int k = sv_clampi(u->tk_pick, 0, SA_TRACKS - 1);
+    uint16_t raise = ux_mix(T_SURF, T_TEXT, 10);
+    for (int t = 0; t < SA_TRACKS; ++t) {
+        int32_t y = 3 + t * 16;
+        bool in = sa_track_in(u->g, t), lit = t == k && !in;
+        uint16_t bg = lit ? raise : T_SURF;
+        if (lit) cv_rrect(6, y - 1, 228, 15, 3, raise, T_SURF);
+        cv_rect(10, y + 2, 3, 10, lit ? T_ACCENT : T_DIM);
+        cv_free_text(18, y, &AF_M, SV_VIEW_NAME[SV_TK_VIEW[t]], in ? T_DIM : lit ? T_TEXT : T_MID, bg, 70);
+        cv_free_text(92, y + 3, &AF_S, in ? "IN THE GROOVE" : WHAT[t], in ? T_DIM : lit ? T_MID : T_DIM, bg, 140);
+    }
+    sv_label(10, 104, "PRESETS OR KNOB 1 PICKS, SEQ ADDS", T_DIM);
+}
+
 static void sv_panel_home(sa_ui *u)
 {
     if (u->home2 == 3) { sv_panel_view(u); return; }
+    if (u->home2 == 4) { sv_panel_add(u); return; }
     sa_groove *g = u->g;
     const sa_settings *s = &g->s;
     int rv[SV_ROWS], nr = sv_rows(u, rv);
@@ -1446,21 +1468,6 @@ static void sv_panel_home(sa_ui *u)
         const char *ins;
         bool mute, off, pend = false;
         int lvl;
-        if (v == SV_V_TRACKS) {                    /* TRACKS: a track in or out (KNOB 1 which, KNOB 2 in or out) */
-            int pk = sv_clampi(u->tk_pick, 0, SA_TRACKS - 1);
-            bool in = sa_track_in(g, pk);
-            char a[24];
-            sv_cpy(a, in ? "EVERY TRACK IS IN" : "+ ", sizeof a);
-            if (!in) sv_cat(a, SV_VIEW_NAME[SV_TK_VIEW[pk]], sizeof a);
-            int32_t h = lit ? 46 : sel == 0 ? 20 : 16;
-            if (lit) cv_rrect(6, y, 228, h, 3, raise, T_SURF);
-            cv_rect(26, y + 3, 3, h - 6, T_DIM);
-            cv_free_text(33, y + (lit ? 2 : 3), lit || sel == 0 ? &AF_M : &AF_S, "TRACKS", lit ? T_TEXT : T_MID, bg, 80);
-            cv_free_text(lit ? 33 : 120, y + (lit ? 28 : sel == 0 ? 5 : 3), &AF_S, lit ? a : "ENV: ADD", lit ? T_ACCENT : T_DIM,
-                         bg, lit ? 120 : 110);
-            if (lit) cv_text_r(232, y + 28, &AF_S, in ? "ALL IN" : "ENV: ADD", T_MID, bg);
-            continue;
-        }
         if (v == SV_V_DRUMS) {
             for (int k = 0; k < n; ++k) {
                 const sa_code *c = &g->s.code[rows[k]];
@@ -1538,8 +1545,8 @@ static void sv_panel_home(sa_ui *u)
         else sv_db(d, lvl);
         cv_text_r(232, y + 5, &AF_S, d, mute ? T_ACCENT : T_MID, bg);
     }
-    if (nr == 2 && sel == 0)                       /* (no track yet) */
-        cv_free_text(33, 60, &AF_S, "NO TRACKS YET: ENV ADDS ONE", T_DIM, T_SURF, 200);
+    if (nr == 1)                                   /* (no track yet) */
+        cv_free_text(33, 60, &AF_S, "NO TRACKS YET: ENV, THEN SEQ ADDS ONE", T_DIM, T_SURF, 200);
 }
 
 /* a layer's top: its sound now, as a wave (silent: a flat line); its pattern, and what SEQ drops when it differs */
@@ -2614,6 +2621,18 @@ static void sv_tk_next(sa_ui *u, int d)
     u->tk_pick = t;
     u->force = true;
 }
+/* (Overfall FM) ENV: the GROOVE's ADD TRACK page (every track in: said) */
+static void sv_add_open(sa_ui *u)
+{
+    int n = 0;
+    for (int t = 0; t < SA_TRACKS; ++t) n += sa_track_in(u->g, t);
+    if (n == SA_TRACKS) { sv_msg(u, "EVERY TRACK IS IN"); return; }
+    sv_view(u, SV_V_HOME);
+    u->hsel = 0;
+    u->home2 = 4;
+    sv_tk_next(u, 0);
+    u->force = true;
+}
 /* (Overfall FM) a track in (written by the composer, from the next bar) or out (at once) */
 static void sv_track_inout(sa_ui *u, int t, bool in)
 {
@@ -2634,10 +2653,10 @@ static void sv_track_inout(sa_ui *u, int t, bool in)
     sv_cpy(m, SV_VIEW_NAME[SV_TK_VIEW[t]], sizeof m);
     sv_cat(m, in ? (g->playing ? " IN, ON THE 1" : " IN") : " OUT", sizeof m);
     sv_msg(u, m);
-    if (in) {                                      /* (the next out, for the next press) */
-        u->hsel = sv_ord_of(u, SV_V_TRACKS);
-        sv_tk_next(u, 0);
-    } else {                                       /* (the row after it picked: the next track, or TRACKS) */
+    if (in) {                                      /* (as Overfall's: HOME, the new track picked) */
+        u->home2 = 0;
+        u->hsel = sv_ord_of(u, SV_TK_VIEW[t]);
+    } else {                                       /* (the row after it picked: the next track, or the GROOVE) */
         u->hsel = sv_clampi(u->hsel, 0, sv_nrows(u) - 1);
         u->tk_pick = t;
     }
@@ -2762,6 +2781,7 @@ void sv_knob(sa_ui *u, int k, int d)
             return;
         }
         int nr = sv_nrows(u);
+        if (sv_add_on(u)) { sv_tk_next(u, d); return; }   /* (Overfall FM) ADD TRACK: PRESETS picks too */
         if (u->page == SV_PG_MIXER && u->mixmute < 3) {   /* (Overfall FM) the MIXER: which four channels the knobs turn */
             u->mix_off = sv_clampi(u->mix_off + d, 0, SA_PARTS - 4);
             u->force = true;
@@ -2776,7 +2796,7 @@ void sv_knob(sa_ui *u, int k, int d)
             int at = sv_ord_of(u, u->view), to = sv_clampi(at + d, 0, nr - 1);
             if (to == at) return;
             int v = sv_row_view(u, to);
-            sv_view(u, v == SV_V_TRACKS ? SV_V_HOME : v);   /* (past the last track: HOME, TRACKS picked) */
+            sv_view(u, v);
             u->hsel = to;
             return;
         }
@@ -2788,11 +2808,7 @@ void sv_knob(sa_ui *u, int k, int d)
                                                     * take a turn (back: the take before); on the GROOVE new chords and every
                                                     * part. It waits for SEQ */
         int v = u->page == SV_PG_MAIN ? sv_hview(u) : u->page == SV_PG_LAYER ? u->view : -1;
-        if (v < 0 || (u->page == SV_PG_MAIN && u->home2 == 3)) return;
-        if (v == SV_V_TRACKS) {                    /* (Overfall FM) TRACKS: the track shown in, written */
-            sv_track_inout(u, sv_clampi(u->tk_pick, 0, SA_TRACKS - 1), true);
-            return;
-        }
+        if (v < 0 || (u->page == SV_PG_MAIN && (u->home2 == 3 || u->home2 == 4))) return;
         int t = v == SV_V_HOME ? 0 : 1 + sv_clampi(sv_track_of_view(v), 0, SA_TRACKS - 1);
         u->gen[t] = sv_clampi(u->gen[t] + d, 0, 999);
         uint32_t seed = (uint32_t)u->gen[t] * 7919u + (uint32_t)t * 104729u + (uint32_t)g->s.style * 131u + 1u;
@@ -2820,8 +2836,8 @@ void sv_knob(sa_ui *u, int k, int d)
     switch (u->page) {
     case SV_PG_MAIN:
         u->changed = true;
-        if (u->home2 != 3 && sv_hview(u) == SV_V_TRACKS) {   /* (Overfall FM) TRACKS: which track; in or out */
-            if (i == 0) sv_tk_next(u, d);          /* (only the tracks not in) */
+        if (sv_add_on(u)) {                        /* (Overfall FM) ADD TRACK: KNOB 1 picks (only the tracks not in) */
+            if (i == 0) sv_tk_next(u, d);
             u->force = true;
             return;
         }
@@ -3202,8 +3218,8 @@ void sv_button(sa_ui *u, int b, bool down)
                 int from = u->page == SV_PG_LAYER || u->page == SV_PG_EDIT ? sv_ord_of(u, u->view) : u->hsel;
                 sv_view(u, SV_V_HOME);
                 u->hsel = from;                    /* (Overfall FM) back home on the track you were on */
-            } else if (u->home_ms < SV_MENU_HOLD_MS) {   /* (0.8.47) on HOME: its VIEW, and back */
-                u->home2 = u->home2 == 3 ? 0 : 3;
+            } else if (u->home_ms < SV_MENU_HOLD_MS) {   /* (0.8.47) on HOME: its VIEW, and back (ADD TRACK: back) */
+                u->home2 = u->home2 == 3 || u->home2 == 4 ? 0 : 3;
                 u->force = true;
             }
         }
@@ -3239,16 +3255,11 @@ void sv_button(sa_ui *u, int b, bool down)
         if (!u->env_down) return;
         u->env_down = false;
         if (u->env_fired) { sa_fill(g, false); return; }
-        if (u->page == SV_PG_MAIN && u->home2 != 3 && sv_hview(u) == SV_V_TRACKS) {   /* TRACKS: the track shown in */
-            int t = sv_clampi(u->tk_pick, 0, SA_TRACKS - 1);
-            if (sa_track_in(g, t)) sv_msg(u, "EVERY TRACK IS IN");
-            else sv_track_inout(u, t, true);
-        } else {                                   /* elsewhere: HOME, TRACKS picked */
-            sv_view(u, SV_V_HOME);
+        if (sv_add_on(u)) {                        /* ADD TRACK open: closed again (SEQ adds, as it enters everywhere) */
             u->home2 = 0;
-            u->hsel = sv_ord_of(u, SV_V_TRACKS);
-            sv_tk_next(u, 0);
-            sv_msg(u, "TRACKS: KNOB 1 PICKS, ENV ADDS");
+            u->force = true;
+        } else {                                   /* elsewhere: the GROOVE's ADD TRACK page */
+            sv_add_open(u);
         }
         return;
     }
@@ -3277,6 +3288,19 @@ void sv_button(sa_ui *u, int b, bool down)
     switch (b) {
     case SV_B_SEQ:                                 /* drop what waits; on STYLE: a fresh groove in it */
         if (u->page == SV_PG_START) { sv_start_go(u); break; }   /* (Overfall FM) the start page: go */
+        if (sv_add_on(u)) {                        /* (Overfall FM) ADD TRACK: the track picked in (SEQ: ENTER) */
+            int t = sv_clampi(u->tk_pick, 0, SA_TRACKS - 1);
+            if (sa_track_in(g, t)) sv_msg(u, "EVERY TRACK IS IN");
+            else sv_track_inout(u, t, true);
+            break;
+        }
+        if (u->del_arm && sv_htrack(u) && sv_track_of_view(sv_hview(u)) == u->del_arm - 1) {   /* (Overfall FM) FX held
+                                                    * armed it: SEQ deletes */
+            int t = u->del_arm - 1;
+            u->del_arm = 0;
+            sv_track_inout(u, t, false);
+            break;
+        }
         if (u->page == SV_PG_WIZ) {                /* (Overfall FM) NEW SONG: STEP BY STEP writes the song, COMPOSE an
                                                     * empty groove to write part by part */
             u->req_act = u->wz_mode ? SV_SA_COMPOSE : SV_SA_SONG;
@@ -3391,19 +3415,15 @@ void sv_button(sa_ui *u, int b, bool down)
         }
         break;
     case SV_B_FX:
-        if (u->page == SV_PG_MAIN && u->home2 != 3 && sv_hview(u) == SV_V_TRACKS) {   /* (Overfall FM) TRACKS: the track
-                                                    * shown in (or, in already, opened) */
-            int t = sv_clampi(u->tk_pick, 0, SA_TRACKS - 1);
-            if (!sa_track_in(g, t)) sv_track_inout(u, t, true);
-            else sv_view(u, SV_TK_VIEW[t]);
-            break;
-        }
+        u->del_arm = 0;
         if (sv_htrack(u)) {                        /* (Overfall FM) a track picked: open it */
             sv_view(u, sv_hview(u));
             break;
         }
         if (u->page == SV_PG_MAIN) {               /* HOME, the GROOVE picked: its pages, SPACE and PARTS */
-            u->home2 = u->home2 == 3 ? 0 : (u->home2 + 1) % 3;   /* (VIEW: back to FILTER FEEL PUMP SPACE) */
+            u->home2 = u->home2 == 2 ? 4 : u->home2 >= 3 ? 0 : u->home2 + 1;   /* (FILTER .. SPACE, PARTS, ADD TRACK;
+                                                    * VIEW: back to FILTER FEEL PUMP SPACE) */
+            if (u->home2 == 4) sv_tk_next(u, 0);
             u->force = true;
             break;
         }
@@ -3681,9 +3701,18 @@ void sv_tick(sa_ui *u, int ms)
     }
     if (u->fx_down && !u->fx_fired && (u->fx_ms += ms) >= SV_MENU_HOLD_MS) {   /* (Overfall FM) FX held on a track: out */
         u->fx_fired = true;
-        if (sv_htrack(u)) sv_track_inout(u, sv_clampi(sv_track_of_view(sv_hview(u)), 0, SA_TRACKS - 1), false);
-        else sv_msg(u, "FX HELD: ON A TRACK'S ROW, IT GOES");
+        if (sv_htrack(u)) {                        /* (as Overfall's: armed, then FX again within 2 s) */
+            int t = sv_clampi(sv_track_of_view(sv_hview(u)), 0, SA_TRACKS - 1);
+            char m[32] = "SEQ: DELETE ";
+            sv_cat(m, SV_VIEW_NAME[SV_TK_VIEW[t]], sizeof m);
+            u->del_arm = t + 1;
+            u->del_ms = 2000;
+            sv_msg(u, m);
+        } else {
+            sv_msg(u, "FX HELD ON A TRACK: DELETE IT");
+        }
     }
+    if (u->del_arm && (u->del_ms -= ms) <= 0) u->del_arm = 0;   /* (Overfall FM) DELETE armed: two seconds */
     if (u->play_down && (u->play_ms += ms) >= 500) {   /* PLAY held: FADE */
         u->play_down = false;
         sa_fade_out(u->g);

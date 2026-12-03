@@ -53,7 +53,7 @@ outro, as patterns in a chain). PRESETS or KNOB 1 picks, SEQ starts; HOME skips 
 | --- | --- | --- |
 | HOME | the tracks overview | the start page; then HOME: MENU, MIDI OUT, SYSTEM |
 | PRESETS | the next track | |
-| FX | the track's next page; on HOME: opens the track picked (TRACKS: adds) | on HOME, a track's row: the track out |
+| FX | the track's next page; on HOME: opens the track picked (the GROOVE: its pages, ADD TRACK the last) | on HOME, a track's row: arms DELETE (SEQ deletes it) |
 | GLO | the MIXER, MUTE, SOLO, STYLE, LIVE, then PATTERNS (KNOB 1 picks one, SEQ plays it from the next bar) and CHAIN (the patterns in order, each for its bars) | STYLE MIX |
 | SCL | the key and the chords | |
 | SELECT | the tempo, from any page | |
@@ -62,7 +62,7 @@ outro, as patterns in a chain). PRESETS or KNOB 1 picks, SEQ starts; HOME skips 
 | SAVE | the band, exactly as it sounds, into the picked pattern, from any page, playing or not | |
 | EDIT | the step editor | tape stop |
 | REC | records the keys or MIDI into the track picked (HOME) or open: a bar's count-in, then bar after bar until REC again (EDIT writes steps) | wobble |
-| ENV | adds a track: on TRACKS the one shown, elsewhere to TRACKS | fill |
+| ENV | ADD TRACK: opens it (again: closes it) | fill |
 | ARP / LFO | | break / sweep |
 | OCT- / OCT+ | the keys' octave | wash / throw |
 | PLAY | start / stop | fade |
@@ -71,8 +71,9 @@ The keys only play music or enter steps; they never change settings. On HOME the
 opens wide, as Overfall's): along with the band, or to try its sound when stopped; the DRUMS: the kit across the keys,
 kick lowest; the GROOVE: nothing. With LEAD picked, the chord playing is half lit on the keys.
 
-**TRACKS**, HOME's last row: KNOB 1 picks a track not in the groove yet, ENV (or FX) adds it: the composer writes its
-part, it plays from the next bar. FX held on a track's row takes it out at once. A track's INSTR turns through the sounds that suit
+**ADD TRACK**, the GROOVE's last page (ENV opens it from anywhere): PRESETS or KNOB 1 picks a track not in the
+groove yet, SEQ adds it (SEQ enters everywhere): the composer writes its part, it plays from the next bar, HOME
+shows it picked. To delete one: FX held on its row, then SEQ within two seconds. A track's INSTR turns through the sounds that suit
 it: LEAD the leads, keys and pads; CHORDS keys and pads; BASS the basses; ARP keys and leads; SFX the FX sounds (an FX
 sound goes nowhere else). The **MIXER** has all six channels; PRESETS moves which four the knobs turn.
 
