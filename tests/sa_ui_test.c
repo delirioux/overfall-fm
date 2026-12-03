@@ -924,20 +924,10 @@ int main(int argc, char **argv)
         CHECK(sa_build_peek(&g) < 0 && g.build_out == 0, "by itself, every 8 bars: all in");
         sv_knob(&ui, SV_K3, -1);
     }
+    press(SV_B_GLO);                               /* (Overfall FM) after LIVE: PATTERNS (SONG retired) */
+    CHECK(ui.page == SV_PG_SETS, "GLO past LIVE: PATTERNS");
     press(SV_B_GLO);
-    CHECK(ui.page == SV_PG_MIXER && ui.mixmute == 5, "GLO: SONG");
-    CHECK(ui.song.set[0] == 1 && ui.song.set[3] == 4 && ui.song.set[4] == 0 && sv_song_bars(ui.song.bars[0]) == 16,
-          "SONG: sets 1..4, 16 bars each");
-    sv_knob(&ui, SV_K1, 4);
-    sv_knob(&ui, SV_K2, 2);
-    sv_knob(&ui, SV_K3, 1);
-    CHECK(ui.song_pick == 4 && ui.song.set[4] == 2 && sv_song_bars(ui.song.bars[4]) == 8, "SONG: step 5, set 2, 8 bars");
-    sv_knob(&ui, SV_K4, 1);
-    CHECK(ui.song.on, "SONG ON");
-    shot("18i_song");
-    sv_knob(&ui, SV_K4, -1);
-    press(SV_B_GLO);
-    CHECK(ui.page == SV_PG_MAIN, "GLO past SONG: back HOME");
+    CHECK(ui.page == SV_PG_MAIN, "GLO on PATTERNS: back HOME");
     {   /* (0.8.31) A/B by itself: the badge in the header, two bars before and in the last bar */
         if (!g.playing) sa_play(&g, true);
         uint8_t ab0 = g.s.abauto;
@@ -1044,23 +1034,34 @@ int main(int argc, char **argv)
     ui.sets[0] = (sv_set_info){1, 126, 9, SA_SC_MINOR, SA_KIT_TECH, 3, {0, 1, (uint8_t)(SAS_NSOUNDS - 1)}, 0};
     ui.sets[1] = (sv_set_info){0, 0, 0, 0, 0, 0, {0, 0, 0}, 1};
     ui.sets[SV_LAST] = (sv_set_info){1, 128, 5, SA_SC_MINOR, SA_KIT_HOUSE, 2, {2, 4, 0}, 0};
+    /* (Overfall FM) SAVE: the band into the pattern picked (1 at first), from any page */
     press(SV_B_SAVE);
-    CHECK(ui.page == SV_PG_SETS && sv_page_button(&ui) == SV_B_SAVE, "SAVE: SETS");
-    shot("19_sets");
+    CHECK(ui.req_act == SV_SA_STORE && ui.req_slot == 0 && ui.page == SV_PG_MAIN, "SAVE: into pattern 1, HOME stays");
+    ui.req_act = -1;
+    for (int k = 0; k < 6 && ui.page != SV_PG_SETS; ++k) press(SV_B_GLO);
+    CHECK(ui.page == SV_PG_SETS && sv_page_button(&ui) == SV_B_SAVE, "GLO to PATTERNS");
+    shot("19_patterns");
     all_palettes("sets");
     sv_knob(&ui, SV_K1, 4);
-    press(SV_B_REC);
-    CHECK(ui.req_act == -1 && ui.msg_ms > 0, "LOAD an empty set: nothing asked");
+    press(SV_B_SEQ);
+    CHECK(ui.req_act == -1 && ui.msg_ms > 0, "SEQ on an empty pattern: nothing asked");
     sv_knob(&ui, SV_K_PRESETS, -4);
-    press(SV_B_REC);
-    CHECK(ui.req_act == SV_SA_LOAD && ui.req_slot == 0, "REC: LOAD set 1 asked");
+    press(SV_B_SEQ);
+    CHECK(ui.req_act == SV_SA_LOAD && ui.req_slot == 0, "SEQ: pattern 1 asked, from the next bar");
+    ui.req_act = -1;
+    sv_knob(&ui, SV_K3, 1);
+    CHECK(ui.req_act == SV_SA_TEMPO && ui.req_slot == 0, "TEMPO: pattern 1's own asked");
+    ui.req_act = -1;
+    sv_knob(&ui, SV_K1, 3);
+    press(SV_B_SAVE);
+    CHECK(ui.req_act == SV_SA_STORE && ui.req_slot == 3, "SAVE on PATTERNS: into the one picked (4)");
     ui.req_act = -1;
     sv_knob(&ui, SV_K1, 9);
-    sv_knob(&ui, SV_K2, 1);
-    press(SV_B_REC);
-    CHECK(ui.req_act == -1, "STORE into LAST: refused");
     press(SV_B_SAVE);
-    CHECK(ui.page == SV_PG_MAIN, "SAVE again: back HOME");
+    CHECK(ui.req_act == SV_SA_STORE && ui.req_slot == 0, "LAST picked: SAVE into pattern 1, never LAST");
+    ui.req_act = -1;
+    press(SV_B_GLO);
+    CHECK(ui.page == SV_PG_MAIN, "GLO: back HOME");
     /* MENU */
     sv_button(&ui, SV_B_HOME, true);
     run_ms(700);

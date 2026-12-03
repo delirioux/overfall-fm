@@ -310,6 +310,11 @@ static sa_prefs sa_pref;
 static uint8_t sa_pref_look;                                 /* the look as last written */
 static sa_settings sa_next;                                  /* a groove armed for the bar line (a set, a fresh one) */
 static sa_record sa_wait;                                    /* a set stored while playing, written once stopped */
+/* (Overfall FM) PATTERNS: the eight sets are the groove's patterns, all of them here (the pool: not RAM), saved at once
+ * by SAVE, playing or not; the flash gets them once stopped (sa_bank_dirty) */
+static sa_settings sa_bank[SV_SETS] __attribute__((section(".pool")));
+static uint8_t sa_bank_ok[SV_SETS];
+static uint16_t sa_bank_dirty;
 static int sa_wait_slot = -1;
 static bool sa_wait_clear;
 static sa_pool sa_pl;
@@ -416,14 +421,28 @@ static void sa_set_info_of(int k, const sa_settings *s)
     si->key = s->harm.key;
     si->scale = s->harm.scale;
     si->kit = s->kit;
+    si->own_bpm = s->pad[0] & 1u;
     for (int l = 0; l < SA_LAYERS && si->nsyn < SA_SYNTHS; ++l)
         if (s->code[l].type == SA_T_SYNTH)
             si->snd[si->nsyn++] = s->code[l].sound;
 }
 static void sa_sets_scan(void)
 {
-    for (int k = 0; k < SV_SLOTS; ++k)
-        sa_set_info_of(k, sa_set_read(k, &sa_next) ? &sa_next : 0);
+    for (int k = 0; k < SV_SLOTS; ++k) {
+        bool ok = sa_set_read(k, &sa_next);
+        if (k < SV_SETS) { sa_bank_ok[k] = ok; if (ok) sa_bank[k] = sa_next; }
+        sa_set_info_of(k, ok ? &sa_next : 0);
+    }
+}
+/* (Overfall FM) the patterns saved while playing, to the flash once stopped */
+static void sa_bank_flush(void)
+{
+    for (int k = 0; k < SV_SETS && sa_bank_dirty; ++k) {
+        if (!((sa_bank_dirty >> k) & 1u)) continue;
+        sa_bank_dirty &= (uint16_t)~(1u << k);
+        sa_u.sets[k].wait = 0;
+        if (!sa_set_write(k, sa_bank_ok[k] ? &sa_bank[k] : 0)) sv_msg(&sa_u, "THE FLASH FAILED");
+    }
 }
 
 /* (1.0.4) A/B and EVOLVE, kept over power-off: bit 7 kept at all (0: a pad byte before), A/B in 0..1, EVOLVE 2..3 */
@@ -507,9 +526,9 @@ static void sa_set_do(int act, int k)
     }
     if (act != SV_SA_STYLE && act != SV_SA_LIVE && act != SV_SA_MIX) k = k < 0 ? 0 : k >= SV_SLOTS ? SV_SLOTS - 1 : k;
     else k = 0;
-    sv_cpy(m, "SET ", sizeof m);
-    m[4] = (char)('1' + k);
-    m[5] = 0;
+    sv_cpy(m, "PATTERN ", sizeof m);
+    m[8] = (char)('1' + k);
+    m[9] = 0;
     if (k == SV_LAST) {
         if (act == SV_SA_STORE || act == SV_SA_CLEAR) { sv_msg(&sa_u, "LAST KEEPS ITSELF"); return; }
         sv_cpy(m, "LAST", sizeof m);
@@ -575,9 +594,12 @@ static void sa_set_do(int act, int k)
             sas_fix(&sa_next);
             sv_cpy(m, "A NEW GROOVE", sizeof m);
             sa_keep_hand(&sa_next);
-        } else if (k == sa_wait_slot) {
-            if (sa_wait_clear) { sv_msg(&sa_u, "THAT SET IS EMPTY"); return; }
-            sa_next = sa_wait.s;
+        } else if (k < SV_SETS) {                            /* (Overfall FM) a pattern: from the bank */
+            if (!sa_bank_ok[k]) { sv_msg(&sa_u, "THAT PATTERN IS EMPTY"); return; }
+            sa_next = sa_bank[k];
+            if (!(sa_next.pad[0] & 1u)) sa_next.bpm = sa_g.s.bpm;   /* TEMPO SAME: the tempo as it is */
+            sa_next.palette = sa_g.s.palette;               /* (the screen's colour is not the pattern's) */
+            sa_next.look = sa_g.s.look;
         } else if (!sa_set_read(k, &sa_next)) {
             sv_msg(&sa_u, "THAT SET IS EMPTY");
             return;
@@ -589,32 +611,36 @@ static void sa_set_do(int act, int k)
         sv_cat(m, sa_g.playing ? ": ON THE 1" : " IN", sizeof m);
         break;
     case SV_SA_STORE:
-    case SV_SA_CLEAR:
-        if (sa_g.playing) {                                  /* kept now, written once stopped */
-            if (sa_wait_slot >= 0 && sa_wait_slot != k) {
-                sv_msg(&sa_u, "STOP FIRST: A SET WAITS");
-                return;
-            }
-            sa_wait_clear = act == SV_SA_CLEAR;
+    case SV_SA_CLEAR:                                        /* (Overfall FM) into the bank at once; the flash: now
+                                                              * when stopped, else once stopped */
+        if (act == SV_SA_STORE) {
+            uint8_t own = sa_bank_ok[k] ? (uint8_t)(sa_bank[k].pad[0] & 1u) : 0u;
             fm1_irq_off();
-            sa_wait.s = sa_g.s;
+            sa_bank[k] = sa_g.s;
             fm1_irq_on();
-            sa_wait_slot = k;
-            sa_set_info_of(k, sa_wait_clear ? 0 : &sa_wait.s);
-            sa_u.sets[k].wait = (uint8_t)(sa_wait_clear ? 2 : 1);
-            sv_cat(m, ": WHEN STOPPED", sizeof m);
-            break;
+            sa_bank[k].pad[0] = (uint8_t)((sa_bank[k].pad[0] & ~1u) | own);   /* (its TEMPO as it was) */
+            sa_bank_ok[k] = 1;
+        } else {
+            sa_bank_ok[k] = 0;
         }
-        fm1_irq_off();
-        sa_next = sa_g.s;
-        fm1_irq_on();
-        if (k == sa_wait_slot) sa_wait_slot = -1;
-        if (!sa_set_write(k, act == SV_SA_CLEAR ? 0 : &sa_next)) {
-            sv_msg(&sa_u, "THE FLASH FAILED");
-            return;
+        sa_bank_dirty |= (uint16_t)(1u << k);
+        sa_set_info_of(k, sa_bank_ok[k] ? &sa_bank[k] : 0);
+        if (sa_g.playing) {
+            sa_u.sets[k].wait = (uint8_t)(act == SV_SA_CLEAR ? 2 : 1);
+            sv_cat(m, act == SV_SA_CLEAR ? " CLEARED" : " SAVED", sizeof m);
+        } else {
+            sa_bank_flush();
+            sv_cat(m, act == SV_SA_CLEAR ? " CLEARED" : " SAVED", sizeof m);
         }
-        sa_set_info_of(k, act == SV_SA_CLEAR ? 0 : &sa_next);
-        sv_cat(m, act == SV_SA_CLEAR ? " CLEARED" : " STORED", sizeof m);
+        break;
+    case SV_SA_TEMPO:                                        /* (Overfall FM) the pattern's TEMPO: its own or SAME */
+        if (!sa_bank_ok[k]) { sv_msg(&sa_u, "THAT PATTERN IS EMPTY"); return; }
+        sa_bank[k].pad[0] ^= 1u;
+        sa_bank[k].bpm = (sa_bank[k].pad[0] & 1u) ? sa_g.s.bpm : sa_bank[k].bpm;   /* (its own: the tempo now) */
+        sa_bank_dirty |= (uint16_t)(1u << k);
+        sa_set_info_of(k, &sa_bank[k]);
+        if (!sa_g.playing) sa_bank_flush();
+        sv_cat(m, (sa_bank[k].pad[0] & 1u) ? ": ITS OWN TEMPO" : ": TEMPO SAME", sizeof m);
         break;
     default:
         return;
@@ -1162,6 +1188,9 @@ static void sa_frame(void)
     }
     static bool was_playing;
     if (was_playing && !sa_g.playing) sa_save_ms = now;     /* (stopped: the tails ring out before the flash) */
+    /* (Overfall FM) the patterns saved while playing: once the tails have rung out (the flash stalls the audio) */
+    if (sa_bank_dirty && !sa_g.playing && now - sa_save_ms > 1000u)
+        sa_bank_flush();
     was_playing = sa_g.playing;
     if (sa_dirty && !sa_g.playing && now - sa_save_ms > SA_LAST_MS) {   /* the look; LAST, when the groove changed */
         if (sa_g.s.look != sa_pref_look || memcmp(&sa_u.song, &sa_pref.song, sizeof sa_u.song) ||

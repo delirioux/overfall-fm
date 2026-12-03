@@ -29,7 +29,7 @@ drum layer's KIT; Overfall's workflow comes next (see the [roadmap](docs/ROADMAP
 
 1. **Tracks:** a GROOVE track on top, a drum track and three synth tracks, each free to be a bass, chords, a pad,
    a lead or anything else.
-2. **Patterns:** SAVE stores the band exactly as it sounds into one of 16 patterns; nothing is saved until you do.
+2. **Patterns:** SAVE stores the band exactly as it sounds into one of 8 patterns; nothing is saved until you do.
 3. **CHAIN:** patterns in order, each played as often as you set: that is the song.
 4. **The composer:** GENERATE writes a track's part, or a whole new groove, when you ask for it.
 5. **EVOLVE:** the band keeps varying a little as it plays.
@@ -46,12 +46,12 @@ drum layer's KIT; Overfall's workflow comes next (see the [roadmap](docs/ROADMAP
 | HOME | the tracks overview | MENU |
 | PRESETS | the next track | |
 | FX | the track's next page | |
-| GLO | the GROOVE pages: PATTERNS, CHAIN, LIVE, MIXER | |
+| GLO | the MIXER, MUTE, SOLO, STYLE, LIVE, then PATTERNS (KNOB 1 picks one, SEQ plays it from the next bar) | |
 | SCL | the key and the chords | |
 | SELECT | the tempo, from any page | |
 | ALGORITHM | GENERATE: the composer writes the track's part new, a take each turn (on the GROOVE: new chords and every part); waits for SEQ | |
 | SEQ | drops what waits on the next bar | a whole new groove |
-| SAVE | the band into the picked pattern | saved grooves |
+| SAVE | the band, exactly as it sounds, into the picked pattern, from any page, playing or not | |
 | EDIT | the step editor | tape stop |
 | REC | records the keys or MIDI into the track | wobble |
 | ENV / ARP / LFO | that page | fill / break / sweep |

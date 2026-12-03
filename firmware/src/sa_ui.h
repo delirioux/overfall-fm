@@ -60,12 +60,13 @@ enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KI
 #define SV_LAST SV_SETS                       /* the ninth slot: the last groove, kept by itself (LOAD only) */
 #define SV_SLOTS (SV_SETS + 1)
 enum { SV_SA_LOAD, SV_SA_STORE, SV_SA_NEW, SV_SA_CLEAR, SV_SA_ACTS, SV_SA_STYLE = 9, SV_SA_LIVE = 10, SV_SA_MIX = 11,
-       SV_SA_PART = 12 };   /* (STYLE, LIVE, STYLE MIX:
+       SV_SA_PART = 12, SV_SA_TEMPO = 13 };   /* (Overfall FM) TEMPO: a pattern's own tempo or SAME */   /* (STYLE, LIVE, STYLE MIX:
                                                                                                   * GLO's pages) */
 typedef struct {
     uint8_t used, bpm, key, scale, kit, nsyn;
     uint8_t snd[SA_SYNTHS];                           /* its synth layers' sounds */
     uint8_t wait;                                     /* stored while playing: written once stopped */
+    uint8_t own_bpm;                                  /* (Overfall FM) the pattern brings its tempo (else SAME) */
 } sv_set_info;
 
 /* MOVES (0.8.5): tap OCT- OCT+ EDIT REC as ever; held past SV_MOVE_MS, a live move while held (the glue plays them):

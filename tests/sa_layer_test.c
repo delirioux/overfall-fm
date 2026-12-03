@@ -509,8 +509,9 @@ int main(void)
             sa_set_arm(&m, &nx);
             m.s.abauto = 1, m.s.evolve = 2, m.s.phrase = 1;   /* (turned on while it waits) */
             run_bars(&m, 1);
-            CHECK(m.s.bpm == nx.bpm && m.s.abauto == 1 && m.s.evolve == 2 && m.s.phrase == 1,
-                  "a fresh groove in: A/B, EVOLVE, PHRASE as they were (%d %d %d)", m.s.abauto, m.s.evolve, m.s.phrase);
+            CHECK(m.s.bpm == nx.bpm && m.s.abauto == 0 && m.s.evolve == 2 && m.s.phrase == 1,
+                  "a fresh groove in: EVOLVE, PHRASE as they were; A/B retired (Overfall FM) (%d %d %d)", m.s.abauto,
+                  m.s.evolve, m.s.phrase);
             sa_random(&st, 13, &(sa_pool){0});
             st.abauto = 0, st.evolve = 0;
             sa_set_arm(&m, &st);                    /* (a set: set_keep off) */

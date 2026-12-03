@@ -1306,6 +1306,7 @@ void sa_settings_fix(sa_settings *s)
         s->sp[i].depth = (uint8_t)clampi(s->sp[i].depth, 0, 100);
     }
     s->sp_amt = (int8_t)clampi(s->sp_amt, -80, 20);
+    s->abauto = 0;                                 /* (Overfall FM: PART A/B retired, PATTERNS in its place) */
     s->room_size = (int8_t)clampi(s->room_size, -50, 50);
     s->room_tone = (int8_t)clampi(s->room_tone, -50, 50);
     if (s->progb > SA_PROGS) s->progb = 0;
