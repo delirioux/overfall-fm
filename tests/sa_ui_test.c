@@ -1242,6 +1242,23 @@ int main(int argc, char **argv)
     CHECK(ui.cpu2 == 0, "2ND CORE OFF");
     press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MAIN, "HOME again: back HOME");
+    {   /* (Overfall FM) the start page (where it boots): the keys quiet */
+        int was = ui.page, n0 = notes_on;
+        bool pl = g.playing;
+        if (pl) press(SV_B_PLAY);
+        n0 = notes_on;
+        ui.page = SV_PG_START;
+        sv_key(&ui, 60, true);
+        sv_key(&ui, 60, false);
+        CHECK(notes_on == n0, "START: a key plays nothing (%d)", notes_on - n0);
+        ui.page = SV_PG_MIXER;                     /* (the MIXER: the keys play LEAD, as ever) */
+        sv_key(&ui, 60, true);
+        sv_key(&ui, 60, false);
+        CHECK(notes_on > n0, "MIXER: a key plays");
+        ui.page = was;
+        ui.force = true;
+        if (pl) press(SV_B_PLAY);
+    }
     {   /* (Overfall FM) the tracks: TRACKS adds and removes, ARP and SFX on their own parts, a LEAD never an FX sound */
         sa_track_remove(&g, SA_TK_ARP);
         sa_track_remove(&g, SA_TK_SFX);

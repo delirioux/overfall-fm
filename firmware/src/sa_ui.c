@@ -3462,6 +3462,9 @@ void sv_key(sa_ui *u, int note, bool down)
     }
     if (down && u->page == SV_PG_MAIN && u->home2 != 3 && !sv_htrack(u))
         return;                                    /* (Overfall FM) HOME, the GROOVE or TRACKS picked: the keys play nothing */
+    if (down && (u->page == SV_PG_START || u->page == SV_PG_WIZ || u->page == SV_PG_MENU))
+        return;                                    /* (Overfall FM) the start page (where it boots), STEP BY STEP, MENU:
+                                                    * the keys quiet */
     if (down && sv_htrack(u)) {
         /* (Overfall FM) HOME, a track picked: the keys play along on it, or try its sound when stopped, as Overfall's */
         int v = sv_hview(u);
