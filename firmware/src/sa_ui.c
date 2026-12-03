@@ -3520,12 +3520,6 @@ void sv_key(sa_ui *u, int note, bool down)
     }
 }
 
-bool sv_lead_picked(const sa_ui *u)
-{
-    if (u->page == SV_PG_MAIN) return u->home2 != 3 && sv_hview(u) == SV_V_LEAD;
-    return (u->page == SV_PG_LAYER || u->page == SV_PG_EDIT) && u->view == SV_V_LEAD;
-}
-
 bool sv_key_leds(const sa_ui *u, uint32_t *full, uint32_t *dim)
 {
     *full = *dim = 0;
@@ -3584,10 +3578,22 @@ uint32_t sv_play_keys(const sa_ui *u)
     return m;
 }
 
+/* (Overfall FM) the synth track selected (picked on HOME, or open): the notes that fit the chord playing half lit on
+ * the keys, its TRANSPOSE counted (a key sounds that much higher); the drums, the GROOVE, other pages: none */
 uint32_t sv_play_dim(const sa_ui *u)
 {
-    (void)u;
-    return 0;
+    const sa_groove *g = u->g;
+    int v = u->page == SV_PG_MAIN ? (sv_htrack(u) ? sv_hview(u) : -1) : u->page == SV_PG_LAYER ? u->view : -1;
+    if (v < 0 || v == SV_V_HOME || v == SV_V_DRUMS) return 0;
+    int l = sv_slot_of_view(v);
+    if (l < 0 || l >= SA_LAYERS || g->s.code[l].type != SA_T_SYNTH) return 0;
+    int p = g->s.code[l].part, tr = p < SA_SYNTHS ? g->s.trans[p] : 0;
+    uint32_t m = 0;
+    for (int k = 0; k < 27; ++k) {
+        int pc = ((SV_KEY_LO + k + tr) % 12 + 12) % 12;
+        if (pc == g->chord_pc[0] || pc == g->chord_pc[1] || pc == g->chord_pc[2]) m |= 1u << k;
+    }
+    return m;
 }
 
 void sv_tick(sa_ui *u, int ms)

@@ -1311,12 +1311,8 @@ static void sa_leds(void)
     bool editing = sv_key_leds(&sa_u, &efull, &edim);   /* DRUMS, STEPS: the keys show what they edit */
     for (k = 0; k < NB; k++)
         led_put(nd, panel.btn[k], 1);
-    uint32_t lit = editing ? 0u : sv_play_dim(&sa_u);   /* DRUMS: the drum's steps dim; else the chord's tones */
-    if ((sa_g.playing || sv_lead_picked(&sa_u)) && !editing && !lit)   /* (Overfall FM: LEAD picked, stopped too: the
-                                                                          * chord to play over, half lit) */
-        for (k = 0; k < 27u; k++)
-            for (int t = 0; t < 3; ++t)
-                if ((SV_KEY_LO + k) % 12u == sa_g.chord_pc[t]) lit |= 1u << k;
+    uint32_t lit = editing ? 0u : sv_play_dim(&sa_u);   /* (Overfall FM) the synth track selected: the notes that fit
+                                                         * the chord playing, half lit (stopped: the first bar's) */
     uint32_t plays = editing ? 0u : sv_play_keys(&sa_u);   /* the layer open: the notes it sounds, lit */
     for (k = 0; k < 27u; k++) {
         led_put(nl, 14u + k, (int)(((fm1_in.notes | plays) >> k) & 1u));

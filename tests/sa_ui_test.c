@@ -1398,6 +1398,25 @@ int main(int argc, char **argv)
     }
 
     CHECK(g.nheld == 0, "nothing left sounding");
+    {   /* (Overfall FM) a synth track selected: the notes that fit the chord half lit (TRANSPOSE counted); DRUMS: none */
+        sv_view(&ui, SV_V_BASS);
+        int p = g.s.code[SA_L_BASS].part;
+        int8_t tr0 = g.s.trans[p];
+        g.s.trans[p] = 0;
+        uint32_t m = sv_play_dim(&ui), want = 0;
+        for (int k = 0; k < 27; ++k)
+            for (int t = 0; t < 3; ++t) if ((SV_KEY_LO + k) % 12 == g.chord_pc[t]) want |= 1u << k;
+        CHECK(m && m == want, "BASS open: the chord's notes half lit (%07x %07x)", (unsigned)m, (unsigned)want);
+        g.s.trans[p] = 2;
+        uint32_t w2 = 0;
+        for (int k = 0; k < 27; ++k)
+            for (int t = 0; t < 3; ++t) if ((SV_KEY_LO + k + 2) % 12 == g.chord_pc[t]) w2 |= 1u << k;
+        CHECK(sv_play_dim(&ui) == w2, "TRANSPOSE +2: the keys that sound the chord's notes");
+        g.s.trans[p] = tr0;
+        sv_view(&ui, SV_V_DRUMS);
+        CHECK(sv_play_dim(&ui) == 0, "DRUMS open: no chord on the keys");
+        sv_view(&ui, SV_V_HOME);
+    }
     {   /* (Overfall FM) COMPOSE A GROOVE, as the glue does it (sa_fw.c SV_SA_COMPOSE): every track it has plays notes */
         static sa_settings base;
         static sa_groove gc;
