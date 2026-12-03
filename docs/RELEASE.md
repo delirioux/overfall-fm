@@ -7,7 +7,9 @@
 - **The right sounds per track:** INSTR turns through what suits the track; FX sounds only on SFX (a LEAD is never AIR).
 - **More Overfall, less Sardine:** GENERATE is SEQ held (the track picked or open; the GROOVE: new chords and every
   track); VARIATION turns through the composer's takes. Styles, COMPOSE, STEP BY STEP and power-on have the composer
-  write every track. Gone: the pattern lists, the modifiers (MOD), PART A/B, PHRASE, STYLE MIX, GENERATE A GROOVE.
+  write every track, each style with its own beat and bass line (Overfall's). EVOLVE works as Overfall's: every 4 bars
+  a track or two written anew. Gone: the pattern library, the modifiers (MOD), PART A/B, PHRASE, STYLE MIX,
+  GENERATE A GROOVE; a track that still had a library pattern is written by the composer when it loads.
 - ARC no longer throws everything into the reverb on a build's last bar.
 - Patterns saved by 0.1 are not read (the pattern format changed).
 

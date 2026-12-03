@@ -324,32 +324,6 @@ static bool sv_steps_on(const sa_ui *u)
     return sv_synth_view(u) && u->page == SV_PG_EDIT;   /* (the keys change a pattern only in EDIT) */
 }
 
-/* the patterns ALGORITHM turns through on a layer: its own kind (and, on LEAD, the bass lines too); a drum OFF first
- * (Overfall FM: a synth track has no OFF, TRACKS takes it out) */
-static int sv_pat_list(const sa_ui *u, uint8_t *out)
-{
-    int n = 0, np = sa_synth_pats(), chord0 = np, lead0 = np;
-    if (u->view == SV_V_DRUMS) {
-        out[n++] = SA_PAT_OFF;
-        for (int i = 0; i < sa_drum_pats(); ++i) out[n++] = (uint8_t)i;
-        return n;
-    }
-    for (int i = 0; i < np; ++i) {
-        const char *nm = sa_pat_name(SA_T_SYNTH, i);
-        if (chord0 == np && !memcmp(nm, "STAB 1", 7)) chord0 = i;
-        if (lead0 == np && !memcmp(nm, "TONES UP", 9)) lead0 = i;
-    }
-    if (u->view == SV_V_BASS) for (int i = 0; i < chord0; ++i) out[n++] = (uint8_t)i;
-    if (u->view == SV_V_CHORD) for (int i = chord0; i < lead0; ++i) out[n++] = (uint8_t)i;
-    if (u->view == SV_V_LEAD) {
-        for (int i = lead0; i < np; ++i) out[n++] = (uint8_t)i;
-        for (int i = 0; i < chord0; ++i) out[n++] = (uint8_t)i;
-    }
-    if (u->view == SV_V_ARP) for (int i = chord0; i < np; ++i) out[n++] = (uint8_t)i;   /* (the chords, then the lines) */
-    if (u->view == SV_V_SFX) for (int i = lead0; i < np; ++i) out[n++] = (uint8_t)i;
-    return n;
-}
-
 /* the sounds of a type (SAS_R_*) a part takes (sas_fits), in the table's order */
 static int sv_sounds_of(int role, uint16_t *out, int part)
 {
@@ -2473,25 +2447,6 @@ static void sv_fill_apply(sa_ui *u)
     *e = o;
 }
 
-/* ALGORITHM on a layer: its pattern (OFF first; in the copy, waits for SEQ) */
-/* the pattern ALGORITHM turned to, briefly in the header (B: B's), whatever the page shows */
-static void sv_algo_say(sa_ui *u, uint8_t pat, bool b)
-{
-    char t[24];
-    sa_code c = u->g->ed[u->layer];
-    c.pat = pat;
-    c.own = 0;
-    if (pat == SA_PAT_OFF) sv_cpy(t, "OFF", sizeof t);
-    else sa_pat_label(&c, t, sizeof t);
-    if (b) {
-        char t2[24] = "B: ";
-        sv_cat(t2, t, sizeof t2);
-        sv_msg(u, t2);
-    } else {
-        sv_msg(u, t);
-    }
-}
-
 /* (Overfall FM) TRACKS' pick: d steps through the tracks not in the groove (all in: as it is) */
 static void sv_tk_next(sa_ui *u, int d)
 {
@@ -2579,29 +2534,6 @@ static void sv_generate(sa_ui *u, int v, int d)
     u->force = true;
 }
 
-static void sv_algo(sa_ui *u, int d)
-{
-    sa_groove *g = u->g;
-    if (u->layer < 0) return;
-    sa_code *e = sv_ed(u);
-    uint8_t list[64];
-    int n = sv_pat_list(u, list), at = -1;
-    if (e->type == SA_T_NONE) at = -1;
-    else for (int i = 0; i < n; ++i) if (list[i] == e->pat) at = i;
-    if (at < 0 && e->type != SA_T_NONE) at = 0;
-    int to = at + d, lo = 0;
-    to = sv_clampi(to, lo, n - 1);
-    if (to < 0) {                                  /* REMOVE (a drum): it goes with SEQ */
-        e->type = SA_T_NONE;
-    } else {
-        if (e->type == SA_T_NONE) *e = g->s.code[u->layer];
-        e->pat = list[to];
-        e->own = 0;
-    }
-    u->changed = true;
-    if (to >= 0) sv_algo_say(u, list[to], false);
-}
-
 /* SOUND's TYPE and SOUND: at once */
 static void sv_sound_turn(sa_ui *u, int knob, int d)
 {
@@ -2633,7 +2565,6 @@ static void sv_sound_turn(sa_ui *u, int knob, int d)
 }
 
 /* (Overfall FM) a synth track's TRACK knobs (its page, or HOME with it picked) */
-static void sv_algo(sa_ui *u, int d);
 static void sv_sound_turn(sa_ui *u, int knob, int d);
 static void sv_track_knob(sa_ui *u, int l, int i, int d)
 {

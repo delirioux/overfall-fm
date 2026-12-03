@@ -141,54 +141,7 @@ void sa_prog_name(int p, char *out, int max)
     }
 }
 
-/* ---- the patterns ---------------------------------------------------------------------------------------------- */
-/* a drum hit: its tick in the bar, its velocity */
-typedef struct { uint8_t t, v; } dstep;
-typedef struct { const char *name; uint8_t n; dstep s[24]; } dpat;
-#define X(i) {(uint8_t)((i) * SA_TPS), 110}
-#define A(i) {(uint8_t)((i) * SA_TPS), 127}
-#define G(i) {(uint8_t)((i) * SA_TPS), 70}
-#define T8(i) {(uint8_t)((i) * 8), 110}
-static const dpat DPAT[] = {
-    {"4 FLOOR", 4, {A(0), X(4), A(8), X(12)}},
-    {"OFFBEAT", 4, {X(2), X(6), X(10), X(14)}},
-    {"2 + 4", 2, {A(4), A(12)}},
-    {"8THS", 8, {A(0), G(2), X(4), G(2 + 4), A(8), G(10), X(12), G(14)}},
-    {"16THS", 16, {A(0), G(1), X(2), G(3), A(4), G(5), X(6), G(7), A(8), G(9), X(10), G(11), A(12), G(13), X(14),
-                   G(15)}},
-    {"SKIP", 8, {X(2), G(3), X(6), G(7), X(10), G(11), X(14), G(15)}},
-    {"GALLOP", 12, {A(0), G(2), X(3), A(4), G(6), X(7), A(8), G(10), X(11), A(12), G(14), X(15)}},
-    {"PUSH", 5, {A(0), X(4), A(8), X(12), G(14)}},
-    {"2-STEP", 2, {A(0), X(10)}},
-    {"BROKEN", 3, {A(0), X(7), X(10)}},
-    {"CLAVE", 5, {X(0), X(3), X(6), X(10), X(12)}},
-    {"TRESILLO", 6, {A(0), X(3), X(6), A(8), X(11), X(14)}},
-    {"ROLL END", 7, {X(0), X(4), X(8), G(12), X(13), A(14), A(15)}},
-    {"TRIPLET", 12, {T8(0), T8(1), T8(2), T8(3), T8(4), T8(5), T8(6), T8(7), T8(8), T8(9), T8(10), T8(11)}},
-    {"SHUFFLE", 8, {T8(0), T8(2), T8(3), T8(5), T8(6), T8(8), T8(9), T8(11)}},
-    {"BELL 12", 7, {T8(0), T8(2), T8(4), T8(5), T8(7), T8(9), T8(11)}},
-    {"SPARSE", 2, {X(0), G(11)}},
-    {"SYNCO", 4, {X(3), X(6), X(11), X(14)}},
-    {"HALF", 2, {A(0), X(8)}},
-    {"ONE", 1, {A(0)}},
-    {"BREAK", 5, {A(0), X(4), X(10), A(12), G(15)}},
-    {"LAST BEAT", 4, {X(12), X(13), A(14), A(15)}},
-    {"SHAKE", 16, {G(0), G(1), X(2), G(3), G(4), G(5), X(6), G(7), G(8), G(9), X(10), G(11), G(12), G(13), X(14),
-                   G(15)}},
-    {"UPBEATS", 6, {X(1), X(5), X(7), X(9), X(13), X(15)}},
-};
-#undef X
-#undef A
-#undef G
-#undef T8
-#define NDPAT ((int)(sizeof DPAT / sizeof DPAT[0]))
-
-/* a synth step: tick, length (ticks), tone (0 root 1 third 2 fifth 3 seventh 4 the root an octave up, SA_CH the
- * chord), octave offset, velocity */
-typedef struct { uint8_t t, d, tone; int8_t oct; uint8_t v; } sstep;
-/* (0.8.43) a melody's note: its tick from the melody's start (over 2 or 4 bars), length (ticks), tone (a chord tone, or
- * SA_STEP(k): k steps up the scale from the chord's root), velocity */
-typedef struct { uint16_t t; uint8_t d, tone, v; } mstep;
+/* ---- the steps ------------------------------------------------------------------------------------------------- */
 #define SA_STEP0 40                                 /* (tones from SA_STEP0 - 20: scale steps, SA_STEP0 the root) */
 #define SA_STEP(k) ((uint8_t)(SA_STEP0 + (k)))
 /* (Overfall FM) the time signatures: sixteenths a bar and the groups' starts. A pattern is a bar of 4/4 in its own time:
@@ -204,145 +157,6 @@ int sa_meter_steps(int m) { return METER[(unsigned)m % SA_METERS].n; }
 uint32_t sa_meter_beats(int m) { return METER[(unsigned)m % SA_METERS].beats; }
 const char *sa_meter_name(int m) { return METER[(unsigned)m % SA_METERS].name; }
 static int bar_ticks(const sa_groove *g) { return g->tpb > 0 ? g->tpb : SA_TPB; }
-typedef struct { const char *name; int8_t oct; uint8_t n; sstep s[16]; } spat;
-typedef struct { const mstep *m; uint8_t n, bars; } smel;   /* a melody: its notes over `bars` bars */
-#define N(i, len, tone, o, v) {(uint8_t)((i) * SA_TPS), (uint8_t)((len) * SA_TPS / 2), (tone), (o), (v)}
-/* (len in eighth-sixteenths: 2 = one sixteenth) */
-/* (0.8.43) MELODIES: lead lines over 2 or 4 bars, a call and its answer, in scale steps from the chord's root (0 the
- * root, 2 the third, 4 the fifth, 7 the octave; the others passing notes), so they move with the chords and stay in
- * the key. M(sixteenth, sixteenths long, step): on the beat louder */
-#define M(i, len, k) {(uint16_t)((i) * SA_TPS), (uint8_t)((len) * SA_TPS), SA_STEP(k), (uint8_t)((i) % 4 == 0 ? 110 : 95)}
-static const mstep MEL_SKYLINE[] = {M(0, 6, 4), M(6, 2, 5), M(8, 4, 4), M(12, 4, 2), M(16, 6, 7), M(22, 2, 6),
-                                    M(24, 8, 4), M(32, 6, 4), M(38, 2, 5), M(40, 4, 4), M(44, 4, 7), M(48, 4, 9),
-                                    M(52, 4, 7), M(56, 8, 4)};
-static const mstep MEL_SIGH[] = {M(0, 3, 2), M(3, 3, 1), M(6, 10, 0), M(16, 3, 4), M(19, 3, 3), M(22, 6, 2),
-                                 M(28, 4, 1)};
-static const mstep MEL_LADDER[] = {M(0, 2, 0), M(2, 2, 1), M(4, 2, 2), M(6, 2, 3), M(8, 4, 4), M(12, 4, 2),
-                                   M(16, 2, 4), M(18, 2, 3), M(20, 2, 2), M(22, 2, 1), M(24, 8, 0)};
-static const mstep MEL_ANSWER[] = {M(0, 2, 4), M(3, 2, 4), M(6, 4, 5), M(10, 6, 4), M(20, 2, 2), M(22, 2, 3),
-                                   M(24, 8, 2), M(32, 2, 4), M(35, 2, 4), M(38, 4, 5), M(42, 6, 7), M(52, 2, 6),
-                                   M(54, 2, 5), M(56, 8, 4)};
-static const mstep MEL_SWING[] = {M(2, 2, 7), M(6, 2, 7), M(8, 2, 6), M(10, 4, 4), M(14, 2, 2), M(18, 2, 4),
-                                  M(22, 2, 5), M(24, 3, 4), M(27, 3, 2), M(30, 2, 0)};
-static const mstep MEL_LONG[] = {M(0, 24, 4), M(24, 8, 2), M(32, 24, 1), M(56, 8, 0)};
-static const mstep MEL_PULSE[] = {M(0, 2, 0), M(2, 2, 7), M(4, 2, 0), M(6, 2, 6), M(8, 2, 0), M(10, 2, 4), M(12, 2, 0),
-                                  M(14, 2, 3), M(16, 2, 0), M(18, 2, 7), M(20, 2, 0), M(22, 2, 6), M(24, 2, 0),
-                                  M(26, 2, 4), M(28, 2, 5), M(30, 2, 4)};
-static const mstep MEL_FLOAT[] = {M(0, 6, 4), M(10, 6, 2), M(24, 8, 1)};
-static const mstep MEL_RISE[] = {M(0, 2, 0), M(2, 2, 2), M(4, 2, 4), M(6, 2, 7), M(8, 6, 6), M(14, 2, 4), M(16, 2, 5),
-                                 M(18, 2, 4), M(20, 2, 2), M(22, 2, 4), M(24, 8, 4), M(32, 2, 0), M(34, 2, 2),
-                                 M(36, 2, 4), M(38, 2, 7), M(40, 6, 9), M(46, 2, 7), M(48, 4, 8), M(52, 4, 7),
-                                 M(56, 8, 7)};
-static const mstep MEL_QUESTION[] = {M(0, 3, 4), M(3, 3, 2), M(8, 2, 4), M(11, 3, 5), M(16, 3, 4), M(19, 3, 2),
-                                     M(22, 2, 1), M(26, 6, 0)};
-static const mstep MEL_GLIDE[] = {M(0, 4, 0), M(4, 2, 2), M(6, 6, -1), M(12, 4, 0), M(16, 4, 7), M(20, 2, 6),
-                                  M(22, 4, 4), M(26, 6, 2)};
-static const mstep MEL_BIRD[] = {M(0, 2, 7), M(2, 2, 6), M(4, 2, 7), M(6, 4, 4), M(12, 2, 5), M(14, 2, 4),
-                                 M(16, 6, 2), M(22, 2, 3), M(24, 2, 2), M(26, 6, 0)};
-static const mstep MEL_ELECTRIC[] = {M(0, 1, 0), M(2, 1, 0), M(3, 2, 2), M(6, 1, 4), M(8, 2, 7), M(11, 2, 4),
-                                     M(14, 2, 2), M(16, 1, 0), M(18, 1, 0), M(19, 2, 2), M(22, 1, 4), M(24, 4, 6),
-                                     M(28, 4, 4)};
-static const mstep MEL_DREAM[] = {M(0, 4, 2), M(6, 2, 4), M(8, 8, 5), M(20, 2, 4), M(22, 2, 2), M(24, 8, 1),
-                                  M(32, 4, 2), M(38, 2, 4), M(40, 8, 7), M(52, 2, 6), M(54, 2, 5), M(56, 8, 4)};
-static const mstep MEL_HYMN[] = {M(0, 4, 7), M(4, 4, 7), M(8, 4, 6), M(12, 4, 4), M(16, 6, 5), M(22, 2, 4),
-                                 M(24, 8, 2)};
-static const mstep MEL_HEART[] = {M(0, 2, 4), M(7, 2, 2), M(16, 2, 4), M(19, 2, 5), M(22, 4, 4)};
-#undef M
-#define MEL(m, bars) {(m), (uint8_t)(sizeof(m) / sizeof(m)[0]), (bars)}
-static const smel MELS[] = {MEL(MEL_SKYLINE, 4), MEL(MEL_SIGH, 2), MEL(MEL_LADDER, 2), MEL(MEL_ANSWER, 4),
-                            MEL(MEL_SWING, 2), MEL(MEL_LONG, 4), MEL(MEL_PULSE, 2), MEL(MEL_FLOAT, 2),
-                            MEL(MEL_RISE, 4), MEL(MEL_QUESTION, 2), MEL(MEL_GLIDE, 2), MEL(MEL_BIRD, 2),
-                            MEL(MEL_ELECTRIC, 2), MEL(MEL_DREAM, 4), MEL(MEL_HYMN, 2), MEL(MEL_HEART, 2)};
-#undef MEL
-#define NMEL ((int)(sizeof MELS / sizeof MELS[0]))
-#define MEL(name) {(name), 5, 0, {{0, 0, 0, 0, 0}}}   /* (SPAT's last NMEL: the melodies, in MELS's order) */
-static const spat SPAT[] = {
-    /* bass lines (octave 2) */
-    {"OFFBEAT", 2, 4, {N(2, 3, 0, 0, 110), N(6, 3, 0, 0, 100), N(10, 3, 0, 0, 110), N(14, 3, 0, 0, 100)}},
-    {"ROLLER", 2, 8, {N(2, 1, 0, 0, 110), N(3, 1, 0, 0, 80), N(6, 1, 0, 0, 110), N(7, 1, 4, 0, 80),
-                      N(10, 1, 0, 0, 110), N(11, 1, 0, 0, 80), N(14, 1, 0, 0, 110), N(15, 1, 2, 0, 80)}},
-    {"ROOT 8THS", 2, 8, {N(0, 2, 0, 0, 115), N(2, 2, 0, 0, 90), N(4, 2, 0, 0, 105), N(6, 2, 0, 0, 90), N(8, 2, 0, 0, 115),
-                         N(10, 2, 0, 0, 90), N(12, 2, 0, 0, 105), N(14, 2, 0, 0, 90)}},
-    {"OCTAVE", 2, 8, {N(0, 2, 0, 0, 115), N(2, 2, 4, 0, 95), N(4, 2, 0, 0, 105), N(6, 2, 4, 0, 95), N(8, 2, 0, 0, 115),
-                      N(10, 2, 4, 0, 95), N(12, 2, 0, 0, 105), N(14, 2, 4, 0, 95)}},
-    {"PUMP 16", 2, 16, {N(0, 1, 0, 0, 120), N(1, 1, 0, 0, 70), N(2, 1, 0, 0, 95), N(3, 1, 0, 0, 70), N(4, 1, 0, 0, 115),
-                        N(5, 1, 0, 0, 70), N(6, 1, 0, 0, 95), N(7, 1, 0, 0, 70), N(8, 1, 0, 0, 120), N(9, 1, 0, 0, 70),
-                        N(10, 1, 0, 0, 95), N(11, 1, 0, 0, 70), N(12, 1, 0, 0, 115), N(13, 1, 0, 0, 70),
-                        N(14, 1, 0, 0, 95), N(15, 1, 0, 0, 70)}},
-    {"SYNCO", 2, 5, {N(0, 3, 0, 0, 115), N(3, 2, 0, 0, 100), N(6, 2, 2, 0, 100), N(10, 3, 0, 0, 110),
-                     N(13, 2, 4, 0, 95)}},
-    {"SUB HOLD", 2, 1, {N(0, 32, 0, 0, 110)}},
-    {"HALF", 2, 2, {N(0, 15, 0, 0, 115), N(8, 15, 2, 0, 105)}},
-    {"ACID", 2, 8, {N(0, 2, 0, 0, 120), N(2, 1, 0, 0, 90), N(3, 2, 4, 0, 110), N(6, 2, 2, 0, 100), N(8, 2, 0, 0, 120),
-                    N(10, 1, 3, 0, 95), N(11, 2, 0, 0, 100), N(14, 2, 4, 0, 115)}},
-    {"GROWL", 2, 5, {N(0, 4, 0, 0, 120), N(4, 4, 0, 0, 110), N(7, 2, 0, 0, 100), N(10, 3, 2, 0, 110),
-                     N(12, 7, 0, 0, 115)}},
-    {"2-STEP", 2, 4, {N(0, 3, 0, 0, 120), N(6, 2, 0, 0, 100), N(10, 3, 2, 0, 110), N(11, 2, 0, 0, 90)}},
-    {"WALK", 2, 4, {N(0, 7, 0, 0, 115), N(4, 7, 1, 0, 100), N(8, 7, 2, 0, 105), N(12, 7, 4, 0, 100)}},
-    /* chords (octave 4) */
-    {"STAB 1", 4, 1, {N(3, 2, SA_CH, 0, 110)}},
-    {"STAB 2", 4, 2, {N(3, 2, SA_CH, 0, 110), N(10, 2, SA_CH, 0, 100)}},
-    {"OFFBEATS", 4, 4, {N(2, 2, SA_CH, 0, 105), N(6, 2, SA_CH, 0, 100), N(10, 2, SA_CH, 0, 105),
-                        N(14, 2, SA_CH, 0, 100)}},
-    {"HOUSE", 4, 5, {N(2, 2, SA_CH, 0, 105), N(5, 2, SA_CH, 0, 95), N(8, 2, SA_CH, 0, 110), N(10, 2, SA_CH, 0, 95),
-                     N(13, 2, SA_CH, 0, 100)}},
-    {"CHARLESTON", 4, 2, {N(0, 3, SA_CH, 0, 115), N(6, 3, SA_CH, 0, 105)}},
-    {"DOWNBEAT", 4, 1, {N(0, 4, SA_CH, 0, 115)}},
-    {"PUSH", 4, 2, {N(0, 3, SA_CH, 0, 110), N(14, 3, SA_CH, 0, 100)}},
-    {"DOTTED", 4, 5, {N(0, 2, SA_CH, 0, 110), N(3, 2, SA_CH, 0, 100), N(6, 2, SA_CH, 0, 105), N(9, 2, SA_CH, 0, 100),
-                      N(12, 2, SA_CH, 0, 105)}},
-    /* pads (octave 4) */
-    {"WASH", 4, 1, {N(0, 32, SA_CH, 0, 100)}},
-    {"TWO HALVES", 4, 2, {N(0, 15, SA_CH, 0, 100), N(8, 15, SA_CH, 0, 95)}},
-    {"SWELL", 4, 1, {N(4, 24, SA_CH, 0, 95)}},
-    /* leads and arp sources (octave 5) */
-    {"TONES UP", 5, 4, {N(0, 7, 0, 0, 105), N(4, 7, 1, 0, 100), N(8, 7, 2, 0, 105), N(12, 7, 4, 0, 100)}},
-    {"RIFF", 5, 5, {N(0, 2, 0, 0, 110), N(3, 2, 2, 0, 100), N(6, 2, 4, 0, 105), N(10, 2, 2, 0, 100), N(14, 2, 1, 0, 95)}},
-    {"PLUCKS", 5, 8, {N(0, 1, 0, 0, 110), N(2, 1, 2, 0, 90), N(4, 1, 4, 0, 105), N(6, 1, 2, 0, 90), N(8, 1, 1, 0, 105),
-                      N(10, 1, 2, 0, 90), N(12, 1, 4, 0, 105), N(14, 1, 2, 0, 90)}},
-    {"CALL", 5, 4, {N(0, 4, 2, 0, 110), N(3, 2, 4, 0, 100), N(6, 4, 2, 0, 105), N(12, 6, 1, 0, 100)}},
-    {"HOLD NOTE", 5, 1, {N(0, 32, 0, 0, 105)}},
-    {"HOLD CHORD", 5, 1, {N(0, 32, SA_CH, 0, 100)}},
-    /* (0.8.23) more lead lines, for the styles: after the others (a saved layer keeps its pattern) */
-    {"HOOK", 5, 7, {N(0, 2, 4, 0, 110), N(2, 2, 2, 0, 95), N(4, 3, 0, 0, 105), N(7, 2, 1, 0, 95), N(8, 2, 2, 0, 105),
-                    N(11, 2, 1, 0, 95), N(12, 4, 0, 0, 100)}},
-    {"ECHOES", 5, 3, {N(0, 3, 0, 0, 110), N(6, 3, 2, 0, 95), N(11, 3, 4, 0, 100)}},
-    {"BLIPS", 5, 3, {N(2, 1, 4, 0, 105), N(7, 1, 2, 0, 90), N(13, 1, 4, 0, 100)}},
-    {"ANTHEM", 5, 16, {N(0, 1, 0, 0, 115), N(1, 1, 0, 0, 80), N(2, 1, 4, 0, 100), N(3, 1, 0, 0, 80),
-                       N(4, 1, 2, 0, 105), N(5, 1, 0, 0, 80), N(6, 1, 4, 0, 100), N(7, 1, 0, 0, 80),
-                       N(8, 1, 1, 0, 110), N(9, 1, 0, 0, 80), N(10, 1, 4, 0, 100), N(11, 1, 0, 0, 80),
-                       N(12, 1, 2, 0, 105), N(13, 1, 0, 0, 80), N(14, 1, 4, 0, 100), N(15, 1, 2, 0, 85)}},
-    {"SQUELCH", 5, 8, {N(0, 2, 0, 0, 120), N(2, 1, 0, 1, 90), N(3, 2, 3, 0, 105), N(6, 2, 2, 0, 100),
-                       N(8, 1, 0, 0, 115), N(9, 1, 4, 0, 90), N(11, 2, 1, 0, 100), N(14, 2, 2, 1, 110)}},
-    {"DISCO RUN", 5, 8, {N(0, 1, 0, 0, 110), N(2, 1, 4, 0, 95), N(4, 1, 2, 0, 105), N(6, 1, 4, 0, 95),
-                         N(8, 1, 1, 0, 110), N(10, 1, 4, 0, 95), N(12, 1, 2, 0, 105), N(14, 1, 4, 0, 95)}},
-    {"TWO NOTES", 5, 2, {N(0, 15, 0, 0, 105), N(8, 15, 2, 0, 100)}},
-    {"UPBEATS", 5, 4, {N(2, 1, 0, 0, 105), N(6, 1, 2, 0, 95), N(10, 1, 0, 0, 105), N(14, 1, 4, 0, 95)}},
-    /* (0.8.24) the RAVE sounds' line: sixteenths hammering the root, up to the fifth and the octave at the end */
-    {"RATTLE", 5, 16, {N(0, 1, 0, 0, 120), N(1, 1, 0, 0, 90), N(2, 1, 0, 0, 100), N(3, 1, 0, 0, 90),
-                       N(4, 1, 0, 0, 115), N(5, 1, 0, 0, 90), N(6, 1, 0, 0, 100), N(7, 1, 0, 0, 90),
-                       N(8, 1, 0, 0, 115), N(9, 1, 0, 0, 90), N(10, 1, 0, 0, 100), N(11, 1, 0, 0, 90),
-                       N(12, 1, 2, 0, 115), N(13, 1, 2, 0, 95), N(14, 1, 4, 0, 115), N(15, 1, 4, 0, 95)}},
-    /* (0.8.43) MELODIES, over 2 or 4 bars */
-    MEL("SKYLINE"), MEL("SIGH"), MEL("LADDER"), MEL("ANSWER"), MEL("SWING HOOK"), MEL("LONG TONES"),
-    MEL("PULSE RIFF"), MEL("FLOAT"), MEL("RISE"), MEL("QUESTION"), MEL("GLIDE"), MEL("NIGHT BIRD"), MEL("ELECTRIC"),
-    MEL("DREAM"), MEL("SAW HYMN"), MEL("HEARTBEAT"),
-};
-#undef MEL
-#undef N
-#define NSPAT ((int)(sizeof SPAT / sizeof SPAT[0]))
-static const smel *mel_of(int pat)                 /* a synth pattern's melody, 0: a bar of steps */
-{
-    int i = pat % NSPAT - (NSPAT - NMEL);
-    return i >= 0 && i < NMEL ? &MELS[i] : 0;
-}
-int sa_drum_pats(void) { return NDPAT; }
-int sa_synth_pats(void) { return NSPAT; }
-const char *sa_pat_name(int type, int i)
-{
-    return type == SA_T_DRUM ? DPAT[clampi(i, 0, NDPAT - 1)].name : SPAT[clampi(i, 0, NSPAT - 1)].name;
-}
-
 /* ---- the modifiers: one flat list, grouped by type, for ALGORITHM to turn through ---- */
 typedef struct { uint8_t type, lo, hi; } mrange;   /* values lo..hi (the meaning per type: below) */
 static const mrange MODS[] = {
@@ -492,31 +306,7 @@ static void query(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a
                         qadd(0, t, c->sl[i] * SA_TPS, SA_NOTE, 0, v, c->sn[i]);
                     }
                 }
-                continue;
-            }
-            if (c->type == SA_T_DRUM) {
-                const dpat *p = &DPAT[c->pat % NDPAT];
-                for (int i = 0; i < p->n; ++i) {
-                    int32_t t = cy * SA_TPB + p->s[i].t;
-                    if (t >= a && t < b) qadd(0, t, 3, 0, 0, p->s[i].v, 0);
-                }
-            } else {
-                const spat *p = &SPAT[c->pat % NSPAT];
-                const smel *ml = mel_of(c->pat);
-                if (ml) {                          /* a melody: this bar's part of it */
-                    int bi = (int)(((cy % ml->bars) + ml->bars) % ml->bars);
-                    for (int i = 0; i < ml->n; ++i) {
-                        int32_t t = cy * SA_TPB + (int32_t)ml->m[i].t - bi * SA_TPB;
-                        if (ml->m[i].t / SA_TPB == bi && t >= a && t < b)
-                            qadd(0, t, ml->m[i].d, ml->m[i].tone, 0, ml->m[i].v, 0);
-                    }
-                    continue;
-                }
-                for (int i = 0; i < p->n; ++i) {
-                    int32_t t = cy * SA_TPB + p->s[i].t;
-                    if (t >= a && t < b) qadd(0, t, p->s[i].d, p->s[i].tone, p->s[i].oct, p->s[i].v, 0);
-                }
-            }
+            }                                      /* (Overfall FM: no pattern library: an own one, or nothing) */
         }
         return;
     }
@@ -767,7 +557,7 @@ static void layer_bar(sa_groove *g, int l, int bar)
         }
         return;
     }
-    int poct = c->own ? c->ooct : SPAT[c->pat % NSPAT].oct;
+    int poct = c->own ? c->ooct : 4;
     for (int i = 0; i < n; ++i) {
         int tick = (int)(e[i].t - b0), oct = poct + e[i].oct;
         int own_note = e[i].tone == SA_NOTE ? g->s.harm.key + e[i].n + 12 * e[i].oct : -1;
@@ -817,12 +607,7 @@ static void bar_build(sa_groove *g)
 bool sa_chordy(const sa_code *c)
 {
     if (c->type != SA_T_SYNTH) return false;
-    if (c->part == SA_L_CHORD) return true;        /* (the CHORD layer: its steps are chords) */
-    if (c->pat == SA_PAT_OFF) return false;
-    const spat *p = &SPAT[c->pat % NSPAT];
-    for (int i = 0; i < p->n; ++i)
-        if (p->s[i].tone == SA_CH) return true;
-    return false;
+    return c->part == SA_L_CHORD;                  /* (the CHORD layer: its steps are chords) */
 }
 
 void sa_own_make(sa_groove *g, sa_code *c)
@@ -840,41 +625,8 @@ void sa_own_make(sa_groove *g, sa_code *c)
         c->sn[i] = SA_NO_NOTE;
         c->sl[i] = 1;
     }
-    if (c->pat == SA_PAT_OFF) {                    /* (OFF: an empty one, in the layer's octave) */
-        c->ooct = (uint8_t)(c->part == SA_L_BASS ? 2 : c->part == SA_L_LEAD ? 5 : 4);
-        c->own = 1;
-        return;
-    }
-    if (c->type == SA_T_DRUM) {                    /* (a triplet hit goes to its nearest sixteenth) */
-        const dpat *p = &DPAT[c->pat % NDPAT];
-        for (int i = 0; i < p->n; ++i) {
-            int st = ((p->s[i].t + SA_TPS / 2) / SA_TPS) % 16;
-            c->hits |= (uint16_t)(1u << st);
-            if (p->s[i].v >= 120) c->acc |= (uint16_t)(1u << st);
-        }
-    } else {                                       /* the notes as the chord of the bar playing voices them */
-        const spat *p = &SPAT[c->pat % NSPAT];
-        c->ooct = (uint8_t)p->oct;
-        const smel *ml = mel_of(c->pat);
-        for (int i = 0; ml && i < ml->n; ++i) {    /* (a melody: its first bar) */
-            if (ml->m[i].t >= SA_TPB) continue;
-            int st = ((ml->m[i].t + SA_TPS / 2) / SA_TPS) % 16;
-            c->sl[st] = (uint8_t)clampi((ml->m[i].d + SA_TPS / 2) / SA_TPS, 1, 16);
-            c->sn[st] = (int8_t)clampi(tone_note(g, ml->m[i].tone, p->oct) - g->s.harm.key, -127, 127);
-        }
-        for (int i = 0; i < p->n; ++i) {
-            int st = ((p->s[i].t + SA_TPS / 2) / SA_TPS) % 16;
-            int len = (p->s[i].d + SA_TPS / 2) / SA_TPS;
-            c->sl[st] = (uint8_t)clampi(len, 1, 16);
-            if (p->s[i].v >= 115) c->acc |= (uint16_t)(1u << st);
-            if (p->s[i].tone == SA_CH) {
-                c->chord |= (uint16_t)(1u << st);
-            } else {
-                int nn = tone_note(g, p->s[i].tone, p->oct + p->s[i].oct) - g->s.harm.key;
-                c->sn[st] = (int8_t)clampi(nn, -127, 127);
-            }
-        }
-    }
+    c->ooct = (uint8_t)(c->part == SA_L_BASS ? 2 : c->part == SA_L_LEAD ? 5 : 4);   /* (OFF: an empty one, in the layer's
+                                                    * octave) */
     c->own = 1;
 }
 
@@ -967,7 +719,7 @@ void sa_step_turn(sa_groove *g, int l, int st, int d)
 void sa_pat_label(const sa_code *c, char *out, int max)
 {
     if (c->own) { cpy(out, "MY STEPS", max); return; }
-    cpy(out, c->pat == SA_PAT_OFF ? "OFF" : sa_pat_name(c->type, c->pat), max);
+    cpy(out, "OFF", max);                          /* (Overfall FM: no pattern library) */
 }
 
 /* ---- the gates ---------------------------------------------------------------------------------------------------- */
@@ -1156,7 +908,6 @@ static void live_default(sa_live *v)
 /* the synth sounds the first groove uses (sa_sounds.h indices: kept in step with it) */
 #define SA_DEF_BASS 0
 #define SA_DEF_STAB 1
-static int pat_find(int type, const char *name);
 void sa_defaults(sa_settings *s)
 {
     memset(s, 0, sizeof *s);
@@ -1198,16 +949,14 @@ void sa_defaults(sa_settings *s)
         s->pl[p].src = SA_PS_KICK;
         s->pl[p].on = 2;
     }
-    code_synth(&s->code[SA_L_LEAD], SA_DEF_BASS, pat_find(SA_T_SYNTH, "RIFF"), SA_L_LEAD);   /* (in after a pattern: arrange) */
-    code_synth(&s->code[SA_L_CHORD], SA_DEF_STAB, 13, SA_L_CHORD);   /* STAB 2 */
-    code_synth(&s->code[SA_L_BASS], SA_DEF_BASS, 1, SA_L_BASS);      /* ROLLER */
+    code_synth(&s->code[SA_L_LEAD], SA_DEF_BASS, SA_PAT_OFF, SA_L_LEAD);   /* (Overfall FM) no track yet: added, the
+                                                    * composer writes it */
+    code_synth(&s->code[SA_L_CHORD], SA_DEF_STAB, SA_PAT_OFF, SA_L_CHORD);
+    code_synth(&s->code[SA_L_BASS], SA_DEF_BASS, SA_PAT_OFF, SA_L_BASS);
     code_synth(&s->code[SA_L_ARP], 0, SA_PAT_OFF, SA_PART_ARP);      /* (Overfall FM) ARP and SFX: out, till added */
     code_synth(&s->code[SA_L_SFX], 0, SA_PAT_OFF, SA_PART_SFX);
     for (int r = 0; r < SA_DROWS; ++r)
         code_drum(&s->code[SA_L_DRUM0 + r], ROW_DEF[r], SA_PAT_OFF);
-    s->code[SA_L_DRUM0 + SA_DR_KICK].pat = 0;                         /* 4 FLOOR */
-    s->code[SA_L_DRUM0 + SA_DR_HATS].pat = 1;                         /* OFFBEAT */
-    s->code[SA_L_DRUM0 + SA_DR_CLAP].pat = 2;                         /* 2 + 4 */
 }
 
 /* the fixed layers: LEAD CHORD BASS in slots 0..2 on parts 0..2, ARP and SFX in slots 10 and 11 on parts 4 and 5 (Overfall
@@ -1251,9 +1000,13 @@ static void canon(sa_settings *s)
     memcpy(s->pan, pn, sizeof pn);
 }
 
+static uint8_t pattern_tracks(const sa_settings *s);
+static void compose_tracks(sa_settings *s, uint8_t m, uint32_t seed);
 void sa_settings_fix(sa_settings *s)
 {
     canon(s);                                      /* (first: the clamps below then hold for every slot) */
+    uint8_t old = pattern_tracks(s);               /* (Overfall FM) an old save's tracks on a library pattern: written
+                                                    * anew by the composer, at the end */
     for (int l = 0; l < SA_LAYERS; ++l)            /* no ride, no crash: a set that had one plays the tambourine */
         if (s->code[l].type == SA_T_DRUM && (s->code[l].sound == SA_DV_RIDE || s->code[l].sound == SA_DV_CRASH))
             s->code[l].sound = SA_DV_TAMB;
@@ -1302,13 +1055,13 @@ void sa_settings_fix(sa_settings *s)
             if (!sa_syn_layer(l)) c->type = SA_T_NONE;
             else {
                 c->part = (uint8_t)(l < 3 ? l : l == SA_L_ARP ? SA_PART_ARP : SA_PART_SFX);
-                if (c->pat != SA_PAT_OFF) c->pat %= (uint8_t)NSPAT;
+                if (!c->own) c->pat = SA_PAT_OFF;   /* (Overfall FM: no pattern library; an old save's: sa_unpattern) */
             }
         }
         if (c->type == SA_T_DRUM) {
             c->part = SA_PART_DRUMS;
             c->sound %= SA_DVS;
-            if (c->pat != SA_PAT_OFF) c->pat %= (uint8_t)NDPAT;
+            if (!c->own) c->pat = SA_PAT_OFF;
         }
         for (int i = 0; i < SA_MODS; ++i) {        /* (Overfall FM: the modifiers gone; the composer's SLOW on SFX, how
                                                     * often it sounds, its one left) */
@@ -1367,6 +1120,7 @@ void sa_settings_fix(sa_settings *s)
     s->intro %= SA_INTROS;
     s->arc %= SA_ARCS;
     s->dmute = (uint8_t)(s->dmute ? 1 : 0);
+    if (old) compose_tracks(s, old, (uint32_t)s->bpm * 977u + s->harm.key * 31u + s->harm.prog);
 }
 
 /* ---- a fresh groove ---------------------------------------------------------------------------------------------- */
@@ -1379,58 +1133,9 @@ static uint32_t rnd_next(uint32_t *r)
     return *r = x;
 }
 static int rnd(uint32_t *r, int n) { return n > 0 ? (int)((rnd_next(r) >> 8) % (uint32_t)n) : 0; }
-static bool streq(const char *a, const char *b)
-{
-    while (*a && *a == *b) { a++; b++; }
-    return *a == *b;
-}
-static int pat_find(int type, const char *name)
-{
-    int n = type == SA_T_DRUM ? NDPAT : NSPAT;
-    for (int i = 0; i < n; ++i)
-        if (streq(type == SA_T_DRUM ? DPAT[i].name : SPAT[i].name, name)) return i;
-    return 0;
-}
-static int pick_pat(uint32_t *r, int type, const char *const *names, int n) { return pat_find(type, names[rnd(r, n)]); }
 static int pick_sound(uint32_t *r, const uint16_t *list, int n) { return n > 0 ? list[rnd(r, n)] : 0; }
 
-static const char *const BASS[] = {"OFFBEAT", "ROLLER", "ROOT 8THS", "OCTAVE", "PUMP 16", "SYNCO", "ACID",
-                                   "GROWL", "2-STEP", "HALF"};
-static const char *const STABS[] = {"STAB 1", "STAB 2", "OFFBEATS", "HOUSE", "CHARLESTON", "DOWNBEAT", "PUSH",
-                                    "DOTTED"};
-static const char *const PADS[] = {"WASH", "TWO HALVES", "SWELL"};
-/* (Overfall FM) ARP: a chord held for its arpeggiator; SFX: now and then a sound */
-static const char *const ARPS[] = {"HOLD CHORD", "WASH", "TWO HALVES", "STAB 2"};
-static const char *const SFXS[] = {"HOLD NOTE", "BLIPS", "ECHOES", "TWO NOTES"};
-static const char *const LEADS[] = {"TONES UP", "RIFF", "PLUCKS", "CALL", "HOOK", "ECHOES", "ANTHEM", "UPBEATS",
-                                   "TWO NOTES", "SKYLINE", "SIGH", "LADDER", "ANSWER", "SWING HOOK", "LONG TONES",
-                                   "PULSE RIFF", "FLOAT", "RISE", "QUESTION", "GLIDE", "NIGHT BIRD", "ELECTRIC",
-                                   "DREAM", "SAW HYMN", "HEARTBEAT"};
-#define NL(a) ((int)(sizeof a / sizeof a[0]))
-
-/* another pattern of a list than cur (cur not in it: any of it); -1 none */
-static int other_in(uint32_t *r, const char *const *names, int n, int cur)
-{
-    int in = 0, c[32], m = 0;
-    for (int i = 0; i < n && i < 32; ++i) {
-        int p = pat_find(SA_T_SYNTH, names[i]);
-        if (p == cur) in = 1;
-        else if (p >= 0) c[m++] = p;
-    }
-    (void)in;
-    return m ? c[rnd(r, m)] : -1;
-}
-
 /* ---- EVOLVE: every 4 bars, a track or two written anew, as Overfall's ---- */
-static int other_drum(uint32_t *r, const char *const *names, int n, int cur)
-{
-    int c[16], m = 0;
-    for (int i = 0; i < n && i < 16; ++i) {
-        int p = pat_find(SA_T_DRUM, names[i]);
-        if (p != cur && streq(DPAT[p].name, names[i])) c[m++] = p;
-    }
-    return m ? c[rnd(r, m)] : -1;
-}
 /* a layer its new line; false: none to give */
 static void compose_into(sa_code *dst, const sa_code *was, const sa_settings *s, int l, uint32_t seed);
 static bool renew_layer(sa_groove *g, int l, uint32_t *r)
@@ -1450,28 +1155,7 @@ static bool renew_layer(sa_groove *g, int l, uint32_t *r)
             return true;
         }
     }
-    static const char *const HATS2[] = {"OFFBEAT", "16THS", "SKIP", "8THS", "SHUFFLE"};
-    static const char *const EXTRA[] = {"SYNCO", "CLAVE", "TRESILLO", "UPBEATS", "SPARSE", "GALLOP"};
-    sa_settings *s = &g->s;
-    sa_code *c = &s->code[l];
-    if (c->type == SA_T_NONE || c->own || s->live[l].hand || sa_layer_pending(g, l)) return false;
-    int cur = c->pat;
-    if (cur == SA_PAT_OFF) return false;           /* (OFF stays OFF: it is the mix's) */
-    int n = -1;
-    if (l == SA_L_LEAD) n = other_in(r, LEADS, NL(LEADS), cur);
-    else if (l == SA_L_BASS) n = other_in(r, BASS, NL(BASS), cur);
-    else if (l == SA_L_CHORD) {
-        int pad = 0;
-        for (int i = 0; i < NL(PADS); ++i) pad |= pat_find(SA_T_SYNTH, PADS[i]) == cur;
-        n = pad ? other_in(r, PADS, NL(PADS), cur) : other_in(r, STABS, NL(STABS), cur);
-    } else if (l == SA_L_ARP) n = other_in(r, ARPS, NL(ARPS), cur);
-    else if (l == SA_L_SFX) n = other_in(r, SFXS, NL(SFXS), cur);
-    else if (l == SA_L_DRUM0 + SA_DR_HATS) n = other_drum(r, HATS2, NL(HATS2), cur);
-    else if (l >= SA_L_DRUM0 + SA_DR_TOMS && l < SA_L_ARP) n = other_drum(r, EXTRA, NL(EXTRA), cur);   /* (TOMS RIM PERC; the kick,
-                                                     * the snare and the clap are the backbone: left) */
-    if (n < 0 || n == cur) return false;
-    c->pat = g->ed[l].pat = (uint8_t)n;
-    return true;
+    return false;
 }
 /* up to n of the layers, picked at random; chords: the progression too (not while one is being edited) */
 static int part_renew(sa_groove *g, int n, bool chords, uint32_t seed)
@@ -1494,7 +1178,6 @@ static int part_renew(sa_groove *g, int n, bool chords, uint32_t seed)
 
 void sa_random(sa_settings *s, uint32_t seed, const sa_pool *p)
 {
-    static const char *const HATS[] = {"OFFBEAT", "16THS", "SKIP", "OFFBEAT"};
     static const uint8_t BPM[] = {122, 124, 125, 126, 126, 128, 128, 130};
     static const uint8_t FEEL[] = {0, 8, 14, 18, 18, 24};
     static const uint8_t SCL[] = {SA_SC_MINOR, SA_SC_MINOR, SA_SC_MINOR, SA_SC_MINOR, SA_SC_DORIAN, SA_SC_DORIAN,
@@ -1515,34 +1198,24 @@ void sa_random(sa_settings *s, uint32_t seed, const sa_pool *p)
     s->harm.prog = (uint8_t)rnd(&r, SA_PROGS);
     s->harm.bars = BARS[rnd(&r, sizeof BARS)];
     int l = SA_L_DRUM0;
-    /* the drums: a kick, hats, a clap or a snare on 2 and 4; sometimes an open hat, a shaker, a rim, a conga, a ride */
-    code_drum(&s->code[l++], SA_DV_KICK, pat_find(SA_T_DRUM, rnd(&r, 8) ? "4 FLOOR" : rnd(&r, 2) ? "2-STEP" : "BROKEN"));
-    int hat = pick_pat(&r, SA_T_DRUM, HATS, (int)(sizeof HATS / sizeof HATS[0]));
-    code_drum(&s->code[l++], rnd(&r, 5) ? SA_DV_HAT : SA_DV_SHAKER, hat);
-    code_drum(&s->code[l++], rnd(&r, 3) ? SA_DV_CLAP : SA_DV_SNARE, pat_find(SA_T_DRUM, "2 + 4"));
-    (void)hat;
-    switch (rnd(&r, 6)) {                          /* (one more, on a row of its own) */
-    case 0: code_drum(&s->code[l++], SA_DV_CLAVE, pat_find(SA_T_DRUM, "CLAVE")); break;
-    case 1: code_drum(&s->code[l++], SA_DV_RIM, pat_find(SA_T_DRUM, "SYNCO")); break;
-    case 2: code_drum(&s->code[l++], SA_DV_CONGA, pat_find(SA_T_DRUM, "TRESILLO")); break;
-    case 3: code_drum(&s->code[l++], SA_DV_TAMB, pat_find(SA_T_DRUM, "SYNCO")); break;
-    default: break;
-    }
-    /* BASS always; CHORD stabs or a pad (sometimes gated, sweeping); LEAD now and then, mostly OFF */
-    code_synth(&s->code[SA_L_BASS], pick_sound(&r, p->bass, p->nbass),
-               pick_pat(&r, SA_T_SYNTH, BASS, (int)(sizeof BASS / sizeof BASS[0])), SA_L_BASS);
+    /* (Overfall FM) the rows and the sounds, every part OFF: the composer writes them (sa_compose_settings). The drums: a
+     * kick, hats (or a shaker), a clap or a snare, sometimes one more row */
+    code_drum(&s->code[l++], SA_DV_KICK, SA_PAT_OFF);
+    code_drum(&s->code[l++], rnd(&r, 5) ? SA_DV_HAT : SA_DV_SHAKER, SA_PAT_OFF);
+    code_drum(&s->code[l++], rnd(&r, 3) ? SA_DV_CLAP : SA_DV_SNARE, SA_PAT_OFF);
+    static const uint8_t XROW[4] = {SA_DV_CLAVE, SA_DV_RIM, SA_DV_CONGA, SA_DV_TAMB};
+    int x = rnd(&r, 6);
+    if (x < 4) code_drum(&s->code[l++], XROW[x], SA_PAT_OFF);
+    /* BASS; CHORD keys or a pad (sometimes gated, sweeping); LEAD */
+    code_synth(&s->code[SA_L_BASS], pick_sound(&r, p->bass, p->nbass), SA_PAT_OFF, SA_L_BASS);
     if (rnd(&r, 100) < 55) {
-        code_synth(&s->code[SA_L_CHORD], pick_sound(&r, p->keys, p->nkeys),
-                   pick_pat(&r, SA_T_SYNTH, STABS, (int)(sizeof STABS / sizeof STABS[0])), SA_L_CHORD);
+        code_synth(&s->code[SA_L_CHORD], pick_sound(&r, p->keys, p->nkeys), SA_PAT_OFF, SA_L_CHORD);
     } else {
-        code_synth(&s->code[SA_L_CHORD], pick_sound(&r, p->pad, p->npad),
-                   pick_pat(&r, SA_T_SYNTH, PADS, (int)(sizeof PADS / sizeof PADS[0])), SA_L_CHORD);
+        code_synth(&s->code[SA_L_CHORD], pick_sound(&r, p->pad, p->npad), SA_PAT_OFF, SA_L_CHORD);
         if (rnd(&r, 100) < 35) s->gate[SA_L_CHORD].pat = (uint8_t)(1 + rnd(&r, SA_GATES - 1));
         if (rnd(&r, 100) < 40) s->pan[SA_L_CHORD].mode = SA_PAN_SWEEP;
     }
-    code_synth(&s->code[SA_L_LEAD], pick_sound(&r, p->lead, p->nlead),
-               pick_pat(&r, SA_T_SYNTH, LEADS, (int)(sizeof LEADS / sizeof LEADS[0])), SA_L_LEAD);   /* (always: a song
-                                                     * has a lead; it comes in after a pattern, arrange) */
+    code_synth(&s->code[SA_L_LEAD], pick_sound(&r, p->lead, p->nlead), SA_PAT_OFF, SA_L_LEAD);
     sa_settings_fix(s);
 }
 
@@ -2840,6 +2513,25 @@ void sa_compose_groove(sa_groove *g, uint32_t seed)
 
 /* (Overfall FM) a groove written whole, into s (its style, key, tempo and time already in it): the tracks of m (a bit a
  * track, SA_TRACKS' order), the others out */
+/* (Overfall FM) the tracks with a layer on a pattern of the library that is gone (an old save's), a bit a track */
+static uint8_t pattern_tracks(const sa_settings *s)
+{
+    uint8_t m = 0;
+    for (int t = 0; t < SA_TRACKS; ++t) {
+        int l = TRACK_L[t], n = l == SA_L_DRUM0 ? SA_DROWS : 1;
+        for (int k = l; k < l + n; ++k)
+            if (s->code[k].type != SA_T_NONE && !s->code[k].own && s->code[k].pat != SA_PAT_OFF) m |= (uint8_t)(1u << t);
+    }
+    return m;
+}
+/* those tracks written by the composer, the others as they are */
+static void compose_tracks(sa_settings *s, uint8_t m, uint32_t seed)
+{
+    sa_code was[SA_LAYERS];
+    memcpy(was, s->code, sizeof was);
+    for (int t = 0; t < SA_TRACKS; ++t)
+        if ((m >> t) & 1u) compose_into(s->code, was, s, TRACK_L[t], seed * 3u + 1u + (uint32_t)t);
+}
 void sa_compose_settings(sa_settings *s, uint32_t seed, uint8_t m)
 {
     sa_code was[SA_LAYERS];

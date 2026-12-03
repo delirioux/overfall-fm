@@ -184,6 +184,8 @@ int main(int argc, char **argv)
 {
     outdir = argc > 1 ? argv[1] : 0;
     sa_init(&g, 44100.0f);
+    sa_compose_settings(&g.s, 1, (uint8_t)((1u << SA_TK_DRUMS) | (1u << SA_TK_BASS) | (1u << SA_TK_CHORD) | (1u << SA_TK_LEAD)));
+    sa_edit_reset(&g);                             /* (the first groove: the composer's, as the firmware's at power-on) */
     sa_set_sound(&g, sound, 0);
     g.s.palette = (uint8_t)UI_SHOAL_INDEX;
     sv_init(&ui, &g);
@@ -819,14 +821,8 @@ int main(int argc, char **argv)
         const sas_style *y = &SAS_STYLE[k];
         if (!y->bass[0]) continue;                    /* (Overfall FM) SURPRISE ME: another style, rolled */
         const char *snd[6] = {y->bass[0], y->bass[1], y->chord[0], y->chord[1], y->lead[0], y->lead[1]};
-        const char *pat[6] = {y->bpat[0], y->bpat[1], y->cpat[0], y->cpat[1], y->lpat[0], y->lpat[1]};
-        for (int i = 0; i < 6; ++i) {
+        for (int i = 0; i < 6; ++i)
             CHECK(!snd[i] || sas_find(snd[i]) >= 0, "style %s: the sound %s", y->name, snd[i] ? snd[i] : "");
-            CHECK(!pat[i] || sas_pat(SA_T_SYNTH, pat[i]) >= 0, "style %s: the pattern %s", y->name, pat[i] ? pat[i] : "");
-        }
-        CHECK(!y->kick || (sas_pat(SA_T_DRUM, y->kick) >= 0 && sas_pat(SA_T_DRUM, y->hats) >= 0 &&
-                           (!y->xpat || sas_pat(SA_T_DRUM, y->xpat) >= 0)),
-              "style %s: its drum patterns (none: no drums, as Overfall's CHAMBER and AMBIENT)", y->name);
         CHECK(y->bpm_lo <= y->bpm_hi && y->bpm_hi <= 200, "style %s: its tempo", y->name);
         for (int i = 0; i < 2; ++i) {                 /* (0.8.41) its basses and chords: of their kinds */
             int bs = sas_find(y->bass[i]), cs = sas_find(y->chord[i]);
@@ -834,11 +830,10 @@ int main(int argc, char **argv)
             CHECK(cs >= 0 && (sas_of(cs)->role == SAS_R_KEYS || sas_of(cs)->role == SAS_R_PAD), "style %s: a CHORD sound %d",
                   y->name, i);
         }
-        for (int i = 0; i < 2; ++i) {                 /* (0.8.23) every style its own leads and lead lines */
-            int ls = y->lead[i] ? sas_find(y->lead[i]) : -1, lp = y->lpat[i] ? sas_pat(SA_T_SYNTH, y->lpat[i]) : -1;
+        for (int i = 0; i < 2; ++i) {                 /* (0.8.23) every style its own leads */
+            int ls = y->lead[i] ? sas_find(y->lead[i]) : -1;
             /* (Overfall FM: as Overfall's styles, the third part may be a pad or a pluck, playing a pad's line) */
             CHECK(ls >= 0 && sas_of(ls)->role != SAS_R_BASS, "style %s: a LEAD part's sound %d", y->name, i);
-            CHECK(lp >= 0, "style %s: a lead part's pattern %d", y->name, i);
         }
     }
     for (int i = 0; i < SAS_NSOUNDS; ++i)             /* the sounds by name: each name once */

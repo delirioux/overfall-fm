@@ -304,9 +304,6 @@ void sa_rec(sa_groove *g, int layer, bool on);       /* (Overfall FM) REC: on: a
 void sa_rec_note(sa_groove *g, int layer, int note, int vel, bool down);   /* a key or a MIDI note into it */
 
 /* ---- the lists ---- */
-int sa_drum_pats(void);
-int sa_synth_pats(void);
-const char *sa_pat_name(int type, int i);
 const char *sa_dv_name(int dv);
 uint8_t sa_dv_gm(int dv);                           /* the General MIDI note a drum voice plays */
 int sa_mod_opts(int type);                          /* the modifier list for a layer type (OCT on synths only) */
@@ -396,7 +393,7 @@ void sa_step_len(sa_groove *g, int layer, int step, int d);   /* (a note's lengt
 void sa_step_turn(sa_groove *g, int layer, int step, int d);  /* EDIT's NOTE knob: a rest gets a note (the one before,
                                                                * else the layer's root), a note moves d steps of the
                                                                * scale; a chord layer's step: the chord on or off */
-void sa_pat_label(const sa_code *c, char *out, int max);       /* "OFFBEAT", or "OFFBEAT EDIT" for an own one */
+void sa_pat_label(const sa_code *c, char *out, int max);       /* "MY STEPS" for an own one, else "OFF" */
 const char *sa_pan_mode_name(int m);
 const char *sa_pan_rate_name(int r);
 /* the gates */

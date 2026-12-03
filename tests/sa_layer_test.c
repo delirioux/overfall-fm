@@ -30,6 +30,41 @@ static void run_bars(sa_groove *g, int bars)
 #define ST SA_L_CHORD
 static void clear_log(void) { memset(&LG, 0, sizeof LG); }
 
+/* (Overfall FM: no pattern library) own lines for the tests: drum hits; a synth line of scale steps from the chord's root
+ * (SA_REL0 as sa_layer.c's), each len sixteenths; a chord held */
+#define T_REL0 (-100)
+static void t_drum(sa_code *c, uint16_t hits)
+{
+    c->type = SA_T_DRUM, c->part = SA_PART_DRUMS, c->own = 1, c->pat = 0;
+    c->hits = hits, c->acc = 0, c->chord = 0;
+}
+static void t_line(sa_code *c, uint16_t steps, int len, int oct)
+{
+    c->own = 1, c->pat = 0, c->hits = c->acc = c->chord = 0, c->ooct = (uint8_t)oct;
+    for (int i = 0; i < 16; ++i) { c->sn[i] = (int8_t)((steps >> i) & 1u ? T_REL0 : SA_NO_NOTE); c->sl[i] = (uint8_t)len; }
+}
+static void t_chord(sa_code *c, uint16_t steps, int len)
+{
+    t_line(c, 0, 1, 4);
+    c->chord = steps;
+    for (int i = 0; i < 16; ++i) c->sl[i] = (uint8_t)len;
+}
+/* the groove the tests start from (the old first groove's): 4 FLOOR, OFFBEAT hats, 2 + 4 clap, a ROLLER bass (8 a bar),
+ * CHORD stabs, a LEAD line */
+static void t_init(sa_groove *g, float sr)
+{
+    sa_init(g, sr);
+    sa_code *c = g->s.code;
+    t_drum(&c[SA_L_DRUM0 + SA_DR_KICK], 0x1111);
+    t_drum(&c[SA_L_DRUM0 + SA_DR_HATS], 0x4444);
+    t_drum(&c[SA_L_DRUM0 + SA_DR_CLAP], 0x1010);
+    t_line(&c[SA_L_BASS], 0xCCCC, 1, 2);
+    t_chord(&c[SA_L_CHORD], 0x0408, 2);
+    t_line(&c[SA_L_LEAD], 0x4489, 2, 5);
+    sa_edit_reset(g);
+}
+#define sa_init(g, sr) t_init(g, sr)
+
 static void only(sa_groove *g, int keep)
 {
     for (int l = 0; l < SA_LAYERS; ++l)
@@ -132,7 +167,7 @@ int main(void)
     CHECK(LG.on[2][45] > 0, "the bass plays A2 in A minor");
     g.ed[BS].amode = SA_AR_UP;
     g.ed[BS].arate = SA_RATE_32;
-    g.ed[BS].pat = 6;                                /* SUB HOLD: one note the bar long */
+    t_line(&g.ed[BS], 0x0001, 16, 2);               /* one note the bar long */
     sa_drop(&g);
     run_bars(&g, 1);
     clear_log();
@@ -148,7 +183,7 @@ int main(void)
     sa_step_drum(&g, K, 14);                        /* a pickup on */
     CHECK(g.ed[K].own && g.ed[K].hits == ((1u << 0) | (1u << 8) | (1u << 12) | (1u << 14)), "drum steps: %04x",
           g.ed[K].hits);
-    CHECK(g.s.code[K].own == 0, "the edit waits for REC");
+    CHECK(g.s.code[K].hits == 0x1111, "the edit waits for REC");
     sa_drop(&g);
     sa_play(&g, true);
     clear_log();
@@ -198,7 +233,7 @@ int main(void)
     sa_init(&g, SR);
     sa_set_sound(&g, snd, 0);
     only(&g, ST);
-    g.ed[ST].pat = 20;                               /* WASH: the chord held the bar */
+    t_chord(&g.ed[ST], 0x0001, 16);                  /* the chord held the bar */
     g.ed_gate[ST].pat = 2;                           /* 8THS */
     CHECK(sa_pending(&g) == 1, "the gate is code (one layer pending)");
     sa_drop(&g);
@@ -222,7 +257,12 @@ int main(void)
 
     /* the fixed layers: LEAD CHORD BASS on parts 0 1 2, the drums after them; a moved synth layer goes back */
     sa_init(&g, SR);
-    CHECK(sa_synth_count(&g) == 5 && g.s.code[SA_L_LEAD].pat != SA_PAT_OFF && g.s.code[SA_L_ARP].pat == SA_PAT_OFF, "first groove: five synth slots (ARP SFX out), LEAD on (in after a pattern)");
+    CHECK(sa_synth_count(&g) == 5 && g.s.code[SA_L_ARP].pat == SA_PAT_OFF, "first groove: five synth slots (ARP SFX out)");
+    {
+        static sa_settings z;
+        sa_defaults(&z);
+        CHECK(!sa_tracks_of(&z), "(Overfall FM) the defaults: no track, each added by the composer");
+    }
     {
         sa_settings t = g.s;
         sa_code bass = t.code[SA_L_BASS];
@@ -264,17 +304,14 @@ int main(void)
             }
             const sa_code *bs = &a.code[SA_L_BASS], *ch = &a.code[SA_L_CHORD], *ld = &a.code[SA_L_LEAD];
             CHECK(bs->type == SA_T_SYNTH && bs->part == SA_L_BASS && bs->sound >= 10 && bs->sound <= 12 &&
-                  bs->pat != SA_PAT_OFF, "seed %u: BASS from the bass list, playing", seed);
+                  bs->pat == SA_PAT_OFF, "seed %u: BASS from the bass list, OFF till the composer writes it", seed);
             bool pad = ch->sound >= 30;
-            const char *pn = sa_pat_name(SA_T_SYNTH, ch->pat);
             CHECK(ch->type == SA_T_SYNTH && ch->part == SA_L_CHORD && (pad ? ch->sound <= 32 : (ch->sound == 20 ||
-                  ch->sound == 21)), "seed %u: CHORD a stab or a pad", seed);
-            CHECK(pad ? !strcmp(pn, "WASH") || !strcmp(pn, "TWO HALVES") || !strcmp(pn, "SWELL") : !pad,
-                  "seed %u: a pad's pattern (%s)", seed, pn);
+                  ch->sound == 21)), "seed %u: CHORD keys or a pad", seed);
             CHECK(ch->amode == SA_AR_OFF, "seed %u: ARP off", seed);
             CHECK(ld->type == SA_T_SYNTH && ld->part == SA_L_LEAD && (ld->sound == 40 || ld->sound == 41),
                   "seed %u: LEAD from the lead list", seed);
-            leads += ld->pat != SA_PAT_OFF;
+            leads += ld->pat == SA_PAT_OFF && !sa_tracks_of(&a);
             gated += sa_gate_on(&a.gate[SA_L_CHORD]);
             CHECK(drums >= 3 && kick == 1, "seed %u: three drums or more, one kick (%d, %d)", seed, drums, kick);
             CHECK(a.bpm >= 120 && a.bpm <= 130, "seed %u: a club tempo, %d", seed, a.bpm);
@@ -284,7 +321,7 @@ int main(void)
             differ += memcmp(&a, &b, sizeof a) != 0;
         }
         CHECK(differ == 200, "each seed its own groove (%d of 200)", differ);
-        CHECK(gated > 0 && leads == 200, "some gated pads (%d), always a lead (%d)", gated, leads);
+        CHECK(gated > 0 && leads == 200, "some gated pads (%d), every track OFF (%d)", gated, leads);
 
         /* a whole groove in: stopped at once, playing on the bar line; the look stays, what waited goes */
         sa_init(&g, SR);
@@ -360,17 +397,19 @@ int main(void)
         CHECK(m.tick_n - t1 >= 23 && m.tick_n - t1 <= 25, "clock INT: its own 24 to a beat (%u)", (unsigned)(m.tick_n - t1));
     }
 
-    /* every pattern with every modifier, two bars: no crash, notes within the bar */
+    /* own lines with every modifier, two bars: no crash, notes within the bar */
     sa_init(&g, SR);
     sa_set_sound(&g, snd, 0);
     sa_play(&g, true);
     for (int t = SA_T_DRUM; t <= SA_T_SYNTH; ++t) {
-        int np = t == SA_T_DRUM ? sa_drum_pats() : sa_synth_pats();
-        for (int pi = 0; pi < np; ++pi)
+        uint32_t rs = 12345u;
+        for (int pi = 0; pi < 24; ++pi)
             for (int mi = 0; mi < sa_mod_opts(t); mi += 3) {
-                g.ed[3].type = (uint8_t)t;
+                rs = rs * 1664525u + 1013904223u;
+                uint16_t bits = (uint16_t)(rs >> 9);
                 g.ed[3].part = t == SA_T_DRUM ? SA_PART_DRUMS : 0;
-                g.ed[3].pat = (uint8_t)pi;
+                if (t == SA_T_DRUM) t_drum(&g.ed[3], bits);
+                else { g.ed[3].type = SA_T_SYNTH; t_line(&g.ed[3], bits, 1 + pi % 4, 3 + pi % 3); g.ed[3].chord = (uint16_t)(bits & 0x0101); }
                 g.ed[3].mod[0] = sa_mod_opt(t, mi);
                 g.ed[3].mod[1] = sa_mod_opt(t, (mi * 7) % sa_mod_opts(t));
                 g.ed[3].amode = (uint8_t)(pi % SA_AR_MODES);
@@ -418,7 +457,7 @@ int main(void)
         sa_init(&h, SR);
         sa_set_sound(&h, snd, 0);
         only(&h, BS);
-        h.s.code[BS].pat = 4;                       /* PUMP 16: a note every sixteenth */
+        t_line(&h.s.code[BS], 0xFFFF, 1, 2);        /* a note every sixteenth */
         sa_edit_reset(&h);
         int nb[8];
         sa_play(&h, true);
@@ -469,42 +508,12 @@ int main(void)
             run_bars(&m, 1);
             CHECK(m.s.bpm == st.bpm && m.s.evolve == 0, "a set in: its own EVOLVE");
         }
-        {   /* (0.8.43) a MELODY: its bars differ (a call, its answer), every note in the key, a phrase of its own */
-            static sa_groove m;
-            sa_init(&m, SR);
-            sa_set_sound(&m, snd, 0);
-            only(&m, SA_L_LEAD);
-            for (int i = 0; i < sa_synth_pats(); ++i)
-                if (!strcmp(sa_pat_name(SA_T_SYNTH, i), "SKYLINE")) m.s.code[SA_L_LEAD].pat = (uint8_t)i;
-            m.s.harm.key = 9;                       /* (A minor) */
-            m.s.live[SA_L_LEAD].hand = 1;           /* (in at once: not after a pattern) */
-            m.s.harm.scale = SA_SC_MINOR;
-            sa_edit_reset(&m);
-            sa_play(&m, true);
-            int cnt[8], out = 0;
-            uint16_t bits[8];
-            for (int b = 0; b < 8; ++b) {
-                clear_log();
-                run_bars(&m, 1);
-                int pt = m.s.code[SA_L_LEAD].part & 3;
-                cnt[b] = LG.per_part[pt];
-                bits[b] = m.hits_last[SA_L_LEAD];
-                for (int nt = 0; nt < 128; ++nt) {
-                    int pc = ((nt - 9) % 12 + 12) % 12;
-                    if (LG.on[pt][nt]) out += !(pc == 0 || pc == 2 || pc == 3 || pc == 5 || pc == 7 || pc == 8 || pc == 10);
-                }
-            }
-            CHECK(cnt[1] > 0 && bits[1] != bits[2] && bits[2] != bits[4] && bits[5] == bits[1] && bits[6] == bits[2],
-                  "MELODY: 4 bars, each its own, then again (%04x %04x .. %04x)", bits[1], bits[2], bits[5]);   /* (hits_last:
-                                                    * the bar before) */
-            CHECK(out == 0, "MELODY: every note in A minor (%d out)", out);
-        }
         {   /* (0.8.42) MANUAL: the bass plays as it is: no PHRASE, not B's line, not held out by INTRO, no NEW */
             static sa_groove m;
             sa_init(&m, SR);
             sa_set_sound(&m, snd, 0);
             only(&m, BS);
-            m.s.code[BS].pat = 4;                   /* PUMP 16 */
+            t_line(&m.s.code[BS], 0xFFFF, 1, 2);    /* a note every sixteenth */
             m.s.intro = 2;                          /* (8 bars: the bass in at 4) */
             m.s.live[BS].hand = 1;
             sa_edit_reset(&m);

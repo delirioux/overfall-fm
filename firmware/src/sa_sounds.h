@@ -507,145 +507,96 @@ static inline void sas_fix(sa_settings *s)
 }
 
 /* ---- the STYLEs (0.7): a groove's recipe. A fresh groove (sa_random) made over in it: its tempo, kit, scale, swing,
- * pump, room, filter; its BASS CHORD LEAD (a sound and a pattern each, by name; LEAD on now and then, or never); its
- * drum rows (the kick, the hats and their drum, the clap or the snare, one more). Names not found are left as they were */
+ * pump, room, filter; its BASS CHORD LEAD sounds (by name), the hats' drum; its parts the composer's (Overfall FM).
+ * Names not found are left as they were */
 typedef struct {
     const char *name, *say;
     uint8_t bpm_lo, bpm_hi, kit[2], scale, feel, pump, space, filter, reso;
-    const char *bass[2], *bpat[2], *chord[2], *cpat[2], *lead[2], *lpat[2];
-    uint8_t lead_pct;
-    const char *kick, *hats, *hat_dv, *clap, *xrow, *xpat;   /* hat_dv: HAT OPEN SHAKER; clap: "S" snare, "C" clap */
+    const char *bass[2], *chord[2], *lead[2];
+    const char *hat_dv;                                       /* the hats' drum: HAT OPEN SHAKER */
 } sas_style;
 static const sas_style SAS_STYLE[] = {
     {"HOUSE", "WARM, BRIGHT KEYS, A FOUR", 123, 125, {SA_KIT_OF0 + 2, SA_KIT_OF0 + 0}, SA_SC_DORIAN, 6, 50, 60, 100, 10,
-     {"WARM BASS SAW", "ROUND BASS"}, {"OFFBEAT", "ROLLER"}, {"BRIGHT KEYS FM", "E PIANO"}, {"HOUSE", "STAB 2"}, {"WARM PAD SAW", "BRIGHT LEAD"},
-     {"WASH", "SWING HOOK"}, 50, "4 FLOOR", "OFFBEAT", "OPEN", "C", "RIM", "SYNCO"},
+     {"WARM BASS SAW", "ROUND BASS"}, {"BRIGHT KEYS FM", "E PIANO"}, {"WARM PAD SAW", "BRIGHT LEAD"}, "OPEN"},
     {"TECH HOUSE", "ROLLING, DARK FM BASS", 125, 127, {SA_KIT_OF0 + 5, SA_KIT_OF0 + 0}, SA_SC_PHRYGIAN, 4, 55, 50, 90, 20,
-     {"DARK BASS FM", "DARK BASS SAW"}, {"ROLLER", "SYNCO"}, {"HARD KEYS DIGI", "GLASS STAB"}, {"STAB 1", "STAB 2"}, {"COLD DRONE GLASS", "VOWEL LEAD"},
-     {"HOLD NOTE", "QUESTION"}, 40, "4 FLOOR", "OFFBEAT", "HAT", "C", "RIM", "SYNCO"},
+     {"DARK BASS FM", "DARK BASS SAW"}, {"HARD KEYS DIGI", "GLASS STAB"}, {"COLD DRONE GLASS", "VOWEL LEAD"}, "HAT"},
     {"DEEP HOUSE", "SOFT, SWUNG, WARM KEYS", 119, 121, {SA_KIT_OF0 + 3, SA_KIT_OF0 + 2}, SA_SC_DORIAN, 14, 40, 80, 85, 0,
-     {"WARM BASS SOFT", "SUB BASS"}, {"OFFBEAT", "SYNCO"}, {"WARM KEYS FM", "E PIANO"}, {"STAB 2", "DOTTED"}, {"DREAMY PAD SOFT", "WARM PLUCK FM"},
-     {"WASH", "SIGH"}, 50, "4 FLOOR", "SKIP", "HAT", "C", "RIM", "SYNCO"},
+     {"WARM BASS SOFT", "SUB BASS"}, {"WARM KEYS FM", "E PIANO"}, {"DREAMY PAD SOFT", "WARM PLUCK FM"}, "HAT"},
     {"FRENCH DISCO", "FILTERED, FUNKY, BRIGHT", 117, 119, {SA_KIT_OF0 + 7, SA_KIT_OF0 + 2}, SA_SC_MAJOR, 5, 50, 60, 95, 10,
-     {"WARM BASS SQUARE", "FM BASS"}, {"OCTAVE", "WALK"}, {"BRIGHT KEYS SAW", "POLY STAB"}, {"CHARLESTON", "HOUSE"}, {"WARM MELODY VOWEL", "WARM PAD TAPE"},
-     {"SWING HOOK", "DISCO RUN"}, 60, "4 FLOOR", "OFFBEAT", "OPEN", "C", 0, 0},
+     {"WARM BASS SQUARE", "FM BASS"}, {"BRIGHT KEYS SAW", "POLY STAB"}, {"WARM MELODY VOWEL", "WARM PAD TAPE"}, "OPEN"},
     {"EURODANCE", "HANDS UP, BIG HOOKS", 135, 137, {SA_KIT_OF0 + 0, SA_KIT_OF0 + 2}, SA_SC_MINOR, 0, 60, 60, 100, 10,
-     {"HARD BASS SAW", "BRIGHT BASS SAW"}, {"OCTAVE", "OFFBEAT"}, {"BRIGHT KEYS SQUARE", "GRAND PIANO"}, {"OFFBEATS", "HOUSE"}, {"BRIGHT MELODY SAW", "BRIGHT PAD SAW"},
-     {"ANTHEM", "RISE"}, 75, "4 FLOOR", "OFFBEAT", "OPEN", "C", "RIM", "SYNCO"},
+     {"HARD BASS SAW", "BRIGHT BASS SAW"}, {"BRIGHT KEYS SQUARE", "GRAND PIANO"}, {"BRIGHT MELODY SAW", "BRIGHT PAD SAW"}, "OPEN"},
     {"TRANCE", "UPLIFTING, WIDE", 137, 139, {SA_KIT_OF0 + 2, SA_KIT_OF0 + 0}, SA_SC_MINOR, 0, 55, 90, 100, 0,
-     {"COLD BASS SAW", "BRIGHT BASS SAW"}, {"ROLLER", "OFFBEAT"}, {"TRANCE ANTHEM", "BRIGHT PLUCK DIGI"}, {"OFFBEATS", "PLUCKS"}, {"SUPERSAW LEAD", "BRIGHT PLUCK DIGI"},
-     {"SKYLINE", "LADDER"}, 75, "4 FLOOR", "OFFBEAT", "OPEN", "C", "RIM", "SYNCO"},
+     {"COLD BASS SAW", "BRIGHT BASS SAW"}, {"TRANCE ANTHEM", "BRIGHT PLUCK DIGI"}, {"SUPERSAW LEAD", "BRIGHT PLUCK DIGI"}, "OPEN"},
     {"AMBIENT TECHNO", "DEEP, GLASSY, SPACIOUS", 116, 120, {SA_KIT_OF0 + 1, SA_KIT_OF0 + 3}, SA_SC_DORIAN, 0, 40, 100, 80, 10,
-     {"DARK BASS SOFT", "SUB BASS"}, {"SUB HOLD", "HALF"}, {"DREAMY PAD GLASS", "DREAMY PAD TAPE"}, {"WASH", "TWO HALVES"}, {"COLD PLUCK DIGI", "COLD DRONE VOWEL"},
-     {"ECHOES", "FLOAT"}, 50, "HALF", "SPARSE", "HAT", "C", 0, 0},
+     {"DARK BASS SOFT", "SUB BASS"}, {"DREAMY PAD GLASS", "DREAMY PAD TAPE"}, {"COLD PLUCK DIGI", "COLD DRONE VOWEL"}, "HAT"},
     {"OLDSKOOL", "RAVE, BREAKS, HOOVERS", 124, 126, {SA_KIT_OF0 + 6, SA_KIT_OF0 + 0}, SA_SC_MINOR, 0, 50, 60, 100, 30,
-     {"ACID LINE", "ACID"}, {"ACID", "OCTAVE"}, {"RAVE STAB", "BRIGHT PAD VOWEL"}, {"STAB 1", "PUSH"}, {"HOOVER", "HARD PLUCK SQUARE"},
-     {"SAW HYMN", "RISE"}, 70, "BROKEN", "8THS", "HAT", "S", "RIM", "SYNCO"},
+     {"ACID LINE", "ACID"}, {"RAVE STAB", "BRIGHT PAD VOWEL"}, {"HOOVER", "HARD PLUCK SQUARE"}, "HAT"},
     {"80S POP", "BRIGHT, GATED, DX KEYS", 106, 110, {SA_KIT_OF0 + 9, SA_KIT_OF0 + 1}, SA_SC_MAJOR, 0, 20, 70, 100, 0,
-     {"BRIGHT BASS FM", "FM BASS"}, {"OCTAVE", "ROOT 8THS"}, {"DX ELECTRIC", "WARM PAD SAW"}, {"PUSH", "HOLD CHORD"}, {"WARM MELODY SQUARE", "BRIGHT PLUCK MALLET"},
-     {"HOOK", "CALL"}, 70, "HALF", "8THS", "HAT", "S", "TOMS", "ROLL END"},
+     {"BRIGHT BASS FM", "FM BASS"}, {"DX ELECTRIC", "WARM PAD SAW"}, {"WARM MELODY SQUARE", "BRIGHT PLUCK MALLET"}, "HAT"},
     {"SYNTHWAVE", "NIGHT DRIVE, NEON", 98, 102, {SA_KIT_OF0 + 1, SA_KIT_OF0 + 9}, SA_SC_MINOR, 0, 25, 80, 90, 10,
-     {"DARK BASS SAW", "MOOG ROUND"}, {"ROLLER", "ROOT 8THS"}, {"JUNO PAD", "DARK KEYS SQUARE"}, {"WASH", "PUSH"}, {"MIAMI LEAD", "BRIGHT LEAD"},
-     {"SKYLINE", "LONG TONES"}, 75, "HALF", "8THS", "HAT", "S", "TOMS", "ROLL END"},
+     {"DARK BASS SAW", "MOOG ROUND"}, {"JUNO PAD", "DARK KEYS SQUARE"}, {"MIAMI LEAD", "BRIGHT LEAD"}, "HAT"},
     {"LO-FI", "DUSTY, SWUNG, MELLOW", 82, 86, {SA_KIT_OF0 + 6, SA_KIT_OF0 + 3}, SA_SC_DORIAN, 28, 15, 70, 70, 10,
-     {"WARM BASS SOFT", "WARM BASS PLUCKED"}, {"SYNCO", "HALF"}, {"WARM KEYS FM", "E PIANO"}, {"DOTTED", "STAB 2"}, {"WARM PLUCK PLUCKED", "DREAMY DRONE TAPE"},
-     {"SIGH", "DREAM"}, 50, "BROKEN", "8THS", "HAT", "S", "RIM", "SYNCO"},
+     {"WARM BASS SOFT", "WARM BASS PLUCKED"}, {"WARM KEYS FM", "E PIANO"}, {"WARM PLUCK PLUCKED", "DREAMY DRONE TAPE"}, "HAT"},
     {"LATIN", "CLAVE, BRASS, NYLON", 98, 102, {SA_KIT_OF0 + 7, SA_KIT_OF0 + 14}, SA_SC_MAJOR, 0, 15, 60, 100, 0,
-     {"WARM BASS PLUCKED", "PICK BASS"}, {"SYNCO", "OCTAVE"}, {"WARM KEYS FM", "NYLON"}, {"CHARLESTON", "PUSH"}, {"FM BRASS", "REEL BRASS"},
-     {"CALL", "HOOK"}, 70, "TRESILLO", "8THS", "SHAKER", 0, "RIM", "CLAVE"},
+     {"WARM BASS PLUCKED", "PICK BASS"}, {"WARM KEYS FM", "NYLON"}, {"FM BRASS", "REEL BRASS"}, "SHAKER"},
     {"JAZZ", "SWUNG, WALKING, BRUSHES", 116, 124, {SA_KIT_OF0 + 10, SA_KIT_OF0 + 14}, SA_SC_DORIAN, 36, 0, 60, 90, 0,
-     {"WARM BASS PLUCKED", "PICK BASS"}, {"WALK", "WALK"}, {"E PIANO", "GRAND PIANO"}, {"PUSH", "DOTTED"}, {"WARM MELODY FM", "FLUTE"},
-     {"SWING HOOK", "QUESTION"}, 60, "ONE", "SHUFFLE", "HAT", 0, "RIM", "LAST BEAT"},
+     {"WARM BASS PLUCKED", "PICK BASS"}, {"E PIANO", "GRAND PIANO"}, {"WARM MELODY FM", "FLUTE"}, "HAT"},
     {"CHAMBER", "STRINGS, PIANO, NO DRUMS", 72, 80, {SA_KIT_OF0 + 3, SA_KIT_OF0 + 3}, SA_SC_MINOR, 0, 0, 90, 85, 0,
-     {"DARK BASS SOFT", "SUB BASS"}, {"SUB HOLD", "HALF"}, {"REEL STRINGS", "GRAND PIANO"}, {"HOLD CHORD", "DOTTED"}, {"FLUTE", "HARP"},
-     {"LONG TONES", "SIGH"}, 80, 0, 0, "HAT", 0, 0, 0},
+     {"DARK BASS SOFT", "SUB BASS"}, {"REEL STRINGS", "GRAND PIANO"}, {"FLUTE", "HARP"}, "HAT"},
     {"DRUM & BASS", "FAST, REESE, DARK PADS", 170, 174, {SA_KIT_OF0 + 5, SA_KIT_OF0 + 2}, SA_SC_MINOR, 0, 40, 70, 90, 20,
-     {"REESE", "DARK BASS GROWL"}, {"SUB HOLD", "GROWL"}, {"DARK PAD GLASS", "COLD KEYS DIGI"}, {"WASH", "STAB 2"}, {"COLD DRONE VOWEL", "VOWEL LEAD"},
-     {"FLOAT", "ECHOES"}, 40, "BROKEN", "16THS", "HAT", "S", "RIM", "SYNCO"},
+     {"REESE", "DARK BASS GROWL"}, {"DARK PAD GLASS", "COLD KEYS DIGI"}, {"COLD DRONE VOWEL", "VOWEL LEAD"}, "HAT"},
     {"SURPRISE ME", "ANY STYLE, ROLLED", 120, 120, {SA_KIT_OF0, SA_KIT_OF0}, SA_SC_MINOR, 0, 0, 0, 0, 0},   /* (sas_style_apply: another style) */
     {"BIG BAND", "SWUNG HARD, THE HORNS", 146, 154, {SA_KIT_OF0 + 11, SA_KIT_OF0 + 10}, SA_SC_MAJOR, 40, 0, 60, 100, 0,
-     {"WARM BASS PLUCKED", "PICK BASS"}, {"WALK", "WALK"}, {"FM BRASS", "REEL BRASS"}, {"PUSH", "CHARLESTON"}, {"REEL BRASS", "GRAND PIANO"},
-     {"SWING HOOK", "CALL"}, 80, "ONE", "SHUFFLE", "HAT", "S", "RIM", "LAST BEAT"},
+     {"WARM BASS PLUCKED", "PICK BASS"}, {"FM BRASS", "REEL BRASS"}, {"REEL BRASS", "GRAND PIANO"}, "HAT"},
     {"FANFARE", "A STREET BAND, A MARCH", 110, 114, {SA_KIT_OF0 + 12, SA_KIT_OF0 + 12}, SA_SC_MAJOR, 0, 0, 50, 100, 0,
-     {"FM BASS", "BASIC BASS"}, {"HALF", "OCTAVE"}, {"REEL BRASS", "FM BRASS"}, {"DOWNBEAT", "PUSH"}, {"FM BRASS", "REEL BRASS"},
-     {"CALL", "HOOK"}, 90, "HALF", "SPARSE", "HAT", "S", "TOMS", "ROLL END"},
+     {"FM BASS", "BASIC BASS"}, {"REEL BRASS", "FM BRASS"}, {"FM BRASS", "REEL BRASS"}, "HAT"},
     {"LOUNGE", "PARIS DEEP HOUSE, JAZZY", 121, 123, {SA_KIT_OF0 + 14, SA_KIT_OF0 + 3}, SA_SC_DORIAN, 18, 30, 70, 85, 0,
-     {"WARM BASS PLUCKED", "SUB BASS"}, {"WALK", "OFFBEAT"}, {"E PIANO", "DREAMY PAD SOFT"}, {"DOTTED", "STAB 2"}, {"FM BRASS", "FLUTE"},
-     {"QUESTION", "SWING HOOK"}, 50, "4 FLOOR", "SKIP", "HAT", "C", "RIM", "SYNCO"},
+     {"WARM BASS PLUCKED", "SUB BASS"}, {"E PIANO", "DREAMY PAD SOFT"}, {"FM BRASS", "FLUTE"}, "HAT"},
     {"AMBIENT", "NO BEAT, LONG TAILS", 64, 72, {SA_KIT_OF0 + 13, SA_KIT_OF0 + 3}, SA_SC_MAJOR, 0, 0, 100, 80, 0,
-     {"DEEP DRONE", "SUB BASS"}, {"SUB HOLD", "HALF"}, {"HALO PAD", "CLOUD PAD"}, {"WASH", "TWO HALVES"}, {"HARP", "AIR"},
-     {"LONG TONES", "FLOAT"}, 60, 0, 0, "HAT", 0, 0, 0},
+     {"DEEP DRONE", "SUB BASS"}, {"HALO PAD", "CLOUD PAD"}, {"HARP", "AIR"}, "HAT"},
     {"COSMIC SYNTH", "70S SYNTHS, A SEQUENCER", 102, 106, {SA_KIT_OF0 + 4, SA_KIT_OF0 + 4}, SA_SC_MINOR, 0, 30, 80, 95, 15,
-     {"MOOG ROUND", "SEQ SQUARE"}, {"ROLLER", "OCTAVE"}, {"STRING MACHINE", "CS BRASS"}, {"HOLD CHORD", "SWELL"}, {"CS BRASS", "BRIGHT PLUCK SQUARE"},
-     {"SKYLINE", "LONG TONES"}, 80, "4 FLOOR", "8THS", "HAT", "C", 0, 0},
+     {"MOOG ROUND", "SEQ SQUARE"}, {"STRING MACHINE", "CS BRASS"}, {"CS BRASS", "BRIGHT PLUCK SQUARE"}, "HAT"},
     {"BOSSA NOVA", "BRUSHES, NYLON, VIBES", 94, 98, {SA_KIT_OF0 + 14, SA_KIT_OF0 + 10}, SA_SC_DORIAN, 8, 0, 60, 90, 0,
-     {"WARM BASS PLUCKED", "PICK BASS"}, {"HALF", "SYNCO"}, {"NYLON", "E PIANO"}, {"DOTTED", "PUSH"}, {"FLUTE", "VIBES"},
-     {"QUESTION", "SIGH"}, 60, "HALF", "8THS", "SHAKER", 0, "RIM", "CLAVE"},
+     {"WARM BASS PLUCKED", "PICK BASS"}, {"NYLON", "E PIANO"}, {"FLUTE", "VIBES"}, "SHAKER"},
     {"DOWNTEMPO", "WIDE, SLOW, WARM", 86, 90, {SA_KIT_OF0 + 13, SA_KIT_OF0 + 3}, SA_SC_DORIAN, 10, 5, 90, 80, 0,
-     {"SUEDE BASS", "SUB BASS"}, {"SUB HOLD", "SYNCO"}, {"WARM BLANKET", "TINE PIANO"}, {"WASH", "DOTTED"}, {"BREATHY FLUTE", "NYLON PLUCK"},
-     {"FLOAT", "SIGH"}, 60, "BROKEN", "8THS", "SHAKER", "S", "RIM", "SYNCO"},
+     {"SUEDE BASS", "SUB BASS"}, {"WARM BLANKET", "TINE PIANO"}, {"BREATHY FLUTE", "NYLON PLUCK"}, "SHAKER"},
     {"NU-METAL", "DROP-TUNED RIFFS, HEAVY", 98, 102, {SA_KIT_OF0 + 15, SA_KIT_OF0 + 15}, SA_SC_MINOR, 0, 0, 40, 100, 0,
-     {"DIRTY BASS", "PICK BASS"}, {"RIFF", "ROOT 8THS"}, {"DIST GUITAR", "CLEAN GUITAR"}, {"RIFF", "STAB 1"}, {"GRAND PIANO", "STRING MACHINE"},
-     {"HOOK", "LONG TONES"}, 70, "GALLOP", "8THS", "HAT", "S", "TOMS", "ROLL END"},
+     {"DIRTY BASS", "PICK BASS"}, {"DIST GUITAR", "CLEAN GUITAR"}, {"GRAND PIANO", "STRING MACHINE"}, "HAT"},
     {"NU-METAL BALLAD", "SLOW, A GRAND, STRINGS", 68, 72, {SA_KIT_OF0 + 15, SA_KIT_OF0 + 9}, SA_SC_MINOR, 0, 0, 60, 90, 0,
-     {"PICK BASS", "DIRTY BASS"}, {"HALF", "SUB HOLD"}, {"GRAND PIANO", "CLEAN GUITAR"}, {"HOLD CHORD", "PLUCKS"}, {"REEL STRINGS", "CLEAN GUITAR"},
-     {"LONG TONES", "SIGH"}, 70, "HALF", "8THS", "HAT", "S", "TOMS", "ROLL END"},
+     {"PICK BASS", "DIRTY BASS"}, {"GRAND PIANO", "CLEAN GUITAR"}, {"REEL STRINGS", "CLEAN GUITAR"}, "HAT"},
     /* Sardine's club styles Overfall has none like */
     {"NIGHT", "SLOW, DARK, FILTERED", 98, 104, {SA_KIT_HYPNO, SA_KIT_SOFT}, SA_SC_MINOR, 12, 20, 90, 62, 30,
-     {"VELVET SUB", "DEEP SUB"}, {"SUB HOLD", "HALF"}, {"MIST PAD", "DARK PAD"}, {"WASH", "TWO HALVES"}, {"AIR LEAD", "DUB LEAD"},
-     {"LONG TONES", "FLOAT"}, 35, "HALF", "SPARSE", "HAT", "C", "RIM", "SYNCO"},
+     {"VELVET SUB", "DEEP SUB"}, {"MIST PAD", "DARK PAD"}, {"AIR LEAD", "DUB LEAD"}, "HAT"},
     {"FILTER", "FRENCH TOUCH, FILTERED DISCO", 122, 126, {SA_KIT_DISCO, SA_KIT_HOUSE}, SA_SC_DORIAN, 18, 50, 60, 55, 45,
-     {"DISCO BASS", "FAT BASS"}, {"OCTAVE", "ROOT 8THS"}, {"FILTER STAB", "E-PIANO"}, {"HOUSE", "CHARLESTON"}, {"FILTER LEAD", "VOX CHOP"},
-     {"SWING HOOK", "HOOK"}, 50, "4 FLOOR", "OFFBEAT", "OPEN", "C", "HATS", 0},
+     {"DISCO BASS", "FAT BASS"}, {"FILTER STAB", "E-PIANO"}, {"FILTER LEAD", "VOX CHOP"}, "OPEN"},
     {"MINIMAL", "SPARSE, CLICKY", 124, 126, {SA_KIT_MINIMAL, SA_KIT_PUNCH}, SA_SC_PHRYGIAN, 10, 30, 50, 90, 20,
-     {"CLICK BASS", "SUB"}, {"SYNCO", "2-STEP"}, {"BLIP CHORD", "PLUCK"}, {"STAB 1", "PUSH"}, {"PULSE", "BLIP"},
-     {"HEARTBEAT", "BLIPS"}, 50, "4 FLOOR", "SKIP", "HAT", "C", "RIM", "CLAVE"},
+     {"CLICK BASS", "SUB"}, {"BLIP CHORD", "PLUCK"}, {"PULSE", "BLIP"}, "HAT"},
     {"TECHNO", "DARK, DRIVING", 128, 132, {SA_KIT_RUMBLE, SA_KIT_HYPNO}, SA_SC_MINOR, 0, 45, 70, 100, 30,
-     {"DARK ROLL", "REESE"}, {"PUMP 16", "ROLLER"}, {"HYPNO STAB", "DUB STAB"}, {"STAB 2", "OFFBEATS"}, {"DARK SAW", "ACID LEAD"},
-     {"PULSE RIFF", "TWO NOTES"}, 50, "4 FLOOR", "16THS", "HAT", "C", "RIM", "SYNCO"},
+     {"DARK ROLL", "REESE"}, {"HYPNO STAB", "DUB STAB"}, {"DARK SAW", "ACID LEAD"}, "HAT"},
     {"HARD", "HARD TECHNO, PUNISHING", 140, 148, {SA_KIT_RUMBLE, SA_KIT_HARD}, SA_SC_PHRYGIAN, 0, 55, 50, 100, 40,
-     {"HARD BASS", "GROWL"}, {"ROLLER", "PUMP 16"}, {"HARD STAB", "TECH STAB"}, {"OFFBEATS", "STAB 1"}, {"SCREECH", "HOOVER"},
-     {"SAW HYMN", "PULSE RIFF"}, 40, "4 FLOOR", "16THS", "HAT", "C", "RIM", "SYNCO"},
+     {"HARD BASS", "GROWL"}, {"HARD STAB", "TECH STAB"}, {"SCREECH", "HOOVER"}, "HAT"},
     {"GABBER", "HARDCORE, DISTORTED", 170, 180, {SA_KIT_IRON, SA_KIT_HARD}, SA_SC_MINOR, 0, 30, 40, 100, 20,
-     {"BUZZ BASS", "DEEP SUB"}, {"HALF", "OFFBEAT"}, {"ALARM", "RAVE"}, {"STAB 1", "OFFBEATS"}, {"HOOVER", "SCREECH"},
-     {"SAW HYMN", "RISE"}, 70, "4 FLOOR", "OFFBEAT", "HAT", "S", 0, 0},
+     {"BUZZ BASS", "DEEP SUB"}, {"ALARM", "RAVE"}, {"HOOVER", "SCREECH"}, "HAT"},
     {"ACID", "A 303 LINE, SQUELCHING", 128, 134, {SA_KIT_ACID, SA_KIT_TECH}, SA_SC_MINOR, 14, 40, 60, 80, 70,
-     {"ACID SQUARE", "ACID"}, {"ACID", "ACID"}, {"ACID CHORD", "DUB STAB"}, {"STAB 1", "PUSH"}, {"ACID LEAD", "RUBBER"},
-     {"GLIDE", "SQUELCH"}, 50, "4 FLOOR", "16THS", "HAT", "C", "HATS", 0},
+     {"ACID SQUARE", "ACID"}, {"ACID CHORD", "DUB STAB"}, {"ACID LEAD", "RUBBER"}, "HAT"},
     {"PROG", "PROGRESSIVE, BUILDING", 122, 124, {SA_KIT_HYPNO, SA_KIT_SOFT}, SA_SC_MINOR, 10, 40, 80, 90, 20,
-     {"PROG BASS", "TECH BASS"}, {"ROLLER", "OFFBEAT"}, {"PROG PAD", "SWELL"}, {"SWELL", "WASH"}, {"PLUCK LEAD", "SOFT LEAD"},
-     {"LADDER", "ANSWER"}, 50, "4 FLOOR", "SKIP", "HAT", "C", "RIM", "SYNCO"},
+     {"PROG BASS", "TECH BASS"}, {"PROG PAD", "SWELL"}, {"PLUCK LEAD", "SOFT LEAD"}, "HAT"},
     {"AFRO", "AFRO HOUSE, PERCUSSIVE", 120, 124, {SA_KIT_AFRO, SA_KIT_DEEP}, SA_SC_DORIAN, 24, 30, 70, 95, 0,
-     {"LOG DRUM", "SUB"}, {"SYNCO", "ROLLER"}, {"SOFT KEYS", "MARIMBA"}, {"DOTTED", "HOUSE"}, {"PAN FLUTE", "WHISTLE"},
-     {"NIGHT BIRD", "ANSWER"}, 25, "4 FLOOR", "SHAKE", "SHAKER", "C", "TOMS", "TRESILLO"},
+     {"LOG DRUM", "SUB"}, {"SOFT KEYS", "MARIMBA"}, {"PAN FLUTE", "WHISTLE"}, "SHAKER"},
     {"GARAGE", "2-STEP, SWUNG", 130, 134, {SA_KIT_GARAGE, SA_KIT_TIGHT}, SA_SC_MINOR, 36, 35, 60, 100, 0,
-     {"WARP BASS", "WOW BASS"}, {"2-STEP", "SYNCO"}, {"STAB ORGAN", "ORGAN"}, {"STAB 2", "PUSH"}, {"VOX CHOP", "SOFT LEAD"},
-     {"QUESTION", "SIGH"}, 50, "2-STEP", "SHUFFLE", "HAT", "C", "RIM", "SYNCO"},
+     {"WARP BASS", "WOW BASS"}, {"STAB ORGAN", "ORGAN"}, {"VOX CHOP", "SOFT LEAD"}, "HAT"},
     {"BREAKS", "BROKEN BEATS, RAVE", 128, 132, {SA_KIT_BREAKS, SA_KIT_DUSTY}, SA_SC_MINOR, 14, 30, 60, 100, 20,
-     {"NEURO", "REESE"}, {"SYNCO", "GROWL"}, {"BREAK STAB", "RAVE"}, {"STAB 1", "PUSH"}, {"RAVE LEAD", "HYPERSAW"},
-     {"ANSWER", "RATTLE"}, 50, "BROKEN", "8THS", "HAT", "S", "RIM", "SYNCO"},
+     {"NEURO", "REESE"}, {"BREAK STAB", "RAVE"}, {"RAVE LEAD", "HYPERSAW"}, "HAT"},
     {"DUB", "DUB TECHNO, ECHOES", 118, 122, {SA_KIT_SOFT, SA_KIT_RUMBLE}, SA_SC_MINOR, 12, 30, 100, 80, 20,
-     {"DUB SUB", "RUMBLE"}, {"HALF", "SUB HOLD"}, {"DUB SKANK", "DUB STAB"}, {"STAB 2", "OFFBEATS"}, {"DUB WOB", "DUB LEAD"},
-     {"FLOAT", "SIGH"}, 50, "4 FLOOR", "SKIP", "HAT", "C", "RIM", "SYNCO"},
+     {"DUB SUB", "RUMBLE"}, {"DUB SKANK", "DUB STAB"}, {"DUB WOB", "DUB LEAD"}, "HAT"},
     {"ELECTRO", "ROBOTIC, BROKEN", 126, 130, {SA_KIT_VOLT, SA_KIT_BOOM}, SA_SC_MINOR, 10, 30, 50, 100, 30,
-     {"ZAP BASS", "FM BASS"}, {"SYNCO", "OCTAVE"}, {"ROBOT CHOIR", "FM PLUCK"}, {"STAB 1", "PUSH"}, {"VOX LEAD", "ROBOT"},
-     {"ELECTRIC", "QUESTION"}, 50, "BROKEN", "16THS", "HAT", "S", "TOMS", "SYNCO"},
+     {"ZAP BASS", "FM BASS"}, {"ROBOT CHOIR", "FM PLUCK"}, {"VOX LEAD", "ROBOT"}, "HAT"},
     {"HAPPY", "BRIGHT, EURO, HANDS UP", 138, 142, {SA_KIT_VINTAGE, SA_KIT_CLASSIC}, SA_SC_MAJOR, 0, 50, 70, 100, 0,
-     {"DONK", "OCTAVE"}, {"OCTAVE", "OFFBEAT"}, {"HAPPY STAB", "PIANO"}, {"HOUSE", "OFFBEATS"}, {"RAVE LEAD", "STORM"},
-     {"RISE", "SKYLINE"}, 70, "4 FLOOR", "OFFBEAT", "OPEN", "C", "RIM", "SYNCO"},
+     {"DONK", "OCTAVE"}, {"HAPPY STAB", "PIANO"}, {"RAVE LEAD", "STORM"}, "OPEN"},
 };
 #define SAS_NSTYLES ((int)(sizeof SAS_STYLE / sizeof SAS_STYLE[0]))
 static inline int sas_nstyles(void) { return SAS_NSTYLES; }
-static inline int sas_pat(int type, const char *name)        /* a pattern by name; -1 none */
-{
-    int n = type == SA_T_DRUM ? sa_drum_pats() : sa_synth_pats();
-    for (int i = 0; name && i < n; ++i) {
-        const char *a = sa_pat_name(type, i), *b = name;
-        while (*a && *a == *b) { a++; b++; }
-        if (*a == *b) return i;
-    }
-    return -1;
-}
 /* (0.8.43) the leads that don't hold a note (a pluck, a blip, a chop; measured: a held note's level falls away) */
 static inline bool sas_short(const char *name)
 {
@@ -679,7 +630,11 @@ static inline void sas_beat_set(sa_settings *s, const char *style)
 {
     SA_BEAT_SET(s, SA_DS_AUTO, SA_BS_AUTO);
     for (unsigned i = 0; i < sizeof SAS_BEAT / sizeof SAS_BEAT[0]; ++i)
-        if (!strcmp(SAS_BEAT[i].name, style)) SA_BEAT_SET(s, SAS_BEAT[i].ds, SAS_BEAT[i].bs);
+    {
+        const char *x = SAS_BEAT[i].name, *y = style;   /* (no libc on the FM-1: compared by hand) */
+        while (*x && *x == *y) { x++; y++; }
+        if (*x == *y) SA_BEAT_SET(s, SAS_BEAT[i].ds, SAS_BEAT[i].bs);
+    }
 }
 
 /* tracks: the tracks the groove gets (a bit a SA_TK_*), the others out */
@@ -705,91 +660,44 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
     s->reverb = s->delay = y->space;
     s->filter = y->filter;
     s->mreso = y->reso;
-    struct { int slot; const char *const *snd, *const *pat; } L3[3] = {
-        {SA_L_BASS, y->bass, y->bpat}, {SA_L_CHORD, y->chord, y->cpat}, {SA_L_LEAD, y->lead, y->lpat}};
-    int b_alt[3];
+    struct { int slot; const char *const *snd; } L3[3] = {{SA_L_BASS, y->bass}, {SA_L_CHORD, y->chord}, {SA_L_LEAD, y->lead}};
     for (int k = 0; k < 3; ++k) {
         sa_code *c = &s->code[L3[k].slot];
-        int a = SAS_R(2), pi = SAS_R(2);
+        int a = SAS_R(2);
         if (L3[k].slot == SA_L_LEAD && sas_short(L3[k].snd[a]) && !sas_short(L3[k].snd[1 - a]) && SAS_R(10) < 8)
             a = 1 - a;                                /* (0.8.43) LEAD: mostly the sound that holds its notes */
-        int snd = sas_find(L3[k].snd[a] ? L3[k].snd[a] : ""),
-            pat = sas_pat(SA_T_SYNTH, L3[k].pat[pi]), alt = sas_pat(SA_T_SYNTH, L3[k].pat[1 - pi]);
+        int snd = sas_find(L3[k].snd[a] ? L3[k].snd[a] : "");
         if (snd >= 0) c->sound = (uint16_t)snd;
-        c->own = 0;
         c->amode = SA_AR_OFF;
-        if (pat >= 0 || L3[k].slot != SA_L_LEAD)     /* (a style with no lead line: sa_random's, a song has a lead) */
-            c->pat = pat >= 0 ? (uint8_t)pat : (uint8_t)SA_PAT_OFF;
-        b_alt[k] = alt >= 0 && alt != pat ? alt : -1;
         s->gate[L3[k].slot].pat = 0;
         s->gate[L3[k].slot].own = 0;
         s->pl[L3[k].slot].on = 2;                    /* (the pump by the sound's type: sas_fix) */
     }
-    {   /* (Overfall FM) ARP: the style's other chord sound (else keys), its chord held, arpeggiated */
+    {   /* (Overfall FM) ARP: the style's other chord sound (else keys), arpeggiated */
         static const uint8_t MODE[5] = {SA_AR_UP, SA_AR_UPDOWN, SA_AR_DOWN, SA_AR_CONVERGE, SA_AR_PINKY};
         sa_code *c = &s->code[SA_L_ARP];
         int a = SAS_R(2), k = y->chord[a] ? sas_find(y->chord[a]) : -1;
         if (k < 0 || !sas_fits(SA_PART_ARP, k)) k = pool->nkeys ? pool->keys[SAS_R(pool->nkeys)] : sas_default(SA_PART_ARP);
         c->sound = (uint16_t)k;
-        c->own = 0;
-        c->pat = (uint8_t)sas_pat(SA_T_SYNTH, SAS_R(3) ? "HOLD CHORD" : "TWO HALVES");
         c->amode = MODE[SAS_R(5)];
         c->arate = (uint8_t)(SAS_R(3) ? SA_RATE_16 : SA_RATE_8);
         c->arange = (uint8_t)(1 + SAS_R(2));
         c->agate = (uint8_t)(40 + SAS_R(4) * 10);
         s->pl[SA_PART_ARP].on = 2;
     }
-    {   /* (Overfall FM) SFX: one of the FX sounds, on the 1 every four bars */
+    {   /* (Overfall FM) SFX: one of the FX sounds */
         sa_code *c = &s->code[SA_L_SFX];
         int n = 0, k = -1;
         for (int i = 0; i < SAS_NSOUNDS; ++i) n += sas_fits(SA_PART_SFX, i);
         for (int i = 0, w = n ? SAS_R(n) : 0; i < SAS_NSOUNDS && k < 0; ++i)
             if (sas_fits(SA_PART_SFX, i) && !w--) k = i;
         c->sound = (uint16_t)(k < 0 ? sas_default(SA_PART_SFX) : k);
-        c->own = 0;
-        c->pat = (uint8_t)sas_pat(SA_T_SYNTH, "HOLD NOTE");
         c->amode = SA_AR_OFF;
-        for (int i = 0; i < SA_MODS; ++i) c->mod[i].type = SA_M_OFF;
-        c->mod[0].type = SA_M_SLOW;
-        c->mod[0].val = 4;
         s->pl[SA_PART_SFX].on = 2;
     }
-    for (int row = 0; row < SA_DROWS; ++row) {         /* the drums: every row OFF, then the style's */
-        sa_code *c = &s->code[SA_L_DRUM0 + row];
-        c->pat = SA_PAT_OFF;
-        c->own = 0;
-        c->amode = 0;
-        for (int i = 0; i < SA_MODS; ++i) c->mod[i].type = SA_M_OFF;
-    }
-    int p = sas_pat(SA_T_DRUM, y->kick);
-    if (p >= 0) s->code[SA_L_DRUM0 + SA_DR_KICK].pat = (uint8_t)p;
-    p = sas_pat(SA_T_DRUM, y->hats);
-    if (p >= 0) {
-        s->code[SA_L_DRUM0 + SA_DR_HATS].pat = (uint8_t)p;
+    if (y->hat_dv)                                     /* the hats' drum */
         s->code[SA_L_DRUM0 + SA_DR_HATS].sound = (uint8_t)(y->hat_dv[0] == 'O' ? SA_DV_OPEN : y->hat_dv[0] == 'S' ? SA_DV_SHAKER
                                                                                                      : SA_DV_HAT);
-    }
-    if (y->clap) s->code[SA_L_DRUM0 + (y->clap[0] == 'S' ? SA_DR_SNARE : SA_DR_CLAP)].pat = (uint8_t)sas_pat(SA_T_DRUM, "2 + 4");
-    if (y->xrow && y->xpat) {
-        static const char *const ROWS[SA_DROWS] = {"KICK", "SNARE", "CLAP", "HATS", "TOMS", "RIM", "PERC"};
-        for (int row = 0; row < SA_DROWS; ++row) {
-            const char *a = ROWS[row], *b = y->xrow;
-            while (*a && *a == *b) { a++; b++; }
-            if (*a == *b && (p = sas_pat(SA_T_DRUM, y->xpat)) >= 0) {
-                s->code[SA_L_DRUM0 + row].pat = (uint8_t)p;
-                if (row == SA_DR_TOMS) s->code[SA_L_DRUM0 + row].sound = SA_DV_CONGA;
-                if (row == SA_DR_PERC) s->code[SA_L_DRUM0 + row].sound = SA_DV_TAMB;
-                if (row == SA_DR_RIM && y->xpat[0] == 'C') s->code[SA_L_DRUM0 + row].sound = SA_DV_CLAVE;
-            }
-        }
-    }
-    (void)b_alt;                                       /* (Overfall FM: PART A/B gone) */
-    for (int t = 0; t < SA_TRACKS; ++t) {              /* (Overfall FM) the tracks not wanted: out */
-        if ((tracks >> t) & 1u) continue;
-        int l = sa_track_layer(t);
-        if (t == SA_TK_DRUMS) for (int row = 0; row < SA_DROWS; ++row) s->code[SA_L_DRUM0 + row].pat = SA_PAT_OFF;
-        else s->code[l].pat = SA_PAT_OFF;
-    }
 #undef SAS_R
     sa_compose_settings(s, seed, tracks);              /* (Overfall FM) every track it has written by the composer, as
                                                         * Overfall's: the style's sounds, its parts the composer's */
