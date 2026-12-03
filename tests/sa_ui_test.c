@@ -321,58 +321,29 @@ int main(int argc, char **argv)
     shot("06c_bass_manual_off");
     fx_to(SVP_ARP);
     CHECK(sv_page_now(&ui) == SVP_ARP && g.ed[SA_L_BASS].amode == SA_AR_OFF, "FX: ARP on BASS too, OFF");
-    fx_to(SVP_PAN);
-    CHECK(sv_page_now(&ui) == SVP_PAN, "FX: PAN");
-    sv_knob(&ui, SV_K1, 1);
-    CHECK(g.s.pan[SA_L_BASS].mode == SA_PAN_SWEEP && g.s.pan[SA_L_BASS].pos == 0 && g.s.pan[SA_L_BASS].width == 100 &&
-          g.s.pan[SA_L_BASS].rate == SA_PRATE_BAR, "PAN moving: SWEEP from the centre, WIDTH 100, a bar");
-    shot("07_bass_pan");
-    press(SV_B_FX);                                /* (0.8.30) PAN on: PAN 3D greyed, not turned */
-    CHECK(sv_page_now(&ui) == SVP_3D, "FX: PAN 3D");
-    sv_knob(&ui, SV_K1, 1);
-    CHECK(!g.s.d3[SA_L_BASS].on && strstr(ui.msg, "PAN IS ON"), "PAN on: PAN 3D stays OFF, says why (%s)", ui.msg);
-    shot("07a_bass_3d_blocked");
-    fx_to(SVP_PAN);
+    /* (Overfall FM) SPACE: Siren Space in place of PAN and PAN 3D; at once */
+    fx_to(SVP_SPACE);
+    CHECK(sv_page_now(&ui) == SVP_SPACE, "FX: SPACE");
+    sv_knob(&ui, SV_K1, 18);
+    sv_knob(&ui, SV_K2, 20);
+    sv_knob(&ui, SV_K3, 10);
+    CHECK(g.s.sp[SA_L_BASS].az == 18 && g.s.sp[SA_L_BASS].dist == 40 && g.s.sp[SA_L_BASS].h == 20 && !sa_pending(&g),
+          "SPACE: ANGLE +90, DIST 40, HEIGHT +20, at once");
+    shot("07_bass_space");
+    sv_knob(&ui, SV_K4, 1);
+    CHECK(g.s.sp[SA_L_BASS].move == 1, "MOVE: ORBIT");
+    press(SV_B_FX);
+    CHECK(sv_page_now(&ui) == SVP_MOVE, "FX: MOVE");
+    sv_knob(&ui, SV_K2, 3);
+    CHECK(g.s.sp[SA_L_BASS].speed == 3, "SPEED: 2 BARS");
+    shot("07b_bass_move");
+    all_palettes("bass_space");
     sv_knob(&ui, SV_K1, -1);
-    CHECK(g.s.pan[SA_L_BASS].mode == SA_PAN_FIXED && g.s.pan[SA_L_BASS].pos == 0, "PAN back to FIXED C: off");
-    fx_to(SVP_3D);
-    CHECK(sv_page_now(&ui) == SVP_3D, "FX: PAN 3D again");
-    sv_knob(&ui, SV_K1, 1);
-    CHECK(g.s.d3[SA_L_BASS].on == SA_3D_ORBIT && g.s.d3rate[SA_L_BASS] == SA_PRATE_2BARS && g.s.d3[SA_L_BASS].el == 0 &&
-          g.s.d3[SA_L_BASS].dist == 10, "3D on: ORBIT over 2 bars, level, DIST 10");
-    sv_knob(&ui, SV_K1, -1);
-    sv_knob(&ui, SV_K2, 27);
-    sv_knob(&ui, SV_K3, 4);
-    sv_knob(&ui, SV_K4, 10);
-    CHECK(g.s.d3[SA_L_BASS].on == SA_3D_FIXED && g.s.d3[SA_L_BASS].az == 27 && g.s.d3[SA_L_BASS].el == 20 &&
-          g.s.d3[SA_L_BASS].dist == 60, "3D FIXED: ANGLE HEIGHT DISTANCE");
-    fx_to(SVP_PAN);                                /* (0.8.30) PAN 3D on: PAN greyed, not turned */
-    sv_knob(&ui, SV_K1, 1);
-    sv_knob(&ui, SV_K3, -4);
-    CHECK(g.s.pan[SA_L_BASS].mode == SA_PAN_FIXED && g.s.pan[SA_L_BASS].width == 100 && strstr(ui.msg, "PAN 3D IS ON"),
-          "PAN 3D on: PAN stays as it is, says why (%s)", ui.msg);
-    shot("07a2_bass_pan_blocked");
-    fx_to(SVP_3D);
-    run_ms(50);
-    CHECK(g.pan_now[SA_L_BASS] > 30, "3D: behind on the right pans right (%d)", g.pan_now[SA_L_BASS]);
-    shot("07b_bass_3d");
-    all_palettes("bass_3d");
-    sv_knob(&ui, SV_K1, 1);
-    CHECK(g.s.d3[SA_L_BASS].on == SA_3D_ORBIT, "MODE: ORBIT");
     sv_knob(&ui, SV_K2, -3);
-    CHECK(g.s.d3rate[SA_L_BASS] == SA_PRATE_QUARTER, "ORBIT: RATE a quarter bar (%d)", g.s.d3rate[SA_L_BASS]);
-    {
-        int lo = 99, hi = -99;
-        for (int k = 0; k < 80; ++k) {
-            run_ms(16);
-            if (g.pan_now[SA_L_BASS] < lo) lo = g.pan_now[SA_L_BASS];
-            if (g.pan_now[SA_L_BASS] > hi) hi = g.pan_now[SA_L_BASS];
-        }
-        CHECK(lo < -40 && hi > 40, "ORBIT: round you, left and right (%d %d)", lo, hi);
-    }
-    shot("07d_bass_orbit");
-    sv_knob(&ui, SV_K1, -5);
-    CHECK(!g.s.d3[SA_L_BASS].on, "3D OFF");
+    fx_to(SVP_SPACE);
+    sv_knob(&ui, SV_K1, -18);
+    sv_knob(&ui, SV_K2, -20);
+    sv_knob(&ui, SV_K3, -10);
     fx_to(SVP_PUMP);
     CHECK(sv_page_now(&ui) == SVP_PUMP && g.s.pl[SA_L_BASS].depth == 50, "FX: PUMP, BASS at 50 %% (%d)",
           g.s.pl[SA_L_BASS].depth);

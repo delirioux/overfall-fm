@@ -241,6 +241,8 @@ static int sv_pages(const sa_ui *u, int *p)
     if (u->view == SV_V_DRUMS) {
         p[n++] = SVP_HOME;
         p[n++] = SVP_KIT;
+        p[n++] = SVP_SPACE;
+        p[n++] = SVP_MOVE;
         p[n++] = SVP_FEEL;
         p[n++] = SVP_FEEL2;
         p[n++] = SVP_MOD;
@@ -251,8 +253,8 @@ static int sv_pages(const sa_ui *u, int *p)
     p[n++] = SVP_HOME;
     p[n++] = SVP_ARP;
     p[n++] = SVP_GATE;
-    p[n++] = SVP_PAN;
-    p[n++] = SVP_3D;
+    p[n++] = SVP_SPACE;                            /* (Overfall FM: Siren Space, in place of PAN and PAN 3D) */
+    p[n++] = SVP_MOVE;
     p[n++] = SVP_PUMP;
     p[n++] = SVP_FEEL;
     p[n++] = SVP_FEEL2;
@@ -269,9 +271,9 @@ static int sv_name_view;                           /* (the view sv_page_name nam
 static const char *sv_page_name(int pg)
 {
     static const char *const N[] = {"SOUND", "SOUND", "ARP", "PAN", "GATE", "MOD", "MIX", "SOUND", "PAN 3D", "PUMP",
-                                    "MANUAL", "TRACK", "FEEL", "FEEL 2"};
+                                    "MANUAL", "TRACK", "FEEL", "FEEL 2", "SPACE", "MOVE"};
     if (sv_name_view == SV_V_DRUMS && pg == SVP_HOME) return "TRACK";
-    return N[sv_clampi(pg, 0, 13)];
+    return N[sv_clampi(pg, 0, 15)];
 }
 /* REC on a synth layer, off GATE: the steps take the cards and the panel */
 static bool sv_steps_on(const sa_ui *u)
@@ -366,11 +368,12 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             }
             return;
         }
-        if (u->home2 == 1) {                       /* HOME, FX: SPACE, the whole mix's RESO and WIDTH */
+        if (u->home2 == 1) {                       /* HOME, FX: SPACE, the whole mix's RESO; (Overfall FM) Siren
+                                                    * Space's AMOUNT, the room's SIZE and TONE */
             sv_card_num(&c[0], "RESO", s->mreso, 0, 100);
-            sv_card_num(&c[1], "WIDTH", s->width, 0, 100);
-            sv_card_off(&c[2]);
-            sv_card_off(&c[3]);
+            sv_card_num(&c[1], "CUES", 80 + s->sp_amt, 0, 100);   /* (Siren Space's AMOUNT) */
+            sv_card_num(&c[2], "SIZE", 50 + s->room_size, 0, 100);
+            sv_card_num(&c[3], "TONE", 50 + s->room_tone, 0, 100);
             return;
         }
         if (u->home2 == 2) {                       /* HOME, FX twice: PARTS (0.8.32) */
@@ -681,6 +684,26 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     case SVP_TRACK:
         sv_track_cards(u, l, c);
         break;
+    case SVP_SPACE: case SVP_MOVE: {               /* (Overfall FM) Siren Space: the place, the movement */
+        static const char *const MV[4] = {"STILL", "ORBIT", "SWAY", "FLY-BY"};
+        static const char *const SP[8] = {"16 BARS", "8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2 BAR", "1/4 BAR", "1/8 BAR"};
+        int p = sv_track_part(u);
+        if (sv_page_now(u) == SVP_SPACE) {
+            int az = s->sp[p].az * 5, h = s->sp[p].h;
+            if (az > 0) { t[0] = '+'; sv_fmt_int(t + 1, az); } else sv_fmt_int(t, az);
+            sv_card_txt(&c[0], "ANGLE", t, (s->sp[p].az + 36) * 1000 / 72, false);
+            sv_card_num(&c[1], "DIST", s->sp[p].dist, 0, 100);
+            if (h > 0) { t[0] = '+'; sv_fmt_int(t + 1, h); } else sv_fmt_int(t, h);
+            sv_card_txt(&c[2], "HEIGHT", t, (h + 50) * 10, false);
+            sv_card_txt(&c[3], "MOVE", MV[s->sp[p].move % 4], s->sp[p].move * 1000 / 3, false);
+        } else {
+            sv_card_txt(&c[0], "MOVE", MV[s->sp[p].move % 4], s->sp[p].move * 1000 / 3, false);
+            sv_card_txt(&c[1], "SPEED", SP[s->sp[p].speed % 8], s->sp[p].speed * 1000 / 7, false);
+            sv_card_num(&c[2], "DEPTH", s->sp[p].depth, 0, 100);
+            sv_card_off(&c[3]);
+        }
+        break;
+    }
     case SVP_FEEL: case SVP_FEEL2: {               /* (Overfall FM) FEEL: ENERGY DENSITY SWING GROOVE, BRIGHT MOOD COMPLEX HUMANIZE */
         static const char *const FN[8] = {"ENERGY", "DENSITY", "SWING", "GROOVE", "BRIGHT", "MOOD", "CMPLX", "HUMAN"};
         const int8_t *fl = s->fl[sv_track_part(u)];
@@ -1551,6 +1574,59 @@ static void sv_panel_feel(sa_ui *u)
     sv_label(10, 106, lo ? "BRIGHT AND HUMANIZE AT ONCE" : "SWING AND GROOVE AT ONCE", T_MID);
 }
 
+/* (Overfall FM) SPACE: Siren Space from above, as Overfall draws it: you in the middle, each track where it is (this one
+ * lit), its movement as a ring or an arc */
+static void sv_panel_space(sa_ui *u)
+{
+    static const uint16_t COL[4] = {0x4D2Bu, 0x2D33u, 0xC1C7u, 0xC3C6u};   /* (by part: LEAD CHORD BASS DRUMS) */
+    const sa_settings *s = &u->g->s;
+    int32_t cx = 76, cy = 56, R = 46, me = sv_track_part(u);
+    uint16_t well = ux_mix(T_SURF, T_BG, 70);
+    for (int32_t y = -R; y <= R; ++y) {            /* the floor: a disc */
+        int32_t w = 0;
+        while ((w + 1) * (w + 1) + y * y <= R * R) ++w;
+        cv_rect(cx - w, cy + y, 2 * w + 1, 1, well);
+    }
+    cv_rect(cx - R, cy, 2 * R + 1, 1, ux_mix(well, T_TEXT, 10));
+    cv_rect(cx, cy - R, 1, 2 * R + 1, ux_mix(well, T_TEXT, 10));
+    cv_rect(cx - 2, cy - 2, 5, 5, T_TEXT);         /* you */
+    cv_rect(cx, cy - 5, 1, 3, T_TEXT);             /* (your nose: the front is up) */
+    for (int k = 0; k < 4; ++k) {
+        int p = (me + 1 + k) % 4;                  /* (this track drawn last, on top) */
+        float a = (float)s->sp[p].az * 5.0f / 360.0f, r = 10.0f + (float)s->sp[p].dist * 0.34f;
+        float sn = 0.0f, cs = 1.0f;
+        {   /* (sine and cosine of a turn, small series: the screen's) */
+            float x = a * 6.2831853f;
+            while (x > 3.1415927f) x -= 6.2831853f;
+            while (x < -3.1415927f) x += 6.2831853f;
+            float x2 = x * x;
+            sn = x * (1.0f - x2 / 6.0f * (1.0f - x2 / 20.0f * (1.0f - x2 / 42.0f * (1.0f - x2 / 72.0f))));
+            cs = 1.0f - x2 / 2.0f * (1.0f - x2 / 12.0f * (1.0f - x2 / 30.0f * (1.0f - x2 / 56.0f)));
+        }
+        int32_t px = cx + (int32_t)(sn * r), py = cy - (int32_t)(cs * r), sz = p == me ? 7 : 5;
+        uint16_t c = p == me ? COL[p] : ux_mix(well, COL[p], 55);
+        if (s->sp[p].move && p == me) {            /* moving: its ring of places */
+            for (int q = 0; q < 24; ++q) {
+                float b = (float)q / 24.0f * 6.2831853f;
+                float b2 = b > 3.1415927f ? b - 6.2831853f : b, bb = b2 * b2;
+                float ss = b2 * (1.0f - bb / 6.0f * (1.0f - bb / 20.0f * (1.0f - bb / 42.0f))),
+                      cc = 1.0f - bb / 2.0f * (1.0f - bb / 12.0f * (1.0f - bb / 30.0f));
+                cv_rect(cx + (int32_t)(ss * r), cy - (int32_t)(cc * r), 1, 1, ux_mix(well, COL[p], 40));
+            }
+        }
+        cv_rect(px - sz / 2, py - sz / 2, sz, sz, c);
+    }
+    static const char *const NM[4] = {"LEAD", "CHORDS", "BASS", "DRUMS"};
+    static const char *const MV[4] = {"STILL", "ORBIT", "SWAY", "FLY-BY"};
+    cv_text_on(134, 8, &AF_M, NM[me], COL[me], T_SURF);
+    sv_label(134, 32, MV[s->sp[me].move % 4], T_TEXT);
+    sv_label(134, 50, "FRONT IS UP", T_MID);
+    sv_label(134, 66, "ON SPEAKERS", T_MID);
+    sv_label(134, 80, "AND HEADPHONES", T_MID);
+    sv_label(10, 106, s->sp[me].h > 0 ? "ABOVE YOU: BRIGHTER, MORE ROOM" : s->sp[me].h < 0 ? "BELOW YOU: DARKER, THE FLOOR" :
+                                                                                 "AT EAR HEIGHT", T_MID);
+}
+
 static void sv_panel_layer(sa_ui *u)
 {
     if (u->layer < 0) { sv_panel_drums(u); return; }
@@ -1561,6 +1637,10 @@ static void sv_panel_layer(sa_ui *u)
     int pg = sv_page_now(u);
     if (u->view == SV_V_DRUMS && pg == SVP_HOME) {
         sv_panel_drums(u);
+        return;
+    }
+    if (pg == SVP_SPACE || pg == SVP_MOVE) {       /* (Overfall FM) SPACE: the whole panel from above */
+        sv_panel_space(u);
         return;
     }
     if (pg == SVP_FEEL || pg == SVP_FEEL2) {       /* (Overfall FM) FEEL: the whole panel its sliders */
@@ -2302,7 +2382,9 @@ void sv_knob(sa_ui *u, int k, int d)
         }
         if (u->home2 == 1) {
             if (i == 0) s->mreso = (uint8_t)sv_clampi(s->mreso + d * 2, 0, 100);
-            else if (i == 1) s->width = (uint8_t)sv_clampi(s->width + d * 2, 0, 100);
+            else if (i == 1) s->sp_amt = (int8_t)sv_clampi(s->sp_amt + d * 2, -80, 20);
+            else if (i == 2) s->room_size = (int8_t)sv_clampi(s->room_size + d * 2, -50, 50);
+            else s->room_tone = (int8_t)sv_clampi(s->room_tone + d * 2, -50, 50);
             return;
         }
         if (u->home2 == 2) {
@@ -2528,6 +2610,21 @@ void sv_knob(sa_ui *u, int k, int d)
     case SVP_TRACK:
         sv_track_knob(u, l, i, d);
         break;
+    case SVP_SPACE: case SVP_MOVE: {               /* (Overfall FM) Siren Space, at once */
+        int p = sv_track_part(u);
+        if (sv_page_now(u) == SVP_SPACE) {
+            if (i == 0) s->sp[p].az = (int8_t)sv_clampi(s->sp[p].az + d, -36, 36);
+            else if (i == 1) s->sp[p].dist = (uint8_t)sv_clampi(s->sp[p].dist + d * 2, 0, 100);
+            else if (i == 2) s->sp[p].h = (int8_t)sv_clampi(s->sp[p].h + d * 2, -50, 50);
+            else s->sp[p].move = (uint8_t)sv_clampi(s->sp[p].move + d, 0, 3);
+        } else {
+            if (i == 0) s->sp[p].move = (uint8_t)sv_clampi(s->sp[p].move + d, 0, 3);
+            else if (i == 1) s->sp[p].speed = (uint8_t)sv_clampi(s->sp[p].speed + d, 0, 7);
+            else if (i == 2) s->sp[p].depth = (uint8_t)sv_clampi(s->sp[p].depth + d * 2, 0, 100);
+        }
+        u->changed = true;
+        break;
+    }
     case SVP_FEEL: case SVP_FEEL2: {               /* (Overfall FM) FEEL, at once */
         int f = (sv_page_now(u) == SVP_FEEL2 ? 4 : 0) + i;
         int8_t *x = &s->fl[sv_track_part(u)][f];

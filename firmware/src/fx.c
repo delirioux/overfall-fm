@@ -879,6 +879,7 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, 67
 #endif
 
 #if FELUCCA_SARDINE
+#include "sa_space.c"                                   /* (Overfall FM) Siren Space: each part placed round you */
 static void sa_scope_take(uint32_t part, const int32_t *b, uint32_t n);   /* (sa_fw.c: a layer's wave for its screen) */
 #define SA_SCOPE_MIX 4u                                 /* (its ring for the whole mix; 3: the drums' part, 0.8.47) */
 #endif
@@ -893,6 +894,10 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
 #endif
     mod_begin(t);                                       /* the matrix's per-block values into t->p (mod.c) */
     T_SPREAD(t) = t->p[P_SPRD] > 0 && (trk_vmode(t) == V_POLY || trk_vmode(t) == V_UNISON);   /* (SPREAD, mix_spread) */
+#if FELUCCA_SARDINE
+    if (sp_k[(uint32_t)(t - trk) % NTRK].on)
+        T_SPREAD(t) = 0;                                /* (Overfall FM: Siren Space places the part, no SPREAD) */
+#endif
 #if FELUCCA_CPU2
     nr = track_render(t, b, n);
     part_cost[(uint32_t)(t - trk) % NTRK] = (uint16_t)(nr * ENG_VCOST[t->engine % NENGINES] + (nr || t->tail ? 60u : 0u));
@@ -930,6 +935,33 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         int32_t c = t->p[P_CHOR] * 258, d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
         int32_t xmax = c > d ? c : d;
         xmax = 0x7FFFFFFF / ((xmax > r ? xmax : r) | 1);   /* sends: loud chords at a high LEVEL */
+#if FELUCCA_SARDINE
+        uint32_t sp = (uint32_t)(t - trk) % NTRK;
+        if (sp_k[sp].on) {                              /* (Overfall FM) Siren Space in place of PAN; the room's send
+                                                         * more with the distance and the height */
+            int32_t rv = clamp((int32_t)((float)r * (1.0f + sp_k[sp].rs)), 0, 127 * 258 * 2);
+            xmax = c > d ? c : d;
+            xmax = 0x7FFFFFFF / ((xmax > rv ? xmax : rv) | 1);
+            for (i = 0; i < n; i++) {
+                int32_t x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x;
+                int32_t xs = clamp(x, -xmax, xmax);
+                float l, rr;
+                if (a > pk)
+                    pk = a;
+                if (c)
+                    SM(c)[i] += mulq15(xs, c);
+                if (d)
+                    SM(d)[i] += mulq15(xs, d);
+                if (rv)
+                    SM(v)[i] += mulq15(xs, rv);
+                sa_space_tick(sp, (float)x * 1.4142136f, &l, &rr);   /* (the middle as loud as PAN's) */
+                SM(l)[i] += (int32_t)l;
+                SM(r)[i] += (int32_t)rr;
+            }
+            t->peak = pk;
+            goto sa_placed;
+        }
+#endif
         for (i = 0; i < n; i++) {
             int32_t x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x;   /* pre-shift: 8 loud voices */
             int32_t xs = clamp(x, -xmax, xmax);         /* sends: mulq15 would overflow */
@@ -946,6 +978,9 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         }
         t->peak = pk;
     }
+#if FELUCCA_SARDINE
+sa_placed:
+#endif
     if (pf.thr)
         perf_throw(t, b, SM(d), SM(v), n);              /* perform.c: REV / ECHO THROW (1.5.1), the sends towards full */
     if (MOD(t).on)

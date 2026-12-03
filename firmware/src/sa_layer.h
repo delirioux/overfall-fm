@@ -176,6 +176,11 @@ typedef struct {
     /* (Overfall FM) FEEL per track (by part: LEAD CHORD BASS DRUMS), Overfall's eight: SA_FL_*. Stored round the middle,
      * -50..50, 0 the track as it is (the screen shows 0..100, 50 the middle); SWING and HUMANIZE from 0 (0..100) */
     int8_t fl[SA_PARTS][8];
+    /* (Overfall FM) Siren Space per track (by part): its place, ANGLE (-36..36: 5 degrees a step, 0 in front, 36 behind),
+     * DIST 0..100, HEIGHT -50..50; its movement SA_SP_* (sa_space.c), SPEED 0..7 (a turn in 16 bars .. 1/8 bar), DEPTH
+     * 0..100. The room: AMOUNT of the cues round 80 (-80..20), SIZE and TONE round the hall's own (-50..50) */
+    struct { int8_t az; uint8_t dist; int8_t h; uint8_t move, speed, depth, pad[2]; } sp[SA_PARTS];
+    int8_t sp_amt, room_size, room_tone, sp_pad;
 } sa_settings;
 enum { SA_FL_ENERGY, SA_FL_DENSITY, SA_FL_SWING, SA_FL_GROOVE, SA_FL_BRIGHT, SA_FL_MOOD, SA_FL_COMPLEX, SA_FL_HUMANIZE };
 #define SA_FL_FROM0(f) ((f) == SA_FL_SWING || (f) == SA_FL_HUMANIZE)   /* 0..100, else -50..50 round the middle */

@@ -780,8 +780,8 @@ static inline void sas_song(const sa_settings *s)
     song.g[G_DTIME] = 10;                         /* 1/8 dotted (params.c N_DTIME) */
     song.g[G_DFDBK] = 45;
     song.g[G_DMIX] = 100;
-    song.g[G_RSIZE] = 92;                        /* (0.3: a big hall for the wide sounds; the drums send little) */
-    song.g[G_RDAMP] = 42;
+    song.g[G_RSIZE] = sas_clamp(92 + s->room_size, 0, 127);   /* (0.3: a big hall; Overfall FM: ROOM's SIZE round it) */
+    song.g[G_RDAMP] = sas_clamp(42 - s->room_tone, 0, 127);   /* (ROOM's TONE: brighter, less damped) */
     song.g[G_RTYPE] = 2;                          /* HALL (params.c N_RTYPE) */
 }
 

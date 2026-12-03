@@ -1188,6 +1188,12 @@ void sa_defaults(sa_settings *s)
     s->filter = 100;
     s->feel = 18;
     s->kit = SA_KIT_TECH;
+    {   /* (Overfall FM) Siren Space's starting places, as a band on a stage: the drums and the bass in the middle, the
+         * chords to the left, the lead to the right, a little apart */
+        static const int8_t AZ[SA_PARTS] = {6, -8, 0, 0};          /* (LEAD CHORD BASS DRUMS: 30, -40, 0, 0 degrees) */
+        static const uint8_t DI[SA_PARTS] = {20, 30, 10, 15};
+        for (int p = 0; p < SA_PARTS; ++p) { s->sp[p].az = AZ[p]; s->sp[p].dist = DI[p]; }
+    }
     s->ktune = 50;
     s->ktone = 55;
     s->kdecay = 50;
@@ -1278,6 +1284,17 @@ void sa_settings_fix(sa_settings *s)
     for (int i = 0; i < SA_SYNTHS; ++i) s->trans[i] = (int8_t)clampi(s->trans[i], -24, 24);
     for (int i = 0; i < SA_PARTS; ++i)
         for (int f = 0; f < 8; ++f) s->fl[i][f] = (int8_t)(SA_FL_FROM0(f) ? clampi(s->fl[i][f], 0, 100) : clampi(s->fl[i][f], -50, 50));
+    for (int i = 0; i < SA_PARTS; ++i) {
+        s->sp[i].az = (int8_t)clampi(s->sp[i].az, -36, 36);
+        s->sp[i].dist = (uint8_t)clampi(s->sp[i].dist, 0, 100);
+        s->sp[i].h = (int8_t)clampi(s->sp[i].h, -50, 50);
+        s->sp[i].move = (uint8_t)(s->sp[i].move % 4u);
+        s->sp[i].speed = (uint8_t)(s->sp[i].speed % 8u);
+        s->sp[i].depth = (uint8_t)clampi(s->sp[i].depth, 0, 100);
+    }
+    s->sp_amt = (int8_t)clampi(s->sp_amt, -80, 20);
+    s->room_size = (int8_t)clampi(s->room_size, -50, 50);
+    s->room_tone = (int8_t)clampi(s->room_tone, -50, 50);
     if (s->progb > SA_PROGS) s->progb = 0;
     for (int l = 0; l < SA_LAYERS; ++l) {
         int t = s->code[l].type == SA_T_DRUM ? sa_drum_pats() : sa_synth_pats();

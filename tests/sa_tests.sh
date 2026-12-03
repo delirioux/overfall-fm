@@ -17,5 +17,8 @@ build/host/sa_layer_test
 # Overfall's drum kits (sa_ofdrum.c): every kit and drum sounds, stays in range and rings out
 cc -std=c11 -O2 -Wall -Wextra -Wshadow -Wdouble-promotion -Werror -o build/host/sa_ofdrum_test tests/sa_ofdrum_test.c -lm
 build/host/sa_ofdrum_test
+# Siren Space (sa_space.c): placed, moved, finite
+cc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -o build/host/sa_space_test tests/sa_space_test.c -lm
+build/host/sa_space_test
 sh tests/sa_ui_test.sh build/sa_ui
 echo "sa_tests: all passed"
