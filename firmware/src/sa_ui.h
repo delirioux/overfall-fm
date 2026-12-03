@@ -120,10 +120,6 @@ typedef struct {
     uint8_t clock_in;                     /* (the glue: EXT, a clock coming in this last second) */
     uint8_t midi_ch[4];                   /* MIDI: the channel each layer sends on (LEAD CHORD BASS DRUMS): 0 OFF, 1..16
                                            * (the glue keeps them with the preferences) */
-    /* MIDI: what went out, the last SV_MLOG (the glue writes them, from the audio) */
-#define SV_MLOG 8
-    volatile uint8_t ml_layer[SV_MLOG], ml_ch[SV_MLOG], ml_note[SV_MLOG], ml_vel[SV_MLOG];
-    volatile uint32_t ml_n;
     int mixmute;                          /* GLO's page: 0 VOLUME, 1 MUTE, 2 SOLO, 3 STYLE, 4 LIVE, 5 SONG (GLO turns them);
                                            * 6 STYLE MIX (GLO held) */
     int mix_pick, mix_keep, mix_out, mix_in;   /* STYLE MIX (0.8.25): TO (a style), KEEP (SV_MIX_KEEPS), OUT, IN (an index

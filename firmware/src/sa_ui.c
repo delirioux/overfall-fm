@@ -1164,43 +1164,14 @@ static void sv_panel_sets(sa_ui *u)
 }
 
 /* MIDI OUT: what went out, the newest on top (the layer, its channel, the note or the drum, the velocity) */
-static void sv_panel_midi(sa_ui *u)
+static void sv_panel_midi(sa_ui *u)                /* (Overfall FM) what MIDI OUT does: no note log (it was busy) */
 {
-    static const char *const N[4] = {"LEAD", "CHORD", "BASS", "DRUMS"}, *const NN[12] = {"C", "C#", "D", "D#", "E", "F",
-                                                                                         "F#", "G", "G#", "A", "A#", "B"};
-    uint32_t n = u->ml_n;
-    if (!n) {
-        sv_label(10, 40, "NOTHING SENT YET", T_DIM);
-        sv_label(10, 56, "USB MIDI: THE LAYERS' NOTES", T_DIM);
-        return;
-    }
-    for (uint32_t k = 0; k < 6 && k < n; ++k) {
-        uint32_t i = (n - 1u - k) % SV_MLOG;
-        int32_t y = 4 + (int32_t)k * 19;
-        int l = u->ml_layer[i] % 4, note = u->ml_note[i], vel = u->ml_vel[i];
-        uint16_t c = k == 0 ? T_TEXT : k < 3 ? T_MID : T_DIM;
-        char t[20], a[8];
-        cv_text_on(10, y, &AF_S, N[l], k == 0 ? T_THEME : c, T_SURF);
-        sv_cpy(t, "CH ", sizeof t);
-        sv_fmt_int(a, u->ml_ch[i]);
-        sv_cat(t, a, sizeof t);
-        cv_text_on(64, y, &AF_S, t, c, T_SURF);
-        if (l == 3) {                              /* a drum: its name */
-            const char *nm = "DRUM";
-            for (int v = 0; v < SA_DVS; ++v)
-                if (sa_dv_gm(v) == note || (v == SA_DV_TAMB && note == 54) || (v == SA_DV_BONGO && note == 60) ||
-                    (v == SA_DV_WOOD && note == 76) || (v == SA_DV_COWBELL && note == 56) ||
-                    (v == SA_DV_CABASA && note == 69) || (v == SA_DV_ZAP && note == 80)) { nm = sa_dv_name(v); break; }
-            sv_cpy(t, nm, sizeof t);
-        } else {
-            sv_cpy(t, NN[note % 12], sizeof t);
-            sv_fmt_int(a, note / 12 - 1);
-            sv_cat(t, a, sizeof t);
-        }
-        cv_free_text(112, y, &AF_S, t, c, T_SURF, 80);
-        sv_fmt_int(a, vel);
-        cv_text_r(232, y, &AF_S, a, c, T_SURF);
-    }
+    (void)u;
+    sv_label(10, 8, "EACH TRACK'S NOTES GO OUT", T_TEXT);
+    sv_label(10, 24, "ON USB MIDI, ON ITS CHANNEL.", T_TEXT);
+    sv_label(10, 48, "KNOBS 1-4: THE CHANNELS,", T_MID);
+    sv_label(10, 64, "OFF: THAT TRACK SENDS NOTHING.", T_MID);
+    sv_label(10, 88, "HOME: SYSTEM", T_DIM);
 }
 
 static void sv_panel_menu(sa_ui *u)

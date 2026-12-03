@@ -132,14 +132,6 @@ static void sa_sound(void *ctx, const sa_event *e)
     }
     uint32_t st = (e->on ? 0x90u : 0x80u) | (ch - 1u), cin = st >> 4;
     midi_out_event(cin | st << 8 | note << 16 | (uint32_t)(e->on ? e->vel : 0u) << 24);
-    if (e->on && e->vel) {                                   /* the MIDI OUT page's log */
-        uint32_t i = sa_u.ml_n % SV_MLOG;
-        sa_u.ml_layer[i] = (uint8_t)l;
-        sa_u.ml_ch[i] = (uint8_t)ch;
-        sa_u.ml_note[i] = (uint8_t)note;
-        sa_u.ml_vel[i] = e->vel;
-        sa_u.ml_n++;
-    }
 }
 
 /* (0.8.29) MIDI OUT's controllers, on each layer's channel, as the layer sounds: CC7 its volume (LEVEL, mute, SOLO,
