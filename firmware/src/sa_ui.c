@@ -410,8 +410,19 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         sv_card_txt(&c[3], "BARS", t, e->bars == 1 ? 0 : e->bars == 2 ? 500 : 1000, e->bars != l->bars);
         return;
     }
+    case SV_PG_WIZ: {                              /* (Overfall FM) NEW SONG: STYLE KEY TEMPO METER */
+        int k = sv_clampi(u->wz_style, 0, SAS_NSTYLES - 1);
+        sv_card_txt(&c[0], "STYLE", SAS_STYLE[k].name, k * 1000 / (SAS_NSTYLES - 1), false);
+        c[0].name = true;
+        sv_card_txt(&c[1], "KEY", sa_note_name(u->wz_key), u->wz_key * 1000 / 11, false);
+        sv_fmt_int(t, u->wz_bpm);
+        sv_card_txt(&c[2], "TEMPO", t, (u->wz_bpm - 60) * 1000 / 140, false);
+        sv_card_txt(&c[3], "METER", sa_meter_name(u->wz_meter), u->wz_meter * 1000 / (SA_METERS - 1), false);
+        c[3].name = true;
+        return;
+    }
     case SV_PG_SETS: {
-        static const char *const ACT[SV_SA_ACTS] = {"LOAD", "SAVE", "NEW", "CLEAR"};
+        static const char *const ACT[SV_SA_ACTS] = {"LOAD", "SAVE", "NEW", "CLEAR", "SONG", "COMPOSE"};
         if (u->set_slot == SV_LAST) sv_cpy(t, "LAST", sizeof t);
         else sv_fmt_int(t, u->set_slot + 1);
         sv_card_txt(&c[0], "PATTERN", t, u->set_slot * 1000 / (SV_SLOTS - 1), false);
@@ -764,6 +775,7 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
         break;
     case SV_PG_KEY: sv_cpy(t, "KEY", n); break;
     case SV_PG_SETS: sv_cpy(t, "PATTERNS", n); break;
+    case SV_PG_WIZ: sv_cpy(t, u->wz_mode ? "COMPOSE" : "NEW SONG: STEP BY STEP", n); break;
     case SV_PG_MIXER: sv_cpy(t, u->mixmute == 6 ? "STYLE MIX" : u->mixmute == 5 ? "CHAIN" : u->mixmute == 4 ? "LIVE" : u->mixmute == 3 ? "STYLE" : u->mixmute == 2 ? "MIXER  SOLO" : u->mixmute ? "MIXER  MUTE" : "MIXER", n); break;
     case SV_PG_EDIT:
         sv_cpy(t, SV_VIEW_NAME[u->view], n);
@@ -849,11 +861,13 @@ static void sv_draw_foot(sa_ui *u)
         np = sv_pages(u, pg);
         sv_cpy(l, SV_VIEW_NAME[u->view], sizeof l);
     } else {
-        sv_cpy(l, u->page == SV_PG_MAIN ? "HOME" : u->page == SV_PG_KEY ? "KEY" : u->page == SV_PG_SETS ? "PATTERNS" :
+        sv_cpy(l, u->page == SV_PG_MAIN ? "HOME" : u->page == SV_PG_KEY ? "KEY" : u->page == SV_PG_SETS ? "PATTERNS" : u->page == SV_PG_WIZ ? "NEW SONG" :
                   u->page == SV_PG_MIXER ? (u->mixmute == 5 ? "CHAIN" : "MIXER") : u->page == SV_PG_EDIT ? SV_VIEW_NAME[u->view] : "MENU", sizeof l);
     }
-    if (u->page == SV_PG_SETS) {
-        static const char *const ACT[SV_SA_ACTS] = {"SEQ: PLAY IT", "SAVE: INTO IT", "REC: NEW", "REC: CLEAR"};
+    if (u->page == SV_PG_WIZ) {
+        sv_cpy(r, u->wz_mode ? "SEQ: START" : "SEQ: WRITE IT", sizeof r);
+    } else if (u->page == SV_PG_SETS) {
+        static const char *const ACT[SV_SA_ACTS] = {"SEQ: PLAY IT", "SAVE: INTO IT", "REC: NEW", "REC: CLEAR", "REC: NEW SONG", "REC: COMPOSE"};
         sv_cpy(r, g->set_next ? "IN ON THE 1" : ACT[sv_wrap(u->set_act, SV_SA_ACTS)], sizeof r);
     } else if (sa_pending(g)) {
         sv_cpy(r, g->drop_armed ? "DROPS ON THE 1" : "SEQ: DROP", sizeof r);
@@ -2017,6 +2031,24 @@ static void sv_panel_edit_drum(sa_ui *u)
     sv_label(10, 98, "KEYS: THE 16 LOWEST ARE THE STEPS", T_ACCENT);
 }
 
+/* (Overfall FM) NEW SONG: what STEP BY STEP writes, or what COMPOSE starts */
+static void sv_panel_wiz(sa_ui *u)
+{
+    int k = sv_clampi(u->wz_style, 0, SAS_NSTYLES - 1);
+    cv_free_text(10, 6, &AF_M, SAS_STYLE[k].name, T_THEME, T_SURF, 220);
+    cv_free_text(10, 28, &AF_S, SAS_STYLE[k].say, T_MID, T_SURF, 220);
+    if (u->wz_mode) {
+        sv_label(10, 52, "AN EMPTY GROOVE IN THIS STYLE,", T_TEXT);
+        sv_label(10, 68, "KEY, TEMPO AND TIME. THEN, TRACK", T_TEXT);
+        sv_label(10, 84, "BY TRACK: ALGORITHM WRITES IT.", T_TEXT);
+    } else {
+        sv_label(10, 52, "PATTERNS 1-5: INTRO VERSE CHORUS", T_TEXT);
+        sv_label(10, 68, "BREAK OUTRO; THE CHAIN FROM THE", T_TEXT);
+        sv_label(10, 84, "INTRO TO THE OUTRO. 6-8 STAY.", T_TEXT);
+    }
+    sv_label(10, 104, "THE GROOVE PLAYING IS REPLACED", T_DIM);
+}
+
 static void sv_draw_panel(sa_ui *u)
 {
     sv_panel_begin();
@@ -2025,6 +2057,7 @@ static void sv_draw_panel(sa_ui *u)
     case SV_PG_LAYER: sv_panel_layer(u); break;
     case SV_PG_KEY: sv_panel_key(u); break;
     case SV_PG_SETS: sv_panel_sets(u); break;
+    case SV_PG_WIZ: sv_panel_wiz(u); break;
     case SV_PG_MIXER: sv_panel_mixer(u); break;
     case SV_PG_EDIT: if (u->view == SV_V_DRUMS) sv_panel_edit_drum(u); else sv_panel_steps(u); break;
     default: sv_panel_menu(u); break;
@@ -2439,6 +2472,14 @@ void sv_knob(sa_ui *u, int k, int d)
                h->bars = BARS[sv_clampi(b + d, 0, 2)]; }
         return;
     }
+    case SV_PG_WIZ:
+        if (i == 0) {
+            u->wz_style = sv_clampi(u->wz_style + d, 0, SAS_NSTYLES - 1);
+            u->wz_bpm = (SAS_STYLE[u->wz_style].bpm_lo + SAS_STYLE[u->wz_style].bpm_hi) / 2;   /* (its tempo) */
+        } else if (i == 1) u->wz_key = (u->wz_key + d % 12 + 12) % 12;
+        else if (i == 2) u->wz_bpm = sv_clampi(u->wz_bpm + d, 60, 200);
+        else u->wz_meter = sv_clampi(u->wz_meter + d, 0, SA_METERS - 1);
+        return;
     case SV_PG_SETS:
         if (i == 0) u->set_slot = sv_clampi(u->set_slot + d, 0, SV_SLOTS - 1);
         else if (i == 1) u->set_act = sv_clampi(u->set_act + d, 0, SV_SA_ACTS - 1);
@@ -2774,6 +2815,14 @@ void sv_button(sa_ui *u, int b, bool down)
         return;
     switch (b) {
     case SV_B_SEQ:                                 /* drop what waits; on STYLE: a fresh groove in it */
+        if (u->page == SV_PG_WIZ) {                /* (Overfall FM) NEW SONG: STEP BY STEP writes the song, COMPOSE an
+                                                    * empty groove to write part by part */
+            u->req_act = u->wz_mode ? SV_SA_COMPOSE : SV_SA_SONG;
+            u->req_slot = 0;
+            if (u->wz_mode) sv_view(u, SV_V_HOME);
+            else sv_goto(u, SV_PG_SETS);
+            break;
+        }
         if (u->page == SV_PG_SETS) {               /* (Overfall FM) PATTERNS: the one picked, from the next bar */
             const sv_set_info *si = &u->sets[sv_clampi(u->set_slot, 0, SV_SLOTS - 1)];
             if (!si->used && !si->wait) { sv_msg(u, "THAT PATTERN IS EMPTY"); break; }
@@ -2813,6 +2862,15 @@ void sv_button(sa_ui *u, int b, bool down)
             }
             if ((u->set_act == SV_SA_LOAD || u->set_act == SV_SA_CLEAR) && !si->used && !si->wait) {
                 sv_msg(u, "THAT SET IS EMPTY");
+                break;
+            }
+            if (u->set_act == SV_SA_SONGW || u->set_act == SV_SA_COMPW) {   /* (Overfall FM) NEW SONG's page */
+                u->wz_mode = u->set_act == SV_SA_COMPW;
+                u->wz_style = g->s.style;
+                u->wz_key = g->s.harm.key;
+                u->wz_bpm = g->s.bpm;
+                u->wz_meter = g->s.meter;
+                sv_goto(u, SV_PG_WIZ);
                 break;
             }
             u->req_act = u->set_act;

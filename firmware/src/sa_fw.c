@@ -633,6 +633,68 @@ static void sa_set_do(int act, int k)
             sv_cat(m, act == SV_SA_CLEAR ? " CLEARED" : " SAVED", sizeof m);
         }
         break;
+    case SV_SA_SONG:                                         /* (Overfall FM) STEP BY STEP: a song, intro to outro */
+    case SV_SA_COMPOSE: {                                    /* (Overfall FM) COMPOSE: an empty groove, part by part */
+        static sa_settings base;
+        uint32_t seed = sa_pref.boots * 7919u + fm1_ms * 31u + sa_u.frame;
+        sas_style_apply(&base, sa_u.wz_style, seed, &sa_pl);
+        base.harm.key = (uint8_t)(sa_u.wz_key % 12);
+        base.bpm = (uint8_t)sa_u.wz_bpm;
+        base.meter = (uint8_t)(sa_u.wz_meter % SA_METERS);
+        base.intro = 0;
+        base.arc = 0;
+        base.palette = sa_g.s.palette;
+        base.look = sa_g.s.look;
+        if (act == SV_SA_COMPOSE) {                          /* every track empty: ALGORITHM writes each */
+            for (int l = 0; l < SA_LAYERS; ++l) {
+                sa_code *c = &base.code[l];
+                if (c->type == SA_T_SYNTH) { c->pat = SA_PAT_OFF; c->own = 0; }
+                else if (c->type == SA_T_DRUM) c->type = SA_T_NONE;
+            }
+            sas_fix(&base);
+            fm1_irq_off();
+            sa_g.set_keep = false;
+            sa_set_arm(&sa_g, &base);
+            fm1_irq_on();
+            sa_u.song.on = 0;
+            sv_cpy(m, "COMPOSE: TRACK BY TRACK", sizeof m);
+            break;
+        }
+        /* the sections: INTRO VERSE CHORUS BREAK OUTRO into patterns 1..5, each a FEEL of its own over the style's */
+        static const int8_t EN[5] = {-30, -10, 25, -40, -25}, DN[5] = {-30, -5, 15, -30, -30};
+        uint32_t r = seed | 1u, intro_seed = 0;
+        uint8_t chorus_prog = (uint8_t)((base.harm.prog + 3u) % SA_PROGS);
+        for (int i = 0; i < 5; ++i) {
+            sa_settings *sec = &sa_bank[i];
+            *sec = base;
+            for (int p = 0; p < SA_PARTS; ++p) {
+                sec->fl[p][SA_FL_ENERGY] = (int8_t)(EN[i] < -50 ? -50 : EN[i]);
+                sec->fl[p][SA_FL_DENSITY] = DN[i];
+            }
+            if (i == 2) sec->harm.prog = chorus_prog;        /* (the chorus: chords of its own) */
+            r = r * 1664525u + 1013904223u;
+            if (i == 0) intro_seed = r;
+            sa_compose_settings(sec, i == 4 ? intro_seed : r);   /* (the outro: the intro's parts again, as a close) */
+            if (i == 0 || i == 4) { sec->live[SA_L_LEAD].mute = 1; sec->live[SA_L_BASS].mute = i == 0; }
+            if (i == 3) { sec->dmute = 1; sec->live[SA_L_BASS].mute = 1; }
+            sec->pad[0] = 0;                                 /* (TEMPO SAME: the song's) */
+            sa_bank_ok[i] = 1;
+            sa_bank_dirty |= (uint16_t)(1u << i);
+            sa_set_info_of(i, sec);
+        }
+        /* the chain: INTRO 4, VERSE 8, CHORUS 8, VERSE 8, CHORUS 8, BREAK 4, CHORUS 8, OUTRO 4 (bars) */
+        static const uint8_t CH[SV_STEPS] = {1, 2, 3, 2, 3, 4, 3, 5}, BR[SV_STEPS] = {0, 1, 1, 1, 1, 0, 1, 0};
+        for (int k2 = 0; k2 < SV_STEPS; ++k2) { sa_u.song.set[k2] = CH[k2]; sa_u.song.bars[k2] = BR[k2]; }
+        sa_u.song.on = 1;
+        fm1_irq_off();
+        sa_g.s.bpm = base.bpm;                               /* (the song's tempo, which every section keeps) */
+        sa_g.set_keep = false;
+        sa_set_arm(&sa_g, &sa_bank[0]);
+        fm1_irq_on();
+        if (!sa_g.playing) sa_bank_flush();
+        sv_cpy(m, "A SONG: PATTERNS 1-5, CHAIN ON", sizeof m);
+        break;
+    }
     case SV_SA_TEMPO:                                        /* (Overfall FM) the pattern's TEMPO: its own or SAME */
         if (!sa_bank_ok[k]) { sv_msg(&sa_u, "THAT PATTERN IS EMPTY"); return; }
         sa_bank[k].pad[0] ^= 1u;

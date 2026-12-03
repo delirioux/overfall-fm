@@ -1072,6 +1072,26 @@ int main(int argc, char **argv)
     press(SV_B_SAVE);
     CHECK(ui.req_act == SV_SA_STORE && ui.req_slot == 0, "LAST picked: SAVE into pattern 1, never LAST");
     ui.req_act = -1;
+    /* (Overfall FM) NEW SONG: PATTERNS' ACTION SONG, REC: STYLE KEY TEMPO METER, SEQ writes it (STEP BY STEP) */
+    sv_knob(&ui, SV_K2, 4);
+    press(SV_B_REC);
+    CHECK(ui.page == SV_PG_WIZ && !ui.wz_mode, "ACTION SONG, REC: NEW SONG, STEP BY STEP");
+    sv_knob(&ui, SV_K1, 2);
+    sv_knob(&ui, SV_K2, 3);
+    sv_knob(&ui, SV_K4, 2);
+    CHECK(ui.wz_meter == SA_MT_68 && ui.wz_bpm >= 60 && ui.wz_bpm <= 200, "NEW SONG: a style (its tempo), a key, 6/8");
+    shot("19b_new_song");
+    press(SV_B_SEQ);
+    CHECK(ui.req_act == SV_SA_SONG && ui.page == SV_PG_SETS, "SEQ: the song asked, PATTERNS shows it");
+    ui.req_act = -1;
+    sv_knob(&ui, SV_K2, 1);
+    press(SV_B_REC);
+    CHECK(ui.page == SV_PG_WIZ && ui.wz_mode, "ACTION COMPOSE, REC: COMPOSE");
+    press(SV_B_SEQ);
+    CHECK(ui.req_act == SV_SA_COMPOSE && ui.page == SV_PG_MAIN, "SEQ: an empty groove asked, HOME to write it");
+    ui.req_act = -1;
+    for (int k = 0; k < 6 && ui.page != SV_PG_SETS; ++k) press(SV_B_GLO);
+    sv_knob(&ui, SV_K2, -9);
     press(SV_B_GLO);
     press(SV_B_GLO);
     CHECK(ui.page == SV_PG_MAIN, "GLO, GLO: CHAIN, back HOME");
