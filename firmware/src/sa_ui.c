@@ -1322,8 +1322,25 @@ static void sv_panel_home(sa_ui *u)
         u->main_ms = 250;
     }
     uint16_t raise = ux_mix(T_SURF, T_TEXT, 10);
-    /* the GROOVE */
-    {
+    /* the GROOVE (a track picked: one line, so the picked track's lane gets the room, as on Overfall) */
+    if (sel > 0) {
+        char t[40], b[8];
+        cv_rect(8, 4, 3, 13, T_ACCENT);
+        cv_free_text(16, 4, &AF_S, SAS_STYLE[s->style % SAS_NSTYLES].name, T_ACCENT, T_SURF, 80);
+        sv_cpy(t, sa_note_name(s->harm.key), sizeof t);
+        sv_cat(t, " ", sizeof t);
+        sv_cat(t, sa_scale_name(s->harm.scale), sizeof t);
+        sv_cat(t, "  ", sizeof t);
+        sv_fmt_int(b, s->bpm);
+        sv_cat(t, b, sizeof t);
+        cv_free_text(100, 4, &AF_S, t, T_MID, T_SURF, 90);
+        if (g->playing) {
+            sv_cpy(t, "BAR ", sizeof t);
+            sv_fmt_int(b, g->bar + 1);
+            sv_cat(t, b, sizeof t);
+            cv_text_r(230, 4, &AF_S, t, T_MID, T_SURF);
+        }
+    } else {
         char t[40], b[8];
         if (sel == 0) cv_rrect(6, 3, 228, 28, 3, raise, T_SURF);
         cv_rect(8, 5, 3, 24, T_ACCENT);
@@ -1348,9 +1365,9 @@ static void sv_panel_home(sa_ui *u)
     /* the tracks: DRUMS BASS CHORDS LEAD */
     static const uint16_t COL[4] = {0xC3C6u, 0xC1C7u, 0x2D33u, 0x4D2Bu};   /* (Overfall's lanes: amber, red, teal, green) */
     int rows[SA_LAYERS], n = sv_drum_rows(u, rows);
-    for (int i = 1; i < SV_NTRACKS; ++i) {
+    int32_t y = sel > 0 ? 20 : 33;                 /* (a track picked: its lane two rows tall, the others 18 px) */
+    for (int i = 1; i < SV_NTRACKS; ++i, y += sel == 0 ? 22 : sel == i - 1 ? 47 : 18) {
         int v = SV_ORD[i];
-        int32_t y = 33 + (i - 1) * 22;
         bool lit = sel == i;
         uint16_t bg = lit ? raise : T_SURF;
         char t[8], d[8];
@@ -1378,7 +1395,56 @@ static void sv_panel_home(sa_ui *u)
             bits = off ? 0 : sv_play_bits(u, l);
             lvl = mute ? 0 : s->live[l].level;
         }
-        if (lit) cv_rrect(6, y, 228, 21, 3, raise, T_SURF);
+        if (lit) {                                 /* the picked track's lane, as Overfall's: what it is, what it plays */
+            cv_rrect(6, y, 228, 46, 3, raise, T_SURF);
+            t[0] = '0';
+            t[1] = (char)('0' + i);
+            t[2] = 0;
+            cv_text_on(10, y + 5, &AF_S, t, T_DIM, bg);
+            cv_rect(26, y + 3, 3, 40, mute || off ? T_DIM : COL[i - 1]);
+            cv_free_text(33, y + 2, &AF_M, SV_VIEW_NAME[v], mute || off ? T_DIM : T_TEXT, bg, 64);
+            cv_free_text(33, y + 28, &AF_S, off ? "OFF" : ins, mute || off ? T_DIM : pend ? T_ACCENT : T_MID, bg, 64);
+            /* its bar: drums a row per drum (kick below, as Overfall), the rest the steps that play */
+            const int32_t X0 = 100, Y0 = y + 4, H = 38;
+            cv_rect(X0 - 2, Y0 - 1, 16 * 6 + 3, H + 2, sv_well());
+            for (int k = 4; k < 16; k += 4) cv_rect(X0 + k * 6 - 1, Y0, 1, H, ux_mix(T_SURF, T_TEXT, 20));
+            if (g->playing && now >= 0 && now < 16) cv_rect(X0 + now * 6, Y0, 5, H, ux_mix(T_SURF, T_TEXT, 25));
+            uint16_t on = mute ? T_DIM : COL[i - 1];
+            if (v == SV_V_DRUMS) {
+                int rh = n > 0 ? H / n : H;
+                for (int k = 0; k < n; ++k) {
+                    const sa_code *c = &g->s.code[rows[k]];
+                    if ((c->pat == SA_PAT_OFF && !c->own) || g->s.live[rows[k]].mute) continue;
+                    uint16_t rb = sv_play_bits(u, rows[k]);
+                    for (int st = 0; st < 16; ++st)
+                        if (rb >> st & 1u)
+                            cv_rect(X0 + st * 6, Y0 + H - (k + 1) * rh + 1, 5, rh - 1, st == now ? T_TEXT : on);
+                }
+            } else {
+                for (int st = 0; st < 16; ++st)
+                    if (bits >> st & 1u) cv_rect(X0 + st * 6, Y0 + H / 2 - 6, 5, 12, st == now ? T_TEXT : on);
+            }
+            if (mute) sv_cpy(d, "MUTE", sizeof d);
+            else sv_db(d, lvl);
+            cv_text_r(232, y + 5, &AF_S, d, mute ? T_ACCENT : T_MID, bg);
+            cv_text_r(232, y + 28, &AF_S, off ? "OFF" : pend ? "WAITS" : bits ? "PLAYS" : "EMPTY",
+                      pend ? T_ACCENT : bits && !mute ? T_THEME : T_DIM, bg);
+            continue;
+        }
+        if (sel > 0) {                             /* (another track picked: a slim row) */
+            t[0] = '0';
+            t[1] = (char)('0' + i);
+            t[2] = 0;
+            cv_text_on(10, y + 3, &AF_S, t, T_DIM, bg);
+            cv_rect(26, y + 2, 3, 13, mute || off ? T_DIM : COL[i - 1]);
+            cv_free_text(33, y + 3, &AF_S, SV_VIEW_NAME[v], mute || off ? T_DIM : T_TEXT, bg, 60);
+            cv_free_text(100, y + 3, &AF_S, off ? "OFF" : ins, mute || off ? T_DIM : pend ? T_ACCENT : T_MID, bg, 50);
+            sv_mini_strip(154, y + 4, bits, now, T_THEME, mute || off);
+            if (mute) sv_cpy(d, "MUTE", sizeof d);
+            else sv_db(d, lvl);
+            cv_text_r(232, y + 3, &AF_S, d, mute ? T_ACCENT : T_MID, bg);
+            continue;
+        }
         t[0] = '0';
         t[1] = (char)('0' + i);
         t[2] = 0;
