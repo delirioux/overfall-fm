@@ -1002,7 +1002,11 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
 #if FELUCCA_SARDINE
 sa_placed:
 #endif
+#if FELUCCA_SARDINE
+    if (pf.thr && !((sa_throw_dry >> ((uint32_t)(t - trk) % NTRK)) & 1u))   /* (Overfall FM: ARC's WASH, the drums dry) */
+#else
     if (pf.thr)
+#endif
         perf_throw(t, b, SM(d), SM(v), n);              /* perform.c: REV / ECHO THROW (1.5.1), the sends towards full */
     if (MOD(t).on)
         mod_end(t);                                     /* the stored values back */

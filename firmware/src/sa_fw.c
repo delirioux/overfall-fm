@@ -291,6 +291,9 @@ static void sa_audio_pre(uint32_t n)
             if (!(sa_moves_on & (1u << SV_MV_WASH))) perf_press(PF_RTHR, aw);   /* (a WASH held by hand: left be) */
             arc_wash = aw;
         }
+        /* (Overfall FM) ARC's WASH washes the synths, not the drums: the build's fill stays dry (it drowned in it); a
+         * WASH held by hand takes every track, as ever */
+        sa_throw_dry = (uint8_t)(arc_wash && !(sa_moves_on & (1u << SV_MV_WASH)) ? 1u << SA_PART_DRUMS : 0u);
     }
     sas_block(&sa_g);                                        /* the pump */
     sa_side_set();                                           /* (Overfall FM) ARP and SFX: their level, tone, sends */

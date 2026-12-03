@@ -159,5 +159,7 @@ static inline void sa_space_tick(uint32_t i, float x, float *l, float *r)
  * what fx.c's sa_side_mix reads. gain: the level, the pump, the gate, a STYLE MIX's fade (1: a Felucca part at LEVEL
  * 100 %); fb: BRIGHT 0..1; rev, dly: the sends 0..1 (a part's P_REV, P_DLY / 127) */
 typedef struct { float gain, fb, rev, dly; } sa_side_t;
+/* (Overfall FM) the parts a REV / ECHO THROW leaves out (a bit a part): ARC's WASH the drums (its fill stays dry) */
+static volatile uint8_t sa_throw_dry;
 static volatile sa_side_t sa_side_k[2];
 
