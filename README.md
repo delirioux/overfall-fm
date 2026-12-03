@@ -11,8 +11,8 @@ build a groove track by track, save what you hear as patterns, and chain the pat
 help, a composer writes a part for a track, or a whole groove. It is not tied to one genre: you can make any kind of
 music with it.
 
-Like [Sardine](https://github.com/delirioux/sardine), it runs on the FM-1 on top of
-[Felucca](https://github.com/hugelton/Felucca).
+It brings [Overfall](https://github.com/delirioux/overfall)'s sounds, styles and workflow to the FM-1, on top of
+[Felucca](https://github.com/hugelton/Felucca), built on the experience of [Sardine](https://github.com/delirioux/sardine).
 
 > **Status:** early development. The test build follows the dev branch: it changes often and is not a release.
 
@@ -22,10 +22,9 @@ Like [Sardine](https://github.com/delirioux/sardine), it runs on the FM-1 on top
 - **[Install it on your FM-1](https://delirioux.github.io/overfall-fm/dev/install/)**: connect the FM-1 by USB and use
   Chrome or Edge. Back up your projects and presets first.
 
-For now Overfall FM plays as [Sardine](https://github.com/delirioux/sardine), with Overfall's sixteen drum kits on the
-drum layer's KIT; Overfall's workflow comes next (see the [roadmap](docs/ROADMAP.md)).
+What comes next is on the [roadmap](docs/ROADMAP.md).
 
-## What it will do
+## What it does
 
 1. **Tracks:** a GROOVE track on top, a drum track and three synth tracks, each free to be a bass, chords, a pad,
    a lead or anything else.
@@ -35,7 +34,7 @@ drum layer's KIT; Overfall's workflow comes next (see the [roadmap](docs/ROADMAP
 5. **EVOLVE:** the band keeps varying a little as it plays.
 6. **Record from the keys:** REC records what you play on the keys or over MIDI into a track.
 7. **Step editing:** EDIT puts a track's steps on the keys.
-8. **Overfall's sounds and styles:** Overfall's own synths (analog, FM, physical models, wavetables, the tape keyboard) with its 388 sounds and its 16 drum kits; its 25 styles, from house to nu-metal, plus 14 club styles from [Sardine](https://github.com/delirioux/sardine).
+8. **Overfall's sounds and styles:** Overfall's own synths (analog, FM, physical models, wavetables, the tape keyboard) with its 388 sounds and its 16 drum kits; its 25 styles, from house to nu-metal, plus 14 more club styles.
 9. **Siren Space:** every track has its own place in the stereo field.
 10. **Live moves:** fills, breaks, sweeps and fades on held buttons.
 
