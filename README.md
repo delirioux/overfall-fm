@@ -85,7 +85,7 @@ sound goes nowhere else). The **MIXER** has all six channels; PRESETS moves whic
 
 **STEP BY STEP**, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead sounds and
 the kit), CHORDS, DONE; each step starts filled in from the style. PRESETS goes through the steps, SEQ writes the song
-from any of them. COMPOSE has the same steps.
+from any of them and opens HOME on it, playing from PLAY. COMPOSE has the same steps.
 
 **MENU** (HOME held: the start page, HOME again: MENU): COLOR, LOOK, SNAP, CLOCK and the CPU (now, the highest since power-on, the worst audio block);
 HOME again: MIDI OUT (every track with its channel: PRESETS picks, KNOB 1 the channel; ARP 4 and SFX 5 out of the box); again: SYSTEM (CORE 2: Felucca's second core, from the next power-on).

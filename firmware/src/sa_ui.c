@@ -3194,8 +3194,7 @@ void sv_button(sa_ui *u, int b, bool down)
                                                     * empty groove to write part by part */
             u->req_act = u->wz_mode ? SV_SA_COMPOSE : SV_SA_SONG;
             u->req_slot = 0;
-            if (u->wz_mode) sv_view(u, SV_V_HOME);
-            else sv_goto(u, SV_PG_SETS);
+            sv_view(u, SV_V_HOME);                 /* (both: HOME, what was made, to play) */
             break;
         }
         if (u->page == SV_PG_SETS) {               /* (Overfall FM) PATTERNS: SEQ is ENTER, the ACTION picked on the

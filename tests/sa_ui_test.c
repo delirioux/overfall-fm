@@ -1163,7 +1163,8 @@ int main(int argc, char **argv)
     CHECK(ui.wz_step == SV_WZ_DONE, "DONE");
     shot("19e_step_done");
     press(SV_B_SEQ);
-    CHECK(ui.req_act == SV_SA_SONG && ui.page == SV_PG_SETS, "SEQ: the song asked, PATTERNS shows it");
+    CHECK(ui.req_act == SV_SA_SONG && ui.page == SV_PG_MAIN, "SEQ: the song asked, HOME shows it");
+    sv_goto(&ui, SV_PG_SETS);
     ui.req_act = -1;
     sv_knob(&ui, SV_K2, 1);
     press(SV_B_SEQ);
