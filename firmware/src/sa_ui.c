@@ -185,6 +185,7 @@ static int sv_ord_of(const sa_ui *u, int v)       /* a view's row (not there: 0)
     return 0;
 }
 static int sv_hview(const sa_ui *u) { return sv_row_view(u, u->hsel); }   /* HOME's row picked: its view */
+static bool sv_home_plain(const sa_ui *u) { return u->page == SV_PG_MAIN && u->home2 == 0; }
 static bool sv_add_on(const sa_ui *u) { return u->page == SV_PG_MAIN && u->home2 == 4; }   /* the GROOVE's ADD TRACK */
 static bool sv_htrack(const sa_ui *u)             /* HOME, a track's row picked (not the GROOVE, not TRACKS) */
 {
@@ -823,6 +824,17 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
 {
     t[0] = 0;
     if (u->msg_ms > 0) { sv_cpy(t, u->msg, n); return; }
+    if (sv_home_plain(u) && u->hot_ms > 0 && u->hot >= 0 && u->hot < 4) {   /* (Overfall FM) HOME has no cards: the knob
+                                                    * turned, its name and value up here */
+        sv_card c[4];
+        sv_cards_of((sa_ui *)u, c);
+        if (!c[u->hot].off) {
+            sv_cpy(t, c[u->hot].label, n);
+            sv_cat(t, " ", n);
+            sv_cat(t, c[u->hot].val, n);
+            return;
+        }
+    }
     switch (u->page) {
     case SV_PG_MAIN:
         sv_cpy(t, u->home2 == 1 ? "GROOVE  SPACE" : u->home2 == 2 ? "GROOVE  PARTS" : u->home2 == 3 ? "HOME  VIEW" :
@@ -1365,6 +1377,33 @@ static void sv_panel_add(sa_ui *u)
     sv_label(10, 104, "PRESETS OR KNOB 1 PICKS, SEQ ADDS", T_DIM);
 }
 
+/* (Overfall FM) HOME without its cards: the tracks get the room, the panel from under the header to the foot (drawn as
+ * two halves: the canvas is smaller; each draws all of it, offset, so what crosses between them shows whole) */
+static bool sv_home_tall;
+#define SV_TALL_Y (SV_HEAD + 2)
+#define SV_TALL_H (SV_FOOT_Y - 2 - SV_TALL_Y)
+static void sv_panel_home(sa_ui *u);
+static void sv_draw_home_tall(sa_ui *u)
+{
+    int32_t half = SV_TALL_H / 2;
+    for (int k = 0; k < 2; ++k) {
+        int32_t top = k * half, h = k ? SV_TALL_H - half : half;
+        cv_begin(240, (uint32_t)h, T_BG);
+        cv_scroll = 1;                             /* (the lint: what crosses the halves is cut on purpose) */
+        cv_oy = -top;
+        cv_rrect(3, 0, 234, SV_TALL_H, 4, T_SURF, T_BG);
+        sv_home_tall = true;
+        sv_panel_home(u);
+        sv_home_tall = false;
+        cv_oy = 0;
+        cv_scroll = 0;
+        uint32_t sig = sv_hashb(2166136261u, cv_px, cv_w * cv_h * 2u);
+        if (!u->force && sig == u->sig_view[k]) continue;
+        u->sig_view[k] = sig;
+        cv_blit(0, (uint32_t)(SV_TALL_Y + top));
+    }
+}
+
 /* (Overfall FM) the GROOVE, gone into (FX on its row): a page of its own, as a track's: its pages along the top (FX the
  * next), the style big, the key, tempo and time, the chords (the one playing lit), what plays by itself */
 static void sv_panel_groove(sa_ui *u)
@@ -1472,11 +1511,12 @@ static void sv_panel_home(sa_ui *u)
     static const uint16_t COL[SA_TRACKS] = {0xC3C6u, 0xC1C7u, 0x2D33u, 0x4D2Bu, 0x92DBu, 0x5D5Cu};   /* (Overfall's lanes:
                                                      * amber, red, teal, green; ARP violet, SFX sky) */
     int rows[SA_LAYERS], n = sv_drum_rows(u, rows);
-    int first = sel > 4 ? sel - 3 : 1;
+    int vis = sv_home_tall ? SA_TRACKS : 4;        /* (Overfall FM: HOME tall, no cards: every track) */
+    int first = sel > vis ? sel - vis + 1 : 1;
     int32_t y = sel > 0 ? 20 : 33;                 /* (a track picked: its lane two rows tall, the others 18 px) */
     if (first > 1) cv_free_text(0, y, &AF_S, "^", T_DIM, T_SURF, 6);   /* (rows above, rows below) */
-    if (first + 4 < nr) cv_free_text(0, 108, &AF_S, "v", T_DIM, T_SURF, 6);
-    for (int i = first; i < nr && i < first + 4; y += sel == 0 ? 22 : sel == i ? 47 : 18, ++i) {
+    if (first + vis < nr) cv_free_text(0, sv_home_tall ? 162 : 108, &AF_S, "v", T_DIM, T_SURF, 6);
+    for (int i = first; i < nr && i < first + vis; y += sel == 0 ? 22 : sel == i ? 47 : 18, ++i) {
         int v = rv[i], tk = sv_track_of_view(v);
         bool lit = sel == i;
         uint16_t bg = lit ? raise : T_SURF;
@@ -2343,6 +2383,10 @@ static void sv_background(void)
 void sv_draw(sa_ui *u)
 {
     if (u->page == SV_PG_LAYER && u->view == SV_V_DRUMS) sv_drum_sync(u);
+    if (sv_home_plain(u) != u->home_was) {         /* (HOME's tall panel in or out: the background, all of it again) */
+        u->home_was = sv_home_plain(u);
+        u->bg_gen = 0;
+    }
     if (u->bg_gen != ux.gen * 2u + ux.style + 1u) {   /* the background only for a new look: a page change draws its
                                                       * parts over what was there, no blank in between */
         sv_background();
@@ -2356,6 +2400,14 @@ void sv_draw(sa_ui *u)
         u->frame++;
         return;
     }
+    if (sv_home_plain(u)) {                        /* (Overfall FM) HOME: no cards, the tracks the room */
+        sv_draw_home_tall(u);
+        sv_draw_foot(u);
+        u->force = false;
+        u->frame++;
+        return;
+    }
+
     sv_card c[4];
     sv_cards_of(u, c);
     for (int i = 0; i < 4; ++i)

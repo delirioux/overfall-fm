@@ -172,6 +172,7 @@ typedef struct {
 #define SV_EQ 12
     uint8_t eq[6][SV_EQ];                 /* (Overfall FM) VIEW's EQ behind each track: its bands now, 0..100, falling back
                                           * slowly (the glue fills them, by part) */
+    bool home_was;                        /* (HOME's tall panel drawn last time) */
     uint32_t sig_view[2];                 /* (VIEW, full screen: its two halves as last sent) */
     uint16_t instr_chg;                   /* (Overfall FM) a track's instrument changed by hand (a bit a layer; bit 15 the
                                           * KIT): the glue carries it into the CHAIN's patterns, as Overfall's sounds are
