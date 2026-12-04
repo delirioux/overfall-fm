@@ -594,6 +594,10 @@ static const sas_style SAS_STYLE[] = {
      {"ZAP BASS", "FM BASS"}, {"ROBOT CHOIR", "FM PLUCK"}, {"VOX LEAD", "ROBOT"}, "HAT"},
     {"HAPPY", "BRIGHT, EURO, HANDS UP", 138, 142, {SA_KIT_VINTAGE, SA_KIT_CLASSIC}, SA_SC_MAJOR, 0, 50, 70, 100, 0,
      {"DONK", "OCTAVE"}, {"HAPPY STAB", "PIANO"}, {"RAVE LEAD", "STORM"}, "OPEN"},
+    /* (Overfall's, 4 Dec: at the end, so a save's style keeps its number) slow and heavy at 90, minor and wistful: a
+     * pan flute's melody, a grand piano, a supersaw pad that pumps hard, a sub, a big room */
+    {"MELODIC EDM", "SLOW, HEAVY, PAN FLUTE", 88, 92, {SA_KIT_OF0 + 2, SA_KIT_OF0 + 2}, SA_SC_MINOR, 0, 65, 85, 90, 0,
+     {"SUB BASS", "SUB BASS"}, {"GRAND PIANO", "TRANCE ANTHEM"}, {"PAN FLUTE", "PLUCK"}, "OPEN"},
 };
 #define SAS_NSTYLES ((int)(sizeof SAS_STYLE / sizeof SAS_STYLE[0]))
 static inline int sas_nstyles(void) { return SAS_NSTYLES; }
@@ -625,7 +629,8 @@ static const struct { const char *name; uint8_t ds, bs; } SAS_BEAT[] = {
     {"TECHNO", SA_DS_FOUR, SA_BS_ROLL}, {"HARD", SA_DS_FOUR, SA_BS_ROLL}, {"GABBER", SA_DS_FOUR, SA_BS_OFFBEAT},
     {"ACID", SA_DS_FOUR, SA_BS_ROLL}, {"PROG", SA_DS_FOUR, SA_BS_ROLL}, {"AFRO", SA_DS_LATIN, SA_BS_AUTO},
     {"GARAGE", SA_DS_BREAK, SA_BS_AUTO}, {"BREAKS", SA_DS_BREAK, SA_BS_OCTAVE}, {"DUB", SA_DS_SPARSE, SA_BS_SUSTAIN},
-    {"ELECTRO", SA_DS_BREAK, SA_BS_AUTO}, {"HAPPY", SA_DS_FOUR, SA_BS_OCTAVE}};
+    {"ELECTRO", SA_DS_BREAK, SA_BS_AUTO}, {"HAPPY", SA_DS_FOUR, SA_BS_OCTAVE},
+    {"MELODIC EDM", SA_DS_FOUR, SA_BS_SUSTAIN}};
 static inline void sas_beat_set(sa_settings *s, const char *style)
 {
     SA_BEAT_SET(s, SA_DS_AUTO, SA_BS_AUTO);

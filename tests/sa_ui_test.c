@@ -904,7 +904,7 @@ int main(int argc, char **argv)
     }
     for (int i = 0; i < SAS_NSOUNDS; ++i)             /* the sounds by name: each name once */
         CHECK(sas_find(SAS_SOUND[i].name) == i, "the sound %s: its name once", SAS_SOUND[i].name);
-    CHECK(SAS_NSTYLES == 39, "Overfall's 25 styles and 14 of Sardine's (%d)", SAS_NSTYLES);
+    CHECK(SAS_NSTYLES == 40, "Overfall's 26 styles (MELODIC EDM last) and 14 of Sardine's (%d)", SAS_NSTYLES);
     {   /* (Overfall FM) every style its BEAT and BASS LINE (SURPRISE ME: another's); the composer writes by them */
         for (int k = 0; k < SAS_NSTYLES; ++k) {
             if (!SAS_STYLE[k].bass[0]) continue;
