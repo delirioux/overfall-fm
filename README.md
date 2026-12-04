@@ -26,7 +26,7 @@ This is the dev branch: its links are the test build's, under /dev/ (main's, wit
 - The release (0.1): [try it](https://delirioux.github.io/overfall-fm/try/) or
   [install it](https://delirioux.github.io/overfall-fm/install/).
 
-What comes next is on the [roadmap](docs/ROADMAP.md).
+The buttons on one page: the [cheat sheet](docs/cheatsheet.html). What comes next is on the [roadmap](docs/ROADMAP.md).
 
 ## What it does
 
@@ -57,7 +57,7 @@ outro, as patterns in a chain, every track the composer's). PRESETS or KNOB 1 pi
 
 | Button | Tap | Held |
 | --- | --- | --- |
-| HOME | the tracks overview | the start page; then HOME: MENU, MIDI OUT, SYSTEM |
+| HOME | the tracks; on HOME: VIEW (every track's scope and EQ, full screen) | the start page; then HOME: MENU, MIDI OUT, SYSTEM |
 | PRESETS | the next track | |
 | FX | the track's next page; on HOME: opens the track picked (the GROOVE: its pages, ADD TRACK the last) | on HOME, a track's row: arms DELETE (SEQ deletes it) |
 | GLO | the MIXER, MUTE, SOLO, STYLE, LIVE, then PATTERNS (KNOB 1 picks a pattern, KNOB 2 the ACTION: PLAY, SAVE, CLEAR, SONG, COMPOSE; SEQ does it) and CHAIN (the patterns in order, each for its bars) | |
@@ -75,7 +75,7 @@ outro, as patterns in a chain, every track the composer's). PRESETS or KNOB 1 pi
 
 The keys only play music or enter steps; they never change settings. On HOME they play the track picked (its lane
 opens wide, as Overfall's): along with the band, or to try its sound when stopped; the DRUMS: the kit across the keys,
-kick lowest; the GROOVE: nothing. With LEAD picked, the chord playing is half lit on the keys.
+kick lowest; the GROOVE: nothing. With a synth track picked, the notes of the chord playing are half lit on the keys.
 
 **ADD TRACK**, the GROOVE's last page (ENV opens it from anywhere): PRESETS or KNOB 1 picks a track not in the
 groove yet, SEQ adds it (SEQ enters everywhere): the composer writes its part, it plays from the next bar, HOME
