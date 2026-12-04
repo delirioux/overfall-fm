@@ -641,7 +641,7 @@ void sa_own_make(sa_groove *g, sa_code *c)
     c->own = 1;
 }
 
-void sa_step_drum(sa_groove *g, int l, int st)
+static void sa_step_drum_i(sa_groove *g, int l, int st)
 {
     if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15) return;
     sa_code *c = &g->ed[l];
@@ -651,7 +651,7 @@ void sa_step_drum(sa_groove *g, int l, int st)
     if (!((c->hits >> st) & 1u)) c->acc &= (uint16_t)~(1u << st);
 }
 
-void sa_step_note(sa_groove *g, int l, int st, int note)
+static void sa_step_note_i(sa_groove *g, int l, int st, int note)
 {
     if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15) return;
     sa_code *c = &g->ed[l];
@@ -676,7 +676,7 @@ void sa_step_note(sa_groove *g, int l, int st, int note)
 static void own_clear(sa_code *c, int oct);
 /* (Overfall FM) EDIT's keys, as Overfall's: a press on a step, its shortest note (a drum's hit; a synth's the note, CHORDS
  * the chord); the same again, a sixteenth longer, up to the bar's end; off: the step's note gone (a key held) */
-void sa_step_press(sa_groove *g, int l, int st, int note, bool off)
+static void sa_step_press_i(sa_groove *g, int l, int st, int note, bool off)
 {
     if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15) return;
     sa_code *c = &g->ed[l];
@@ -710,7 +710,7 @@ void sa_step_press(sa_groove *g, int l, int st, int note, bool off)
     else { c->sn[st] = (int8_t)rel; c->chord &= (uint16_t)~b; c->sl[st] = 1; }
 }
 
-bool sa_step_roll(sa_groove *g, int l, int st, int d)
+static bool sa_step_roll_i(sa_groove *g, int l, int st, int d)
 {
     if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15) return false;
     sa_code *c = &g->ed[l];
@@ -719,7 +719,7 @@ bool sa_step_roll(sa_groove *g, int l, int st, int d)
     return true;
 }
 
-void sa_step_len(sa_groove *g, int l, int st, int d)
+static void sa_step_len_i(sa_groove *g, int l, int st, int d)
 {
     if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15) return;
     sa_code *c = &g->ed[l];
@@ -747,7 +747,7 @@ void sa_step_len(sa_groove *g, int l, int st, int d)
     c->sl[st] = (uint8_t)clampi(c->sl[st] + d, 1, 16 - st);   /* (Overfall FM: to the bar's end, as the keys) */
 }
 
-void sa_step_turn(sa_groove *g, int l, int st, int d)
+static void sa_step_turn_i(sa_groove *g, int l, int st, int d)
 {
     if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15 || !d) return;
     sa_code *c = &g->ed[l];
@@ -1202,6 +1202,7 @@ static int pick_sound(uint32_t *r, const uint16_t *list, int n) { return n > 0 ?
 /* ---- EVOLVE: every 4 bars, a track or two written anew, as Overfall's ---- */
 /* a layer its new line; false: none to give */
 static void compose_into(sa_code *dst, const sa_code *was, const sa_settings *s, int l, uint32_t seed);
+static void user_merge(sa_code *n, const sa_code *o, uint16_t keep, uint16_t gone);
 static bool renew_layer(sa_groove *g, int l, uint32_t *r)
 {
     if (l < 0 || l >= SA_LAYERS) return false;
@@ -1210,11 +1211,13 @@ static bool renew_layer(sa_groove *g, int l, uint32_t *r)
         sa_code *o = &g->s.code[l];
         if (o->type != SA_T_NONE && o->own && o->pat != SA_PAT_OFF && !g->s.live[l].hand && !sa_layer_pending(g, l)) {
             if (o->type == SA_T_DRUM && l != SA_L_DRUM0 + SA_DR_HATS) return false;
-            int t = o->type == SA_T_DRUM ? SA_L_DRUM0 : l;
+            int t = o->type == SA_T_DRUM ? SA_L_DRUM0 : l, n = t == SA_L_DRUM0 ? SA_DROWS : 1;
+            for (int k = 0; k < n; ++k) if (g->u_hold[t + k]) return false;   /* (you just changed it: left alone) */
             compose_into(g->ed, g->s.code, &g->s, t, rnd_next(r));
-            if (t == SA_L_DRUM0)
-                for (int k = 0; k < SA_DROWS; ++k) g->s.code[SA_L_DRUM0 + k] = g->ed[SA_L_DRUM0 + k];
-            else g->s.code[l] = g->ed[l];
+            for (int k = 0; k < n; ++k) {          /* your steps kept in the new line */
+                user_merge(&g->ed[t + k], &g->s.code[t + k], g->u_keep[t + k], g->u_gone[t + k]);
+                g->s.code[t + k] = g->ed[t + k];
+            }
             g->sound_sig++;
             return true;
         }
@@ -1539,6 +1542,11 @@ static void set_now(sa_groove *g)
     for (int l = 0; l < SA_LAYERS; ++l) hand[l] = g->s.live[l].hand;
     g->set_next = 0;
     sa_all_off(g);
+    if (!g->set_keep) {                            /* (another groove: your changes were the last one's) */
+        memset(g->u_keep, 0, sizeof g->u_keep);
+        memset(g->u_gone, 0, sizeof g->u_gone);
+        memset(g->u_hold, 0, sizeof g->u_hold);
+    }
     g->s = *n;
     g->s.palette = pal;
     g->s.look = look;
@@ -1590,6 +1598,7 @@ static void bar_line(sa_groove *g)
         g->build_req = false;                      /* LIVE: the next layer in, on this 1 */
         build_in(g);
     }
+    for (int l = 0; l < SA_LAYERS; ++l) if (g->u_hold[l]) g->u_hold[l]--;
     if (g->s.evolve && g->bar > 0 && g->bar % 4 == 0) {   /* (Overfall FM) EVOLVE, as Overfall's: on every 4 bars a
                                                     * track written anew, LIGHT one, MORE two (and now and then the chords) */
         uint32_t sd = (uint32_t)g->bar * 2654435761u + g->clock;
@@ -2690,6 +2699,45 @@ void sa_rec(sa_groove *g, int layer, bool on)
     if (!g->playing) sa_play(g, true);
     msg(g, "REC: COUNT-IN");
 }
+
+/* (Overfall FM) a step you changed by hand: kept as you left it when EVOLVE writes the track anew, and the track left
+ * alone for two of EVOLVE's turns */
+static bool step_has(const sa_code *c, int st)
+{
+    uint16_t b = (uint16_t)(1u << st);
+    return c->type == SA_T_DRUM ? (c->hits & b) != 0 : c->sn[st] != SA_NO_NOTE || (c->chord & b) != 0;
+}
+static void user_touch(sa_groove *g, int l, int st)
+{
+    if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15) return;
+    uint16_t b = (uint16_t)(1u << st);
+    if (step_has(&g->ed[l], st)) { g->u_keep[l] |= b; g->u_gone[l] &= (uint16_t)~b; }
+    else { g->u_gone[l] |= b; g->u_keep[l] &= (uint16_t)~b; }
+    g->u_hold[l] = 8;
+}
+/* a new line n (EVOLVE's) with your steps from o, the line as you left it */
+static void user_merge(sa_code *n, const sa_code *o, uint16_t keep, uint16_t gone)
+{
+    if (!(keep | gone) || !o->own || n->type != o->type) return;
+    if (keep && n->type == SA_T_SYNTH) n->ooct = o->ooct;
+    for (int st = 0; st < 16; ++st) {
+        uint16_t b = (uint16_t)(1u << st), nb = (uint16_t)~b;
+        if (!((keep | gone) & b)) continue;
+        bool k = (keep & b) != 0;
+        n->hits = (uint16_t)((n->hits & nb) | (k ? o->hits & b : 0));
+        n->acc = (uint16_t)((n->acc & nb) | (k ? o->acc & b : 0));
+        n->chord = (uint16_t)((n->chord & nb) | (k ? o->chord & b : 0));
+        n->sn[st] = k ? o->sn[st] : (n->type == SA_T_DRUM ? 0 : SA_NO_NOTE);
+        n->sl[st] = k ? o->sl[st] : 1;
+    }
+}
+void sa_step_drum(sa_groove *g, int l, int st) { sa_step_drum_i(g, l, st); user_touch(g, l, st); }
+void sa_step_note(sa_groove *g, int l, int st, int note) { sa_step_note_i(g, l, st, note); user_touch(g, l, st); }
+void sa_step_press(sa_groove *g, int l, int st, int note, bool off) { sa_step_press_i(g, l, st, note, off); user_touch(g, l, st); }
+bool sa_step_roll(sa_groove *g, int l, int st, int d) { bool r = sa_step_roll_i(g, l, st, d); if (r) user_touch(g, l, st); return r; }
+void sa_step_len(sa_groove *g, int l, int st, int d) { sa_step_len_i(g, l, st, d); user_touch(g, l, st); }
+void sa_step_turn(sa_groove *g, int l, int st, int d) { sa_step_turn_i(g, l, st, d); user_touch(g, l, st); }
+
 void sa_rec_note(sa_groove *g, int layer, int note, int vel, bool down)
 {
     if (g->rec_state != SA_REC_ON || layer < 0 || layer >= SA_LAYERS || note < 0 || note > 127) return;
@@ -2698,6 +2746,7 @@ void sa_rec_note(sa_groove *g, int layer, int note, int vel, bool down)
     if (n < 1 || n > 16) n = 16;
     int st = ((g->tick + SA_TPS / 2) / SA_TPS) % n;   /* (the nearest sixteenth: late in the bar, the next bar's 1) */
     sa_code *c = &g->s.code[layer];
+    if (down) { g->u_keep[layer] |= (uint16_t)(1u << st); g->u_gone[layer] &= (uint16_t)~(1u << st); g->u_hold[layer] = 8; }
     if (c->type == SA_T_DRUM) {
         if (!down) return;
         c->hits |= (uint16_t)(1u << st);

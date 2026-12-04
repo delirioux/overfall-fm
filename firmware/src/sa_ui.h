@@ -174,6 +174,9 @@ typedef struct {
                                           * slowly (the glue fills them, by part) */
     bool home_was;                        /* (HOME's tall panel drawn last time) */
     uint32_t sig_view[2];                 /* (VIEW, full screen: its two halves as last sent) */
+    uint8_t restart;                      /* (Overfall FM) a new groove: the glue stops, clears, a pause, plays it from the 1 */
+    uint16_t mix_chg;                     /* (Overfall FM) a track's mixer (LEVEL, MUTE, CUT ..) changed by hand: a bit a
+                                           * layer, bit 15 the DRUMS' volume; carried as instr_chg */
     uint16_t instr_chg;                   /* (Overfall FM) a track's instrument changed by hand (a bit a layer; bit 15 the
                                           * KIT): the glue carries it into the CHAIN's patterns, as Overfall's sounds are
                                           * the song's */

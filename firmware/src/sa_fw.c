@@ -1185,11 +1185,12 @@ static bool sa_song_arm(int k)
 /* (Overfall FM) an instrument changed by hand while the CHAIN is on: the same in every pattern the CHAIN plays (and the
  * one already armed for the next bar line), as Overfall's sounds are the song's, not a section's. The bank goes to the
  * flash once stopped */
+void fx_clear(void);                                         /* (fx.c) */
 static void sa_instr_carry(void)
 {
-    uint16_t m = sa_u.instr_chg;
-    sa_u.instr_chg = 0;
-    if (!m || !sa_u.song.on) return;
+    uint16_t m = sa_u.instr_chg, mx = sa_u.mix_chg;
+    sa_u.instr_chg = sa_u.mix_chg = 0;
+    if (!(m | mx) || !sa_u.song.on) return;
     for (int k = -1; k < (int)SV_SETS; ++k) {
         sa_settings *t = k < 0 ? &sa_song_set : &sa_bank[k];
         if (k >= 0) {
@@ -1204,6 +1205,9 @@ static void sa_instr_carry(void)
             if (t->code[l].type == SA_T_DRUM) t->code[l].amode = sa_g.s.code[l].amode;   /* (a drum's variation) */
         }
         if (m & 0x8000u) t->kit = sa_g.s.kit;
+        for (int l = 0; l < SA_LAYERS; ++l)                  /* (a track's mixer too: LEVEL, MUTE, CUT ..) */
+            if ((mx >> l) & 1u) { uint8_t h = t->live[l].hand; t->live[l] = sa_g.s.live[l]; t->live[l].hand = h; }
+        if (mx & 0x8000u) { t->dvol = sa_g.s.dvol; t->dmute = sa_g.s.dmute; }
         fm1_irq_on();
         if (k >= 0) sa_bank_dirty |= (uint16_t)(1u << k);
     }
@@ -1424,8 +1428,32 @@ static void sa_frame(void)
         sa_save_ms = now;
     }
     if (sa_u.req_act >= 0) {
+        int act = sa_u.req_act;
         sa_set_do(sa_u.req_act, sa_u.req_slot);
         sa_u.req_act = -1;
+        if (act == SV_SA_STYLE || act == SV_SA_LIVE || act == SV_SA_COMPOSE || act == SV_SA_EMPTY || act == SV_SA_SONG)
+            sa_u.restart = 1;                                /* (a new groove: the old one gone first) */
+    }
+    {   /* (Overfall FM) a new groove while playing: stop, a clean slate (no tails, no voices), a pause, then from the 1 */
+        static uint32_t at;
+        static bool wait;
+        if (sa_u.restart) {
+            sa_u.restart = 0;
+            if (sa_g.playing) {
+                fm1_irq_off();
+                sa_play(&sa_g, false);
+                fm1_irq_on();
+                fx_clear();
+                wait = true;
+                at = now;
+            }
+        }
+        if (wait && now - at >= 300u) {
+            wait = false;
+            fm1_irq_off();
+            sa_play(&sa_g, true);
+            fm1_irq_on();
+        }
     }
     sa_instr_carry();
     sa_song();

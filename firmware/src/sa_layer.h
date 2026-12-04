@@ -253,6 +253,10 @@ typedef struct {
     uint8_t gate_off[SA_SYNTHS];                    /* 0..127: how far each synth part's gate has it down now */
     int8_t pan_now[SA_SYNTHS];                      /* each synth part's pan now, -64..63 (the glue puts it in) */
     bool fill_held;                                 /* ENV held: a drum fill from the next beat, as long as it is held */
+    /* (Overfall FM) what you changed by hand, kept: the steps you set (keep) or took out (gone) on a track, EVOLVE
+     * writes its new lines around them; u_hold: bars EVOLVE leaves a track you just touched alone */
+    uint16_t u_keep[SA_LAYERS], u_gone[SA_LAYERS];
+    uint8_t u_hold[SA_LAYERS];
     uint8_t fill_on, fill_kind, fill_step;          /* playing it; which (ROLL TOMS BUILD STUTTER FLAM SYNCO CLAPS GHOST,
                                                      * by turns); the step of its bar */
     bool brk_held, brk_on;                          /* ARP held: BREAK, the drums and the bass out; back on the next 1 */

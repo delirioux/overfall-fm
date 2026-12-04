@@ -2678,7 +2678,7 @@ static void sv_generate(sa_ui *u, int v, int d)
     uint32_t seed = (uint32_t)u->gen[t] * 7919u + (uint32_t)t * 104729u + (uint32_t)g->s.style * 131u + 1u;
     char m[32], a[8];
     SV_LOCK();
-    if (t == 0) sa_compose_groove(g, seed);
+    if (t == 0) { sa_compose_groove(g, seed); u->restart = 1; }   /* (a new groove: the old one gone first) */
     else sa_compose(g, v == SV_V_DRUMS ? SA_L_DRUM0 : sv_slot_of_view(v), seed);
     sa_drop(g);                                    /* (from the next bar: no SEQ to press) */
     SV_UNLOCK();
@@ -2743,7 +2743,19 @@ static void sv_track_knob(sa_ui *u, int l, int i, int d)
     u->changed = true;
 }
 
-void sv_knob(sa_ui *u, int k, int d)
+static void sv_knob_i(sa_ui *u, int k, int d);
+void sv_knob(sa_ui *u, int k, int d)               /* (Overfall FM) a mixer change noted, for the patterns after this */
+{
+    const sa_settings *s = &u->g->s;
+    sa_live was[SA_LAYERS];
+    uint8_t dv = s->dvol, dm = s->dmute;
+    memcpy(was, s->live, sizeof was);
+    sv_knob_i(u, k, d);
+    for (int l = 0; l < SA_LAYERS; ++l)
+        if (memcmp(&was[l], &s->live[l], sizeof was[l])) u->mix_chg |= (uint16_t)(1u << l);
+    if (dv != s->dvol || dm != s->dmute) u->mix_chg |= 0x8000u;
+}
+static void sv_knob_i(sa_ui *u, int k, int d)
 {
     sa_groove *g = u->g;
     sa_settings *s = &g->s;
