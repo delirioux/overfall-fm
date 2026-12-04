@@ -487,18 +487,24 @@ EXPORT uint32_t web_sample_rate(void) { return FS; }
 EXPORT uint32_t web_sound_count(void) { return (uint32_t)SAS_NSOUNDS; }
 EXPORT const char *web_sound_name(uint32_t i) { return sas_of((int)i)->name; }
 EXPORT uint32_t web_sound_role(uint32_t i) { return sas_of((int)i)->role; }
-EXPORT uint32_t web_pat_count(void) { return (uint32_t)sa_synth_pats(); }
-EXPORT const char *web_pat_name(uint32_t i) { return sa_pat_name(SA_T_SYNTH, (int)i); }
+/* (0.2: no pattern library) one line of its own: a note on each beat, a beat long (the bass's two octaves lower) */
+EXPORT uint32_t web_pat_count(void) { return 1u; }
+EXPORT const char *web_pat_name(uint32_t i) { (void)i; return "BEATS"; }
 EXPORT void web_test_solo(uint32_t slot, uint32_t sound, uint32_t pat)
 {
     for (int l = 0; l < SA_LAYERS; ++l) sa_mute(&sa_g, l, l != (int)slot);
     sa_code *cs[2] = {&sa_g.s.code[slot], &sa_g.ed[slot]};
     for (int k = 0; k < 2; ++k) {
         cs[k]->amode = SA_AR_OFF;
-        cs[k]->pat = (uint8_t)pat;
-        cs[k]->own = 0;
+        cs[k]->own = 1;
+        cs[k]->hits = cs[k]->acc = cs[k]->chord = 0;
+        for (int st = 0; st < 16; ++st) {
+            cs[k]->sn[st] = st % 4 ? SA_NO_NOTE : (int8_t)(slot == SA_L_BASS ? 36 : 60);
+            cs[k]->sl[st] = st % 4 ? 0 : 4;
+        }
         for (int i = 0; i < SA_MODS; ++i) cs[k]->mod[i].type = SA_M_OFF;
     }
+    (void)pat;
     sa_g.build_out = 0;
     sa_g.s.patb[slot] = 0;
     sa_sound_now(&sa_g, (int)slot, (int)sound);
@@ -515,17 +521,16 @@ EXPORT void web_test_kit(uint32_t k) { sa_g.s.kit = (uint8_t)(k % SA_KITS); }
 EXPORT void web_test_row(uint32_t row, uint32_t dv, uint32_t var, uint32_t pat)
 {
     int slot = SA_L_DRUM0 + (int)row;
-    if (pat >= (uint32_t)sa_drum_pats())           /* (none given: OFFBEAT, a hit on each off eighth, room to ring) */
-        for (int i = 0; i < sa_drum_pats(); ++i)
-            if (!strcmp(sa_pat_name(SA_T_DRUM, i), "OFFBEAT")) pat = (uint32_t)i;
+    (void)pat;                                     /* (0.2: no pattern library) a hit on each off eighth, room to ring */
     for (int l = 0; l < SA_LAYERS; ++l) sa_mute(&sa_g, l, l != slot);
     sa_code *cs[2] = {&sa_g.s.code[slot], &sa_g.ed[slot]};
     for (int k = 0; k < 2; ++k) {
         cs[k]->type = SA_T_DRUM;
         cs[k]->sound = (uint8_t)dv;
         cs[k]->amode = (uint8_t)(var % SA_DVARS);
-        cs[k]->pat = (uint8_t)pat;
-        cs[k]->own = 0;
+        cs[k]->own = 1;
+        cs[k]->hits = 0x4444u;
+        cs[k]->acc = 0;
         for (int i = 0; i < SA_MODS; ++i) cs[k]->mod[i].type = SA_M_OFF;
     }
     sa_g.build_out = 0;
