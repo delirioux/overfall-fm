@@ -91,11 +91,24 @@ Felucca by Leo Kuroshita, Hügelton Instruments</small>
 """
 
 
+def cheat(out):
+    """the cheat sheet (docs/cheatsheet.html, a fragment) as a page of its own: cheatsheet/ (fmhub.json's "cheat")"""
+    frag = (ROOT / "docs/cheatsheet.html").read_text(encoding="utf-8")
+    d = Path(out) / "cheatsheet"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "index.html").write_text(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,'
+        'initial-scale=1"><title>Overfall FM cheat sheet</title></head><body style="margin:0;background:#080D13;'
+        'display:flex;justify-content:center"><div style="max-width:380px;width:100%;padding:28px 16px 16px">'
+        + frag + "</div></body></html>\n", encoding="utf-8")
+
+
 def waiting(out):
     """the start page before the first release: no package yet, the test build under dev/"""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "docs/overfall-fm-logo.png", out / "overfall-fm-logo.png")
+    cheat(out)
     dev = (out / "dev" / "index.html").exists()
     body = ('<p class="t">Not released yet: Overfall FM is being tested on the FM-1. The test build installs, and plays in the '
             'browser, from the dev branch.</p>'
@@ -147,6 +160,7 @@ def main(pkg, build, out):
     for doc in ("LICENSE", "LICENSING.md"):
         shutil.copy(ROOT / doc, fw / doc)
     shutil.copy(ROOT / "docs/overfall-fm-logo.png", out / "overfall-fm-logo.png")
+    cheat(out)
     emu = ROOT / os.environ.get("SA_EMU_DIR", "build/sa_emu")   # (the browser build of this package's branch)
     try_link = ""
     if (emu / "overfall-fm.wasm").exists() and os.environ.get("SA_SITE_TRY") != "0":

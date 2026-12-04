@@ -1,11 +1,11 @@
 {
-  "what": "A live groovebox for the FM-1, a smaller Overfall: build a groove track by track (drums, bass, chords, lead, arp, SFX), the composer writes each part when you ask, edit the steps live on the keys, save what you hear as patterns and chain them into a song. Overfall's 388 sounds, 16 kits and 39 styles, on Felucca.",
+  "what": "A live groovebox for the FM-1, a smaller Overfall: build a groove track by track, the composer writes each part when you ask, edit steps live on the keys, save patterns and chain them into a song. Overfall's sounds, kits and styles, on Felucca.",
   "author": "delirioux",
   "kinds": [
     "groove"
   ],
   "play": "https://delirioux.github.io/overfall-fm/try/",
-  "cheat": "docs/cheatsheet.html",
+  "cheat": "https://delirioux.github.io/overfall-fm/cheatsheet/",
   "image": "docs/overfall-fm-logo.png",
   "color": "#1FB8CC",
   "sounds": "CC0: Kawai grand from Versilian Studios' VCSL; drums synthesized by Felucca's tools/gen_waves.py (Hügelton Sample Pack, CC0 1.0)"

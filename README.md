@@ -26,7 +26,7 @@ This is the dev branch: its links are the test build's, under /dev/ (main's, wit
 - The release (0.1): [try it](https://delirioux.github.io/overfall-fm/try/) or
   [install it](https://delirioux.github.io/overfall-fm/install/).
 
-The buttons on one page: the [cheat sheet](docs/cheatsheet.html). What comes next is on the [roadmap](docs/ROADMAP.md).
+The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/). What comes next is on the [roadmap](docs/ROADMAP.md).
 
 ## What it does
 
