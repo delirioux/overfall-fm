@@ -683,19 +683,22 @@ int main(int argc, char **argv)
     to_view(SV_V_DRUMS);
     press(SV_B_EDIT);
     sv_knob(&ui, SV_K1, 2);
-    if ((sv_ed_bits(&ui, ui.layer) >> 2) & 1u) sv_knob(&ui, SV_K2, -20);
+    if ((sv_ed_bits(&ui, ui.layer) >> 2) & 1u) sa_step_press(&g, ui.layer, 2, 0, true);
     sv_knob(&ui, SV_K2, 1);
-    CHECK((sv_ed_bits(&ui, ui.layer) >> 2) & 1u, "EDIT, a drum: KNOB 2 (LENGTH) up on a rest, a hit on step 3");
+    CHECK(!((sv_ed_bits(&ui, ui.layer) >> 2) & 1u), "EDIT, a drum: KNOB 2 (ROLL) on a rest: nothing (a hit's ROLL)");
+    sa_step_press(&g, ui.layer, 2, 0, false);
     sv_knob(&ui, SV_K2, 2);
-    CHECK(g.ed[ui.layer].sl[2] == 3 && !memcmp(&g.ed[ui.layer], &g.s.code[ui.layer], sizeof g.ed[0]),
-          "LENGTH 3, in the loop at once (%d)", g.ed[ui.layer].sl[2]);
+    CHECK(sa_roll(&g.ed[ui.layer], 2) == 2 && !memcmp(&g.ed[ui.layer], &g.s.code[ui.layer], sizeof g.ed[0]),
+          "(Overfall's) ROLL X3 on the hit, in the loop at once (%d)", sa_roll(&g.ed[ui.layer], 2));
+    sv_knob(&ui, SV_K2, -9);
+    CHECK(sa_roll(&g.ed[ui.layer], 2) == 0, "ROLL down to OFF");
     sv_knob(&ui, SV_K4, 1);
     CHECK((sv_ed_bits(&ui, ui.layer) & 0xF000u) == 0xF000u && !strcmp(sv_fill_name(&ui, ui.fill), "ROLL"),
           "(Overfall FM) FILL on KNOB 4, as a synth's: ROLL, the last beat in sixteenths (%04x)", sv_ed_bits(&ui, ui.layer));
     sv_knob(&ui, SV_K4, -1);
     CHECK(ui.fill == 0 && !memcmp(&g.ed[ui.layer], &ui.fill_orig, sizeof ui.fill_orig) &&
           !memcmp(&g.s.code[ui.layer], &ui.fill_orig, sizeof ui.fill_orig), "FILL back to CURR: as EDIT found it, playing too");
-    sv_knob(&ui, SV_K2, 1);
+    sa_step_press(&g, ui.layer, 2, 0, false);      /* (a hit on step 3 again: FILL's CURR took it back) */
     press(SV_B_REC);
     {
         uint32_t fl, dl;
@@ -904,7 +907,7 @@ int main(int argc, char **argv)
     }
     for (int i = 0; i < SAS_NSOUNDS; ++i)             /* the sounds by name: each name once */
         CHECK(sas_find(SAS_SOUND[i].name) == i, "the sound %s: its name once", SAS_SOUND[i].name);
-    CHECK(SAS_NSTYLES == 40, "Overfall's 26 styles (MELODIC EDM last) and 14 of Sardine's (%d)", SAS_NSTYLES);
+    CHECK(SAS_NSTYLES == 41, "Overfall's 27 styles (MELODIC EDM and TRAP last) and 14 of Sardine's (%d)", SAS_NSTYLES);
     {   /* (Overfall FM) every style its BEAT and BASS LINE (SURPRISE ME: another's); the composer writes by them */
         for (int k = 0; k < SAS_NSTYLES; ++k) {
             if (!SAS_STYLE[k].bass[0]) continue;
@@ -937,6 +940,21 @@ int main(int argc, char **argv)
         t.meter = SA_MT_44;
         sa_compose_settings(&t, 5, 0x0F);
         CHECK(t.code[SA_L_DRUM0 + SA_DR_RIM].hits == 0x1449u, "LATIN: the son clave on the rim (%04x)", t.code[SA_L_DRUM0 + SA_DR_RIM].hits);
+        int trap = -1, rolls = 0, onkick = 1;      /* (Overfall's TRAP, 4 Dec) */
+        for (int k = 0; k < SAS_NSTYLES; ++k) if (!strcmp(SAS_STYLE[k].name, "TRAP")) trap = k;
+        for (uint32_t sd = 1; sd <= 12; ++sd) {
+            sas_style_apply(&t, trap, sd, &pl, 0x3F);
+            t.meter = SA_MT_44;
+            sa_compose_settings(&t, sd, 0x0F);
+            const sa_code *hc = &t.code[SA_L_DRUM0 + SA_DR_HATS], *kc = &t.code[SA_L_DRUM0 + SA_DR_KICK];
+            for (int st = 0; st < 16; ++st) {
+                if (sa_roll(hc, st)) { rolls++; if (!((hc->hits >> st) & 1u)) rolls -= 100; }
+                if (t.code[SA_L_BASS].sn[st] != SA_NO_NOTE && !((kc->hits >> st) & 1u)) onkick = 0;
+            }
+            if (!(kc->hits & 1u) || t.code[SA_L_DRUM0 + SA_DR_CLAP].hits != 0x0100u) onkick = 0;
+        }
+        CHECK(SA_BEAT_OF(&t) == SA_DS_TRAP && SA_BASS_OF(&t) == SA_BS_808 && onkick && rolls > 0,
+              "TRAP: half time (the clap on three), the 808 on the kick, the hats' ROLLs on hits (%d)", rolls);
     }
     {
         sa_pool pool;

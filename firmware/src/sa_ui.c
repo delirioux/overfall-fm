@@ -585,9 +585,9 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         bool on = e->type == SA_T_DRUM && ((sv_ed_bits(u, l) >> st) & 1u);
         sv_fmt_int(t, st + 1);                     /* (Overfall FM) as a synth track's: STEP LENGTH .. FILL */
         sv_card_txt(&c[0], "STEP", t, st * 1000 / 15, false);
-        int n = on ? (e->own ? e->sl[st] : 1) : 0;
-        if (on) { sv_fmt_int(t, n); sv_cat(t, "/16", sizeof t); }
-        sv_card_txt(&c[1], "LENGTH", on ? t : "-", on ? (n - 1) * 1000 / 15 : -1, false);
+        static const char *const RN[SA_ROLLS] = {"OFF", "X2", "X3", "X4", "X6"};   /* (Overfall's ROLL, 4 Dec) */
+        int rl = on && e->own ? sa_roll(e, st) : 0;
+        sv_card_txt(&c[1], "ROLL", on ? RN[rl] : "-", on ? rl * 1000 / (SA_ROLLS - 1) : -1, rl > 0);
         sv_card_txt(&c[2], "SOLO", g->ed_solo == l + 1 ? "ON" : "OFF", g->ed_solo == l + 1 ? 1000 : 0,
                     g->ed_solo == l + 1);              /* (0.8.39) the drum alone, while editing */
         sv_card_txt(&c[3], "FILL", sv_fill_name(u, u->fill), u->fill * 1000 / (sv_fills(u) - 1), u->fill > 0);
@@ -2181,6 +2181,10 @@ static void sv_panel_edit_drum(sa_ui *u)
         if (k == now) c = on ? T_TEXT : ux_mix(T_SURF, T_TEXT, 30);
         if (k == st) cv_rrect(x - 2, 34, 16, 48, 3, T_TEXT, T_SURF);
         cv_rrect(x, 36, 12, 44, 3, c, T_SURF);
+        if (on && e->own && sa_roll(e, k)) {       /* (Overfall's) a ROLL: its hits, the step split */
+            int nr = SA_ROLL_N[sa_roll(e, k)];
+            for (int r = 1; r < nr; ++r) cv_rect(x + r * 12 / nr, 38, 1, 40, T_SURF);
+        }
         if (k % 4 == 0) cv_rect(x, 86, 12, 2, T_DIM);
     }
     for (int k = 0; k < 16; ++k) {                 /* (Overfall FM) a hit's length: a line on under the steps it lasts */
@@ -2987,10 +2991,12 @@ void sv_knob(sa_ui *u, int k, int d)
         sv_edit_live(u);
         return;
     }
-    if (u->page == SV_PG_EDIT && u->view == SV_V_DRUMS) {   /* EDIT, a drum: KNOB 1 the step, KNOB 2 its length (a rest
-                                                    * up: a hit; below 1: off), KNOB 3 SOLO */
+    if (u->page == SV_PG_EDIT && u->view == SV_V_DRUMS) {   /* EDIT, a drum: KNOB 1 the step, KNOB 2 its ROLL (Overfall's,
+                                                    * a hit's: OFF X2 X3 X4 X6; its length: the keys), KNOB 3 SOLO */
         if (i == 0) u->scur = sv_wrap(u->scur + d, 16);
-        else if (i == 1 && g->ed[l].type == SA_T_DRUM) sa_step_len(g, l, sv_clampi(u->scur, 0, 15), d);
+        else if (i == 1 && g->ed[l].type == SA_T_DRUM) {
+            if (!sa_step_roll(g, l, sv_clampi(u->scur, 0, 15), d)) sv_msg(u, "ROLL: A STEP WITH A HIT");
+        }
         else if (i == 2) {                         /* SOLO: the drum edited alone (EDIT only: off on leaving it) */
             g->ed_solo = d > 0 ? (uint8_t)(l + 1) : 0;
             sv_msg(u, g->ed_solo ? "SOLO: THIS DRUM ALONE" : "SOLO OFF");

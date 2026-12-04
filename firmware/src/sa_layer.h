@@ -84,6 +84,11 @@ typedef struct {
 } sa_code;
 #define SA_NO_NOTE (-128)
 #define SA_PAT_OFF 255                              /* a layer's pattern OFF: it plays nothing (a ready pattern's place) */
+/* (Overfall FM, as Overfall's 4 Dec) a drum step's ROLL: its hits, evenly inside the step, rising into the next; kept in
+ * the step's sn (a drum has no notes there): 0 (or SA_NO_NOTE) one hit, 1..4 X2 X3 X4 X6 */
+#define SA_ROLLS 5
+static const uint8_t SA_ROLL_N[SA_ROLLS] = {1, 2, 3, 4, 6};
+static inline int sa_roll(const sa_code *c, int st) { int v = c->sn[st & 15]; return v >= 1 && v < SA_ROLLS ? v : 0; }
 /* the fixed layers (0.7): LEAD, CHORD and BASS on the synth parts of the same number; the drums in the slots after */
 enum { SA_L_LEAD, SA_L_CHORD, SA_L_BASS, SA_L_DRUM0, SA_L_ARP = 10, SA_L_SFX = 11 };
 /* a synth part's layer (0..2 its own number, ARP and SFX the last two slots), -1 none */
@@ -357,9 +362,9 @@ void sa_compose_groove(sa_groove *g, uint32_t seed);
 /* (Overfall FM) a style's BEAT and BASS LINE, as Overfall's (of_comp.h DS_*, BS_*): how the composer writes the drums
  * and the bass in 4/4 (AUTO: its own, by FEEL). Kept in sa_settings.pad[1]: the beat low, the bass line high */
 enum { SA_DS_AUTO, SA_DS_FOUR, SA_DS_DISCO, SA_DS_BREAK, SA_DS_80S, SA_DS_LATIN, SA_DS_SPARSE, SA_DS_DNB, SA_DS_SWING,
-       SA_DS_MARCH, SA_DS_BOSSA, SA_DS_METAL, SA_DSS };
+       SA_DS_MARCH, SA_DS_BOSSA, SA_DS_METAL, SA_DS_TRAP, SA_DSS };
 enum { SA_BS_AUTO, SA_BS_OFFBEAT, SA_BS_OCTAVE, SA_BS_ROLL, SA_BS_TUMBAO, SA_BS_SUSTAIN, SA_BS_WALK, SA_BS_OOMPAH,
-       SA_BS_BOSSA, SA_BS_RIFF, SA_BSS };
+       SA_BS_BOSSA, SA_BS_RIFF, SA_BS_808, SA_BSS };
 #define SA_BEAT_OF(s) ((s)->pad[1] & 15u)
 #define SA_BASS_OF(s) ((s)->pad[1] >> 4)
 #define SA_BEAT_SET(s, ds, bs) ((s)->pad[1] = (uint8_t)(((ds) % SA_DSS) | ((bs) % SA_BSS) << 4))
@@ -392,6 +397,7 @@ void sa_step_press(sa_groove *g, int l, int st, int note, bool off);   /* (Overf
 void sa_step_note(sa_groove *g, int layer, int step, int note); /* a note (snapped) on, the same again off; a chord
                                                                  * layer: the chord on or off */
 void sa_step_len(sa_groove *g, int layer, int step, int d);   /* (a note's length; below 1: the note goes) */
+bool sa_step_roll(sa_groove *g, int layer, int step, int d);  /* a drum hit's ROLL d up or down; false: no hit there */
 void sa_step_turn(sa_groove *g, int layer, int step, int d);  /* EDIT's NOTE knob: a rest gets a note (the one before,
                                                                * else the layer's root), a note moves d steps of the
                                                                * scale; a chord layer's step: the chord on or off */

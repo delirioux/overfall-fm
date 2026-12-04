@@ -294,8 +294,18 @@ static void query(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a
             if (c->own) {                          /* the layer's own: its sixteenths */
                 for (int i = 0; i < 16; ++i) {
                     int32_t t = cy * SA_TPB + i * SA_TPS;
-                    if (t < a || t >= b) continue;
                     int v = (c->acc >> i) & 1u ? 124 : 104;
+                    if (c->type == SA_T_DRUM && ((c->hits >> i) & 1u) && sa_roll(c, i)) {   /* a ROLL: its hits in the
+                                                    * step (X4: 0 2 3 5 ticks of its 6), rising 72 % .. 100 % (Overfall's) */
+                        int nr = SA_ROLL_N[sa_roll(c, i)];
+                        for (int h = 0; h < nr; ++h) {
+                            int32_t th = t + (h * 2 * SA_TPS + nr) / (2 * nr);
+                            if (th >= a && th < b)
+                                qadd(0, th, SA_TPS / nr, 0, 0, h ? v * (72 + 28 * h / (nr - 1)) / 100 : v, 0);
+                        }
+                        continue;
+                    }
+                    if (t < a || t >= b) continue;
                     if (c->type == SA_T_DRUM) {
                         if ((c->hits >> i) & 1u) qadd(0, t, c->sl[i] > 1 ? c->sl[i] * SA_TPS : 3, 0, 0, v, 0);   /* (a
                                                     * length set: its note that long, MIDI out) */
@@ -675,7 +685,7 @@ void sa_step_press(sa_groove *g, int l, int st, int note, bool off)
     int max = 16 - st;
     if (c->type == SA_T_DRUM) {
         if (!c->own) own_clear(c, 0);
-        if (off) { c->hits &= (uint16_t)~b; c->acc &= (uint16_t)~b; c->sl[st] = 1; }
+        if (off) { c->hits &= (uint16_t)~b; c->acc &= (uint16_t)~b; c->sl[st] = 1; c->sn[st] = 0; }   /* (its ROLL too) */
         else if (c->hits & b) c->sl[st] = (uint8_t)clampi(c->sl[st] + 1, 1, max);
         else { c->hits |= b; c->sl[st] = 1; }
         c->pat = 0;
@@ -698,6 +708,15 @@ void sa_step_press(sa_groove *g, int l, int st, int note, bool off)
     int rel = clampi((g->snap ? sa_snap(&g->ed_harm, note) : note) - g->ed_harm.key, -127, 127);
     if (c->sn[st] == rel && !(c->chord & b)) c->sl[st] = (uint8_t)clampi(c->sl[st] + 1, 1, max);
     else { c->sn[st] = (int8_t)rel; c->chord &= (uint16_t)~b; c->sl[st] = 1; }
+}
+
+bool sa_step_roll(sa_groove *g, int l, int st, int d)
+{
+    if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15) return false;
+    sa_code *c = &g->ed[l];
+    if (c->type != SA_T_DRUM || !c->own || !((c->hits >> st) & 1u)) return false;
+    c->sn[st] = (int8_t)clampi(sa_roll(c, st) + d, 0, SA_ROLLS - 1);
+    return true;
 }
 
 void sa_step_len(sa_groove *g, int l, int st, int d)
@@ -2129,6 +2148,20 @@ static bool comp_bass_style(sa_code *c, const sa_settings *s, uint32_t *r)
         }
         break;
     }
+    case SA_BS_808: {                              /* TRAP (Overfall's, 4 Dec): the 808 on the kick, each note to the next
+                                                    * kick, now and then an octave up (more with COMPLEX); no kick: 1, 11 */
+        const sa_code *kc = &s->code[SA_L_DRUM0 + SA_DR_KICK];
+        uint16_t kh = kc->type == SA_T_DRUM && kc->own ? kc->hits : 0;
+        if (!kh) kh = (uint16_t)(1u | 1u << 10);
+        for (int st = 0, first = 1; st < 16; ++st) {
+            if (!((kh >> st) & 1u)) continue;
+            int nx = st + 1;
+            while (nx < 16 && !((kh >> nx) & 1u)) nx++;
+            own_note(c, st, !first && rf(r) < 0.15f + cx * 0.45f ? 7 : 0, nx - st, first);
+            first = 0;
+        }
+        break;
+    }
     default: return false;
     }
     return true;
@@ -2264,7 +2297,8 @@ static bool comp_drums_style(sa_code *dst, const sa_code *was, const sa_settings
     float e = fl01(s, SA_PART_DRUMS, SA_FL_ENERGY), dn = fl01(s, SA_PART_DRUMS, SA_FL_DENSITY),
           cx = fl01(s, SA_PART_DRUMS, SA_FL_COMPLEX);
     if (!ds || s->meter != SA_MT_44) return false;
-    uint16_t k = 0, sn = 0, cl = 0, hh = 0, tm = 0, rm = 0, pc = 0, ka = 0, sa = 0, ha = 0;
+    uint16_t k = 0, sn = 0, cl = 0, hh = 0, tm = 0, rm = 0, pc = 0, ka = 0, sa = 0, ha = 0, ca = 0;
+    uint8_t roll[16] = {0};                        /* (TRAP) the hats' ROLLs */
 #define B(st) ((uint16_t)(1u << (st)))
     /* the hats' figures: sixteenths, eighths, x.xx, the offbeats and a pickup */
     static const uint16_t HF[4] = {0xFFFFu, 0x5555u, 0xDDDDu, 0xCCCCu};
@@ -2378,13 +2412,39 @@ static bool comp_drums_style(sa_code *dst, const sa_code *was, const sa_settings
         ha = 0x1111u;
         if (dn > 0.5f) for (int st = 1; st < 16; st += 2) if (rf(r) < dn * 0.6f) pc |= B(st);
         break;
+    case SA_DS_TRAP: {                             /* TRAP (Overfall's, 4 Dec): half time (the clap on three, a snare
+                                                    * under it), a sparse kick, the hats in sixteenths (sparse: eighths)
+                                                    * and here and there a ROLL, more as DENSITY and COMPLEX go up */
+        static const uint8_t K[5][4] = {{0, 10, 255, 255}, {0, 6, 10, 255}, {0, 3, 11, 255}, {0, 7, 10, 14}, {0, 11, 14, 255}};
+        const uint8_t *kk = K[rnd(r, 5)];
+        for (int i = 0; i < 4; ++i) if (kk[i] < 16) k |= B(kk[i]);
+        ka = B(0);
+        cl = B(8);
+        ca = B(8);
+        sn = B(8);
+        for (int st = 0; st < 16; st += dn < 0.3f ? 2 : 1) hh |= B(st);
+        ha = 0x1111u;
+        static const uint8_t RS[8] = {7, 15, 6, 14, 3, 11, 13, 5};   /* into the clap, into the next bar, before the beats */
+        int nr = (int)(dn * 2.4f + cx * 1.4f + rf(r));
+        if (nr > 4) nr = 4;
+        for (int j = 0, o = rnd(r, 8); j < nr; ++j) {
+            int st = RS[(o + j * 3) % 8];
+            float x = rf(r);                       /* mostly X2 and X3, now and then X4, rarely X6 */
+            hh |= B(st);
+            roll[st] = (uint8_t)(x < 0.45f ? 1 : x < 0.78f ? 2 : (x < 0.94f || cx < 0.55f) ? 3 : 4);
+        }
+        if (dn > 0.55f) rm = B(rnd(r, 2) ? 13 : 5);   /* a rim */
+        break;
+    }
     default: return false;
     }
 #undef B
     drum_row(dst, was, SA_DR_KICK, k, ka);
     drum_row(dst, was, SA_DR_SNARE, sn, sa);
-    drum_row(dst, was, SA_DR_CLAP, cl, cl & sa);
+    drum_row(dst, was, SA_DR_CLAP, cl, cl & (sa | ca));
     drum_row(dst, was, SA_DR_HATS, hh, ha);
+    for (int st = 0; st < 16; ++st)
+        if (roll[st] && dst[SA_L_DRUM0 + SA_DR_HATS].own) dst[SA_L_DRUM0 + SA_DR_HATS].sn[st] = (int8_t)roll[st];
     drum_row(dst, was, SA_DR_TOMS, tm, 0);
     drum_row(dst, was, SA_DR_RIM, rm, 0);
     drum_row(dst, was, SA_DR_PERC, pc, 0);

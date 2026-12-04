@@ -41,9 +41,9 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
 7. **Step editing:** EDIT opens a page per track, and one per drum of the kit (PRESETS turns through them). A drum: the
    16 lowest keys are the steps. A synth track: KNOB 1 picks the step, the key is the note (the chord's notes half lit).
    A key: the shortest note; again: a sixteenth longer, up to the bar's end; held: off. MIDI in works the same.
-   EDIT is live: every change is in the loop at once. KNOB 1 STEP, KNOB 2 LENGTH, KNOB 4 FILL on every EDIT page;
+   EDIT is live: every change is in the loop at once. KNOB 1 STEP, KNOB 2 LENGTH (drums: ROLL, a hit split in X2 X3 X4 X6), KNOB 4 FILL on every EDIT page;
    FILL's CURR takes the track back to how EDIT found it (the cancel), SEQ is done.
-8. **Overfall's sounds and styles:** Overfall's own synths (analog, FM, physical models, wavetables, the tape keyboard) with its 388 sounds and its 16 drum kits; its 25 styles, from house to nu-metal, plus 14 more club styles.
+8. **Overfall's sounds and styles:** Overfall's own synths (analog, FM, physical models, wavetables, the tape keyboard) with its 389 sounds and its 16 drum kits; its 27 styles, from house to nu-metal, melodic EDM and trap, plus 14 more club styles.
 9. **Siren Space:** every track has its own place in the stereo field.
 10. **Live moves:** fills, breaks, sweeps and fades on held buttons.
 
