@@ -1037,15 +1037,14 @@ static void sa_apply(void)
     }
 }
 
-/* ---- the power-on screen: Overfall FM's logo (tools/sa_logo.py) and the Felucca it runs on; main.c holds it 0.75 s ---- */
+/* ---- the power-on screen: Overfall FM's logo (tools/sa_logo.py), the round logo and its name, nothing else (no version:
+ * the same screen every update); main.c holds it 0.75 s ---- */
 #include "sa_logo.inc"
 #define SA_SPLASH_MS 750u
 static void sa_splash(void)
 {
     uint16_t row[2][SA_LOGO_SIZE];
-    uint32_t y, x0 = (240u - SA_LOGO_SIZE) / 2u, y0 = 16u;
-    char line[40] = "Overfall FM " SA_VERSION " on Felucca ";
-    uint32_t k = sizeof "Overfall FM " SA_VERSION " on Felucca " - 1u;
+    uint32_t y, x0 = (240u - SA_LOGO_SIZE) / 2u, y0 = (240u - SA_LOGO_SIZE) / 2u;
     lcd_fill(0, 0, 240, 240, SA_LOGO_BG);
     for (y = 0; y < SA_LOGO_SIZE; y++) {
         const uint8_t *p = SA_LOGO_RLE + SA_LOGO_ROW[y];
@@ -1059,10 +1058,6 @@ static void sa_splash(void)
         }
         lcd_blit(x0, y0 + y, SA_LOGO_SIZE, 1, r);
     }
-    for (const char *v = FELUCCA_VERSION; *v && k < sizeof line - 1u; v++)
-        line[k++] = *v;
-    line[k] = 0;
-    draw_text_line(0, y0 + SA_LOGO_SIZE + 18u, 240, &AF_S, line, 0xA535u, SA_LOGO_BG, 1);
     lcd_sync();
 }
 
