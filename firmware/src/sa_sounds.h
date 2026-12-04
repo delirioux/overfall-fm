@@ -647,6 +647,12 @@ static inline void sas_beat_set(sa_settings *s, const char *style)
 }
 
 /* tracks: the tracks the groove gets (a bit a SA_TK_*), the others out */
+#ifndef SAS_TRAP_DVOL
+#define SAS_TRAP_DVOL 86
+#define SAS_TRAP_KICK 30
+#define SAS_TRAP_CLAP 100
+#define SAS_TRAP_HATS 100
+#endif
 static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const sa_pool *pool, uint8_t tracks)
 {
     const sas_style *y = &SAS_STYLE[(unsigned)st % (unsigned)SAS_NSTYLES];
@@ -669,6 +675,13 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
     s->reverb = s->delay = y->space;
     s->filter = y->filter;
     s->mreso = y->reso;
+    if (SA_BEAT_OF(s) == SA_DS_TRAP) {                 /* TRAP: the drums over the rest, the hats up, the kick down (the
+                                                        * 808 carries the low end); measured: tools/sa_mix_levels.mjs */
+        s->dvol = SAS_TRAP_DVOL;
+        s->live[SA_L_DRUM0 + SA_DR_KICK].level = SAS_TRAP_KICK;
+        s->live[SA_L_DRUM0 + SA_DR_CLAP].level = SAS_TRAP_CLAP;
+        s->live[SA_L_DRUM0 + SA_DR_HATS].level = SAS_TRAP_HATS;
+    }
     struct { int slot; const char *const *snd; } L3[3] = {{SA_L_BASS, y->bass}, {SA_L_CHORD, y->chord}, {SA_L_LEAD, y->lead}};
     for (int k = 0; k < 3; ++k) {
         sa_code *c = &s->code[L3[k].slot];
