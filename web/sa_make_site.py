@@ -51,6 +51,8 @@ def felucca_version():
 
 
 def sa_version():
+    if os.environ.get("SA_VERSION_OF"):            # (the other branch's package: its own version, not this checkout's)
+        return os.environ["SA_VERSION_OF"]
     m = re.search(r'#define SA_VERSION "([^"]*)"', (ROOT / "firmware/src/sa_version.h").read_text(encoding="utf-8"))
     return m[1] if m else "?"
 

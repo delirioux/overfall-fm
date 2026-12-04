@@ -21,6 +21,8 @@
   pattern of the CHAIN, as Overfall's sounds are the song's.
 - **Plucked sounds quieter:** as loud at their strike as a held sound, they stood out: down by how fast they die
   away, up to 5 dB (a PLUCK at least 3 dB).
+- **The installers say which build they write** before Install is pressed (the release's points to dev's test build),
+  and main's release is named by its own version on the site.
 - **The chord on the keys:** a synth track selected (picked on HOME or open): the notes that fit the chord playing are
   half lit, its TRANSPOSE counted. The drums and the other pages leave the keys dark.
 - **The start page:** NEW EMPTY GROOVE, COMPOSE A GROOVE, STEP BY STEP (LOAD A PATTERN gone: PATTERNS is on GLO).

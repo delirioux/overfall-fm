@@ -18,11 +18,13 @@ It brings [Overfall](https://github.com/delirioux/overfall)'s sounds, styles and
 
 ## Try it
 
-- **[Try it in your browser](https://delirioux.github.io/overfall-fm/try/)**: the release, running as on the FM-1.
-- **[Install it on your FM-1](https://delirioux.github.io/overfall-fm/install/)**: connect the FM-1 by USB and use
+This is the dev branch: its links are the test build's, under /dev/ (main's, without it, are the release's).
+
+- **[Try it in your browser](https://delirioux.github.io/overfall-fm/dev/try/)**: this test build, running as on the FM-1.
+- **[Install it on your FM-1](https://delirioux.github.io/overfall-fm/dev/install/)**: connect the FM-1 by USB and use
   Chrome or Edge. Back up your projects and presets first.
-- The test build: [try it](https://delirioux.github.io/overfall-fm/dev/try/) or
-  [install it](https://delirioux.github.io/overfall-fm/dev/install/).
+- The release (0.1): [try it](https://delirioux.github.io/overfall-fm/try/) or
+  [install it](https://delirioux.github.io/overfall-fm/install/).
 
 What comes next is on the [roadmap](docs/ROADMAP.md).
 

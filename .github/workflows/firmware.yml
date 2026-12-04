@@ -149,10 +149,12 @@ jobs:
           if [ "$OSHA" = "$GITHUB_SHA" ]; then
             cp build/felucca.fwsc build/other.fwsc
             [ -d build/sa_emu ] && rm -rf build/other_emu && cp -r build/sa_emu build/other_emu
+            OVER=$(sed -n 's/^#define SA_VERSION "\(.*\)".*/\1/p' firmware/src/sa_version.h)
           else
             git worktree add ../other "$OSHA"
             (cd ../other && git submodule update --init --depth 1 && FELUCCA_SARDINE=1 ./build.sh)
             cp ../other/build/felucca.fwsc build/other.fwsc
+            OVER=$(sed -n 's/^#define SA_VERSION "\(.*\)".*/\1/p' ../other/firmware/src/sa_version.h)
             # its browser build too, so its pages keep their try/ (the site goes out without it if this fails)
             if [ -d "$HOME/wasi/sys" ] && (cd ../other && WASI_SYSROOT="$HOME/wasi/sys" sh web/emu/sa_build.sh); then
               rm -rf build/other_emu && cp -r ../other/build/sa_emu build/other_emu
@@ -160,6 +162,7 @@ jobs:
           fi
           echo "OTHER=$OTHER" >> "$GITHUB_ENV"
           echo "OSHA=${OSHA::7}" >> "$GITHUB_ENV"
+          echo "OVER=$OVER" >> "$GITHUB_ENV"
 
       - name: The site (main's release at the root, dev's test build under dev/, each with its installer)
         if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && !github.event.repository.private
@@ -168,8 +171,10 @@ jobs:
           else MAIN=build/other.fwsc MS=$OSHA DEV=build/felucca.fwsc DS=${GITHUB_SHA::7}; fi
           # (try/: each branch's own browser build, build/sa_emu for the branch pushed, build/other_emu for the other)
           if [ "$GITHUB_REF_NAME" = main ]; then ME=build/sa_emu DE=build/other_emu; else ME=build/other_emu DE=build/sa_emu; fi
-          if [ -f "$DEV" ]; then SA_EMU_DIR=$DE python3 web/sa_make_site.py "$DEV" "dev-$DS" _site/dev; fi
-          if [ -f "$MAIN" ]; then SA_EMU_DIR=$ME python3 web/sa_make_site.py "$MAIN" "$MS" _site
+          # (the other branch's package named by its own version: main's release is not this checkout's)
+          if [ "$GITHUB_REF_NAME" = main ]; then MV=; DV=${OVER:-}; else MV=${OVER:-}; DV=; fi
+          if [ -f "$DEV" ]; then SA_VERSION_OF=$DV SA_EMU_DIR=$DE python3 web/sa_make_site.py "$DEV" "dev-$DS" _site/dev; fi
+          if [ -f "$MAIN" ]; then SA_VERSION_OF=$MV SA_EMU_DIR=$ME python3 web/sa_make_site.py "$MAIN" "$MS" _site
           else python3 web/sa_make_site.py --waiting _site; fi
 
       - uses: actions/upload-pages-artifact@v3

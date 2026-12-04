@@ -37,6 +37,7 @@
   <img class="logo" src="../overfall-fm-logo.png" alt="">
   <h1>Overfall FM</h1>
   <p class="sub">Live club mixing for the M-VAVE FM-1, on Felucca</p>
+  <p id="which" class="warn"></p>
 
   <div class="card">
     <p>Connect the FM-1 directly to the computer with a USB data cable and press Install. Chrome or Edge on a
@@ -80,6 +81,13 @@
 /*LIB*/
 const $ = (id) => document.getElementById(id);
 const meta = /*META*/;
+{   /* which build Install writes, said before it is pressed: a dev test build, or the release (and where dev's is) */
+  const dev = /\(dev-/.test(meta.version);
+  $("which").innerHTML = dev
+    ? `This installs the TEST BUILD from dev: Overfall FM ${meta.version}.`
+    : `This installs the RELEASE: Overfall FM ${meta.version}. The newest test build is on ` +
+      `<a href="../dev/install/">the dev installer</a>.`;
+}
 const TEXT = {
   start: "Starting", verify: "Verifying", loader: "Switching to update mode", write: "Writing",
   reboot: "Restarting", done: "Done: Overfall FM is installed.", stopped: "Stopped. Replug the USB cable and press Install again.",
