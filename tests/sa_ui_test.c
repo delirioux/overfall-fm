@@ -243,6 +243,11 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K3, 2);
     CHECK(g.s.evolve == 2, "EVOLVE: MORE");
     shot("02d_home_parts");
+    press(SV_B_HOME);
+    CHECK(ui.page == SV_PG_MAIN && ui.home2 == 0, "(Overfall FM) HOME on a GROOVE page: back HOME");
+    press(SV_B_FX);
+    press(SV_B_FX);
+    CHECK(ui.home2 == 2, "...FX twice: GROOVE PARTS again");
     sv_knob(&ui, SV_K3, -2);
     press(SV_B_FX);
     CHECK(ui.home2 == 4 && sv_add_on(&ui), "FX again: ADD TRACK, the GROOVE's last page");

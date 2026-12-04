@@ -825,7 +825,7 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
     if (u->msg_ms > 0) { sv_cpy(t, u->msg, n); return; }
     switch (u->page) {
     case SV_PG_MAIN:
-        sv_cpy(t, u->home2 == 1 ? "HOME  SPACE" : u->home2 == 2 ? "HOME  PARTS" : u->home2 == 3 ? "HOME  VIEW" :
+        sv_cpy(t, u->home2 == 1 ? "GROOVE  SPACE" : u->home2 == 2 ? "GROOVE  PARTS" : u->home2 == 3 ? "HOME  VIEW" :
                   u->home2 == 4 ? "ADD TRACK" : u->g->playing ? u->g->chord_name : "HOME", n);
         break;
     case SV_PG_KEY: sv_cpy(t, "KEY", n); break;
@@ -1365,9 +1365,55 @@ static void sv_panel_add(sa_ui *u)
     sv_label(10, 104, "PRESETS OR KNOB 1 PICKS, SEQ ADDS", T_DIM);
 }
 
+/* (Overfall FM) the GROOVE, gone into (FX on its row): a page of its own, as a track's: its pages along the top (FX the
+ * next), the style big, the key, tempo and time, the chords (the one playing lit), what plays by itself */
+static void sv_panel_groove(sa_ui *u)
+{
+    const sa_groove *g = u->g;
+    const sa_settings *s = &g->s;
+    static const char *const TAB[3] = {"SPACE", "PARTS", "ADD TRACK"};
+    int at = u->home2 == 1 ? 0 : u->home2 == 2 ? 1 : 2;
+    for (int i = 0, x = 10; i < 3; ++i) {
+        cv_text_on(x, 4, &AF_S, TAB[i], i == at ? T_ACCENT : T_DIM, T_SURF);
+        x += (int)text_w(&AF_S, TAB[i]) + 12;
+    }
+    cv_rect(10, 17, 220, 1, T_LINE);
+    cv_rect(10, 24, 3, 22, T_ACCENT);
+    cv_free_text(18, 24, &AF_M, SAS_STYLE[s->style % SAS_NSTYLES].name, T_THEME, T_SURF, 210);
+    char t[48], b[12];
+    sv_cpy(t, sa_note_name(s->harm.key), sizeof t);
+    sv_cat(t, " ", sizeof t);
+    sv_cat(t, sa_scale_name(s->harm.scale), sizeof t);
+    sv_cat(t, "  ", sizeof t);
+    sv_fmt_int(b, s->bpm);
+    sv_cat(t, b, sizeof t);
+    sv_cat(t, " BPM  ", sizeof t);
+    sv_cat(t, sa_meter_name(s->meter), sizeof t);
+    cv_free_text(18, 50, &AF_S, t, T_TEXT, T_SURF, 210);
+    sa_prog_name(s->harm.prog, t, sizeof t);       /* the chords; the one playing */
+    cv_free_text(18, 66, &AF_S, t, T_MID, T_SURF, 150);
+    if (g->playing) cv_text_r(230, 66, &AF_S, g->chord_name, T_ACCENT, T_SURF);
+    static const char *const EV[SA_EVOLVES] = {"EVOLVE OFF", "EVOLVE LIGHT", "EVOLVE MORE"};
+    sv_cpy(t, EV[s->evolve % SA_EVOLVES], sizeof t);
+    if (s->arc) {
+        sv_cat(t, ", ARC ", sizeof t);
+        sv_fmt_int(b, sa_arc_bars(s->arc));
+        sv_cat(t, b, sizeof t);
+    }
+    cv_free_text(18, 82, &AF_S, t, T_MID, T_SURF, 150);
+    if (g->playing) {
+        sv_cpy(t, "BAR ", sizeof t);
+        sv_fmt_int(b, g->bar + 1);
+        sv_cat(t, b, sizeof t);
+        cv_text_r(230, 82, &AF_S, t, T_MID, T_SURF);
+    }
+    sv_label(10, 104, "FX: NEXT PAGE   HOME: BACK", T_DIM);
+}
+
 static void sv_panel_home(sa_ui *u)
 {
     if (u->home2 == 4) { sv_panel_add(u); return; }
+    if (u->home2 == 1 || u->home2 == 2) { sv_panel_groove(u); return; }
     sa_groove *g = u->g;
     const sa_settings *s = &g->s;
     int rv[SV_ROWS], nr = sv_rows(u, rv);
@@ -3098,7 +3144,7 @@ void sv_button(sa_ui *u, int b, bool down)
                 sv_view(u, SV_V_HOME);
                 u->hsel = from;                    /* (Overfall FM) back home on the track you were on */
             } else if (u->home_ms < SV_MENU_HOLD_MS) {   /* (0.8.47) on HOME: its VIEW, and back (ADD TRACK: back) */
-                u->home2 = u->home2 == 3 || u->home2 == 4 ? 0 : 3;
+                u->home2 = u->home2 ? 0 : 3;       /* (Overfall FM: a GROOVE page, VIEW, ADD TRACK: back HOME) */
                 u->force = true;
                 u->bg_gen = 0;                     /* (VIEW drew over the cards' rules: the background again) */
             }
