@@ -881,6 +881,7 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, 67
 #if FELUCCA_SARDINE
 #include "sa_space.c"                                   /* (Overfall FM) Siren Space: each part placed round you */
 static void sa_scope_take(uint32_t part, const int32_t *b, uint32_t n);   /* (sa_fw.c: a layer's wave for its screen) */
+static void sa_scope_side(int sd, const float *y, float g, uint32_t n);   /* (sa_fw.c: ARP's, SFX's, for VIEW) */
 #define SA_SCOPE_MIX 4u                                 /* (its ring for the whole mix; 3: the drums' part, 0.8.47) */
 /* (Overfall FM) ARP and SFX, the side's voices, into the dry mix and the sends: placed by Siren Space (their parts 4 and
  * 5, as a Felucca part's), at the level the glue set (sa_side_k) */
@@ -891,6 +892,7 @@ static void sa_side_mix(uint32_t n)
         uint32_t i, sp = NTRK + (uint32_t)sd;
         for (i = 0; i < n; i++) y[i] = 0.0f;
         if (!ofs_side_render(sd, sa_side_k[sd].fb, y, (int)n) || g <= 0.0f) continue;
+        sa_scope_side(sd, y, g, n);                     /* (HOME's VIEW: its scope and EQ) */
         rv = sa_side_k[sd].rev * (1.0f + sp_k[sp].rs);
         for (i = 0; i < n; i++) {
             float x = y[i] * g, l, rr;

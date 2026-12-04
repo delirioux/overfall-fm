@@ -33,10 +33,12 @@ static uint8_t sa_drums_ready;
  * sounded */
 #define SA_SCOPE 256u
 #define SA_SCP 3u                                            /* (the rings: LEAD CHORD BASS, then the drums' or the mix's) */
-static int16_t sa_scope[SA_SCP + 1][SA_SCOPE];            /* (+1: the whole mix, SA_SCOPE_MIX, or (0.8.47) on HOME's
-                                                              * VIEW the drums' part: never both on one screen) */
-static uint16_t sa_scope_w[SA_SCP + 1];
-static uint32_t sa_scope_ms[SA_SCP + 1];
+#define SA_RINGS (SA_SCP + 3u)                               /* (+1: the whole mix, SA_SCOPE_MIX, or (0.8.47) on HOME's
+                                                              * VIEW the drums' part: never both on one screen; then ARP's
+                                                              * and SFX's, VIEW only) */
+static int16_t sa_scope[SA_RINGS][SA_SCOPE];
+static uint16_t sa_scope_w[SA_RINGS];
+static uint32_t sa_scope_ms[SA_RINGS];
 static volatile uint8_t sa_scope_drums;                      /* (VIEW open: the last ring the drums') */
 static void sa_scope_take(uint32_t part, const int32_t *b, uint32_t n)
 {
@@ -52,18 +54,60 @@ static void sa_scope_take(uint32_t part, const int32_t *b, uint32_t n)
     sa_scope_w[part] = (uint16_t)w;
     sa_scope_ms[part] = fm1_ms;
 }
+/* (Overfall FM) ARP's and SFX's sound for HOME's VIEW (rings 4 and 5), as it is mixed in */
+static void sa_scope_side(int sd, const float *y, float g, uint32_t n)
+{
+    if (!sa_scope_drums || sd < 0 || sd > 1) return;
+    uint32_t r = SA_SCP + 1u + (uint32_t)sd, w = sa_scope_w[r];
+    for (uint32_t i = 0; i < n; i += 4u) {
+        float x = y[i] * g * 0.25f;
+        sa_scope[r][w++ & (SA_SCOPE - 1u)] = (int16_t)(x > 32767.0f ? 32767 : x < -32767.0f ? -32767 : (int)x);
+    }
+    sa_scope_w[r] = (uint16_t)w;
+    sa_scope_ms[r] = fm1_ms;
+}
+/* (Overfall FM) VIEW's EQ: a ring's bands (Goertzel, log spaced 60 Hz .. 4.5 kHz at the ring's 11 kHz), each a level
+ * 0..100 over 60 dB; they rise at once and fall back slowly. Eye candy: a log2 by the float's bits */
+static float sa_log2(float x)
+{
+    union { float f; uint32_t u; } v = {x};
+    float e = (float)(int)((v.u >> 23) & 255u) - 127.0f;
+    v.u = (v.u & 0x007FFFFFu) | 0x3F800000u;
+    return e + (v.f - 1.0f) * (1.3466f - 0.3466f * v.f);   /* (the mantissa's, near enough) */
+}
+static void sa_eq(uint32_t p, const int16_t *s, bool on)
+{
+    static const float CO[SV_EQ] = {   /* 2 cos(2 pi f / 11025), f = 60 .. 4500 Hz log spaced */
+        1.99883f, 1.99744f, 1.99438f, 1.98769f, 1.97305f, 1.94107f, 1.87155f, 1.72202f,
+        1.40767f, 0.78076f, -0.32106f, -1.67618f};
+    for (int b = 0; b < SV_EQ; ++b) {
+        int lv = 0;
+        if (on) {
+            float s1 = 0.0f, s2 = 0.0f, c = CO[b];
+            for (uint32_t i = 0; i < SA_SCOPE; ++i) { float s0 = (float)s[i] + c * s1 - s2; s2 = s1; s1 = s0; }
+            float pw = s1 * s1 + s2 * s2 - c * s1 * s2;   /* (amplitude a: about (a N / 2)^2) */
+            if (pw > 1.0f) lv = (int)((sa_log2(pw) * 3.0103f - 72.5f) * (100.0f / 60.0f));   /* (dB: 3.01 log2; full
+                                                              * scale, 32767 * 128 squared, about 132.5 dB: 60 dB under it 0) */
+            lv = lv < 0 ? 0 : lv > 100 ? 100 : lv;
+        }
+        int was = sa_u.eq[p][b];
+        sa_u.eq[p][b] = (uint8_t)(lv >= was ? lv : was > 4 ? was - 4 : 0);
+    }
+}
 /* the open synth layer's wave for its screen: from a rising zero crossing, scaled to its own peak */
 /* (0.8.47) HOME's VIEW: each part's scope (LEAD CHORD BASS, the drums together), from a rising zero crossing, the
  * longer the lower (BASS, DRUMS); quiet small (scaled against a floor, not its own peak) */
 static void sa_scopes(void)
 {
-    static const uint8_t ST[4] = {2, 2, 3, 4};
-    for (uint32_t p = 0; p < 4u; ++p) {
+    static const uint8_t ST[6] = {2, 2, 3, 4, 2, 2};
+    for (uint32_t p = 0; p < 6u; ++p) {          /* (by part: LEAD CHORD BASS DRUMS ARP SFX, rings 0..5) */
         sa_u.scope_on[p] = 0;
-        if (fm1_ms - sa_scope_ms[p] > 120u) continue;
         int16_t s[SA_SCOPE];
         uint32_t w = sa_scope_w[p], st = ST[p], at = 0;
+        bool on = fm1_ms - sa_scope_ms[p] <= 120u;
         for (uint32_t i = 0; i < SA_SCOPE; ++i) s[i] = sa_scope[p][(w + i) & (SA_SCOPE - 1u)];
+        sa_eq(p, s, on);
+        if (!on) continue;
         for (uint32_t i = 1; i + 54u * st < SA_SCOPE; ++i)
             if (s[i - 1] < 0 && s[i] >= 0) { at = i; break; }
         int pk = 3000;
@@ -1143,6 +1187,32 @@ static bool sa_song_arm(int k)
     fm1_irq_on();
     return true;
 }
+/* (Overfall FM) an instrument changed by hand while the CHAIN is on: the same in every pattern the CHAIN plays (and the
+ * one already armed for the next bar line), as Overfall's sounds are the song's, not a section's. The bank goes to the
+ * flash once stopped */
+static void sa_instr_carry(void)
+{
+    uint16_t m = sa_u.instr_chg;
+    sa_u.instr_chg = 0;
+    if (!m || !sa_u.song.on) return;
+    for (int k = -1; k < (int)SV_SETS; ++k) {
+        sa_settings *t = k < 0 ? &sa_song_set : &sa_bank[k];
+        if (k >= 0) {
+            bool used = false;
+            for (int i = 0; i < SV_STEPS; ++i) used |= sa_u.song.set[i] == k + 1;
+            if (!used || !sa_bank_ok[k]) continue;
+        }
+        fm1_irq_off();                                       /* (the armed one: read on the bar line) */
+        for (int l = 0; l < SA_LAYERS; ++l) {
+            if (!((m >> l) & 1u) || t->code[l].type != sa_g.s.code[l].type) continue;
+            t->code[l].sound = sa_g.s.code[l].sound;
+            if (t->code[l].type == SA_T_DRUM) t->code[l].amode = sa_g.s.code[l].amode;   /* (a drum's variation) */
+        }
+        if (m & 0x8000u) t->kit = sa_g.s.kit;
+        fm1_irq_on();
+        if (k >= 0) sa_bank_dirty |= (uint16_t)(1u << k);
+    }
+}
 static void sa_song(void)
 {
     if (!sa_u.song.on) {
@@ -1362,6 +1432,7 @@ static void sa_frame(void)
         sa_set_do(sa_u.req_act, sa_u.req_slot);
         sa_u.req_act = -1;
     }
+    sa_instr_carry();
     sa_song();
     sa_moves();
     sa_apply();

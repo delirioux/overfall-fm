@@ -257,10 +257,17 @@ int main(int argc, char **argv)
     CHECK(ui.page == SV_PG_MAIN && !ui.force, "PRESETS down on HOME: no redraw");
     press(SV_B_HOME);                              /* (0.8.47) HOME on HOME: VIEW, the scopes and what comes */
     CHECK(ui.page == SV_PG_MAIN && ui.home2 == 3, "HOME on HOME: VIEW");
-    for (int p = 0; p < 4; ++p) {                  /* (the glue fills them: a stand-in here) */
+    for (int p = 0; p < 6; ++p) {                  /* (the glue fills them: a stand-in here) */
         ui.scope_on[p] = p != 1;
         for (int i = 0; i < 54; ++i)
             ui.scopes[p][i] = (int8_t)(sinf((float)i * (0.25f + 0.1f * (float)p)) * (p == 3 ? 16.0f * expf(-(float)i / 12.0f) : 14.0f));
+        for (int b = 0; b < SV_EQ; ++b)            /* (an EQ: the bass low, the lead high) */
+            ui.eq[p][b] = (uint8_t)sv_clampi(90 - abs(b - (p == 2 ? 2 : p == 0 ? 8 : p == 3 ? 4 : 6)) * 14 + (b * 7 + p * 13) % 15, 0, 100);
+    }
+    {
+        int nt = 0;
+        for (int t = 0; t < SA_TRACKS; ++t) nt += sa_track_in(&g, t);
+        CHECK(nt > 0, "VIEW: the tracks in the groove, a row each (%d)", nt);
     }
     shot("02c_home_view");
     g.s.arc = 2;
@@ -361,6 +368,8 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, 1);
     CHECK(g.s.code[SA_L_BASS].sound != snd && g.ed[SA_L_BASS].sound == g.s.code[SA_L_BASS].sound && !sa_pending(&g),
           "INSTR: at once, nothing waits");
+    CHECK((ui.instr_chg >> SA_L_BASS) & 1u, "(Overfall FM) an instrument changed: flagged for the CHAIN's patterns");
+    ui.instr_chg = 0;
     sv_knob(&ui, SV_K3, 2);
     CHECK(g.s.trans[SA_L_BASS] == 2 && !sa_pending(&g), "TRANSPOSE: +2, at once");
     sv_knob(&ui, SV_K3, -2);

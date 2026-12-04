@@ -15,6 +15,10 @@
   chord's notes half lit on the keys. MIDI in edits too. A drum's length goes out as its MIDI note's length.
   EDIT is live, as every step sequencer's: a change is in the loop at once, nothing waits for SEQ. SEQ is done; FILL's
   CURR (KNOB 4 on every EDIT page) is the cancel. A drum's KNOB 2 is its LENGTH (a rest turned up: a hit), KNOB 3 SOLO.
+- **HOME's VIEW full screen:** a row per track in the groove (ARP and SFX too), each its scope over an EQ of its own
+  bands; HOME again: HOME with the GROOVE's knobs.
+- **An instrument changed while the CHAIN plays** (a track's INSTR or TYPE, a drum's, the KIT) is the same in every
+  pattern of the CHAIN, as Overfall's sounds are the song's.
 - **The chord on the keys:** a synth track selected (picked on HOME or open): the notes that fit the chord playing are
   half lit, its TRANSPOSE counted. The drums and the other pages leave the keys dark.
 - **The start page:** NEW EMPTY GROOVE, COMPOSE A GROOVE, STEP BY STEP (LOAD A PATTERN gone: PATTERNS is on GLO).

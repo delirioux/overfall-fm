@@ -166,8 +166,16 @@ typedef struct {
     int batt;
     int8_t wave[96];                      /* the open synth layer's sound now, a cycle or two (the glue fills it) */
     int wave_n;                           /* how many (0: silent, a flat line) */
-    int8_t scopes[4][54];                 /* (0.8.47) HOME's VIEW: LEAD CHORD BASS DRUMS now (the glue fills them) */
-    uint8_t scope_on[4];                  /* (each: sounding) */
+    int8_t scopes[6][54];                 /* (0.8.47) HOME's VIEW: each part now, by part: LEAD CHORD BASS DRUMS ARP SFX
+                                          * (the glue fills them) */
+    uint8_t scope_on[6];                  /* (each: sounding) */
+#define SV_EQ 12
+    uint8_t eq[6][SV_EQ];                 /* (Overfall FM) VIEW's EQ behind each track: its bands now, 0..100, falling back
+                                          * slowly (the glue fills them, by part) */
+    uint32_t sig_view[2];                 /* (VIEW, full screen: its two halves as last sent) */
+    uint16_t instr_chg;                   /* (Overfall FM) a track's instrument changed by hand (a bit a layer; bit 15 the
+                                          * KIT): the glue carries it into the CHAIN's patterns, as Overfall's sounds are
+                                          * the song's */
     int cpu, cpu_peak, shed;              /* MENU: the audio's load now (its average) and its worst, in %; voices shed */
     int cpu1, cpu1_high;                  /* (Overfall FM) the second core's load now, its highest (CORE 2 running) */
     int cpu_high;
