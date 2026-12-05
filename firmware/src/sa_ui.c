@@ -1755,7 +1755,8 @@ static void sv_panel_pump(sa_ui *u)
 {
     const sa_groove *g = u->g;
     const sa_pumpl *q = &g->s.pl[sv_clampi(sv_live(u)->part, 0, SA_SYNTHS - 1)];
-    float depth = q->on ? (float)g->s.pump / 100.0f * 0.85f * (float)q->depth / 100.0f : 0.0f;
+    bool master0 = g->s.pump == 0;                 /* (HOME's PUMP at 0: nothing pumps; the track's own curve dim, said) */
+    float depth = q->on ? (float)(master0 ? 100 : g->s.pump) / 100.0f * 0.85f * (float)q->depth / 100.0f : 0.0f;
     float back = 0.25f + (float)q->rel * 0.009f;
     int32_t x0 = 12, w = 216, y0 = 40, h = 52, py = -1;
     for (int32_t x = 0; x < w; ++x) {
@@ -1763,11 +1764,12 @@ static void sv_panel_pump(sa_ui *u)
         if (t < 0.02f) dd = depth * t / 0.02f;
         else { float k = (t - 0.02f) / back; dd = k < 1.0f ? depth * (1.0f - k) * (1.0f - k) : 0.0f; }
         int32_t y = y0 + (int32_t)(dd * (float)h);
-        if (py >= 0) cv_line_t(x0 + x - 1, py, x0 + x, y, q->on ? T_ACCENT : T_DIM, 2);
+        if (py >= 0) cv_line_t(x0 + x - 1, py, x0 + x, y, q->on && !master0 ? T_ACCENT : T_DIM, 2);
         py = y;
     }
     cv_rect(x0, y0 - 2, 2, h + 4, T_THEME);
-    sv_label(10, 100, q->src == SA_PS_BEAT ? "ON EVERY BEAT" : "UNDER THE KICK LAYER'S HITS", T_DIM);
+    sv_label(10, 100, master0 ? "HOME'S PUMP AT 0: NOTHING PUMPS" : q->src == SA_PS_BEAT ? "ON EVERY BEAT" : "UNDER THE KICK LAYER'S HITS",
+             master0 ? T_ACCENT : T_DIM);
 }
 
 static void sv_panel_hand(sa_ui *u)          /* (0.8.42) MANUAL: what it means */
@@ -1847,7 +1849,8 @@ static void sv_panel_feel(sa_ui *u)
  * lit), its movement as a ring or an arc */
 static void sv_panel_space(sa_ui *u)
 {
-    static const uint16_t COL[4] = {0x4D2Bu, 0x2D33u, 0xC1C7u, 0xC3C6u};   /* (by part: LEAD CHORD BASS DRUMS) */
+    static const uint16_t COL[SA_SYNTHS] = {0x4D2Bu, 0x2D33u, 0xC1C7u, 0xC3C6u, 0x92DBu, 0x5D5Cu};   /* (by part: LEAD
+                                                    * CHORD BASS DRUMS ARP SFX) */
     const sa_settings *s = &u->g->s;
     int32_t cx = 76, cy = 56, R = 46, me = sv_track_part(u);
     uint16_t well = ux_mix(T_SURF, T_BG, 70);
@@ -1886,7 +1889,7 @@ static void sv_panel_space(sa_ui *u)
         }
         cv_rect(px - sz / 2, py - sz / 2, sz, sz, c);
     }
-    static const char *const NM[4] = {"LEAD", "CHORDS", "BASS", "DRUMS"};
+    static const char *const NM[SA_SYNTHS] = {"LEAD", "CHORDS", "BASS", "DRUMS", "ARP", "SFX"};
     static const char *const MV[4] = {"STILL", "ORBIT", "SWAY", "FLY-BY"};
     cv_text_on(134, 8, &AF_M, NM[me], COL[me], T_SURF);
     sv_label(134, 32, MV[s->sp[me].move % 4], T_TEXT);

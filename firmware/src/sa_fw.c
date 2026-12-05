@@ -196,7 +196,7 @@ static void sa_midi_note(uint32_t p, const sa_event *e)
  * a STYLE MIX's fade; DRUMS the MIXER's DRUMS), CC74 a synth layer's cutoff (CUTOFF, FILTER, SWEEP, WOBBLE, the fills'
  * dip, 3D), CC10 its pan (PAN, 3D). Sent when one changes, at most every 10 ms, from the main loop; all again when a
  * host connects or a channel changes. The pump is not sent (a DAW's sidechain does that) */
-static uint8_t sa_cc_last[4][3], sa_cc_ch[4];
+static uint8_t sa_cc_last[SA_PARTS][3], sa_cc_ch[SA_PARTS];   /* (ARP and SFX too: 4, 5) */
 static uint32_t sa_cc_ms, sa_cc_link;
 static void sa_midi_cc(void)
 {
@@ -209,7 +209,7 @@ static void sa_midi_cc(void)
         memset(sa_cc_last, 0xFF, sizeof sa_cc_last);
     }
     const sa_settings *s = &sa_g.s;
-    for (int l = 0; l < 4; ++l) {
+    for (int l = 0; l < SA_PARTS; ++l) {
         uint8_t ch = sa_u.midi_ch[l];
         if (ch != sa_cc_ch[l]) {
             sa_cc_ch[l] = ch;
@@ -232,8 +232,11 @@ static void sa_midi_cc(void)
                 v[1] = trk[p].p[P_E0 + snd->bright] * 127 / base;
             }
             v[2] = trk[p].p[P_PAN] + 64;
-        } else {
+        } else if (l == SA_PART_DRUMS) {
             v[0] = s->dmute || solo_out ? 0 : s->dvol * 127 / 100;
+        } else {                                             /* (ARP, SFX: their LEVEL) */
+            const sa_live *lv = &s->live[sa_part_layer(l)];
+            v[0] = lv->mute || solo_out ? 0 : lv->level * 127 / 100;
         }
         for (int k = 0; k < 3; ++k) {
             if (v[k] < 0)
@@ -1525,7 +1528,7 @@ static void sa_frame(void)
         }
     }
     sa_u.sp_live = true;                                     /* (Overfall FM) SPACE: where each part is now (sa_space.c) */
-    for (int i = 0; i < 4 && i < NTRK; ++i) {
+    for (int i = 0; i < SPC_N && i < 6; ++i) {               /* (ARP and SFX too: 4 and 5) */
         sa_u.sp_az_now[i] = (int16_t)sp_az_now[i];
         float d = sp_dist_now[i] * 100.0f;
         sa_u.sp_d_now[i] = (uint8_t)(d < 0.0f ? 0.0f : d > 100.0f ? 100.0f : d);
