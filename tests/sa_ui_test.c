@@ -983,14 +983,14 @@ int main(int argc, char **argv)
         for (int i = 0; i < pool.nlead; ++i)
             CHECK(!sas_short(sas_of(pool.lead[i])->name), "the lead pool: %s holds its notes", sas_of(pool.lead[i])->name);
     }
-    /* the MIXER on GLO (Overfall FM, as Overfall's): a lane a track, PRESETS picks it; KNOB 1 LEVEL .. KNOB 4 ON MUTE SOLO */
+    /* the MIXER on GLO (Overfall FM, as Overfall's): a column a track, PRESETS picks it; KNOB 1 LEVEL .. KNOB 4 ON MUTE SOLO */
     press(SV_B_GLO);
     CHECK(ui.page == SV_PG_MIXER && sv_page_button(&ui) == SV_B_GLO, "GLO: MIXER");
     ui.mix_off = SA_TK_DRUMS;
     sv_knob(&ui, SV_K1, -10);
     CHECK(g.s.dvol == 50, "MIXER: DRUMS' LEVEL (70 less 20) (%d)", g.s.dvol);
     sv_knob(&ui, SV_K_PRESETS, 1);
-    CHECK(ui.mix_off != SA_TK_DRUMS && sa_track_in(&g, ui.mix_off), "PRESETS: the next lane, a track in the groove (%d)", ui.mix_off);
+    CHECK(ui.mix_off != SA_TK_DRUMS && sa_track_in(&g, ui.mix_off), "PRESETS: the next track in the groove (%d)", ui.mix_off);
     bars(1);
     shot("18b_mixer");
     all_palettes("mixer");
@@ -1363,7 +1363,7 @@ int main(int argc, char **argv)
         press(SV_B_GLO);
         CHECK(ui.page == SV_PG_MIXER && ui.mixmute == 0, "GLO: the MIXER");
         sv_knob(&ui, SV_K_PRESETS, 9);
-        CHECK(ui.mix_off == SA_TK_SFX || !sa_track_in(&g, SA_TK_SFX), "PRESETS: the last lane, SFX (%d)", ui.mix_off);
+        CHECK(ui.mix_off == SA_TK_SFX || !sa_track_in(&g, SA_TK_SFX), "PRESETS: the last track, SFX (%d)", ui.mix_off);
         shot("21d_mixer");
         sv_knob(&ui, SV_K4, 1);
         CHECK(g.s.live[SA_L_SFX].mute || !sa_track_in(&g, SA_TK_SFX), "MUTE: KNOB 4 mutes SFX");

@@ -209,8 +209,8 @@ static bool sv_drum_view(const sa_ui *u) { return sv_on_layer(u) && u->view == S
 static const char *const SV_CH_NAME[SA_PARTS] = {"LEAD", "CHORD", "BASS", "DRUMS", "ARP", "SFX"};
 static uint8_t *sv_ch_level(sa_settings *s, int p) { return p == SA_PART_DRUMS ? &s->dvol : &s->live[sa_part_layer(p)].level; }
 static bool sv_ch_mute(const sa_settings *s, int p) { return p == SA_PART_DRUMS ? s->dmute : s->live[sa_part_layer(p)].mute; }
-/* (Overfall FM) the MIXER, as Overfall's: a lane a track in the groove (HOME's order); the one picked, its part (-1: none) */
-static int sv_mix_lanes(const sa_groove *g, uint8_t *tk)
+/* (Overfall FM) the MIXER, as Overfall's: a track a column, the tracks in the groove (HOME's order); the one picked, its part (-1: none) */
+static int sv_mix_tracks(const sa_groove *g, uint8_t *tk)
 {
     int n = 0;
     for (int t = 0; t < SA_TRACKS; ++t) if (sa_track_in(g, t)) tk[n++] = (uint8_t)t;
@@ -219,7 +219,7 @@ static int sv_mix_lanes(const sa_groove *g, uint8_t *tk)
 static int sv_mix_part(sa_ui *u)
 {
     uint8_t tk[SA_TRACKS];
-    int n = sv_mix_lanes(u->g, tk);
+    int n = sv_mix_tracks(u->g, tk);
     if (!n) return -1;
     for (int j = 0; j < n; ++j) if (tk[j] == u->mix_off) return SV_TK_PART[tk[j]];
     u->mix_off = tk[0];                            /* (the one picked gone: the first) */
@@ -553,7 +553,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_off(&c[3]);
             return;
         }
-        {   /* (Overfall FM) the lane picked: LEVEL, PUMP, ENERGY, ON / MUTE / SOLO (as Overfall's VOL PUMP ENERGY, K1 K2) */
+        {   /* (Overfall FM) the track picked: LEVEL, PUMP, ENERGY, ON / MUTE / SOLO (as Overfall's VOL PUMP ENERGY, K1 K2) */
             int p = sv_mix_part(u);
             if (p < 0) { for (int i = 0; i < 4; ++i) sv_card_off(&c[i]); return; }
             static const char *const MS[3] = {"ON", "MUTE", "SOLO"};
@@ -1490,7 +1490,7 @@ static void sv_panel_home(sa_ui *u)
         u->main_ms = 250;
     }
     uint16_t raise = ux_mix(T_SURF, T_TEXT, 10);
-    /* the GROOVE (a track picked: one line, so the picked track's lane gets the room, as on Overfall) */
+    /* the GROOVE (a track picked: one line, so the picked track gets the room, as on Overfall) */
     if (sel > 0) {
         char t[40], b[8];
         cv_rect(8, 4, 3, 13, T_ACCENT);
@@ -1530,12 +1530,12 @@ static void sv_panel_home(sa_ui *u)
     }
     /* the tracks the groove has (DRUMS BASS CHORDS LEAD ARP SFX), then TRACKS; four rows at a time, the picked one in
      * them */
-    static const uint16_t COL[SA_TRACKS] = {0xC3C6u, 0xC1C7u, 0x2D33u, 0x4D2Bu, 0x92DBu, 0x5D5Cu};   /* (Overfall's lanes:
+    static const uint16_t COL[SA_TRACKS] = {0xC3C6u, 0xC1C7u, 0x2D33u, 0x4D2Bu, 0x92DBu, 0x5D5Cu};   /* (Overfall's tracks:
                                                      * amber, red, teal, green; ARP violet, SFX sky) */
     int rows[SA_LAYERS], n = sv_drum_rows(u, rows);
     int vis = sv_home_tall ? SA_TRACKS : 4;        /* (Overfall FM: HOME tall, no cards: every track) */
     int first = sel > vis ? sel - vis + 1 : 1;
-    int32_t y = sel > 0 ? 20 : 33;                 /* (a track picked: its lane two rows tall, the others 18 px) */
+    int32_t y = sel > 0 ? 20 : 33;                 /* (a track picked: it two rows tall, the others 18 px) */
     if (first > 1) cv_free_text(0, y, &AF_S, "^", T_DIM, T_SURF, 6);   /* (rows above, rows below) */
     if (first + vis < nr) cv_free_text(0, sv_home_tall ? 162 : 108, &AF_S, "v", T_DIM, T_SURF, 6);
     for (int i = first; i < nr && i < first + vis; y += sel == 0 ? 22 : sel == i ? 47 : 18, ++i) {
@@ -1571,7 +1571,7 @@ static void sv_panel_home(sa_ui *u)
         t[0] = '0';
         t[1] = (char)('1' + (tk < 0 ? 0 : tk));    /* (the track's own number, as Overfall's) */
         t[2] = 0;
-        if (lit) {                                 /* the picked track's lane, as Overfall's: what it is, what it plays */
+        if (lit) {                                 /* the picked track, as Overfall's: what it is, what it plays */
             cv_rrect(6, y, 228, 46, 3, raise, T_SURF);
             cv_text_on(10, y + 5, &AF_S, t, T_DIM, bg);
             cv_rect(26, y + 3, 3, 40, mute || off ? T_DIM : col);
@@ -2168,9 +2168,9 @@ static void sv_panel_mixer(sa_ui *u)
     const sa_groove *g = u->g;
     const sa_settings *s = &g->s;
     uint8_t tk[SA_TRACKS];
-    int now = sv_now(g), n = sv_mix_lanes(g, tk), sel = sv_mix_part(uu);
+    int now = sv_now(g), n = sv_mix_tracks(g, tk), sel = sv_mix_part(uu);
     if (!n) { cv_free_text(80, 44, &AF_M, "NO TRACKS", T_DIM, T_SURF, 120); return; }
-    /* (Overfall FM) as Overfall's MIXER: a lane a track in the groove, HOME's order; the one picked framed (PRESETS) */
+    /* (Overfall FM) as Overfall's MIXER: a track a column, the tracks in the groove, HOME's order; the one picked framed (PRESETS) */
     int32_t x0 = 6, wall = 228, top = 4, h = 88;
     for (int j = 0; j < n; ++j) {
         int p = SV_TK_PART[tk[j]];
@@ -2825,9 +2825,9 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             u->force = true;
             return;
         }
-        if (u->page == SV_PG_MIXER && u->mixmute < 3) {   /* (Overfall FM) the MIXER: PRESETS picks the lane */
+        if (u->page == SV_PG_MIXER && u->mixmute < 3) {   /* (Overfall FM) the MIXER: PRESETS picks the track */
             uint8_t tk[SA_TRACKS];
-            int n = sv_mix_lanes(g, tk), at = 0;
+            int n = sv_mix_tracks(g, tk), at = 0;
             sv_mix_part(u);
             for (int j = 0; j < n; ++j) if (tk[j] == u->mix_off) at = j;
             if (n) u->mix_off = tk[sv_clampi(at + d, 0, n - 1)];
@@ -2969,7 +2969,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             else if (i == 2) s->arc = (uint8_t)sv_clampi(s->arc + d, 0, SA_ARCS - 1);
             return;
         }
-        {   /* (Overfall FM) the lane picked: KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO (SOLO not kept: a live
+        {   /* (Overfall FM) the track picked: KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO (SOLO not kept: a live
              * move) */
             int p = sv_mix_part(u);
             if (p < 0) return;

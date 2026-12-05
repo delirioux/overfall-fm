@@ -60,7 +60,7 @@ outro, as patterns in a chain, every track the composer's). PRESETS or KNOB 1 pi
 | HOME | the tracks; on HOME: VIEW (every track's scope and EQ, full screen) | the start page; then HOME: MENU, MIDI OUT, SYSTEM |
 | PRESETS | the next track | |
 | FX | the track's next page; on HOME: opens the track picked (the GROOVE: its pages, ADD TRACK the last) | on HOME, a track's row: arms DELETE (SEQ deletes it) |
-| GLO | the MIXER (a lane a track, PRESETS picks one: KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO), STYLE, LIVE, then PATTERNS (KNOB 1 picks a pattern, KNOB 2 the ACTION: PLAY, SAVE, CLEAR, SONG, COMPOSE; SEQ does it) and CHAIN (the patterns in order, each for its bars) | |
+| GLO | the MIXER (a column per track, PRESETS picks a track: KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO), STYLE, LIVE, then PATTERNS (KNOB 1 picks a pattern, KNOB 2 the ACTION: PLAY, SAVE, CLEAR, SONG, COMPOSE; SEQ does it) and CHAIN (the patterns in order, each for its bars) | |
 | SCL | the key and the chords | |
 | SELECT | the tempo, from any page | |
 | ALGORITHM | | |
@@ -73,7 +73,7 @@ outro, as patterns in a chain, every track the composer's). PRESETS or KNOB 1 pi
 | OCT- / OCT+ | the keys' octave | wash / throw |
 | PLAY | start / stop | fade |
 
-The keys only play music or enter steps; they never change settings. On HOME they play the track picked (its lane
+The keys only play music or enter steps; they never change settings. On HOME they play the track picked (its row
 opens wide, as Overfall's): along with the band, or to try its sound when stopped; the DRUMS: the kit across the keys,
 kick lowest; the GROOVE: nothing. With a synth track picked, the notes of the chord playing are half lit on the keys.
 
@@ -81,7 +81,7 @@ kick lowest; the GROOVE: nothing. With a synth track picked, the notes of the ch
 groove yet, SEQ adds it (SEQ enters everywhere): the composer writes its part, it plays from the next bar, HOME
 shows it picked. To delete one: FX held on its row, then SEQ within two seconds. A track's INSTR turns through the sounds that suit
 it: LEAD the leads, keys and pads; CHORDS keys and pads; BASS the basses; ARP keys and leads; SFX the FX sounds (an FX
-sound goes nowhere else). The **MIXER** is Overfall's: a lane for each track in the groove, PRESETS picks one, the knobs its LEVEL, PUMP, ENERGY and ON / MUTE / SOLO.
+sound goes nowhere else). The **MIXER** is Overfall's: a column for each track in the groove, PRESETS picks a track, the knobs its LEVEL, PUMP, ENERGY and ON / MUTE / SOLO.
 
 **STEP BY STEP**, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead sounds and
 the kit), CHORDS, DONE; each step starts filled in from the style. PRESETS goes through the steps, SEQ writes the song
