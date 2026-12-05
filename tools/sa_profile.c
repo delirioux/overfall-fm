@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Where the CPU goes, on the host (x86 counts: proportions, not the FM-1's cycles): a style's groove, every track
  * composed, played; the browser build natively under valgrind's callgrind:
- *   V=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c)
+ *   V=FELUCCA_VERSION from firmware/src/felucca.c (its #define), then
  *   cc -O2 -g -ffp-contract=off -std=gnu99 -w -DFELUCCA_SLICE=0 "-DFELUCCA_VERSION=\"$V\"" -Ibuild/gen -Ifirmware/src \
  *      -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -o build/host/sa_profile web/emu/sa_web.c \
  *      firmware/src/sa_layer.c tools/sa_profile.c -lm
