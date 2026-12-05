@@ -1439,7 +1439,7 @@ static void sa_frame(void)
         static bool wait;
         if (sa_u.restart) {
             sa_u.restart = 0;
-            if (sa_g.playing) {
+            if (sa_g.playing && (sa_g.set_next || sa_g.drop_armed)) {   /* (only with a new groove waiting) */
                 fm1_irq_off();
                 sa_play(&sa_g, false);
                 fm1_irq_on();

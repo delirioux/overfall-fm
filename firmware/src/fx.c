@@ -558,15 +558,6 @@ static __attribute__((noinline)) void rev_switch(const int32_t *rev_in, int32_t 
 }
 
 /* process the three buses for one block; sends in, wet stereo-equal out */
-/* (Overfall FM) a clean slate for a new groove: the delay's, the chorus' and the reverb's memories empty (no tail of
- * the last groove under the new one's 1) */
-void fx_clear(void)
-{
-    for (uint32_t i = 0; i < DLY_LEN; ++i) dly_buf[i] = 0;
-    for (uint32_t i = 0; i < CHO_LEN; ++i) cho_buf[i] = 0;
-    for (uint32_t i = 0; i < sizeof rev_comb / sizeof rev_comb[0]; ++i) rev_comb[i] = 0;
-    for (uint32_t i = 0; i < sizeof rev_u.ap / sizeof rev_u.ap[0]; ++i) rev_u.ap[i] = 0;
-}
 static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
                      uint32_t n)
 {
@@ -1176,5 +1167,19 @@ static void mix_block(int32_t *out, uint32_t n)
         master_out(&l, &r);
         out[2u * i] = l;
         out[2u * i + 1u] = r;
+    }
+}
+
+/* (Overfall FM) a clean slate for a new groove: the delay's, the chorus' and the reverb's memories empty (no tail of
+ * the last groove under the new one's 1) */
+void fx_clear(void)
+{
+    for (uint32_t i = 0; i < DLY_LEN; ++i) dly_buf[i] = 0;
+    for (uint32_t i = 0; i < CHO_LEN; ++i) cho_buf[i] = 0;
+    for (uint32_t i = 0; i < sizeof rev_comb / sizeof rev_comb[0]; ++i) rev_comb[i] = 0;
+    for (uint32_t i = 0; i < sizeof rev_u.ap / sizeof rev_u.ap[0]; ++i) rev_u.ap[i] = 0;
+    for (int k = 0; k < NTRK; ++k) {                 /* (the inserts' lines: FLANG / CHOR feed back too) */
+        for (uint32_t i = 0; i < IL_LEN; ++i) ins[k].line[i] = 0;
+        ins[k].fb = 0;
     }
 }
