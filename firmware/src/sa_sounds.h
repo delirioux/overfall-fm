@@ -635,6 +635,21 @@ static const struct { const char *name; uint8_t ds, bs; } SAS_BEAT[] = {
     {"GARAGE", SA_DS_BREAK, SA_BS_AUTO}, {"BREAKS", SA_DS_BREAK, SA_BS_OCTAVE}, {"DUB", SA_DS_SPARSE, SA_BS_SUSTAIN},
     {"ELECTRO", SA_DS_BREAK, SA_BS_AUTO}, {"HAPPY", SA_DS_FOUR, SA_BS_OCTAVE},
     {"MELODIC EDM", SA_DS_FOUR, SA_BS_SUSTAIN}, {"TRAP", SA_DS_TRAP, SA_BS_808}};
+/* (Overfall FM) the BEAT and BASS LINE names (Overfall's knob 4 on a drum or bass track, its wizard's TRACKS) */
+static const char *const SAS_DS_NAME[SA_DSS] = {"AUTO", "FOUR", "DISCO", "BREAK", "80S", "LATIN", "SPARSE", "DNB", "SWING",
+                                                 "MARCH", "BOSSA", "METAL", "TRAP"};
+static const char *const SAS_BS_NAME[SA_BSS] = {"AUTO", "OFFBEAT", "OCTAVE", "ROLL", "TUMBAO", "SUSTAIN", "WALK", "OOMPAH",
+                                                 "BOSSA", "RIFF", "808"};
+static inline int sas_style_beat(int st, bool bass)   /* a style's own BEAT (or BASS LINE); AUTO: none of its own */
+{
+    int r = 0;
+    for (unsigned i = 0; i < sizeof SAS_BEAT / sizeof SAS_BEAT[0]; ++i) {
+        const char *x = SAS_BEAT[i].name, *y = SAS_STYLE[st % SAS_NSTYLES].name;   /* (by hand: no libc) */
+        while (*x && *x == *y) { x++; y++; }
+        if (*x == *y) r = bass ? SAS_BEAT[i].bs : SAS_BEAT[i].ds;
+    }
+    return r;
+}
 static inline void sas_beat_set(sa_settings *s, const char *style)
 {
     SA_BEAT_SET(s, SA_DS_AUTO, SA_BS_AUTO);

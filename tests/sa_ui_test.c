@@ -594,10 +594,11 @@ int main(int argc, char **argv)
     CHECK(ui.layer == SA_L_DRUM0 + SA_DR_TOMS && g.s.code[ui.layer].pat == SA_PAT_OFF, "TOMS: OFF");
     sv_knob(&ui, SV_K2, 2 * SA_DVARS);
     CHECK(g.s.code[ui.layer].sound == SA_DV_CONGA, "a conga on TOMS");
-    {   /* (Overfall FM) VARIATION: the composer's next take for the drums, in on the next bar */
-        int tk = ui.gen[1 + SA_TK_DRUMS];
-        sv_knob(&ui, SV_K4, 1);
-        CHECK(ui.gen[1 + SA_TK_DRUMS] == tk + 1 && sa_pending(&g) && g.drop_armed, "VARIATION: drum take %d, on the 1", tk + 1);
+    {   /* (Overfall's knob 4) BEAT: the drums written anew to the next beat, in on the next bar */
+        int ds = (int)SA_BEAT_OF(&g.s), up = ds < SA_DSS - 1 ? 1 : -1;
+        sv_knob(&ui, SV_K4, up);
+        CHECK((int)SA_BEAT_OF(&g.s) == ds + up && sa_pending(&g) && g.drop_armed, "BEAT: %s, on the 1",
+              SAS_DS_NAME[ds + up]);
         shot("15_drums_take");
         bars(1);
         CHECK(!sa_pending(&g), "the take in");

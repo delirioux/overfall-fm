@@ -84,7 +84,9 @@ it: LEAD the leads, keys and pads; CHORDS keys and pads; BASS the basses; ARP ke
 sound goes nowhere else). The **MIXER** is Overfall's: a column for each track in the groove, PRESETS picks a track, the knobs its LEVEL, PUMP, ENERGY and ON / MUTE / SOLO.
 
 **COMPOSE STEP BY STEP**, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead sounds and
-the kit), CHORDS, DONE; each step starts filled in from the style. PRESETS goes through the steps, SEQ writes the song
+the kit), CHORDS (the progression, and Overfall's BEAT and BASS LINE on KNOBs 3 and 4), DONE; each step starts filled in from the
+style. On a track, KNOB 4 is Overfall's BEAT on DRUMS and BASS LINE on BASS (written anew from the next bar; SEQ held: another
+take). PRESETS goes through the steps, SEQ writes the song
 from any of them and opens HOME on it, playing from PLAY. COMPOSE has the same steps.
 
 **MENU** (HOME held: the start page, HOME again: MENU): COLOR, LOOK, SNAP, CLOCK and the CPU (now, the highest since power-on, the worst audio block);

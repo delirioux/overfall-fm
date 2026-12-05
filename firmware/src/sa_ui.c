@@ -386,7 +386,10 @@ static void sv_track_cards(sa_ui *u, int l, sv_card *c)
     int tr = g->s.trans[sv_clampi(lc->part, 0, SA_SYNTHS - 1)];
     if (tr > 0) { t[0] = '+'; sv_fmt_int(t + 1, tr); } else sv_fmt_int(t, tr);
     sv_card_txt(&c[2], "TRANSP", t, (tr + 24) * 1000 / 48, false);
-    {   /* (Overfall FM) VARIATION: the composer's take (SEQ held: the next) */
+    if (l == SA_L_BASS) {                          /* (Overfall's knob 4 on a bass) BASS LINE */
+        int bs = (int)SA_BASS_OF(&g->s);
+        sv_card_txt(&c[3], "BASS LN", SAS_BS_NAME[bs % SA_BSS], bs * 1000 / (SA_BSS - 1), false);
+    } else {   /* (Overfall FM) VARIATION: the composer's take (SEQ held: the next) */
         int tk = 1 + sv_clampi(sv_track_of_view(sv_view_of_layer(l)), 0, SA_TRACKS - 1);
         sv_cpy(t, "TAKE ", sizeof t);
         char a[8];
@@ -422,7 +425,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
                 sv_card_txt(&c[0], "KIT", sa_kit_name(s->kit), s->kit * 1000 / (SA_KITS - 1), false);
                 sv_card_num(&c[1], "VOLUME", s->dvol, 0, 100);
                 sv_card_off(&c[2]);
-                sv_card_off(&c[3]);
+                sv_card_txt(&c[3], "BEAT", SAS_DS_NAME[SA_BEAT_OF(s) % SA_DSS], (int)SA_BEAT_OF(s) * 1000 / (SA_DSS - 1), false);
             } else {
                 sv_track_cards(u, sv_slot_of_view(v), c);
             }
@@ -493,11 +496,15 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_txt(&c[3], "KIT", sa_kit_name(u->wz_kit), u->wz_kit * 1000 / (SA_KITS - 1), false);
             c[3].name = true;
             break; }
-        case SV_WZ_CHORDS:
+        case SV_WZ_CHORDS: {
             sa_prog_name(u->wz_prog, t, sizeof t);
             sv_card_txt(&c[0], "CHORDS", t, u->wz_prog * 1000 / (SA_PROGS - 1), false);
             c[0].name = true;
-            break;
+            int ds = u->wz_ds ? u->wz_ds : sas_style_beat(u->wz_style, false);   /* (Overfall's, its TRACKS' knobs 3, 4: */
+            int bs = u->wz_bs ? u->wz_bs : sas_style_beat(u->wz_style, true);    /* the style's until turned) */
+            sv_card_txt(&c[2], "BEAT", SAS_DS_NAME[ds % SA_DSS], ds * 1000 / (SA_DSS - 1), u->wz_ds != 0);
+            sv_card_txt(&c[3], "BASS LN", SAS_BS_NAME[bs % SA_BSS], bs * 1000 / (SA_BSS - 1), u->wz_bs != 0);
+            break; }
         default: break;
         }
         return;
@@ -654,12 +661,8 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_txt(&c[1], "INSTR", sv_layer_name(u, l), -1, false);
             c[1].name = true;
             sv_card_num(&c[2], "VOLUME", v->level, 0, 100);
-            {   /* (Overfall FM) VARIATION: the composer's take for the drums (SEQ held: the next) */
-                char pt[16] = "TAKE ", a[8];
-                sv_fmt_int(a, u->gen[1 + SA_TK_DRUMS]);
-                sv_cat(pt, a, sizeof pt);
-                sv_card_txt(&c[3], "VARIAT", pt, -1, memcmp(e, lc, sizeof *e) != 0);
-            }
+            sv_card_txt(&c[3], "BEAT", SAS_DS_NAME[SA_BEAT_OF(s) % SA_DSS], (int)SA_BEAT_OF(s) * 1000 / (SA_DSS - 1),
+                        false);                    /* (Overfall's knob 4; SEQ held: another take) */
         } else {
             sv_card_num(&c[0], "CUTOFF", v->cut, 0, 100);
             sv_card_num(&c[1], "RESO", v->reso, 0, 100);
@@ -2318,6 +2321,7 @@ static void sv_wiz_open(sa_ui *u, int mode)
     u->wz_mode = mode;
     u->wz_step = SV_WZ_STYLE;
     u->wz_style = s->style;
+    u->wz_ds = u->wz_bs = 0;
     u->wz_key = s->harm.key;
     u->wz_scale = s->harm.scale;
     u->wz_bpm = s->bpm;
@@ -2349,6 +2353,7 @@ static void sv_start_go(sa_ui *u)
     case 0:                                        /* every track empty, in the groove's style, key, tempo, time */
         u->wz_mode = 1;
         u->wz_style = u->g->s.style;
+        u->wz_ds = u->wz_bs = 0;
         u->wz_key = u->g->s.harm.key;
         u->wz_bpm = u->g->s.bpm;
         u->wz_meter = u->g->s.meter;
@@ -2760,6 +2765,18 @@ static void sv_sound_turn(sa_ui *u, int knob, int d)
 
 /* (Overfall FM) a synth track's TRACK knobs (its page, or HOME with it picked) */
 static void sv_sound_turn(sa_ui *u, int knob, int d);
+/* (Overfall FM, as Overfall's knob 4) a drum track's BEAT, a bass's BASS LINE: the track written anew from the next bar */
+static void sv_generate(sa_ui *u, int v, int d);
+static void sv_beat_turn(sa_ui *u, bool bass, int d)
+{
+    sa_settings *s = &u->g->s;
+    int ds = (int)SA_BEAT_OF(s), bs = (int)SA_BASS_OF(s);
+    if (bass) bs = sv_clampi(bs + d, 0, SA_BSS - 1);
+    else ds = sv_clampi(ds + d, 0, SA_DSS - 1);
+    if (ds == (int)SA_BEAT_OF(s) && bs == (int)SA_BASS_OF(s)) return;
+    SA_BEAT_SET(s, ds, bs);
+    sv_generate(u, bass ? SV_V_BASS : SV_V_DRUMS, 0);
+}
 static void sv_track_knob(sa_ui *u, int l, int i, int d)
 {
     sa_groove *g = u->g;
@@ -2770,7 +2787,8 @@ static void sv_track_knob(sa_ui *u, int l, int i, int d)
     else if (i == 2) {
         int8_t *t = &g->s.trans[sv_clampi(g->s.code[l].part, 0, SA_SYNTHS - 1)];
         *t = (int8_t)sv_clampi(*t + d, -24, 24);
-    } else sv_generate(u, sv_view_of_layer(l), d);   /* (Overfall FM) VARIATION: the composer's takes, from the next
+    } else if (l == SA_L_BASS) sv_beat_turn(u, true, d);   /* (Overfall's) BASS LINE (SEQ held: another take) */
+    else sv_generate(u, sv_view_of_layer(l), d);   /* (Overfall FM) VARIATION: the composer's takes, from the next
                                                     * bar */
     u->layer = keep;
     u->changed = true;
@@ -2879,6 +2897,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             if (v != SV_V_DRUMS) sv_track_knob(u, sv_slot_of_view(v), i, d);
             else if (i == 0) { s->kit = (uint8_t)sv_clampi(s->kit + d, 0, SA_KITS - 1); u->instr_chg |= 0x8000u; }
             else if (i == 1) s->dvol = (uint8_t)sv_clampi(s->dvol + d * 2, 0, 100);
+            else if (i == 3) sv_beat_turn(u, false, d);   /* (Overfall's) BEAT */
             return;
         }
         if (u->home2 == 1) {
@@ -2919,6 +2938,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             if (i == 0) {
                 int was = u->wz_style;
                 u->wz_style = sv_clampi(u->wz_style + d, 0, SAS_NSTYLES - 1);
+                u->wz_ds = u->wz_bs = 0;                   /* (another style: its own BEAT, BASS LINE) */
                 if (u->wz_style != was) sv_wiz_style(u);   /* (its tempo, scale, kit and sounds) */
             }
             break;
@@ -2934,6 +2954,8 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             break;
         case SV_WZ_CHORDS:
             if (i == 0) u->wz_prog = sv_wrap(u->wz_prog + d, SA_PROGS);
+            else if (i == 2) u->wz_ds = sv_clampi((u->wz_ds ? u->wz_ds : sas_style_beat(u->wz_style, false)) + d, 1, SA_DSS - 1);
+            else if (i == 3) u->wz_bs = sv_clampi((u->wz_bs ? u->wz_bs : sas_style_beat(u->wz_style, true)) + d, 1, SA_BSS - 1);
             break;
         default: break;
         }
@@ -3074,7 +3096,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         if (u->view == SV_V_DRUMS) {
             if (i == 1) sv_instr_turn(u, d);
             else if (i == 2) SV_ADJ(v->level, 2, 0, 100);
-            else if (i == 3) sv_generate(u, SV_V_DRUMS, d);   /* (Overfall FM) VARIATION: the composer's takes */
+            else if (i == 3) sv_beat_turn(u, false, d);   /* (Overfall's) BEAT (SEQ held: another take) */
         } else {
             uint8_t *f = i == 0 ? &v->cut : i == 1 ? &v->reso : i == 2 ? &v->drive : &v->env;
             SV_ADJ(*f, 2, 0, 100);

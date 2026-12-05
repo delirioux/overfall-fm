@@ -106,6 +106,7 @@ typedef struct {
     int mback;                            /* the page the MIXER goes back to */
     int start_pick;                       /* (Overfall FM) the start page's row: NEW EMPTY GROOVE LOAD GENERATE COMPOSE STEP BY STEP */
     int wz_style, wz_key, wz_bpm, wz_meter, wz_mode;   /* (Overfall FM) NEW SONG: STYLE KEY TEMPO METER; 0 STEP BY STEP, 1 COMPOSE */
+    int wz_ds, wz_bs;                     /* (Overfall FM) the wizard's BEAT and BASS LINE: 0 the style's, else SA_DS_* / SA_BS_* */
     int wz_step, wz_scale, wz_kit, wz_prog;           /* (Overfall FM) its step (SV_WZ_*), SCALE, KIT, CHORDS */
     int wz_snd[3];                                    /* (Overfall FM) BASS CHORDS LEAD sounds (sa_sounds.h) */
     int gen[1 + SA_TRACKS];               /* (Overfall FM) GENERATE's take per track (GROOVE, then SA_TK_*): ALGORITHM turns it */
