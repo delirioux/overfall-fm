@@ -209,6 +209,26 @@ static bool sv_drum_view(const sa_ui *u) { return sv_on_layer(u) && u->view == S
 static const char *const SV_CH_NAME[SA_PARTS] = {"LEAD", "CHORD", "BASS", "DRUMS", "ARP", "SFX"};
 static uint8_t *sv_ch_level(sa_settings *s, int p) { return p == SA_PART_DRUMS ? &s->dvol : &s->live[sa_part_layer(p)].level; }
 static bool sv_ch_mute(const sa_settings *s, int p) { return p == SA_PART_DRUMS ? s->dmute : s->live[sa_part_layer(p)].mute; }
+/* (Overfall FM) the MIXER, as Overfall's: a lane a track in the groove (HOME's order); the one picked, its part (-1: none) */
+static int sv_mix_lanes(const sa_groove *g, uint8_t *tk)
+{
+    int n = 0;
+    for (int t = 0; t < SA_TRACKS; ++t) if (sa_track_in(g, t)) tk[n++] = (uint8_t)t;
+    return n;
+}
+static int sv_mix_part(sa_ui *u)
+{
+    uint8_t tk[SA_TRACKS];
+    int n = sv_mix_lanes(u->g, tk);
+    if (!n) return -1;
+    for (int j = 0; j < n; ++j) if (tk[j] == u->mix_off) return SV_TK_PART[tk[j]];
+    u->mix_off = tk[0];                            /* (the one picked gone: the first) */
+    return SV_TK_PART[tk[0]];
+}
+static int sv_mix_state(const sa_groove *g, int p)   /* KNOB 4: 0 ON, 1 MUTE, 2 SOLO */
+{
+    return (g->solo >> p) & 1u ? 2 : sv_ch_mute(&g->s, p) ? 1 : 0;
+}
 static bool sv_ch_in(const sa_groove *g, int p)
 {
     static const uint8_t TK[SA_PARTS] = {SA_TK_LEAD, SA_TK_CHORD, SA_TK_BASS, SA_TK_DRUMS, SA_TK_ARP, SA_TK_SFX};
@@ -533,13 +553,16 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_off(&c[3]);
             return;
         }
-        for (int i = 0; i < 4; ++i) {              /* (Overfall FM) four of the six channels, from the MIXER's first */
-            int p = sv_clampi(u->mix_off, 0, SA_PARTS - 4) + i;
-            bool m = sv_ch_mute(s, p), so = (g->solo >> p) & 1u;
-            int v = *sv_ch_level(s, p);
-            if (u->mixmute == 2) sv_card_txt(&c[i], SV_CH_NAME[p], so ? "SOLO" : "-", -1, so);
-            else if (u->mixmute) sv_card_txt(&c[i], SV_CH_NAME[p], m ? "MUTED" : "ON", -1, m);
-            else sv_card_num(&c[i], SV_CH_NAME[p], v, 0, 100);
+        {   /* (Overfall FM) the lane picked: LEVEL, PUMP, ENERGY, ON / MUTE / SOLO (as Overfall's VOL PUMP ENERGY, K1 K2) */
+            int p = sv_mix_part(u);
+            if (p < 0) { for (int i = 0; i < 4; ++i) sv_card_off(&c[i]); return; }
+            static const char *const MS[3] = {"ON", "MUTE", "SOLO"};
+            int ms = sv_mix_state(g, p), e = s->fl[p][SA_FL_ENERGY] + 50;
+            sv_card_num(&c[0], "LEVEL", *sv_ch_level(s, p), 0, 100);
+            if (p == SA_PART_DRUMS) sv_card_txt(&c[1], "PUMP", "-", -1, false);   /* (the drums never duck) */
+            else sv_card_num(&c[1], "PUMP", s->pl[p].on ? s->pl[p].depth : 0, 0, 100);
+            sv_card_num(&c[2], "ENERGY", e, 0, 100);
+            sv_card_txt(&c[3], MS[ms], ms == 2 ? "ALONE" : ms ? "OUT" : SV_CH_NAME[p], ms * 500, ms > 0);
         }
         return;
     case SV_PG_MENU:
@@ -847,7 +870,7 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
         sv_cat(t, SV_WZ_NAME[sv_clampi(u->wz_step, 0, SV_WZ_N - 1)], n);
         break;
     case SV_PG_START: sv_cpy(t, "START", n); break;
-    case SV_PG_MIXER: sv_cpy(t, u->mixmute == 5 ? "CHAIN" : u->mixmute == 4 ? "LIVE" : u->mixmute == 3 ? "STYLE" : u->mixmute == 2 ? "MIXER  SOLO" : u->mixmute ? "MIXER  MUTE" : "MIXER", n); break;
+    case SV_PG_MIXER: sv_cpy(t, u->mixmute == 5 ? "CHAIN" : u->mixmute == 4 ? "LIVE" : u->mixmute == 3 ? "STYLE" : "MIXER", n); break;
     case SV_PG_EDIT:
         sv_cpy(t, SV_VIEW_NAME[u->view], n);
         sv_cat(t, "  EDIT", n);
@@ -956,8 +979,7 @@ static void sv_draw_foot(sa_ui *u)
     } else if (u->page == SV_PG_MAIN) {
         sv_cpy(r, u->home2 == 3 ? "HOME: BACK" : u->home2 == 4 ? "SEQ: ADD" : u->hsel > 0 ? "FX: OPEN" : u->home2 == 2 ? "FX: ADD TRACK" : u->home2 == 1 ? "FX: PARTS" : "FX: RESO", sizeof r);
     } else if (u->page == SV_PG_MIXER) {
-        sv_cpy(r, u->mixmute == 5 ? "GLO: BACK" : u->mixmute == 4 ? (u->g->set_next ? "IN ON THE 1" : u->g->playing && sa_build_peek(u->g) >= 0 ? "SEQ: NEXT IN" : "SEQ: SET IT UP") : u->mixmute == 3 ? (u->g->set_next ? "IN ON THE 1" : "SEQ: A NEW GROOVE") : u->mixmute == 2 ? "GLO: STYLE" :
-                  u->mixmute ? "GLO: SOLO" : "GLO: MUTE", sizeof r);
+        sv_cpy(r, u->mixmute == 5 ? "GLO: BACK" : u->mixmute == 4 ? (u->g->set_next ? "IN ON THE 1" : u->g->playing && sa_build_peek(u->g) >= 0 ? "SEQ: NEXT IN" : "SEQ: SET IT UP") : u->mixmute == 3 ? (u->g->set_next ? "IN ON THE 1" : "SEQ: A NEW GROOVE") : "GLO: STYLE", sizeof r);
     }
     uint32_t sig = sv_hash(sv_hash((uint32_t)(now + 1) * 7u + (uint32_t)g->playing * 3u + ux.gen * 11u +
                                    (uint32_t)u->fx * 101u + (uint32_t)np * 1009u, l), r);
@@ -2142,27 +2164,32 @@ static void sv_panel_mixer(sa_ui *u)
     if (u->mixmute == 5) { sv_panel_song(u); return; }
     if (u->mixmute == 4) { sv_panel_live(u); return; }
     if (u->mixmute == 3) { sv_panel_style(u); return; }
+    sa_ui *uu = u;
     const sa_groove *g = u->g;
     const sa_settings *s = &g->s;
-    int now = sv_now(g), off = sv_clampi(u->mix_off, 0, SA_PARTS - 4);
-    for (int i = 0; i < SA_PARTS; ++i) {           /* a row each: the name, the level across, the beat's dot; the four
-                                                    * the knobs turn marked (PRESETS moves them) */
-        int32_t y = 4 + i * 12, x = 58, w = 150;
-        bool in = sv_ch_in(g, i), knob = i >= off && i < off + 4;
-        bool m = sv_ch_mute(s, i) || (g->solo && !((g->solo >> i) & 1u));
-        int v = *sv_ch_level((sa_settings *)s, i), f = v * w / 100;
-        bool hit = false, so = (g->solo >> i) & 1u;
-        if (now >= 0 && i != SA_PART_DRUMS) hit = (g->hits[sa_part_layer(i)] >> now) & 1u;
-        for (int l = SA_L_DRUM0; i == SA_PART_DRUMS && now >= 0 && l < SA_L_DRUM0 + SA_DROWS; ++l) hit |= (g->hits[l] >> now) & 1u;
-        if (knob) cv_rect(4, y + 1, 2, 8, T_MID);
-        cv_free_text(10, y, &AF_S, so ? "SOLO" : m && in ? "MUTED" : SV_CH_NAME[i], so || (m && in) ? T_ACCENT : in ? T_MID : T_DIM,
-                     T_SURF, 46);   /* (a track not in the groove: its name dim) */
-        cv_rect(x, y + 2, w, 6, sv_well());
-        cv_rect(x, y + 2, f > 0 ? f : 1, 6, m || !in ? T_DIM : i == SA_PART_DRUMS ? T_THEME : T_ACCENT);
-        cv_rect(x + 80 * w / 100, y, 1, 10, T_MID);          /* (80: as it is) */
-        cv_rrect(218, y + 1, 8, 8, 4, hit && !m ? T_TEXT : sv_well(), T_SURF);
+    uint8_t tk[SA_TRACKS];
+    int now = sv_now(g), n = sv_mix_lanes(g, tk), sel = sv_mix_part(uu);
+    if (!n) { cv_free_text(80, 44, &AF_M, "NO TRACKS", T_DIM, T_SURF, 120); return; }
+    /* (Overfall FM) as Overfall's MIXER: a lane a track in the groove, HOME's order; the one picked framed (PRESETS) */
+    int32_t x0 = 6, wall = 228, top = 4, h = 88;
+    for (int j = 0; j < n; ++j) {
+        int p = SV_TK_PART[tk[j]];
+        int32_t x = x0 + j * wall / n, w = (j + 1) * wall / n - j * wall / n;
+        bool m = sv_ch_mute(s, p) || (g->solo && !((g->solo >> p) & 1u)), so = (g->solo >> p) & 1u, pk = p == sel;
+        int v = *sv_ch_level((sa_settings *)s, p);
+        bool hit = false;
+        if (now >= 0 && p != SA_PART_DRUMS) hit = (g->hits[sa_part_layer(p)] >> now) & 1u;
+        for (int l = SA_L_DRUM0; p == SA_PART_DRUMS && now >= 0 && l < SA_L_DRUM0 + SA_DROWS; ++l) hit |= (g->hits[l] >> now) & 1u;
+        if (pk) cv_rrect(x, top, w - 2, h, 3, ux_mix(T_SURF, T_TEXT, 10), T_SURF);
+        cv_free_text(x + 3, top + 2, &AF_S, so ? "SOLO" : m ? "MUTE" : SV_CH_NAME[p], so || m ? T_ACCENT : pk ? T_TEXT : T_MID,
+                     pk ? ux_mix(T_SURF, T_TEXT, 10) : T_SURF, w - 5);
+        int32_t bx = x + w / 2 - 4, by = top + 16, bh = h - 30, f = v * bh / 100;   /* the level, upright; 80: as it is */
+        cv_rect(bx, by, 6, bh, sv_well());
+        cv_rect(bx, by + bh - (f > 0 ? f : 1), 6, f > 0 ? f : 1, m ? T_DIM : p == SA_PART_DRUMS ? T_THEME : T_ACCENT);
+        cv_rect(bx - 2, by + bh - 80 * bh / 100, 10, 1, T_MID);
+        cv_rrect(x + w / 2 - 4, top + h - 11, 8, 8, 4, hit && !m ? T_TEXT : sv_well(), pk ? ux_mix(T_SURF, T_TEXT, 10) : T_SURF);
     }
-    sv_scope(u, 8, 102, 224, 14, T_THEME);         /* the whole mix (under the six rows) */
+    sv_scope(u, 8, 102, 224, 14, T_THEME);         /* the whole mix */
 }
 
 /* EDIT, a drum: its 16 steps large, the step KNOB 1 is on framed */
@@ -2798,8 +2825,12 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             u->force = true;
             return;
         }
-        if (u->page == SV_PG_MIXER && u->mixmute < 3) {   /* (Overfall FM) the MIXER: which four channels the knobs turn */
-            u->mix_off = sv_clampi(u->mix_off + d, 0, SA_PARTS - 4);
+        if (u->page == SV_PG_MIXER && u->mixmute < 3) {   /* (Overfall FM) the MIXER: PRESETS picks the lane */
+            uint8_t tk[SA_TRACKS];
+            int n = sv_mix_lanes(g, tk), at = 0;
+            sv_mix_part(u);
+            for (int j = 0; j < n; ++j) if (tk[j] == u->mix_off) at = j;
+            if (n) u->mix_off = tk[sv_clampi(at + d, 0, n - 1)];
             u->force = true;
             return;
         }
@@ -2938,17 +2969,25 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             else if (i == 2) s->arc = (uint8_t)sv_clampi(s->arc + d, 0, SA_ARCS - 1);
             return;
         }
-        {
-            int p = sv_clampi(u->mix_off, 0, SA_PARTS - 4) + i;   /* (Overfall FM) the channel under the knob */
-            if (u->mixmute == 2) {                 /* SOLO: right on, left off (not kept: a live move) */
-                if (d > 0) g->solo |= (uint8_t)(1u << p);
-                else g->solo &= (uint8_t)~(1u << p);
-            } else if (u->mixmute) {
-                if (p != SA_PART_DRUMS) sa_mute(g, sa_part_layer(p), d > 0);
-                else s->dmute = (uint8_t)(d > 0);
-            } else {
+        {   /* (Overfall FM) the lane picked: KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO (SOLO not kept: a live
+             * move) */
+            int p = sv_mix_part(u);
+            if (p < 0) return;
+            if (i == 0) {
                 uint8_t *f = sv_ch_level(s, p);
                 *f = (uint8_t)sv_clampi(*f + d * 2, 0, 100);
+            } else if (i == 1 && p != SA_PART_DRUMS) {
+                int v = sv_clampi((s->pl[p].on ? s->pl[p].depth : 0) + d * 2, 0, 100);
+                s->pl[p].depth = (uint8_t)v;
+                s->pl[p].on = (uint8_t)(v > 0);
+            } else if (i == 2) {
+                s->fl[p][SA_FL_ENERGY] = (int8_t)sv_clampi(s->fl[p][SA_FL_ENERGY] + d * 2, -50, 50);
+            } else if (i == 3) {
+                int ms = sv_clampi(sv_mix_state(g, p) + d, 0, 2);
+                if (ms == 2) g->solo |= (uint8_t)(1u << p);
+                else g->solo &= (uint8_t)~(1u << p);
+                if (p != SA_PART_DRUMS) sa_mute(g, sa_part_layer(p), ms == 1);
+                else s->dmute = (uint8_t)(ms == 1);
             }
         }
         return;
@@ -3380,9 +3419,9 @@ void sv_button(sa_ui *u, int b, bool down)
         if (u->page == SV_PG_EDIT) { u->page = SV_PG_LAYER; u->rec = false; u->force = true; }
         else if (u->page == SV_PG_LAYER && u->layer >= 0) sv_edit_open(u);
         break;
-    case SV_B_GLO:                                 /* GLOBAL: MIXER, MUTE, SOLO, STYLE, LIVE, PATTERNS, CHAIN, each press the next */
-        if (u->page == SV_PG_MIXER && u->mixmute < 4) {
-            u->mixmute++;
+    case SV_B_GLO:                                 /* GLOBAL: MIXER, STYLE, LIVE, PATTERNS, CHAIN, each press the next */
+        if (u->page == SV_PG_MIXER && u->mixmute < 4) {   /* (Overfall FM: MUTE and SOLO on the MIXER's KNOB 4) */
+            u->mixmute = u->mixmute < 3 ? 3 : u->mixmute + 1;
             if (u->mixmute == 3) u->style_pick = g->s.style;
             u->force = true;
         } else if (u->page == SV_PG_MIXER && u->mixmute == 4) {   /* (Overfall FM) after LIVE: PATTERNS (SONG retired) */

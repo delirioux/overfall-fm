@@ -112,7 +112,7 @@ typedef struct {
     int hsel;                             /* (Overfall FM) HOME's row picked (PRESETS): 0 GROOVE, then the groove's tracks
                                            * (DRUMS BASS CHORDS LEAD ARP SFX, those it has), then TRACKS */
     int tk_pick;                          /* (Overfall FM) ADD TRACK: the track picked (SA_TK_*) */
-    int mix_off;                          /* (Overfall FM) the MIXER's first channel under KNOB 1 (PRESETS moves it: 0..2) */
+    int mix_off;                          /* (Overfall FM) the MIXER's lane picked: a track (SA_TK_*), PRESETS moves it */
     int del_arm, del_ms;                  /* (Overfall FM) FX held on a track: armed (track + 1), an FX within del_ms deletes */
     int home2;                            /* HOME's page (FX turns them): 0 FILTER FEEL PUMP SPACE, 1 SPACE (RESO, WIDTH),
                                            * 2 PARTS (PHRASE, A/B, EVOLVE), 3 VIEW (HOME again: the scopes, what comes),
