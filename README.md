@@ -50,7 +50,7 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
 ## At power-on
 
 The start page, as on Overfall: NEW EMPTY GROOVE, COMPOSE A GROOVE (a groove in a style, key, tempo and time,
-its tracks written by the composer, growing from an intro and evolving) and STEP BY STEP (a whole song, intro to
+its tracks written by the composer, growing from an intro and evolving) and COMPOSE STEP BY STEP (a whole song, intro to
 outro, as patterns in a chain, every track the composer's). PRESETS or KNOB 1 picks, SEQ starts; HOME skips to the fresh groove.
 
 ## Controls
@@ -83,7 +83,7 @@ shows it picked. To delete one: FX held on its row, then SEQ within two seconds.
 it: LEAD the leads, keys and pads; CHORDS keys and pads; BASS the basses; ARP keys and leads; SFX the FX sounds (an FX
 sound goes nowhere else). The **MIXER** is Overfall's: a column for each track in the groove, PRESETS picks a track, the knobs its LEVEL, PUMP, ENERGY and ON / MUTE / SOLO.
 
-**STEP BY STEP**, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead sounds and
+**COMPOSE STEP BY STEP**, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead sounds and
 the kit), CHORDS, DONE; each step starts filled in from the style. PRESETS goes through the steps, SEQ writes the song
 from any of them and opens HOME on it, playing from PLAY. COMPOSE has the same steps.
 

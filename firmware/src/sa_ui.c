@@ -866,7 +866,7 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
     case SV_PG_KEY: sv_cpy(t, "KEY", n); break;
     case SV_PG_SETS: sv_cpy(t, "PATTERNS", n); break;
     case SV_PG_WIZ:
-        sv_cpy(t, u->wz_mode ? "COMPOSE: " : "STEP BY STEP: ", n);
+        sv_cpy(t, u->wz_mode ? "COMPOSE: " : "COMPOSE STEP BY STEP: ", n);
         sv_cat(t, SV_WZ_NAME[sv_clampi(u->wz_step, 0, SV_WZ_N - 1)], n);
         break;
     case SV_PG_START: sv_cpy(t, "START", n); break;
@@ -2291,7 +2291,7 @@ static void sv_panel_wiz(sa_ui *u)
 static void sv_goto(sa_ui *u, int page);
 static void sv_view(sa_ui *u, int v);
 /* (Overfall FM) the start page: what the session starts as */
-static const char *const SV_START_NAME[SV_STARTS] = {"NEW EMPTY GROOVE", "COMPOSE A GROOVE", "STEP BY STEP"};
+static const char *const SV_START_NAME[SV_STARTS] = {"NEW EMPTY GROOVE", "COMPOSE A GROOVE", "COMPOSE STEP BY STEP"};
 /* (Overfall FM) STEP BY STEP, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the sounds and the kit),
  * CHORDS, DONE; every step filled in from the style (a style picked: its tempo, scale, kit and first sounds), COMPOSE's
  * as STEP BY STEP's. PRESETS steps through them, SEQ writes it from any step */
@@ -3348,8 +3348,8 @@ void sv_button(sa_ui *u, int b, bool down)
             sv_msg(u, "EDIT: KEPT");
             break;
         }
-        if (u->page == SV_PG_WIZ) {                /* (Overfall FM) NEW SONG: STEP BY STEP writes the song, COMPOSE an
-                                                    * empty groove to write part by part */
+        if (u->page == SV_PG_WIZ) {                /* (Overfall FM) NEW SONG: COMPOSE STEP BY STEP writes a song (PATTERNS
+                                                    * 1-5, the CHAIN), COMPOSE A GROOVE one groove that grows, evolves */
             u->req_act = u->wz_mode ? SV_SA_COMPOSE : SV_SA_SONG;
             u->req_slot = 0;
             sv_view(u, SV_V_HOME);                 /* (both: HOME, what was made, to play) */
