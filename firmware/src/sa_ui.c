@@ -2387,9 +2387,12 @@ static void sv_background(void)
 void sv_draw(sa_ui *u)
 {
     if (u->page == SV_PG_LAYER && u->view == SV_V_DRUMS) sv_drum_sync(u);
-    if (sv_home_plain(u) != u->home_was) {         /* (HOME's tall panel in or out: the background, all of it again) */
-        u->home_was = sv_home_plain(u);
-        u->bg_gen = 0;
+    {   /* (a layout of its own in or out: HOME's tall panel, VIEW's full screen; the background, all of it again) */
+        uint8_t lay = sv_home_plain(u) ? 1 : u->page == SV_PG_MAIN && u->home2 == 3 ? 2 : 0;
+        if (lay != u->home_was) {
+            u->home_was = lay;
+            u->bg_gen = 0;
+        }
     }
     if (u->bg_gen != ux.gen * 2u + ux.style + 1u) {   /* the background only for a new look: a page change draws its
                                                       * parts over what was there, no blank in between */
