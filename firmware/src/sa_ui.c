@@ -600,7 +600,8 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     case SV_PG_MENU:
         if (u->menu3) {                            /* (Overfall FM) SYSTEM: the 2ND CORE (Felucca's, BETA) */
             sv_card_txt(&c[0], "CORE 2", u->cpu2 ? "ON" : "OFF", u->cpu2 ? 1000 : 0, u->cpu2 != u->cpu2_run);
-            for (int i = 1; i < 4; ++i) sv_card_off(&c[i]);
+            sv_card_txt(&c[1], "LOAD", u->loadm ? "ON" : "OFF", u->loadm ? 1000 : 0, false);   /* (each track's, on HOME) */
+            for (int i = 2; i < 4; ++i) sv_card_off(&c[i]);
             return;
         }
         if (u->menu2) {                            /* MIDI OUT: the track picked (PRESETS), its channel (KNOB 1) */
@@ -1511,6 +1512,13 @@ static void sv_panel_groove(sa_ui *u)
     sv_label(10, 104, "FX: NEXT PAGE   HOME: BACK", T_DIM);
 }
 
+/* (Overfall FM) MENU > SYSTEM > LOAD: track tk's share of the CPU, "12%" */
+static void sv_load_txt(const sa_ui *u, char *d, int tk)
+{
+    int p = SV_TK_PART[tk < 0 ? 0 : tk % SA_TRACKS];
+    sv_fmt_int(d, u->part_load[p % 6]);
+    sv_cat(d, "%", 8);
+}
 static void sv_panel_home(sa_ui *u)
 {
     if (u->home2 == 4) { sv_panel_add(u); return; }
@@ -1636,6 +1644,7 @@ static void sv_panel_home(sa_ui *u)
                     if (bits >> st & 1u) cv_rect(X0 + st * 6, Y0 + H / 2 - 6, 5, 12, st == now ? T_TEXT : on);
             }
             if (mute) sv_cpy(d, "MUTE", sizeof d);
+            else if (u->loadm) sv_load_txt(u, d, tk);
             else sv_db(d, lvl);
             cv_text_r(232, y + 5, &AF_S, d, mute ? T_ACCENT : T_MID, bg);
             cv_text_r(232, y + 28, &AF_S, off ? "SEQ" : pend ? "WAITS" : bits ? "PLAYS" : "EMPTY",
@@ -1649,6 +1658,7 @@ static void sv_panel_home(sa_ui *u)
             cv_free_text(100, y + 3, &AF_S, off ? "WAITS" : ins, mute || off ? T_DIM : pend ? T_ACCENT : T_MID, bg, 50);
             sv_mini_strip(154, y + 4, bits, now, T_THEME, mute || off);
             if (mute) sv_cpy(d, "MUTE", sizeof d);
+            else if (u->loadm) sv_load_txt(u, d, tk);
             else sv_db(d, lvl);
             cv_text_r(232, y + 3, &AF_S, d, mute ? T_ACCENT : T_MID, bg);
             continue;
@@ -1659,6 +1669,7 @@ static void sv_panel_home(sa_ui *u)
         cv_free_text(100, y + 5, &AF_S, off ? "WAITS" : ins, mute || off ? T_DIM : pend ? T_ACCENT : T_MID, bg, 50);
         sv_mini_strip(154, y + 6, bits, now, lit ? T_ACCENT : T_THEME, mute || off);
         if (mute) sv_cpy(d, "MUTE", sizeof d);
+        else if (u->loadm) sv_load_txt(u, d, tk);
         else sv_db(d, lvl);
         cv_text_r(232, y + 5, &AF_S, d, mute ? T_ACCENT : T_MID, bg);
     }
@@ -3079,6 +3090,11 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         return;
     case SV_PG_MENU:
         if (u->menu3) {
+            if (i == 1 && (d > 0) != (u->loadm != 0)) {   /* (Overfall FM) LOAD: each track's on HOME */
+                u->loadm = d > 0;
+                u->changed = true;
+                u->force = true;
+            }
             if (i == 0 && (d > 0) != (u->cpu2 != 0)) {
                 u->cpu2 = d > 0;
                 sv_msg(u, u->cpu2 ? "2ND CORE ON: RESTART" : "2ND CORE OFF: RESTART");

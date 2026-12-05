@@ -176,6 +176,8 @@ typedef struct {
     uint8_t home_was;                     /* (the layout drawn last time: 0 cards, 1 HOME's tall panel, 2 VIEW) */
     uint32_t sig_view[2];                 /* (VIEW, full screen: its two halves as last sent) */
     uint8_t restart;                      /* (Overfall FM) a new groove: the glue stops, clears, a pause, plays it from the 1 */
+    uint8_t loadm;                        /* (Overfall FM) MENU > SYSTEM > LOAD: each track's load (%) on HOME, not its level */
+    uint8_t part_load[6];                 /* .. by part (LEAD CHORD BASS DRUMS ARP SFX), the glue's every half second */
     uint16_t mix_chg;                     /* (Overfall FM) a track's mixer (LEVEL, MUTE, CUT ..) changed by hand: a bit a
                                            * layer, bit 15 the DRUMS' volume; carried as instr_chg */
     uint16_t instr_chg;                   /* (Overfall FM) a track's instrument changed by hand (a bit a layer; bit 15 the

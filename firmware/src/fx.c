@@ -878,6 +878,13 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, 67
 };
 #endif
 
+#ifndef SA_TICKS
+#define SA_TICKS() 0u                                   /* (the host: no timer) */
+#endif
+/* (Overfall FM) each part's time this audio half (TIMER4 ticks; 4, 5: ARP's and SFX's side): the tracks' load meters
+ * (audio.c makes them a share, sa_part_q8) */
+volatile uint32_t sa_part_ticks[NTRK + 2];
+volatile uint16_t sa_part_q8[NTRK + 2];               /* (its share: 256 the whole half) */
 #if FELUCCA_SARDINE
 #include "sa_space.c"                                   /* (Overfall FM) Siren Space: each part placed round you */
 static void sa_scope_take(uint32_t part, const int32_t *b, uint32_t n);   /* (sa_fw.c: a layer's wave for its screen) */
@@ -889,9 +896,11 @@ static void sa_side_mix(uint32_t n)
 {
     for (int sd = 0; sd < 2; ++sd) {
         float y[CTL], g = sa_side_k[sd].gain, rv, dl = sa_side_k[sd].dly;
-        uint32_t i, sp = NTRK + (uint32_t)sd;
+        uint32_t i, sp = NTRK + (uint32_t)sd, t0 = SA_TICKS();
         for (i = 0; i < n; i++) y[i] = 0.0f;
-        if (!ofs_side_render(sd, sa_side_k[sd].fb, y, (int)n) || g <= 0.0f) continue;
+        int on = ofs_side_render(sd, sa_side_k[sd].fb, y, (int)n);
+        sa_part_ticks[sp] += SA_TICKS() - t0;          /* (its load meter: the voices) */
+        if (!on || g <= 0.0f) continue;
         sa_scope_side(sd, y, g, n);                     /* (HOME's VIEW: its scope and EQ) */
         rv = sa_side_k[sd].rev * (1.0f + sp_k[sp].rs);
         for (i = 0; i < n; i++) {
@@ -908,7 +917,14 @@ static void sa_side_mix(uint32_t n)
 #endif
 /* one synth part into the dry mix and the sends of sm (mx[0]; mx[1] on the second core); a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
+static void mix_part_i(track_t *t, uint32_t n SM_DECL);
 static void mix_part(track_t *t, uint32_t n SM_DECL)
+{
+    uint32_t t0 = SA_TICKS();
+    mix_part_i(t, n SM_ARG(sm));
+    sa_part_ticks[(uint32_t)(t - trk) % NTRK] += SA_TICKS() - t0;
+}
+static void mix_part_i(track_t *t, uint32_t n SM_DECL)
 {
     int32_t *b = SM(b);
     uint32_t i;

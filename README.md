@@ -92,7 +92,7 @@ take). PRESETS goes through the steps, SEQ writes the song
 from any of them and opens HOME on it, playing from PLAY. COMPOSE has the same steps.
 
 **MENU** (HOME held: the start page, HOME again: MENU): COLOR, LOOK, SNAP, CLOCK and the CPU (now, the highest since power-on, the worst audio block);
-HOME again: MIDI OUT (every track with its channel: PRESETS picks, KNOB 1 the channel; ARP 4 and SFX 5 out of the box); again: SYSTEM (CORE 2: Felucca's second core, from the next power-on).
+HOME again: MIDI OUT (every track with its channel: PRESETS picks, KNOB 1 the channel; ARP 4 and SFX 5 out of the box); again: SYSTEM (CORE 2: Felucca's second core, from the next power-on; LOAD: each track's share of the CPU on HOME, in place of its level).
 
 ## Licence
 

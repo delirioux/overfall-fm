@@ -1325,6 +1325,11 @@ int main(int argc, char **argv)
         }
         press(SV_B_ENV);
         CHECK(!sv_add_on(&ui), "every slot full: ENV says so, no ADD TRACK");
+        ui.loadm = 1;                              /* (MENU > SYSTEM > LOAD: each track's load, not its level) */
+        for (int k = 0; k < 6; ++k) ui.part_load[k] = (uint8_t)(k * 9);
+        ui.force = true;
+        shot("21c_load");
+        ui.loadm = 0;
         g.s = keep;                                /* (as it was, for what follows) */
         memcpy(g.ed, g.s.code, sizeof g.ed);
         bars(1);

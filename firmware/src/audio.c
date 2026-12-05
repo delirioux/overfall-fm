@@ -162,6 +162,13 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
             song.cpu_q8 = load / CPU_AVG;
             audio_cpu_rem = load % CPU_AVG;
         }
+#if FELUCCA_SARDINE
+        for (uint32_t k = 0; k < NTRK + 2u; ++k) {      /* (Overfall FM) each track's share of the half, smoothed */
+            uint32_t tk = sa_part_ticks[k];
+            sa_part_ticks[k] = 0;
+            sa_part_q8[k] = (uint16_t)((sa_part_q8[k] * (CPU_AVG - 1u) + tk * 256u / (HALF_FRAMES * DAC_TICKS)) / CPU_AVG);
+        }
+#endif
 #if FELUCCA_CPU2 && defined(FM1_CPU1)
         {   /* (Overfall FM) the second core's load: its ticks at work this half, against a half's, averaged as the first's */
             static uint32_t c1_seen, c1_rem;
