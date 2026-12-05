@@ -553,7 +553,9 @@ static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, in
     float lpk = 0.2f + 0.75f * bright;
     float vib = p->vib > 0.0f ? p->vib : 0.0f;
     const float iq = 1.0f / OPM_Q;
+    float s_spd = 0.0f, s_brv = 0.0f, s_fan = 0.0f;   /* (Overfall FM, CPU) the slow wobbles' sines: one each 8 samples */
     for (int i = 0; i < n; i++) {
+        const int k8 = (i & 7) == 0;
         float a = vd_env_next(&v->amp);
         float y = 0.0f;
         if (opm_str(p->type)) {
@@ -588,7 +590,8 @@ static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, in
             v->md[3][1] += rate / OFS_SR;          /* (the strokes' phase, in turns, within 0..64: Overfall's from seconds) */
             if (v->md[3][1] >= 64.0f) v->md[3][1] -= 64.0f;
             float ph = v->md[3][1];
-            float spd = vd_sin(ph), as = vd_absf(spd);
+            if (k8) s_spd = vd_sin(ph);
+            float spd = s_spd, as = vd_absf(spd);
             float fi = pf * (0.15f + 1.85f * as);
             v->md[0][0] += fi / OFS_SR; if (v->md[0][0] >= 1.0f) v->md[0][0] -= 1.0f;
             float src = 2.0f * v->md[0][0] - 1.0f + vd_noise_next(&v->nz) * (0.05f + 0.25f * p->hard);
@@ -613,7 +616,8 @@ static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, in
             if (len < 4.0f) len = 4.0f;
             float jl = len * 0.32f;
             if (jl > OPM_JET - 6) jl = OPM_JET - 6;
-            float breath = a * (0.75f + 0.2f * v->vel) * (1.0f + vib * 0.08f * vd_sin(v->pm_t * 5.0f));
+            if (k8) s_brv = vd_sin(v->pm_t * 5.0f);
+            float breath = a * (0.75f + 0.2f * v->vel) * (1.0f + vib * 0.08f * s_brv);
             breath *= 1.0f + vd_noise_next(&v->nz) * (0.02f + 0.12f * p->hard);
             v->pm_t += 1.0f / OFS_SR; if (v->pm_t >= 2.0f) v->pm_t -= 2.0f;   /* (ten vibrato turns: Overfall's 1000 s
                                                                                 * lost the 1 / SR steps after ~4 minutes) */
@@ -663,7 +667,8 @@ static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, in
             if (vib > 0.0f && p->type != OPM_SLEIGH) {   /* the vibraphone's fans: their own phase (pm_lp) */
                 v->pm_lp += 5.5f / OFS_SR;
                 if (v->pm_lp >= 1.0f) v->pm_lp -= 1.0f;
-                y *= 1.0f - vib * 0.4f * (0.5f + 0.5f * vd_sin(v->pm_lp));
+                if (k8) s_fan = vd_sin(v->pm_lp);
+                y *= 1.0f - vib * 0.4f * (0.5f + 0.5f * s_fan);
             }
             if (v->amp.stage == 3 && a < 0.0005f) { v->active = 0; return; }
         }

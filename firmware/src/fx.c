@@ -965,7 +965,9 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
             int32_t rv = clamp((int32_t)((float)r * (1.0f + sp_k[sp].rs)), 0, 127 * 258 * 2);
             xmax = c > d ? c : d;
             xmax = 0x7FFFFFFF / ((xmax > rv ? xmax : rv) | 1);
-            for (i = 0; i < n; i++) {
+            int silent = sa_space_quiet(sp);            /* (CPU) a silent block, nothing ringing: no ticks */
+            for (i = 0; silent && i < n; i++) silent = b[i] == 0;
+            for (i = 0; !silent && i < n; i++) {
                 int32_t x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x;
                 int32_t xs = clamp(x, -xmax, xmax);
                 float l, rr;

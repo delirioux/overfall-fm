@@ -58,7 +58,7 @@ enum { SP_STILL, SP_ORBIT, SP_SWAY, SP_FLYBY, SP_MOVES };
 static const float SP_BARS[8] = {16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f};   /* SPEED: a turn in .. bars */
 
 typedef struct {
-    float gl, gr, dl, dr, shl, shr, air, dg, rs;
+    float gl, gr, dl, dr, shl, shr, air, dg, rs, gld, grd;
     sp_svf_c hn, hs, hf;
     float hnG, hsG, hfG;
     uint8_t hon, on;
@@ -121,7 +121,20 @@ static void sa_space_prepare(uint32_t i, float az, float dist, float h, int move
     }
     k->dg = 1.0f / (1.0f + 1.2f * dist * (0.4f + 0.6f * amt)) * (1.0f - 0.12f * back * amt);
     k->rs = 0.5f * dist + (h > 0.0f ? 0.3f * sp_clamp(h, 0.0f, 1.0f) * amt : 0.0f);   /* (above: more of the room) */
+    k->gld = k->gl * k->dg;                        /* (CPU: the gains, once a block) */
+    k->grd = k->gr * k->dg;
     k->on = 1;
+}
+
+/* (Overfall FM, CPU) part i's placing quiet: nothing left ringing in it (below a sample's step); a silent block then
+ * needs no ticks (fx.c) */
+static inline int sa_space_quiet(uint32_t i)
+{
+    const sp_state *z = &sp_s[i];
+    float m = sp_abs(z->air) + sp_abs(z->lo) + sp_abs(z->sl) + sp_abs(z->sr);
+    for (int k = 0; k < 3; ++k) m += sp_abs(z->hz[k][0]) + sp_abs(z->hz[k][1]);
+    for (int k = 0; k < SP_D; ++k) m += sp_abs(z->db[k]);
+    return m < 1.0f;
 }
 
 /* one sample of part i, placed: x in, l and r out (the same scale) */
@@ -150,8 +163,8 @@ static inline void sa_space_tick(uint32_t i, float x, float *l, float *r)
     float lol = z->db[il] + (z->db[(il + 1) % SP_D] - z->db[il]) * fl, lor = z->db[ir] + (z->db[(ir + 1) % SP_D] - z->db[ir]) * fr;
     z->sl += (hi - z->sl) * k->shl;
     z->sr += (hi - z->sr) * k->shr;
-    *l = (lol + z->sl) * k->gl * k->dg;
-    *r = (lor + z->sr) * k->gr * k->dg;
+    *l = (lol + z->sl) * k->gld;
+    *r = (lor + z->sr) * k->grd;
     z->w = (z->w + 1) % SP_D;
 }
 
