@@ -449,21 +449,35 @@ static const uint8_t SAS_OF_PHYS[] = {
 #include "sa_ofsounds.inc"
 #undef OFS
 };
-static inline bool sas_fits(int part, int sound)   /* (ARP, SFX: the side plays Overfall's sounds only; SFX no PHYS) */
+/* (Overfall FM) the types of sound a track's ROLE takes (Overfall's roles: BASS the basses, CHORDS and PAD keys and pads,
+ * LEAD leads keys and pads, PLUCK and ARP keys and leads, SFX the FX) */
+static inline uint8_t sas_roles_of_role(int ro)
+{
+    static const uint8_t R[SA_ROS] = {0, 1u << SAS_R_BASS, 1u << SAS_R_KEYS | 1u << SAS_R_PAD, 1u << SAS_R_PAD | 1u << SAS_R_KEYS,
+                                      1u << SAS_R_LEAD | 1u << SAS_R_KEYS | 1u << SAS_R_PAD, 1u << SAS_R_KEYS | 1u << SAS_R_LEAD,
+                                      1u << SAS_R_KEYS | 1u << SAS_R_LEAD, 1u << SAS_R_FX};
+    return (unsigned)ro < SA_ROS ? R[ro] : 0;
+}
+/* a sound on part `part` with ROLE ro: of a type the role takes; ARP's and SFX's slots (the side) Overfall's sounds only;
+ * an SFX role no PHYS (it holds its notes for bars) */
+static inline bool sas_fits_r(int part, int ro, int sound)
 {
     const sas_sound *o = sas_of(sound);
-    if (!((sas_roles_of(part) >> (o->role % SAS_ROLES)) & 1u)) return false;
+    if (!((sas_roles_of_role(ro) >> (o->role % SAS_ROLES)) & 1u)) return false;
     if (SA_IS_SIDE(part) && o->engine != SAS_OF) return false;
-    return part != SA_PART_SFX || !SAS_OF_PHYS[o->ofs % sizeof SAS_OF_PHYS];
+    return ro != SA_RO_SFX || !SAS_OF_PHYS[o->ofs % sizeof SAS_OF_PHYS];
 }
-static inline int sas_default(int part)            /* a part's sound when it has none of its own */
+static inline bool sas_fits(int part, int sound) { return sas_fits_r(part, sa_role_def(part), sound); }   /* (the slot's own) */
+static inline int sas_default_r(int part, int ro)   /* a track's sound when it has none of its own, by its ROLE */
 {
-    static const char *const DEF[SA_SYNTHS] = {"SAW LEAD", "DUB CHORD", "TECH BASS", "", "DIGI PLUCK", "AIR"};
-    int k = (unsigned)part < SA_SYNTHS ? sas_find(DEF[part]) : -1;
-    for (int i = 0; k < 0 && i < SAS_NSOUNDS; ++i)  /* (not found: the first that fits) */
-        if (sas_fits(part, i)) k = i;
+    static const char *const DEF[SA_ROS] = {"", "TECH BASS", "DUB CHORD", "WARM PAD", "SAW LEAD", "DIGI PLUCK", "DIGI PLUCK", "AIR"};
+    int k = (unsigned)ro < SA_ROS ? sas_find(DEF[ro]) : -1;
+    if (k >= 0 && !sas_fits_r(part, ro, k)) k = -1;
+    for (int i = 0; k < 0 && i < SAS_NSOUNDS; ++i)  /* (not found, or not on this slot: the first that fits) */
+        if (sas_fits_r(part, ro, i)) k = i;
     return k < 0 ? 0 : k;
 }
+static inline int sas_default(int part) { return sas_default_r(part, sa_role_def(part)); }
 static inline int sas_nstyles(void);
 /* a groove's sounds put right: the layers into their slots (sa_settings_fix), an FX sound only on SFX (one elsewhere:
  * to SFX, if SFX is not in the groove, and the track its default sound), SFX only an FX one; a track out with a sound
@@ -479,23 +493,23 @@ static inline void sas_fix(sa_settings *s)
     s->style = (uint8_t)(s->style % sas_nstyles());   /* (a style, a sound past the tables: the first, the track's own) */
     for (int l = 0; l < SA_LAYERS; ++l)
         if (s->code[l].type == SA_T_SYNTH && s->code[l].sound >= SAS_NSOUNDS)
-            s->code[l].sound = (uint16_t)sas_default(s->code[l].part);
+            s->code[l].sound = (uint16_t)sas_default_r(s->code[l].part, sa_role(s, s->code[l].part));
     sa_code *x = &s->code[SA_L_SFX];
-    for (int p = 0; p < SA_SYNTHS; ++p) {
+    for (int p = 0; p < SA_SYNTHS; ++p) {             /* (by ROLE: an FX sound on a track that is not SFX) */
         int l = sa_part_layer(p);
-        if (l < 0 || p == SA_PART_SFX) continue;
+        if (l < 0 || sa_role(s, p) == SA_RO_SFX) continue;
         sa_code *c = &s->code[l];
         if (sas_of(c->sound)->role != SAS_R_FX) continue;
         if (x->pat == SA_PAT_OFF && c->pat != SA_PAT_OFF) x->sound = c->sound;
-        c->sound = (uint16_t)sas_default(p);
+        c->sound = (uint16_t)sas_default_r(p, sa_role(s, p));
         s->pl[p].on = 2;
     }
     for (int p = 0; p < SA_SYNTHS; ++p) {
-        int l = sa_part_layer(p);
+        int l = sa_part_layer(p), ro = sa_role(s, p);
         if (l < 0) continue;
         sa_code *c = &s->code[l];
-        if ((p == SA_PART_SFX || c->pat == SA_PAT_OFF) && !sas_fits(p, c->sound)) {
-            c->sound = (uint16_t)sas_default(p);
+        if ((ro == SA_RO_SFX || c->pat == SA_PAT_OFF) && !sas_fits_r(p, ro, c->sound)) {
+            c->sound = (uint16_t)sas_default_r(p, ro);
             s->pl[p].on = 2;
         }
     }
@@ -680,6 +694,7 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
     uint32_t r = seed * 2246822519u + 0x165667B1u;
 #define SAS_R(n) ((int)((r = r * 1664525u + 1013904223u) >> 16) % (n))
     sa_random(s, seed, pool);
+    for (int p = 0; p < SA_PARTS; ++p) sa_role_set(s, p, SA_RO_AUTO);   /* (a new groove: each slot its own ROLE) */
     s->style = (uint8_t)st;
     sas_beat_set(s, y->name);                          /* (Overfall FM) the style's BEAT and BASS LINE, the composer's */
     s->bpm = (uint8_t)(y->bpm_lo + SAS_R(y->bpm_hi - y->bpm_lo + 1));

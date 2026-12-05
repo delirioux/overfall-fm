@@ -1297,6 +1297,38 @@ int main(int argc, char **argv)
         ui.force = true;
         if (pl) press(SV_B_PLAY);
     }
+    {   /* (Overfall FM, as Overfall's) a track's ROLE the user's: four ARP tracks, a BASS on a side slot */
+        sa_settings keep = g.s;
+        for (int t = 1; t < SA_TRACKS; ++t) sa_track_remove(&g, t);
+        int arps = 0;
+        for (int k = 0; k < 4; ++k) {
+            open_track(SV_V_DRUMS);
+            press(SV_B_ENV);
+            sv_knob(&ui, SV_K1, SA_RO_ARP - ui.tk_pick);
+            press(SV_B_SEQ);
+        }
+        for (int t = 1; t < SA_TRACKS; ++t)
+            if (sa_track_in(&g, t) && sa_role(&g.s, sv_view_part(SV_TK_VIEW[t])) == SA_RO_ARP) {
+                const sa_code *c = &g.s.code[sa_track_layer(t)];
+                arps += c->amode != SA_AR_OFF && sas_fits_r(c->part, SA_RO_ARP, c->sound) && !strcmp(sv_vname(&ui, SV_TK_VIEW[t]), "ARP");
+            }
+        CHECK(arps == 4, "four ARP tracks: each arpeggiated, an ARP sound, named ARP (%d)", arps);
+        shot("21b_four_arps");
+        press(SV_B_ENV);
+        sv_knob(&ui, SV_K1, SA_RO_BASS - ui.tk_pick);
+        press(SV_B_SEQ);
+        {
+            const sa_code *c = &g.s.code[SA_L_SFX];
+            CHECK(sa_track_in(&g, SA_TK_SFX) && sa_role(&g.s, SA_PART_SFX) == SA_RO_BASS && sas_of(c->sound)->engine == SAS_OF &&
+                  sas_of(c->sound)->role == SAS_R_BASS, "a BASS on the last slot (SFX's): an Overfall bass (%s)",
+                  sas_of(c->sound)->name);
+        }
+        press(SV_B_ENV);
+        CHECK(!sv_add_on(&ui), "every slot full: ENV says so, no ADD TRACK");
+        g.s = keep;                                /* (as it was, for what follows) */
+        memcpy(g.ed, g.s.code, sizeof g.ed);
+        bars(1);
+    }
     {   /* (Overfall FM) the tracks: ENV opens the GROOVE's ADD TRACK and adds there, FX held then FX deletes; ARP and
          * SFX on their own parts; a LEAD never an FX sound */
         sa_track_remove(&g, SA_TK_ARP);
@@ -1305,11 +1337,11 @@ int main(int argc, char **argv)
         open_track(SV_V_BASS);
         press(SV_B_ENV);
         CHECK(sv_add_on(&ui) && ui.hsel == 0, "ENV from a track: the GROOVE's ADD TRACK");
-        CHECK(ui.tk_pick == SA_TK_ARP, "ADD TRACK: the first not in picked (%d)", ui.tk_pick);
-        sv_knob(&ui, SV_K_PRESETS, 1);
-        CHECK(ui.tk_pick == SA_TK_SFX, "PRESETS: the next not in");
+        CHECK(ui.tk_pick == SA_RO_BASS, "ADD TRACK (Overfall's ROLEs): DRUMS in, the first that goes in, BASS (%d)", ui.tk_pick);
+        sv_knob(&ui, SV_K_PRESETS, SA_RO_SFX - SA_RO_BASS);
+        CHECK(ui.tk_pick == SA_RO_SFX, "PRESETS: down to SFX");
         sv_knob(&ui, SV_K1, -1);
-        CHECK(ui.tk_pick == SA_TK_ARP, "KNOB 1: back to ARP");
+        CHECK(ui.tk_pick == SA_RO_ARP, "KNOB 1: back to ARP");
         shot("21_add_track");
         press(SV_B_SEQ);
         CHECK(sa_track_in(&g, SA_TK_ARP) && sv_nrows(&ui) == nr0 + 1, "SEQ (enter): ARP in, a row more");
@@ -1317,10 +1349,13 @@ int main(int argc, char **argv)
         CHECK(ui.home2 == 0 && sv_hview(&ui) == SV_V_ARP, "back HOME, the new track picked");
         CHECK(sas_fits(SA_PART_ARP, g.s.code[SA_L_ARP].sound), "ARP: a sound it takes (%s)", sas_of(g.s.code[SA_L_ARP].sound)->name);
         press(SV_B_ENV);
-        CHECK(sv_add_on(&ui) && ui.tk_pick == SA_TK_SFX, "ENV again: ADD TRACK, SFX the one left");
+        CHECK(sv_add_on(&ui), "ENV again: ADD TRACK");
+        sv_knob(&ui, SV_K1, 1);
+        CHECK(ui.tk_pick == SA_RO_SFX, "KNOB 1: SFX");
         press(SV_B_ENV);
         CHECK(!sv_add_on(&ui) && !sa_track_in(&g, SA_TK_SFX), "ENV on ADD TRACK: closed, nothing added");
         press(SV_B_ENV);
+        sv_knob(&ui, SV_K1, SA_RO_SFX - ui.tk_pick);
         press(SV_B_SEQ);
         CHECK(sa_track_in(&g, SA_TK_SFX), "SEQ: SFX in");
         CHECK(sas_of(g.s.code[SA_L_SFX].sound)->role == SAS_R_FX, "SFX: an FX sound (%s)", sas_of(g.s.code[SA_L_SFX].sound)->name);

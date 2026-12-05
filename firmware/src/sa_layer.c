@@ -1068,6 +1068,7 @@ static uint8_t pattern_tracks(const sa_settings *s);
 static void compose_tracks(sa_settings *s, uint8_t m, uint32_t seed);
 void sa_settings_fix(sa_settings *s)
 {
+    for (int p = 0; p < SA_PARTS; ++p) if (s->sp[p].pad[0] >= SA_ROS) s->sp[p].pad[0] = 0;   /* (a ROLE past the list) */
     canon(s);                                      /* (first: the clamps below then hold for every slot) */
     uint8_t old = pattern_tracks(s);               /* (Overfall FM) an old save's tracks on a library pattern: written
                                                     * anew by the composer, at the end */
@@ -2111,7 +2112,7 @@ static void own_note(sa_code *c, int st, int k, int len, bool acc)
 static bool comp_bass_style(sa_code *c, const sa_settings *s, uint32_t *r)
 {
     int bs = (int)SA_BASS_OF(s);
-    float e = fl01(s, SA_L_BASS, SA_FL_ENERGY), cx = fl01(s, SA_L_BASS, SA_FL_COMPLEX);
+    float e = fl01(s, c->part, SA_FL_ENERGY), cx = fl01(s, c->part, SA_FL_COMPLEX);
     if (!bs || s->meter != SA_MT_44) return false;
     own_clear(c, 2);
     switch (bs) {
@@ -2179,7 +2180,7 @@ static bool comp_bass_style(sa_code *c, const sa_settings *s, uint32_t *r)
 static void comp_bass(sa_code *c, const sa_settings *s, uint32_t *r)
 {
     if (comp_bass_style(c, s, r)) return;          /* (Overfall FM) the style's BASS LINE */
-    float e = fl01(s, SA_L_BASS, SA_FL_ENERGY), dn = fl01(s, SA_L_BASS, SA_FL_DENSITY), cx = fl01(s, SA_L_BASS, SA_FL_COMPLEX);
+    float e = fl01(s, c->part, SA_FL_ENERGY), dn = fl01(s, c->part, SA_FL_DENSITY), cx = fl01(s, c->part, SA_FL_COMPLEX);
     static const int8_t T[5][8] = {{0, 8, -1}, {0, 3, 6, 8, 11, 14, -1}, {0, 2, 6, 10, 14, -1}, {0, 4, 7, 8, 12, 15, -1},
                                    {0, 6, 10, -1}};
     int pick = (int)(rnd_next(r) >> 9) % 2;
@@ -2200,7 +2201,7 @@ static void comp_bass(sa_code *c, const sa_settings *s, uint32_t *r)
 
 static void comp_chords(sa_code *c, const sa_settings *s, uint32_t *r)
 {
-    float e = fl01(s, SA_L_CHORD, SA_FL_ENERGY), dn = fl01(s, SA_L_CHORD, SA_FL_DENSITY);
+    float e = fl01(s, c->part, SA_FL_ENERGY), dn = fl01(s, c->part, SA_FL_DENSITY);
     static const int8_t T[5][8] = {{0, -1}, {0, 8, -1}, {2, 6, 10, 14, -1}, {0, 3, 6, 8, 11, 14, -1}, {0, 6, 8, 14, -1}};
     static const uint8_t LEN[5] = {16, 6, 2, 2, 3};
     int sd = (int)((rnd_next(r) >> 8) % 4u);
@@ -2217,8 +2218,8 @@ static void comp_chords(sa_code *c, const sa_settings *s, uint32_t *r)
 
 static void comp_lead(sa_code *c, const sa_settings *s, uint32_t *r)
 {
-    float dn = fl01(s, SA_L_LEAD, SA_FL_DENSITY), e = fl01(s, SA_L_LEAD, SA_FL_ENERGY), mo = fl01(s, SA_L_LEAD, SA_FL_MOOD);
-    float cx = fl01(s, SA_L_LEAD, SA_FL_COMPLEX);
+    float dn = fl01(s, c->part, SA_FL_DENSITY), e = fl01(s, c->part, SA_FL_ENERGY), mo = fl01(s, c->part, SA_FL_MOOD);
+    float cx = fl01(s, c->part, SA_FL_COMPLEX);
     own_clear(c, mo > 0.7f ? 5 : 4);               /* (MOOD up: brighter, an octave higher) */
     int pos = 2 + rnd(r, 3), last = -1;            /* (a scale step from the chord's root) */
     for (int st = 0; st < 16; ++st) {
@@ -2240,10 +2241,26 @@ static void comp_lead(sa_code *c, const sa_settings *s, uint32_t *r)
     if (last < 0) own_note(c, 0, 0, 8, true);      /* (never silent) */
 }
 
+/* (Overfall FM, Overfall's roles) PAD: long chords underneath, a bar (DENSITY up: two halves) */
+static void comp_pad(sa_code *c, const sa_settings *s, uint32_t *r)
+{
+    float dn = fl01(s, c->part, SA_FL_DENSITY);
+    own_clear(c, 4);
+    if (dn > 0.65f && rnd(r, 2)) { c->chord = 1u | 1u << 8; c->sl[0] = c->sl[8] = 8; }
+    else { c->chord = 1u; c->sl[0] = 16; }
+    c->acc = 1u;
+}
+/* PLUCK: a short figure on top, a melody's notes plucked (a sixteenth each, an octave up) */
+static void comp_pluck(sa_code *c, const sa_settings *s, uint32_t *r)
+{
+    comp_lead(c, s, r);
+    c->ooct = (uint8_t)(c->ooct < 6 ? c->ooct + 1 : 6);
+    for (int st = 0; st < 16; ++st) if (c->sn[st] != SA_NO_NOTE) c->sl[st] = 1;
+}
 /* (Overfall FM) ARP: the bar's chord held for the arpeggiator, its mode and rate by ENERGY and DENSITY */
 static void comp_arp(sa_code *c, const sa_settings *s, uint32_t *r)
 {
-    float e = fl01(s, SA_PART_ARP, SA_FL_ENERGY), dn = fl01(s, SA_PART_ARP, SA_FL_DENSITY);
+    float e = fl01(s, c->part, SA_FL_ENERGY), dn = fl01(s, c->part, SA_FL_DENSITY);
     static const uint8_t MODE[6] = {SA_AR_UP, SA_AR_UPDOWN, SA_AR_DOWN, SA_AR_CONVERGE, SA_AR_RANDOM, SA_AR_PINKY};
     own_clear(c, 4);
     if (dn < 0.6f || rnd(r, 2)) { c->chord = 1u; c->sl[0] = 16; }
@@ -2257,7 +2274,7 @@ static void comp_arp(sa_code *c, const sa_settings *s, uint32_t *r)
 /* (Overfall FM) SFX: a sound now and then, on the 1 every two or four bars (DENSITY up: more often) */
 static void comp_sfx(sa_code *c, const sa_settings *s, uint32_t *r)
 {
-    float dn = fl01(s, SA_PART_SFX, SA_FL_DENSITY), mo = fl01(s, SA_PART_SFX, SA_FL_MOOD);
+    float dn = fl01(s, c->part, SA_FL_DENSITY), mo = fl01(s, c->part, SA_FL_MOOD);
     own_clear(c, mo > 0.6f ? 5 : 4);
     own_note(c, 0, rnd(r, 3) * 2, 16, true);
     if (dn > 0.7f) own_note(c, 8 + rnd(r, 2) * 2, 4, 6, false);
@@ -2520,17 +2537,20 @@ static void compose_into(sa_code *dst, const sa_code *was, const sa_settings *s,
     if (c->type == SA_T_NONE) *c = was[l];
     c->type = SA_T_SYNTH;
     c->part = (uint8_t)(l < 3 ? l : l == SA_L_ARP ? SA_PART_ARP : SA_PART_SFX);
-    if (l == SA_L_BASS) comp_bass(c, s, &r);
-    else if (l == SA_L_CHORD) comp_chords(c, s, &r);
-    else if (l == SA_L_ARP) { comp_arp(c, s, &r); comp_cut(c, s); return; }
-    else if (l == SA_L_SFX) { comp_sfx(c, s, &r); comp_cut(c, s); return; }
+    int ro = sa_role(s, c->part);                  /* (Overfall FM) by the track's ROLE, not its slot */
+    if (ro == SA_RO_BASS) comp_bass(c, s, &r);
+    else if (ro == SA_RO_CHORDS) comp_chords(c, s, &r);
+    else if (ro == SA_RO_PAD) { comp_pad(c, s, &r); comp_cut(c, s); return; }
+    else if (ro == SA_RO_PLUCK) { comp_pluck(c, s, &r); comp_cut(c, s); return; }
+    else if (ro == SA_RO_ARP) { comp_arp(c, s, &r); comp_cut(c, s); return; }
+    else if (ro == SA_RO_SFX) { comp_sfx(c, s, &r); comp_cut(c, s); return; }
     else comp_lead(c, s, &r);
     if (s->meter != SA_MT_44) {                    /* another time: a note on each group's start (BASS, CHORDS) */
         uint16_t beats = (uint16_t)(sa_meter_beats(s->meter) & comp_mask(s));
         for (int i = 0; i < 16; ++i) {
             if (!((beats >> i) & 1u)) continue;
-            if (l == SA_L_CHORD && !(c->chord & (1u << i))) { c->chord |= (uint16_t)(1u << i); c->sl[i] = 2; }
-            if (l == SA_L_BASS && c->sn[i] == SA_NO_NOTE) own_note(c, i, i ? 4 : 0, 2, i == 0);
+            if (ro == SA_RO_CHORDS && !(c->chord & (1u << i))) { c->chord |= (uint16_t)(1u << i); c->sl[i] = 2; }
+            if (ro == SA_RO_BASS && c->sn[i] == SA_NO_NOTE) own_note(c, i, i ? 4 : 0, 2, i == 0);
         }
     }
     comp_cut(c, s);

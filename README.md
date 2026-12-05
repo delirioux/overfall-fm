@@ -77,11 +77,13 @@ The keys only play music or enter steps; they never change settings. On HOME the
 opens wide, as Overfall's): along with the band, or to try its sound when stopped; the DRUMS: the kit across the keys,
 kick lowest; the GROOVE: nothing. With a synth track picked, the notes of the chord playing are half lit on the keys.
 
-**ADD TRACK**, the GROOVE's last page (ENV opens it from anywhere): PRESETS or KNOB 1 picks a track not in the
-groove yet, SEQ adds it (SEQ enters everywhere): the composer writes its part, it plays from the next bar, HOME
-shows it picked. To delete one: FX held on its row, then SEQ within two seconds. A track's INSTR turns through the sounds that suit
-it: LEAD the leads, keys and pads; CHORDS keys and pads; BASS the basses; ARP keys and leads; SFX the FX sounds (an FX
-sound goes nowhere else). The **MIXER** is Overfall's: a column for each track in the groove, PRESETS picks a track, the knobs its LEVEL, PUMP, ENERGY and ON / MUTE / SOLO.
+**ADD TRACK**, the GROOVE's last page (ENV opens it from anywhere), as Overfall's: DRUMS, or a role of your choosing
+(BASS, CHORDS, PAD, LEAD, PLUCK, ARP, SFX), as often as you like (four ARPs, two leads ...) up to six tracks: DRUMS
+and five more. PRESETS or KNOB 1 picks, SEQ adds it (SEQ enters everywhere): it gets the style's sound of that kind (a
+second one of a role: another sound), the composer writes its part by its role, it plays from the next bar, HOME shows
+it picked. To delete one: FX held on its row, then SEQ within two seconds. A track's INSTR turns through the sounds its
+role suits: LEAD the leads, keys and pads; CHORDS and PAD keys and pads; BASS the basses; PLUCK and ARP keys and leads;
+SFX the FX sounds (an FX sound goes nowhere else). The last two slots play Overfall's own sounds only. The **MIXER** is Overfall's: a column for each track in the groove, PRESETS picks a track, the knobs its LEVEL, PUMP, ENERGY and ON / MUTE / SOLO.
 
 **COMPOSE STEP BY STEP**, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead sounds and
 the kit), CHORDS (the progression, and Overfall's BEAT and BASS LINE on KNOBs 3 and 4), DONE; each step starts filled in from the

@@ -198,6 +198,23 @@ typedef struct {
     int8_t sp_amt, room_size, room_tone, sp_pad;
     uint8_t meter;                                  /* (Overfall FM) the time signature, SA_MT_* (0: 4/4) */
 } sa_settings;
+/* (Overfall FM, as Overfall's) a synth track's ROLE, the user's choice (ADD TRACK): what the composer writes on it, the
+ * sounds it takes, its name. Kept in sp[part].pad[0]; 0 (an old save): the slot's own (LEAD CHORDS BASS - ARP SFX) */
+enum { SA_RO_AUTO, SA_RO_BASS, SA_RO_CHORDS, SA_RO_PAD, SA_RO_LEAD, SA_RO_PLUCK, SA_RO_ARP, SA_RO_SFX, SA_ROS };
+static inline int sa_role_def(int p)
+{
+    static const uint8_t D[SA_PARTS] = {SA_RO_LEAD, SA_RO_CHORDS, SA_RO_BASS, SA_RO_AUTO, SA_RO_ARP, SA_RO_SFX};
+    return (unsigned)p < SA_PARTS ? D[p] : SA_RO_AUTO;
+}
+static inline int sa_role(const sa_settings *s, int p)
+{
+    int r = (unsigned)p < SA_PARTS && p != SA_PART_DRUMS ? s->sp[p].pad[0] : 0;
+    return r > SA_RO_AUTO && r < SA_ROS ? r : sa_role_def(p);
+}
+static inline void sa_role_set(sa_settings *s, int p, int r)
+{
+    if ((unsigned)p < SA_PARTS && p != SA_PART_DRUMS) s->sp[p].pad[0] = (uint8_t)(r > SA_RO_AUTO && r < SA_ROS ? r : 0);
+}
 /* (Overfall FM) the time signatures: a bar of so many sixteenths, its groups (where the beats fall, a bit a sixteenth) */
 enum { SA_MT_44, SA_MT_34, SA_MT_68, SA_MT_128, SA_MT_54, SA_MT_78A, SA_MT_78B, SA_MT_58, SA_MT_88, SA_METERS };
 int sa_meter_steps(int m);                          /* sixteenths in a bar */
