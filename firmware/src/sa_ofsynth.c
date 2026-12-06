@@ -215,9 +215,92 @@ static ofs_voice_t *ofs_voice_of(track_t *t, voice_t *v)
     uint32_t i = (uint32_t)(v - t->v);
     return i < OFS_POLY ? (ofs_voice_t *)ENG_MEM(t - trk) + i : 0;
 }
+/* ---- (Overfall FM) a track's sound edited (sa_px.h): its patch copied and changed, kept per slot (the three synth
+ * tracks, then ARP and SFX); the glue sets it, the voices of that slot playing that patch take it ---- */
+#include <stddef.h>
+#include "sa_px.h"
+#define OFS_PXO(f) ((uint16_t)offsetof(ofs_patch, f))
+#define OFS_PXB 0x8000u                                /* (a byte field: an enum) */
+static const uint16_t OFS_PX_AN[] = {OFS_PXO(p.an.wave1) | OFS_PXB, OFS_PXO(p.an.wave2) | OFS_PXB, OFS_PXO(p.an.mix2),
+    OFS_PXO(p.an.tune2), OFS_PXO(p.an.detune), OFS_PXO(p.an.noise), OFS_PXO(p.an.glide), OFS_PXO(p.an.cutoff),
+    OFS_PXO(p.an.res), OFS_PXO(p.an.drive), OFS_PXO(p.an.env_amt), OFS_PXO(p.an.fa), OFS_PXO(p.an.fd), OFS_PXO(p.an.fs),
+    OFS_PXO(p.an.fr), OFS_PXO(p.an.aa), OFS_PXO(p.an.ad), OFS_PXO(p.an.as), OFS_PXO(p.an.ar)};
+static const uint16_t OFS_PX_FM[] = {OFS_PXO(p.fm.algo) | OFS_PXB, OFS_PXO(p.fm.feedback), OFS_PXO(p.fm.vel_bright),
+    OFS_PXO(p.fm.ratio[0]), OFS_PXO(p.fm.ratio[1]), OFS_PXO(p.fm.ratio[2]), OFS_PXO(p.fm.ratio[3]),
+    OFS_PXO(p.fm.level[0]), OFS_PXO(p.fm.level[1]), OFS_PXO(p.fm.level[2]), OFS_PXO(p.fm.level[3]),
+    OFS_PXO(p.fm.decay[0]), OFS_PXO(p.fm.decay[1]), OFS_PXO(p.fm.decay[2]), OFS_PXO(p.fm.decay[3]),
+    OFS_PXO(p.fm.sustain[0]), OFS_PXO(p.fm.sustain[1]), OFS_PXO(p.fm.sustain[2]), OFS_PXO(p.fm.sustain[3]),
+    OFS_PXO(p.fm.attack), OFS_PXO(p.fm.release)};
+static const uint16_t OFS_PX_PM[] = {OFS_PXO(p.pm.type) | OFS_PXB, OFS_PXO(p.pm.bright), OFS_PXO(p.pm.body),
+    OFS_PXO(p.pm.hard), OFS_PXO(p.pm.detune), OFS_PXO(p.pm.vib), OFS_PXO(p.pm.decay), OFS_PXO(p.pm.release)};
+static const uint16_t OFS_PX_WT[] = {OFS_PXO(p.wt.table) | OFS_PXB, OFS_PXO(p.wt.pos), OFS_PXO(p.wt.detune),
+    OFS_PXO(p.wt.pos_env), OFS_PXO(p.wt.pos_decay), OFS_PXO(p.wt.lfo_rate), OFS_PXO(p.wt.lfo_pos), OFS_PXO(p.wt.cutoff),
+    OFS_PXO(p.wt.res), OFS_PXO(p.wt.env_amt), OFS_PXO(p.wt.aa), OFS_PXO(p.wt.ad), OFS_PXO(p.wt.as), OFS_PXO(p.wt.ar)};
+static const uint16_t OFS_PX_ME[] = {OFS_PXO(p.me.tape) | OFS_PXB, OFS_PXO(p.me.tone), OFS_PXO(p.me.wobble),
+    OFS_PXO(p.me.age), OFS_PXO(p.me.attack), OFS_PXO(p.me.length), OFS_PXO(p.me.release), OFS_PXO(p.me.vel) | OFS_PXB};
+_Static_assert(PX_LEN(OFS_PX_AN) == PX_LEN(PXD_AN) && PX_LEN(OFS_PX_FM) == PX_LEN(PXD_FM) &&
+               PX_LEN(OFS_PX_PM) == PX_LEN(PXD_PM) && PX_LEN(OFS_PX_WT) == PX_LEN(PXD_WT) &&
+               PX_LEN(OFS_PX_ME) == PX_LEN(PXD_ME), "a parameter each");
+static const uint16_t *ofs_px_map(int e, int *n)
+{
+    switch (e) {
+    case OFE_AN: *n = PX_LEN(OFS_PX_AN); return OFS_PX_AN;
+    case OFE_FM: *n = PX_LEN(OFS_PX_FM); return OFS_PX_FM;
+    case OFE_PM: *n = PX_LEN(OFS_PX_PM); return OFS_PX_PM;
+    case OFE_WT: *n = PX_LEN(OFS_PX_WT); return OFS_PX_WT;
+    case OFE_ME: *n = PX_LEN(OFS_PX_ME); return OFS_PX_ME;
+    default: *n = 0; return 0;
+    }
+}
+#define OFS_PXSLOTS 5                                  /* LEAD CHORD BASS (their tracks), ARP SFX (the sides) */
+static ofs_patch ofs_px[OFS_PXSLOTS] __attribute__((section(".pool")));
+static uint16_t ofs_px_on[OFS_PXSLOTS];               /* the patch + 1 it holds (0: none) */
+static inline int ofs_px_slot(int part)                /* a voice's part (0..NPART-1 tracks, NPART + side) */
+{
+    return part < 3 ? part : part >= NPART && part < NPART + 2 ? 3 + part - NPART : -1;
+}
+static inline const ofs_patch *ofs_pp(int part, int pid)
+{
+    int k = ofs_px_slot(part);
+    return k >= 0 && ofs_px_on[k] == (uint16_t)(pid + 1) ? &ofs_px[k] : &OFS_PATCH[pid];
+}
+/* a parameter's value in patch pid as it is made (the screen's starting point) */
+__attribute__((unused)) static float ofs_px_get(int pid, int i)
+{
+    int n;
+    pid = clamp(pid, 0, OFS_NPATCH - 1);
+    const uint16_t *m = ofs_px_map(OFS_PATCH[pid].engine, &n);
+    if (!m || i < 0 || i >= n) return 0.0f;
+    const uint8_t *b = (const uint8_t *)&OFS_PATCH[pid] + (m[i] & 0x7FFFu);
+    if (m[i] & OFS_PXB) return (float)*b;
+    float f;
+    memcpy(&f, b, sizeof f);
+    return f;
+}
+/* slot k plays patch pid with the edits v (SA_PX_N bytes, 0 its own); none (v 0, or every byte 0): as made */
+__attribute__((unused)) static void ofs_px_set(int k, int pid, const uint8_t *v)
+{
+    if ((unsigned)k >= OFS_PXSLOTS) return;
+    int n, any = 0, nd;
+    pid = clamp(pid, 0, OFS_NPATCH - 1);
+    const uint16_t *m = ofs_px_map(OFS_PATCH[pid].engine, &n);
+    const sa_pxd *d = sa_px_list(OFS_PATCH[pid].engine, &nd);
+    for (int i = 0; v && m && i < n; ++i) any |= v[i];
+    if (!any) { ofs_px_on[k] = 0; return; }
+    ofs_px_on[k] = 0;                                  /* (the voices on the preset while it is made) */
+    ofs_px[k] = OFS_PATCH[pid];
+    for (int i = 0; i < n && i < nd; ++i) {
+        if (!v[i]) continue;
+        float x = sa_px_val(&d[i], v[i]);
+        uint8_t *b = (uint8_t *)&ofs_px[k] + (m[i] & 0x7FFFu);
+        if (m[i] & OFS_PXB) *b = (uint8_t)(x + 0.5f);
+        else memcpy(b, &x, sizeof x);
+    }
+    ofs_px_on[k] = (uint16_t)(pid + 1);
+}
 static inline const ofs_patch *ofs_patch_of(const track_t *t)
 {
-    return &OFS_PATCH[(uint32_t)clamp(t->p[P_E0], 0, OFS_NPATCH - 1)];
+    return ofs_pp((int)(t - trk) % NPART, clamp(t->p[P_E0], 0, OFS_NPATCH - 1));
 }
 
 /* ---- the wavetables ---- */
@@ -314,15 +397,16 @@ static void ofm_render(ofs_voice_t *v, const ofs_fm *p, float fb, float *out, in
             v->oenv[k] = p->sustain[k] + (v->oenv[k] - p->sustain[k]) * dc[k];
             l[k] = p->level[k] * v->oenv[k] * (k ? depth : 1.0f);
         }
-        for (int i = 0; i < m; i++) {
+        for (int i = 0; i < m; i++) {            /* (Overfall, 7 Dec: OP 1's LEVEL, DECAY, SUSTAIN act, the carrier
+                                                  * dying away while held: a piano, a pluck, a mallet) */
             float o4 = vd_sin(v->oph[3] + v->fb_prev * fbk) * l[3];
             v->fb_prev = o4;
             float o1, o2, o3, y;
             switch (p->algo) {
-            case 0: o3 = vd_sin(v->oph[2] + o4) * l[2]; o2 = vd_sin(v->oph[1] + o3) * l[1]; o1 = vd_sin(v->oph[0] + o2); y = o1; break;
-            case 1: o2 = vd_sin(v->oph[1]) * l[1]; o1 = vd_sin(v->oph[0] + o2); o3 = vd_sin(v->oph[2] + o4); y = (o1 + o3 * l[2]) * 0.7f; break;
-            case 2: o2 = vd_sin(v->oph[1]) * l[1]; o3 = vd_sin(v->oph[2]) * l[2]; o1 = vd_sin(v->oph[0] + o2 + o3 + o4); y = o1; break;
-            default: o1 = vd_sin(v->oph[0] + o4); o2 = vd_sin(v->oph[1] + o4); o3 = vd_sin(v->oph[2] + o4);
+            case 0: o3 = vd_sin(v->oph[2] + o4) * l[2]; o2 = vd_sin(v->oph[1] + o3) * l[1]; o1 = vd_sin(v->oph[0] + o2) * l[0]; y = o1; break;
+            case 1: o2 = vd_sin(v->oph[1]) * l[1]; o1 = vd_sin(v->oph[0] + o2) * l[0]; o3 = vd_sin(v->oph[2] + o4); y = (o1 + o3 * l[2]) * 0.7f; break;
+            case 2: o2 = vd_sin(v->oph[1]) * l[1]; o3 = vd_sin(v->oph[2]) * l[2]; o1 = vd_sin(v->oph[0] + o2 + o3 + o4) * l[0]; y = o1; break;
+            default: o1 = vd_sin(v->oph[0] + o4) * l[0]; o2 = vd_sin(v->oph[1] + o4); o3 = vd_sin(v->oph[2] + o4);
                      y = (o1 + o2 * l[1] + o3 * l[2]) * 0.6f; break;
             }
             for (int k = 0; k < 4; k++) { v->oph[k] += dts[k]; if (v->oph[k] >= 1.0f) v->oph[k] -= 1.0f; }
@@ -865,7 +949,7 @@ static void ome_render(ofs_voice_t *v, const ofs_me *p, int part, float fb, floa
 static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int part)
 {
     pid = clamp(pid, 0, OFS_NPATCH - 1);
-    const ofs_patch *pp = &OFS_PATCH[pid];
+    const ofs_patch *pp = ofs_pp(part, pid);
     int sounding = o->active && o->pid == (int16_t)pid;
     o->note = (uint8_t)note;
     o->vel = (float)vel * (1.0f / 127.0f);
@@ -1011,7 +1095,7 @@ static int ofs_side_render(int sd, float fb, int reso, int env, float *y, int n)
 {
     if ((unsigned)sd >= OFS_SIDES || n > CTL) return 0;
     ofs_voice_t *v = ofs_side_first(sd);
-    const ofs_patch *pp = &OFS_PATCH[ofs_side_pid[sd]];
+    const ofs_patch *pp = ofs_pp(NPART + sd, ofs_side_pid[sd]);
     int any = 0;
     float t[CTL];
     ofs_tick(NPART + (uint32_t)sd);

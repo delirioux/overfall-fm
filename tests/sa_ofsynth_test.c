@@ -28,6 +28,31 @@ static inline int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ?
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
+/* (Overfall FM) SOUND's edits: patch pid on track 0 (slot 0), held, its rms over ms after skip ms; finite */
+static double px_rms(int pid, int skip, int ms, int *finite)
+{
+    track_t *t = &trk[0];
+    memset(t, 0, sizeof *t);
+    memset(mem[0], 0, sizeof mem[0]);
+    t->p[P_E0] = (int16_t)pid; t->p[P_E1] = 64; t->p[P_E2] = 30; t->p[P_E3] = 50;
+    voice_t *v = &t->v[0];
+    v->note = 48; v->vel = 100; v->gate = 1;
+    ENG_OVERFALL.note_on(t, v);
+    vmod_t m = {0};
+    m.pitch16 = 48 * 16; m.amp0 = m.amp1 = 32767;
+    int32_t out[CTL];
+    double sum = 0; long n = 0;
+    for (int b = 0; b < 44100 * (skip + ms) / 1000 / CTL; b++) {
+        memset(out, 0, sizeof out);
+        ENG_OVERFALL.block(t);
+        ENG_OVERFALL.render(t, v, out, CTL, &m);
+        for (int k = 0; k < CTL; k++) {
+            if (out[k] > 2000000000 || out[k] < -2000000000) *finite = 0;
+            if (b >= 44100 * skip / 1000 / CTL) { sum += (double)out[k] * out[k]; n++; }
+        }
+    }
+    return n ? sqrt(sum / n) : 0;
+}
 int main(int argc, char **argv)
 {
     static double loud[1024], body[1024];
@@ -83,6 +108,47 @@ int main(int argc, char **argv)
         CHECK(ended, "%s: it ends after it is let go", NAME[i]);
         if (rms > 0 && rms < lo) { lo = rms; ilo = i; }
         if (rms > hi) { hi = rms; ihi = i; }
+    }
+    {   /* (Overfall FM) SOUND's edits: none the sound as made exactly; OP 1's SUSTAIN 0 and a short DECAY: an FM sound
+         * dies away while held; every parameter of every engine at both ends: still finite */
+        int fin = 1, fm = -1;
+        uint8_t v[SA_PX_N];
+        for (int i = 0; i < OFS_NPATCH && fm < 0; i++)   /* (an FM sound all through OP 1: ALGO 4>3>2>1 or 2+3+4>1) */
+            if (OFS_PATCH[i].engine == OFE_FM && (OFS_PATCH[i].p.fm.algo == 0 || OFS_PATCH[i].p.fm.algo == 2)) fm = i;
+        double a = px_rms(fm, 300, 300, &fin);
+        memset(v, 0, sizeof v);
+        ofs_px_set(0, fm, v);
+        double b = px_rms(fm, 300, 300, &fin);
+        CHECK(a == b && a > 100.0, "%s: no edits, as made (%.1f %.1f)", NAME[fm], a, b);
+        v[11] = 1; v[15] = 1;                       /* (OP 1's DECAY 10 ms, SUSTAIN 0) */
+        ofs_px_set(0, fm, v);
+        double c = px_rms(fm, 300, 300, &fin);
+        CHECK(c < a * 0.1, "%s: OP 1's DECAY, SUSTAIN act: held, it dies away (%.1f of %.1f)", NAME[fm], c, a);
+        v[11] = v[15] = 0; v[4] = 45;               /* (OP 2's ratio 3.0: another sound, still sounding) */
+        ofs_px_set(0, fm, v);
+        double d = px_rms(fm, 300, 300, &fin);
+        CHECK(d > 100.0 && d != a, "%s: OP 2's RATIO acts (%.1f, as made %.1f)", NAME[fm], d, a);
+        CHECK(OFS_PATCH[fm].p.fm.ratio[1] != 3.0f && ofs_patch_of(&trk[0])->p.fm.ratio[1] == 3.0f,
+              "the edit in the slot's copy, the preset untouched");
+        for (int e = 0; e < 5; e++) {
+            int pid = -1, nd = 0;
+            for (int i = 0; i < OFS_NPATCH && pid < 0; i++) if (OFS_PATCH[i].engine == e) pid = i;
+            const sa_pxd *dd = sa_px_list(e, &nd);
+            for (int i = 0; i < nd && pid >= 0; i++)
+                for (int end = 0; end < 2; end++) {
+                    memset(v, 0, sizeof v);
+                    v[i] = (uint8_t)(end ? sa_px_top(&dd[i]) : 1);
+                    ofs_px_set(0, pid, v);
+                    int f1 = 1;
+                    double r = px_rms(pid, 0, 120, &f1);
+                    CHECK(f1 && r < 1e6, "%s: %s at its %s: finite (%.0f)", NAME[pid], dd[i].name, end ? "top" : "bottom", r);
+                    float x = sa_px_val(&dd[i], v[i]);
+                    CHECK(x >= dd[i].lo - 1e-3f && x <= dd[i].hi + 1e-3f && sa_px_byte(&dd[i], x) == v[i],
+                          "%s: a byte, its value, the byte again (%d %.4f %d)", dd[i].name, v[i], x, sa_px_byte(&dd[i], x));
+                }
+        }
+        ofs_px_set(0, 0, 0);
+        CHECK(fin, "edits: finite");
     }
     if (argc > 2 && !strcmp(argv[1], "--trims")) {
         double v[1024];

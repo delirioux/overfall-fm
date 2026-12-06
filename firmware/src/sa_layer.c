@@ -1077,12 +1077,14 @@ static void compose_tracks(sa_settings *s, uint8_t m, uint32_t seed);
 void sa_settings_fix(sa_settings *s)
 {
     for (int p = 0; p < SA_PARTS; ++p) if (s->sp[p].pad[0] >= SA_ROS) s->sp[p].pad[0] = 0;   /* (a ROLE past the list) */
+    for (int l = 0; l < SA_LAYERS; ++l)            /* no ride, no crash: a set that had one plays the tambourine
+                                                    * (before canon: the tambourine's row is another, a second fix
+                                                    * would move it) */
+        if (s->code[l].type == SA_T_DRUM && (s->code[l].sound == SA_DV_RIDE || s->code[l].sound == SA_DV_CRASH))
+            s->code[l].sound = SA_DV_TAMB;
     canon(s);                                      /* (first: the clamps below then hold for every slot) */
     uint8_t old = pattern_tracks(s);               /* (Overfall FM) an old save's tracks on a library pattern: written
                                                     * anew by the composer, at the end */
-    for (int l = 0; l < SA_LAYERS; ++l)            /* no ride, no crash: a set that had one plays the tambourine */
-        if (s->code[l].type == SA_T_DRUM && (s->code[l].sound == SA_DV_RIDE || s->code[l].sound == SA_DV_CRASH))
-            s->code[l].sound = SA_DV_TAMB;
     s->phrase = 1;                                 /* (Overfall FM: PHRASE gone; 1 its OFF) */
     s->evolve = (uint8_t)(s->evolve % SA_EVOLVES);
     for (int i = 0; i < SA_SYNTHS; ++i) s->trans[i] = (int8_t)clampi(s->trans[i], -24, 24);
@@ -1194,6 +1196,9 @@ void sa_settings_fix(sa_settings *s)
     s->arc %= SA_ARCS;
     s->dmute = (uint8_t)(s->dmute ? 1 : 0);
     if (old) compose_tracks(s, old, (uint32_t)s->bpm * 977u + s->harm.key * 31u + s->harm.prog);
+    for (int l = 0; l < SA_LAYERS; ++l)            /* (and none from the composer's tracks either: a second fix the same) */
+        if (s->code[l].type == SA_T_DRUM && (s->code[l].sound == SA_DV_RIDE || s->code[l].sound == SA_DV_CRASH))
+            s->code[l].sound = SA_DV_TAMB;
 }
 
 /* ---- a fresh groove ---------------------------------------------------------------------------------------------- */

@@ -287,6 +287,31 @@ static uint8_t sa_moves_on;                                  /* the moves playin
 /* (Overfall FM) ARP's and SFX's mix for this block (fx.c sa_side_mix): as sas_synth sets a part's (LEVEL, the pump, the
  * gate, a STYLE MIX's fade; CUTOFF, FILTER, SWEEP and FEEL's BRIGHT on Overfall's BRIGHT; the sends by the sound's
  * type). MUTE or SOLO elsewhere: silent at once, the tails too */
+/* (Overfall FM) SOUND's edits (sa_px.h): each slot's, when its track plays the sound they were made on, into the
+ * synth's patch for that slot (sa_ofsynth.c ofs_px_set); only when they or the sound changed */
+float sv_px_preset(int sound, int i)                         /* (the screen's SOUND pages: a value as made) */
+{
+    const sas_sound *o = sas_of(sound);
+    return o->engine == SAS_OF ? ofs_px_get((int)o->ofs, i) : 0.0f;
+}
+static void sa_px_apply(void)
+{
+    static const uint8_t L[5] = {SA_L_LEAD, SA_L_CHORD, SA_L_BASS, SA_L_ARP, SA_L_SFX};
+    static int16_t was_pid[5] = {-2, -2, -2, -2, -2};
+    static uint8_t was_v[5][SA_PX_N];
+    static const uint8_t none[SA_PX_N];
+    const sa_settings *s = &sa_g.s;
+    for (int k = 0; k < 5; ++k) {
+        const sa_code *c = &s->code[L[k]];
+        const sas_sound *o = sas_of(c->sound);
+        int pid = c->type == SA_T_SYNTH && o->engine == SAS_OF ? (int)o->ofs : -1;
+        const uint8_t *v = pid >= 0 && s->px[k].snd == c->sound ? s->px[k].v : none;
+        if (pid == was_pid[k] && !memcmp(v, was_v[k], SA_PX_N)) continue;
+        was_pid[k] = (int16_t)pid;
+        memcpy(was_v[k], v, SA_PX_N);
+        ofs_px_set(k, pid < 0 ? 0 : pid, pid < 0 ? 0 : v);
+    }
+}
 static void sa_side_set(void)
 {
     static const uint8_t REV[SAS_ROLES] = {6, 30, 55, 35, 45}, DLY[SAS_ROLES] = {0, 20, 15, 30, 25};
@@ -335,6 +360,7 @@ static void sa_audio_pre(uint32_t n)
      * bar, the fill drowned in it. A WASH held by hand (OCT-) as ever */
     sas_block(&sa_g);                                        /* the pump */
     sa_side_set();                                           /* (Overfall FM) ARP and SFX: their level, tone, sends */
+    sa_px_apply();                                           /* (Overfall FM) SOUND's edits into the voices' patches */
     {   /* (Overfall FM) Siren Space: each part's place for this block (sa_space.c), moving with the bars */
         const sa_settings *ss = &sa_g.s;
         float bars = sa_g.playing && sa_g.bar >= 0 ? (float)sa_g.bar + (float)sa_g.tick / (float)(sa_g.tpb > 0 ? sa_g.tpb : SA_TPB) : 0.0f;
@@ -578,7 +604,9 @@ static void sa_sets_scan(void)
 #define SA_SS_DATA 64u
 typedef struct { uint32_t magic, seq, len, crc; uint16_t ssz, nsets; uint8_t bpm, key, scale, style; uint32_t pad[8]; } sa_ss_hdr;
 static uint32_t sa_ss_off(int k, int c) { return SA_SS_BASE + (uint32_t)(k * 2 + c) * SA_SS_COPY; }
-static uint32_t sa_ss_len(void) { return (uint32_t)(sizeof(sv_song) + SV_SETS + (SV_SETS + 1) * sizeof(sa_settings)); }
+static uint32_t sa_ss_len_of(uint32_t ssz) { return (uint32_t)(sizeof(sv_song) + SV_SETS + (SV_SETS + 1) * ssz); }
+static uint32_t sa_ss_len(void) { return sa_ss_len_of(sizeof(sa_settings)); }
+#define SA_SS_OLDSZ 1140u                                    /* (0.2 before SOUND's edits: the grooves without them, read) */
 static int8_t sa_ss_copy[SV_SESS];                           /* the newer whole copy (-1: none) */
 static uint32_t sa_ss_seq[SV_SESS];
 static int sa_ss_wait = -1;                                  /* a SAVE while playing: written once stopped */
@@ -587,8 +615,8 @@ static bool sa_ss_check(int k, int c, sa_ss_hdr *h)         /* (its header, then
 #if FELUCCA_FLASH
     uint8_t w[256];
     uint32_t off = sa_ss_off(k, c), n, crc = 0xFFFFFFFFu;
-    if (!flash_ok || st_read(off, h, sizeof *h) || h->magic != SA_SS_MAGIC || h->len != sa_ss_len() ||
-        h->ssz != sizeof(sa_settings) || h->nsets != SV_SETS)
+    if (!flash_ok || st_read(off, h, sizeof *h) || h->magic != SA_SS_MAGIC || h->ssz < SA_SS_OLDSZ ||
+        h->ssz > sizeof(sa_settings) || h->len != sa_ss_len_of(h->ssz) || h->nsets != SV_SETS)
         return false;
     for (uint32_t i = 0; i < h->len; i += n) {
         n = h->len - i > sizeof w ? (uint32_t)sizeof w : h->len - i;
@@ -651,11 +679,16 @@ static bool sa_ss_load(int k)                                /* (the band stoppe
 #if FELUCCA_FLASH
     sa_ss_hdr h;
     if (k < 0 || k >= SV_SESS || sa_ss_copy[k] < 0 || !sa_ss_check(k, sa_ss_copy[k], &h)) return false;
-    uint32_t o = sa_ss_off(k, sa_ss_copy[k]) + SA_SS_DATA;
-    if (st_read(o, &sa_u.song, sizeof(sv_song)) || st_read(o + sizeof(sv_song), sa_bank_ok, SV_SETS) ||
-        st_read(o + sizeof(sv_song) + SV_SETS, &sa_next, sizeof(sa_settings)) ||
-        st_read(o + sizeof(sv_song) + SV_SETS + sizeof(sa_settings), sa_bank, SV_SETS * sizeof(sa_settings)))
+    uint32_t o = sa_ss_off(k, sa_ss_copy[k]) + SA_SS_DATA, z = h.ssz;   /* (an older session's grooves shorter: each
+                                                              * read as it was, what came after it its default) */
+    if (st_read(o, &sa_u.song, sizeof(sv_song)) || st_read(o + sizeof(sv_song), sa_bank_ok, SV_SETS))
         return false;
+    o += sizeof(sv_song) + SV_SETS;
+    for (int j = -1; j < SV_SETS; ++j, o += z) {
+        sa_settings *d = j < 0 ? &sa_next : &sa_bank[j];
+        if (z < sizeof(sa_settings)) memset((uint8_t *)d + z, 0, sizeof(sa_settings) - z);
+        if (st_read(o, d, z)) return false;
+    }
     for (int j = 0; j < SV_SETS; ++j) {
         if (sa_bank_ok[j]) sa_settings_fix(&sa_bank[j]);
         sa_bank_ok[j] = sa_bank_ok[j] ? 1 : 0;

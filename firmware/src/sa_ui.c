@@ -6,6 +6,7 @@
  * SV_UNLOCK() hold the audio off around them (the glue defines them; the host leaves them empty). */
 #include "sa_ui.h"
 #include "sa_version.h"
+#include "sa_px.h"
 #include "ui_icons.h"
 
 #ifndef SV_LOCK
@@ -337,7 +338,15 @@ static bool sv_feel_heard(const sa_settings *s, int part, int f)
 /* (Overfall FM) a track's pages in Overfall's order: TRACK, SOUND, ARP and GATE, the place (PAN, PAN 3D, PUMP), FEEL
  * (the modifiers), MANUAL (with TYPE and MUTE). DRUMS: TRACK (the row, its drum, its level and accent), SOUND (the
  * kit), FEEL, MANUAL */
-#define SV_MAXPAGES 16                            /* (a track has 11 pages now: every array sv_pages fills is this long) */
+/* (Overfall FM) SOUND's edits (sa_px.h): the engine of the track's sound (0 ANALOG .. 4 TAPE; -1 none: drums, another
+ * kind), its slot (LEAD CHORD BASS ARP SFX) */
+static int sv_px_eng(const sa_ui *u)
+{
+    const sa_code *c = &u->g->s.code[sv_clampi(u->layer, 0, SA_LAYERS - 1)];
+    if (u->view == SV_V_DRUMS || c->type != SA_T_SYNTH || SA_PX_SLOT(c->part) < 0) return -1;
+    return sas_of_engine(c->sound);
+}
+#define SV_MAXPAGES 22                            /* (a track has 11 pages now: every array sv_pages fills is this long) */
 static int sv_pages(const sa_ui *u, int *p)
 {
     int n = 0;
@@ -352,6 +361,10 @@ static int sv_pages(const sa_ui *u, int *p)
     }
     p[n++] = SVP_TRACK;
     p[n++] = SVP_HOME;
+    {   int nr = 0;                                 /* (Overfall FM) SOUND's rows, the engine's (Overfall's pages) */
+        sa_px_rows(sv_px_eng(u), &nr);
+        for (int r = 0; r < nr && r < 6; ++r) p[n++] = SVP_PX0 + r;
+    }
     p[n++] = SVP_ARP;
     p[n++] = SVP_GATE;
     p[n++] = SVP_SPACE;                            /* (Overfall FM: Siren Space, in place of PAN and PAN 3D) */
@@ -368,8 +381,14 @@ static int sv_page_now(const sa_ui *u)
     return p[sv_clampi(u->fx, 0, n - 1)];
 }
 static int sv_name_view;                           /* (the view sv_page_name names for: DRUMS' pages have their own) */
+static int sv_name_eng = -1;                       /* (.. and the engine SOUND's rows are named by) */
 static const char *sv_page_name(int pg)
 {
+    if (pg >= SVP_PX0) {
+        int nr = 0;
+        const sa_pxrow *r = sa_px_rows(sv_name_eng, &nr);
+        return r && pg - SVP_PX0 < nr ? r[pg - SVP_PX0].title : "SOUND";
+    }
     static const char *const N[] = {"SOUND", "SOUND", "ARP", "PAN", "GATE", "MOD", "MIX", "SOUND", "PAN 3D", "PUMP",
                                     "MANUAL", "TRACK", "FEEL", "FEEL 2", "SPACE", "MOVE"};
     if (sv_name_view == SV_V_DRUMS && pg == SVP_HOME) return "TRACK";
@@ -439,6 +458,83 @@ static int sv_track_part(const sa_ui *u)
     return sv_clampi(u->g->s.code[sv_clampi(u->layer, 0, SA_LAYERS - 1)].part, 0, SA_SYNTHS - 1);
 }
 
+/* a parameter's value as the card shows it */
+static void sv_px_txt(const sa_pxd *d, float f, char *t, int n)
+{
+    char a[12];
+    int v;
+    t[0] = 0;
+    switch (d->unit) {
+    case PXU_ENUM: sv_cpy(t, d->names ? d->names[sv_clampi((int)(f + 0.5f), 0, (int)d->hi)] : "-", n); return;
+    case PXU_PCT: sv_fmt_int(t, (int)(f * 100.0f + 0.5f)); sv_cat(t, "%", n); return;
+    case PXU_BI: v = (int)(f * 100.0f + (f < 0 ? -0.5f : 0.5f)); if (v > 0) sv_cpy(t, "+", n); sv_fmt_int(a, v); sv_cat(t, a, n);
+        sv_cat(t, "%", n); return;
+    case PXU_ST: v = (int)(f + (f < 0 ? -0.5f : 0.5f)); if (v > 0) sv_cpy(t, "+", n); sv_fmt_int(a, v); sv_cat(t, a, n);
+        sv_cat(t, " ST", n); return;
+    case PXU_CT: sv_fmt_int(t, (int)(f + 0.5f)); sv_cat(t, " CT", n); return;
+    case PXU_S:
+        if (f < 1.0f) { sv_fmt_int(t, (int)(f * 1000.0f + 0.5f)); sv_cat(t, " MS", n); return; }
+        v = (int)(f * 10.0f + 0.5f); break;    /* (seconds, a decimal) */
+    case PXU_HZ:
+        if (f >= 1000.0f) { v = (int)(f / 100.0f + 0.5f); sv_fmt_int(t, v / 10); a[0] = '.'; a[1] = (char)('0' + v % 10);
+                            a[2] = 'K'; a[3] = 0; sv_cat(t, a, n); return; }
+        if (f >= 20.0f) { sv_fmt_int(t, (int)(f + 0.5f)); sv_cat(t, " HZ", n); return; }
+        v = (int)(f * 10.0f + 0.5f); break;    /* (a slow LFO: a decimal) */
+    case PXU_X: v = (int)(f * 100.0f + 0.5f); sv_fmt_int(t, v / 100); a[0] = '.'; a[1] = (char)('0' + v / 10 % 10);
+        a[2] = (char)('0' + v % 10); a[3] = 'X'; a[4] = 0; sv_cat(t, a, n); return;
+    default: v = (int)(f * 10.0f + 0.5f); break;   /* OCT, P: a decimal */
+    }
+    sv_fmt_int(t, v / 10);
+    a[0] = '.'; a[1] = (char)('0' + v % 10); a[2] = 0;
+    sv_cat(t, a, n);
+    sv_cat(t, d->unit == PXU_S ? " S" : d->unit == PXU_HZ ? " HZ" : d->unit == PXU_OCT ? " OCT" : "%", n);
+}
+/* the track's edit of parameter i: its byte (0: as made) */
+static int sv_px_b(const sa_ui *u, int i)
+{
+    const sa_settings *s = &u->g->s;
+    const sa_code *c = &s->code[sv_clampi(u->layer, 0, SA_LAYERS - 1)];
+    int k = SA_PX_SLOT(c->part);
+    return k >= 0 && i >= 0 && i < SA_PX_N && s->px[k].snd == c->sound ? s->px[k].v[i] : 0;
+}
+static void sv_px_cards(sa_ui *u, int row, sv_card *c)
+{
+    int e = sv_px_eng(u), nd = 0, nr = 0;
+    const sa_pxd *d = sa_px_list(e, &nd);
+    const sa_pxrow *r = sa_px_rows(e, &nr);
+    int snd = u->g->s.code[sv_clampi(u->layer, 0, SA_LAYERS - 1)].sound;
+    for (int j = 0; j < 4; ++j) {
+        int i = r && row < nr ? r[row].p[j] : -1;
+        if (i < 0 || i >= nd) { sv_card_off(&c[j]); continue; }
+        char t[16];
+        int b = sv_px_b(u, i), top = sa_px_top(&d[i]);
+        float f = b ? sa_px_val(&d[i], b) : sv_px_preset(snd, i);
+        int at = b ? b : sa_px_byte(&d[i], f);
+        sv_px_txt(&d[i], f, t, sizeof t);
+        sv_card_txt(&c[j], d[i].name, t, top > 1 ? (at - 1) * 1000 / (top - 1) : 0, b != 0);   /* (edited: the second
+                                                    * colour) */
+    }
+}
+static void sv_px_turn(sa_ui *u, int row, int j, int dd)
+{
+    int e = sv_px_eng(u), nd = 0, nr = 0;
+    const sa_pxd *d = sa_px_list(e, &nd);
+    const sa_pxrow *r = sa_px_rows(e, &nr);
+    int i = r && row < nr && j >= 0 && j < 4 ? r[row].p[j] : -1;
+    if (i < 0 || i >= nd) return;
+    sa_settings *s = &u->g->s;
+    sa_code *c = &s->code[sv_clampi(u->layer, 0, SA_LAYERS - 1)];
+    int k = SA_PX_SLOT(c->part);
+    if (k < 0) return;
+    if (s->px[k].snd != c->sound) {                /* (edits made on another sound: this one's start as made) */
+        memset(s->px[k].v, 0, sizeof s->px[k].v);
+        s->px[k].snd = c->sound;
+    }
+    int b = s->px[k].v[i];
+    if (!b) b = sa_px_byte(&d[i], sv_px_preset(c->sound, i));
+    s->px[k].v[i] = (uint8_t)sv_clampi(b + dd, 1, sa_px_top(&d[i]));
+    u->force = true;
+}
 static void sv_cards_of(sa_ui *u, sv_card *c)
 {
     sa_groove *g = u->g;
@@ -718,6 +814,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_txt(&c[3], "FILL", sv_fill_name(u, u->fill), u->fill * 1000 / (sv_fills(u) - 1), u->fill > 0);
         return;
     }
+    if (sv_page_now(u) >= SVP_PX0) { sv_px_cards(u, sv_page_now(u) - SVP_PX0, c); return; }   /* (Overfall FM) SOUND */
     switch (sv_page_now(u)) {
     case SVP_HOME:
         if (u->view == SV_V_DRUMS) {
@@ -960,7 +1057,7 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
     default:
         sv_cpy(t, sv_vname(u, u->view), n);
         sv_cat(t, "  ", n);
-        sv_name_view = u->view;
+        sv_name_view = u->view; sv_name_eng = sv_px_eng(u);
         sv_cat(t, sv_steps_on(u) ? "STEPS" : sv_page_name(sv_page_now(u)), n);
         if (u->rec) sv_cat(t, "  REC", n);
         break;
@@ -1057,7 +1154,7 @@ static void sv_draw_foot(sa_ui *u)
         sv_cpy(r, "KEYS: THE GATE", sizeof r);
     } else if (u->page == SV_PG_LAYER) {
         sv_cpy(r, "FX: ", sizeof r);
-        sv_name_view = u->view;
+        sv_name_view = u->view; sv_name_eng = sv_px_eng(u);
         sv_cat(r, sv_page_name(pg[(sv_clampi(u->fx, 0, np - 1) + 1) % np]), sizeof r);
     } else if (u->page == SV_PG_MAIN) {
         sv_cpy(r, u->home2 == 3 ? "HOME: BACK" : u->home2 == 4 ? "SEQ: ADD" : u->hsel > 0 ? "FX: OPEN" : u->home2 == 2 ? "FX: ADD TRACK" : u->home2 == 1 ? "FX: PARTS" : "FX: RESO", sizeof r);
@@ -1904,6 +2001,32 @@ static void sv_panel_3d(sa_ui *u)
 }
 
 /* PUMP: the layer's gain over a beat, down on the kick (or the beat) and back over RELEASE */
+/* (Overfall FM) SOUND, a row of the engine's (Overfall's SOUND pages): the sound, its engine, how much is edited */
+static void sv_panel_px(sa_ui *u, int row)
+{
+    static const char *const EN[5] = {"ANALOG", "FM", "PHYSICAL", "WAVETABLE", "TAPE"};
+    int e = sv_px_eng(u), nd = 0, nr = 0, ne = 0;
+    sa_px_list(e, &nd);
+    const sa_pxrow *r = sa_px_rows(e, &nr);
+    const sa_code *c = &u->g->s.code[sv_clampi(u->layer, 0, SA_LAYERS - 1)];
+    char t[40], a[8];
+    for (int i = 0; i < nd; ++i) ne += sv_px_b(u, i) != 0;
+    sv_cpy(t, sas_of(c->sound)->name, sizeof t);
+    cv_text_on(10, 26, &AF_M, t, ne ? T_ACCENT : T_THEME, T_SURF);
+    sv_cpy(t, e >= 0 && e < 5 ? EN[e] : "", sizeof t);
+    sv_cat(t, ": ", sizeof t);
+    sv_cat(t, r && row < nr ? r[row].title : "", sizeof t);
+    sv_label(10, 52, t, T_TEXT);
+    if (ne) {
+        sv_fmt_int(t, ne);
+        sv_cat(t, " OF ", sizeof t);
+        sv_fmt_int(a, nd);
+        sv_cat(t, a, sizeof t);
+        sv_cat(t, " EDITED (THE LIT CARDS)", sizeof t);
+    } else sv_cpy(t, "AS MADE", sizeof t);
+    sv_label(10, 72, t, T_MID);
+    sv_label(10, 92, "AT ONCE; KEPT WITH THIS SOUND", T_DIM);
+}
 static void sv_panel_pump(sa_ui *u)
 {
     const sa_groove *g = u->g;
@@ -2070,6 +2193,7 @@ static void sv_panel_layer(sa_ui *u)
         return;
     }
     sv_layer_top(u, u->layer);
+    if (pg >= SVP_PX0) { sv_panel_px(u, pg - SVP_PX0); return; }   /* (Overfall FM) SOUND */
     switch (pg) {
     case SVP_HOME: sv_panel_synth_home(u); break;
     case SVP_TRACK: sv_panel_synth_home(u); break;   /* (Overfall FM) its pattern and its scope */
@@ -3412,6 +3536,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         sv_edit_live(u);
         return;
     }
+    if (sv_page_now(u) >= SVP_PX0) { sv_px_turn(u, sv_page_now(u) - SVP_PX0, i, d); return; }   /* (Overfall FM) SOUND */
     switch (sv_page_now(u)) {
     case SVP_HOME:
         if (u->view == SV_V_DRUMS) {

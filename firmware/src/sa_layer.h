@@ -201,7 +201,12 @@ typedef struct {
     struct { int8_t az; uint8_t dist; int8_t h; uint8_t move, speed, depth, pad[2]; } sp[SA_PARTS];
     int8_t sp_amt, room_size, room_tone, sp_pad;
     uint8_t meter;                                  /* (Overfall FM) the time signature, SA_MT_* (0: 4/4) */
+    /* (Overfall FM) SOUND's edits (sa_px.h), by slot: LEAD CHORD BASS ARP SFX. snd: the sound they were made on (another
+     * sound on the track: not played, kept for it); v: a byte a parameter, 0 the sound's own */
+    uint8_t px_pad;
+    struct { uint16_t snd; uint8_t v[22]; } px[5];
 } sa_settings;
+#define SA_PX_SLOT(part) ((part) < 3 ? (part) : (part) == SA_PART_ARP ? 3 : (part) == SA_PART_SFX ? 4 : -1)
 /* (Overfall FM, as Overfall's) a synth track's ROLE, the user's choice (ADD TRACK): what the composer writes on it, the
  * sounds it takes, its name. Kept in sp[part].pad[0]; 0 (an old save): the slot's own (LEAD CHORDS BASS - ARP SFX) */
 enum { SA_RO_AUTO, SA_RO_BASS, SA_RO_CHORDS, SA_RO_PAD, SA_RO_LEAD, SA_RO_PLUCK, SA_RO_ARP, SA_RO_SFX, SA_ROS };

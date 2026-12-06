@@ -99,6 +99,8 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 static int sa_midi_ours(uint32_t ch) { (void)ch; return 0; }
 static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel) { (void)part; (void)note; (void)vel; }
 static int sa_midi_in_note(uint32_t note, uint32_t vel) { (void)note; (void)vel; return 0; }
+float sv_px_preset(int sound, int i)          /* (the glue's: here a value halfway, the synth not linked) */
+{ int n; const sa_pxd *d = sa_px_list(sas_of_engine(sound), &n); return d && i >= 0 && i < n ? (d[i].lo + d[i].hi) * 0.5f : 0.0f; }
 static int sa_midi_edit(uint32_t note, uint32_t vel) { (void)note; (void)vel; return 0; }
 static void sa_midi_rt(uint32_t status, uint32_t ms) { (void)status; (void)ms; }
 static void sa_scope_take(uint32_t part, const int32_t *b, uint32_t n) { (void)part; (void)b; (void)n; }
@@ -185,7 +187,7 @@ static void open_track(int v)                     /* (Overfall FM) HOME, PRESETS
 static void to_view(int v) { open_track(v); }     /* (a layer, from HOME) */
 static void fx_to(int pg)                         /* FX until the page */
 {
-    for (int k = 0; k < 12 && sv_page_now(&ui) != pg; ++k) press(SV_B_FX);
+    for (int k = 0; k < SV_MAXPAGES && sv_page_now(&ui) != pg; ++k) press(SV_B_FX);
 }
 
 int main(int argc, char **argv)
@@ -440,6 +442,29 @@ int main(int argc, char **argv)
     ui.instr_chg = 0;
     sv_knob(&ui, SV_K3, 2);
     CHECK(g.s.trans[SA_L_BASS] == 2 && !sa_pending(&g), "TRANSPOSE: +2, at once");
+    {   /* (Overfall FM) SOUND: Overfall's pages for the sound's engine, a row each, edits at once and kept with it */
+        sv_card c[4];
+        int was = g.s.code[SA_L_BASS].sound, fm = -1, nr = 0;
+        for (int k = 0; k < SAS_NSOUNDS && fm < 0; ++k)
+            if (sas_of_engine(k) == 1 && sas_fits(SA_L_BASS, k)) fm = k;
+        CHECK(fm >= 0, "an FM bass sound");
+        g.s.code[SA_L_BASS].sound = g.ed[SA_L_BASS].sound = (uint16_t)fm;
+        sa_px_rows(1, &nr);
+        fx_to(SVP_PX0 + 1);
+        sv_cards_of(&ui, c);
+        CHECK(sv_page_now(&ui) == SVP_PX0 + 1 && nr == 6 && !strcmp(c[0].label, "OP 1") && !c[0].pend,
+              "FM: six rows, RATIOS: OP 1 .. OP 4, as made (%s)", c[0].label);
+        sv_knob(&ui, SV_K2, 4);                    /* OP 2's ratio up a quarter */
+        sv_cards_of(&ui, c);
+        CHECK(g.s.px[2].snd == fm && g.s.px[2].v[4] && !g.s.px[2].v[3] && c[1].pend && !c[0].pend && !sa_pending(&g),
+              "OP 2 turned: kept for this sound, at once, its card lit (%s)", c[1].val);
+        shot("07a_bass_sound_fm");
+        g.s.code[SA_L_BASS].sound = g.ed[SA_L_BASS].sound = (uint16_t)was;
+        sv_cards_of(&ui, c);
+        CHECK(g.s.px[2].snd == fm && (sv_px_eng(&ui) != 1 || !c[1].pend), "another sound: the edits not on it (kept for the FM one)");
+        memset(&g.s.px[2], 0, sizeof g.s.px[2]);
+        fx_to(SVP_TRACK);
+    }
     {   /* (Overfall FM) a setting that needs another on: not shown (and its knob does nothing) till it is */
         sv_card c[4];
         int am = g.ed[SA_L_BASS].amode, gp = g.ed_gate[SA_L_BASS].pat, go = g.ed_gate[SA_L_BASS].own;
@@ -1621,7 +1646,10 @@ int main(int argc, char **argv)
             sas_fix(&z);
             z2 = z;
             sas_fix(&z2);
-            if (memcmp(&z, &z2, sizeof z)) { CHECK(0, "noise %d: a second fix changes it", t); break; }
+            if (memcmp(&z, &z2, sizeof z)) {
+                for (size_t i = 0; i < sizeof z; ++i)
+                    if (((uint8_t *)&z)[i] != ((uint8_t *)&z2)[i]) printf("DIFF at %zu: %d -> %d\n", i, ((uint8_t *)&z)[i], ((uint8_t *)&z2)[i]);
+                CHECK(0, "noise %d: a second fix changes it", t); break; }
             bool ok = z.bpm >= 60 && z.bpm <= 200 && z.harm.key < 12 && z.style < SAS_NSTYLES && z.kit < SA_KITS;
             for (int l = 0; l < SA_LAYERS; ++l) {
                 const sa_code *c = &z.code[l];
