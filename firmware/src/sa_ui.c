@@ -939,7 +939,7 @@ static void sv_draw_head(sa_ui *u)
     int pend = sa_pending(g);
     sv_head_title(u, m, sizeof m);
     bd[0] = 0;
-    if (g->drop_armed || g->set_next) {
+    if (g->drop_armed || (g->set_next && !u->arm_chain)) {   /* (the CHAIN's own next pattern: no badge) */
         sv_cpy(bd, "ON THE 1", sizeof bd);
     } else if (pend) {
         sv_fmt_int(bd, pend);
