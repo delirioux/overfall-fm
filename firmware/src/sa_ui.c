@@ -1350,19 +1350,19 @@ static void sv_panel_menu(sa_ui *u)
         return;
     }
     if (u->menu2) { sv_panel_midi(u); return; }
-    cv_text_on(30, 6, &AF_M, "OVERFALL FM " SA_VERSION, T_TEXT, T_SURF);
+    cv_text_on(10, 6, &AF_M, "OVERFALL FM " SA_VERSION, T_TEXT, T_SURF);
     cv_text_on(150, 10, &AF_S, "BUILD " SA_BUILD, T_MID, T_SURF);   /* (the commit, as the package's name has it) */
-    cv_text_on(30, 28, &AF_S, "A LIVE MIXING GROOVEBOX", T_MID, T_SURF);
-    cv_text_on(30, 42, &AF_S, "A SMALLER OVERFALL, ON FELUCCA", T_MID, T_SURF);
+    cv_text_on(10, 28, &AF_S, "BASE: " SA_BASE " (HUGELTON)", T_MID, T_SURF);   /* (what it is built on) */
+    cv_text_on(10, 42, &AF_S, "OVERFALL: SOUNDS, STYLES, WORKFLOW", T_MID, T_SURF);
     if (u->clock_ext) {                            /* (1.0.2) CLOCK EXT: the clock coming in, or none */
         char t[32], a[8];
         bool in = u->clock_in != 0;
         sv_cpy(t, "CLOCK IN: ", sizeof t);
         if (in) { sv_fmt_int(a, u->g->s.bpm); sv_cat(t, a, sizeof t); sv_cat(t, " BPM", sizeof t); }
         else sv_cat(t, "NONE YET", sizeof t);
-        cv_text_on(30, 56, &AF_S, t, in ? T_THEME : T_DIM, T_SURF);
+        cv_text_on(10, 56, &AF_S, t, in ? T_THEME : T_DIM, T_SURF);
     } else {
-        cv_text_on(30, 56, &AF_S, "GPL-3.0, HOME: MIDI OUT", T_DIM, T_SURF);
+        cv_text_on(10, 56, &AF_S, "DSP MATHS: VIBE FM SDK (TROGUS)", T_DIM, T_SURF);
     }
     {   /* the CPU: the audio's load, its average over a tenth of a second, and its worst since the start (0.8.33: the
          * peak on a line of its own, under CPU: beside it, it ran into the percentage) */

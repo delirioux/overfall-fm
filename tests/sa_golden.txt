@@ -42,7 +42,7 @@ a key                              screen 2b4fbb98 sound ddb4cf61 page 0 bpm 120
 MIDI note                          screen 9e537238 sound fc27fcd1 page 0 bpm 120
 stopped, tails                     screen fc925318 sound 6ef68c05 page 0 bpm 120
 HOME held: start page              screen 64a19261 sound 6abc9dc5 page 8 bpm 120
-MENU                               screen 49dc4909 sound 3a0addc5 page 3 bpm 120
+MENU                               screen 4c438a54 sound 3a0addc5 page 3 bpm 120
 MIDI OUT                           screen 952c68ca sound 3a0addc5 page 3 bpm 120
 SYSTEM                             screen 87a17bd5 sound 3a0addc5 page 3 bpm 120
 SESSIONS                           screen 8a70b29b sound 3a0addc5 page 3 bpm 120
