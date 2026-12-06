@@ -46,7 +46,8 @@ enum { SA_M_OFF, SA_M_FAST, SA_M_SLOW, SA_M_REV, SA_M_EVERY, SA_M_THIN, SA_M_EUC
 enum { SA_AR_OFF, SA_AR_UP, SA_AR_DOWN, SA_AR_UPDOWN, SA_AR_DOWNUP, SA_AR_CONVERGE, SA_AR_DIVERGE, SA_AR_RANDOM,
        SA_AR_THUMB, SA_AR_PINKY, SA_AR_STRUM, SA_AR_MODES };
 enum { SA_RATE_4, SA_RATE_8, SA_RATE_8T, SA_RATE_16, SA_RATE_16T, SA_RATE_32, SA_RATES };
-enum { SA_SC_MINOR, SA_SC_DORIAN, SA_SC_PHRYGIAN, SA_SC_MAJOR, SA_SCALES };
+enum { SA_SC_MINOR, SA_SC_DORIAN, SA_SC_PHRYGIAN, SA_SC_MAJOR, SA_SC_LYDIAN, SA_SCALES };   /* (Overfall FM: LYDIAN added,
+                                                                                       * last: the saves' values kept) */
 enum { SA_KIT_TECH, SA_KIT_HOUSE, SA_KIT_DEEP, SA_KIT_HARD, SA_KIT_BOOM, SA_KIT_TIGHT, SA_KIT_AFRO, SA_KIT_DUSTY,
        SA_KIT_CLASSIC, SA_KIT_ROOM, SA_KIT_VINTAGE, SA_KIT_MINIMAL, SA_KIT_VOLT, SA_KIT_GARAGE, SA_KIT_DISCO,
        SA_KIT_BREAKS, SA_KIT_DUB, SA_KIT_LOFI, SA_KIT_IRON, SA_KIT_ACID,
@@ -156,6 +157,7 @@ enum { SA_PS_KICK, SA_PS_BEAT, SA_PS_8THS, SA_PS_OFF, SA_PSRCS };   /* (Overfall
                                                                         * off-beats, the bounce) */
 typedef struct { uint8_t depth, rel, src, on; } sa_pumpl;
 
+enum { SA_CX_TRIADS, SA_CX_7THS, SA_CX_9THS, SA_CXS };   /* (Overfall FM) KEY's CHORD: a whole chord's notes */
 /* the key and the chords: code too */
 typedef struct {
     uint8_t key, scale, prog, bars;                 /* 0..11 (C..B), SA_SC_*, the progression, 1 2 4 bars a chord */
@@ -186,7 +188,8 @@ typedef struct {
     /* (Overfall FM) reserved, kept 0 (and phrase 1) for the saves' layout: PART A/B's patterns and progression, its
      * A/B, PHRASE */
     uint8_t patb[SA_LAYERS];
-    uint8_t progb, phrase, abauto;
+    uint8_t chx, phrase, abauto;                    /* (Overfall FM) chx: the chords' notes, SA_CX_* (was PART B's
+                                                     * progression, kept 0: TRIADS) */
     uint8_t evolve;                                 /* EVOLVE: 0 OFF, 1 LIGHT, 2 MORE (a track or two new every 4 bars) */
     int8_t trans[SA_SYNTHS];                        /* (Overfall FM) TRANSPOSE per synth track (LEAD CHORD BASS), -24..24 semitones */
     /* (Overfall FM) FEEL per track (by part: LEAD CHORD BASS DRUMS), Overfall's eight: SA_FL_*. Stored round the middle,

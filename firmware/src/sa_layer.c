@@ -49,10 +49,11 @@ static void fmt_int(char *d, int v)
 /* ---- names ---------------------------------------------------------------------------------------------------- */
 static const char *const NOTE_NAMES[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 const char *sa_note_name(int pc) { return NOTE_NAMES[((pc % 12) + 12) % 12]; }
-static const char *const SCALE_NAMES[SA_SCALES] = {"MINOR", "DORIAN", "PHRYGIAN", "MAJOR"};
+static const char *const SCALE_NAMES[SA_SCALES] = {"MINOR", "DORIAN", "PHRYGIAN", "MAJOR", "LYDIAN"};
 const char *sa_scale_name(int sc) { return SCALE_NAMES[clampi(sc, 0, SA_SCALES - 1)]; }
 static const uint8_t SCALE[SA_SCALES][7] = {
-    {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 4, 5, 7, 9, 11}};
+    {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 4, 5, 7, 9, 11},
+    {0, 2, 4, 6, 7, 9, 11}};                     /* (Overfall FM: LYDIAN, the raised fourth) */
 /* (Overfall FM) Overfall's kits after SOFT, named to fit the KIT card: TIGHT KIT, BOOM KIT, CLUB KIT, SOFT KIT,
  * RHYTHM BOX, TECHNO KIT, LO-FI KIT, DISCO KIT, TRAP KIT, SESSION DRUMS, JAZZ BRUSHES, BIG BAND KIT, MARCHING KIT,
  * FEATHER KIT, LOUNGE KIT, METAL KIT */
@@ -577,8 +578,15 @@ static void layer_bar(sa_groove *g, int l, int bar)
             if (own_note >= 0) {
                 bn_add(g, tick, e[i].d, own_note, e[i].v, l);
             } else if (e[i].tone == SA_CH) {
-                for (int t = 0; t < 3; ++t)
+                int nt = g->s.chx >= SA_CX_7THS ? 4 : 3;  /* (Overfall FM) 7THS: the seventh too; 9THS: and the ninth */
+                for (int t = 0; t < nt; ++t)
                     bn_add(g, tick, e[i].d, tone_note(g, t, oct), e[i].v - t * 4, l);
+                if (g->s.chx >= SA_CX_9THS) {
+                    const uint8_t *sc = SCALE[clampi(g->s.harm.scale, 0, SA_SCALES - 1)];
+                    int nine = (sc[(g->chord_deg + 1) % 7] - sc[g->chord_deg % 7] + 12) % 12;
+                    if (nine == 2)                 /* (a flat ninth, phrygian's: left out, it clashes) */
+                        bn_add(g, tick, e[i].d, tone_note(g, 0, oct) + 14, e[i].v - 16, l);
+                }
             } else {
                 bn_add(g, tick, e[i].d, tone_note(g, e[i].tone, oct), e[i].v, l);
             }
@@ -1089,8 +1097,8 @@ void sa_settings_fix(sa_settings *s)
         s->sp[i].depth = (uint8_t)clampi(s->sp[i].depth, 0, 100);
     }
     s->sp_amt = (int8_t)clampi(s->sp_amt, -80, 20);
-    s->abauto = 0;                                 /* (Overfall FM: PART A/B gone; abauto, progb, patb reserved, 0) */
-    s->progb = 0;
+    s->abauto = 0;                                 /* (Overfall FM: PART A/B gone; abauto, patb reserved, 0; chx: KEY 2's CHORD) */
+    s->chx = (uint8_t)clampi(s->chx, 0, SA_CXS - 1);
     memset(s->patb, 0, sizeof s->patb);
     s->meter = (uint8_t)(s->meter % SA_METERS);
     s->room_size = (int8_t)clampi(s->room_size, -50, 50);

@@ -706,6 +706,21 @@ int main(int argc, char **argv)
     CHECK(ui.page == SV_PG_KEY, "SCL: KEY");
     sv_knob(&ui, SV_K1, 2);
     shot("17_key");
+    {   uint8_t sc = g.ed_harm.scale;              /* (Overfall FM) LYDIAN, the fifth scale */
+        sv_knob(&ui, SV_K2, 9);
+        CHECK(g.ed_harm.scale == SA_SC_LYDIAN && !strcmp(sa_scale_name(SA_SC_LYDIAN), "LYDIAN"), "SCALE: LYDIAN last");
+        g.ed_harm.scale = sc;
+    }
+    press(SV_B_FX);                                /* (Overfall FM) KEY 2: CHORD */
+    {   sv_card c[4];
+        sv_knob(&ui, SV_K1, 2);
+        sv_cards_of(&ui, c);
+        CHECK(ui.key2 && g.s.chx == SA_CX_9THS && !c[0].off && c[1].off, "KEY 2: CHORD 9THS, at once");
+        shot("17b_key_chord");
+        sv_knob(&ui, SV_K1, -2);
+    }
+    press(SV_B_FX);
+    CHECK(!ui.key2 && g.s.chx == SA_CX_TRIADS, "FX: back to KEY, TRIADS");
     press(SV_B_SEQ);
     bars(1);
     press(SV_B_SCL);

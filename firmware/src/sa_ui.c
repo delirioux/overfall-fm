@@ -490,6 +490,14 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         return;
     case SV_PG_KEY: {
         const sa_harm *e = &g->ed_harm, *l = &s->harm;
+        if (u->key2) {                             /* (Overfall FM) KEY 2: the whole chords' notes, at once */
+            static const char *const CX[SA_CXS] = {"TRIADS", "7THS", "9THS"};
+            sv_card_txt(&c[0], "CHORD", CX[s->chx % SA_CXS], s->chx * 1000 / (SA_CXS - 1), false);
+            sv_card_off(&c[1]);
+            sv_card_off(&c[2]);
+            sv_card_off(&c[3]);
+            return;
+        }
         sv_card_txt(&c[0], "KEY", sa_note_name(e->key), e->key * 1000 / 11, e->key != l->key);
         sv_card_txt(&c[1], "SCALE", sa_scale_name(e->scale), e->scale * 1000 / (SA_SCALES - 1), e->scale != l->scale);
         sa_prog_name(e->prog, t, sizeof t);
@@ -1257,9 +1265,18 @@ static void sv_panel_key(sa_ui *u)
     cv_text_on(10, 6, &AF_M, t, memcmp(e, &g->s.harm, sizeof *e) ? T_ACCENT : T_THEME, T_SURF);
     sa_prog_name(e->prog, t, sizeof t);
     sv_label(10, 34, t, T_TEXT);
+    if (u->key2) {                                 /* (Overfall FM) KEY 2 */
+        static const char *const CX[SA_CXS] = {"ROOT, THIRD AND FIFTH.", "AND THE SEVENTH: SOFTER.",
+                                               "AND THE NINTH ON TOP: OPEN."};
+        sv_label(10, 56, "A WHOLE CHORD'S NOTES, AT ONCE.", T_MID);
+        sv_label(10, 72, CX[u->g->s.chx % SA_CXS], T_MID);
+        sv_label(10, 92, "FX: BACK TO KEY.", T_DIM);
+        return;
+    }
     sv_label(10, 56, "THE SYNTH LAYERS FOLLOW THE", T_MID);
     sv_label(10, 72, "CHORD, THE DRUMS DO NOT.", T_MID);
     sv_label(10, 92, "IT DROPS WITH REC, ON THE 1.", T_MID);
+    sv_label(10, 106, "FX: CHORD (TRIADS, 7THS, 9THS)", T_DIM);
     if (g->playing) {
         sv_cpy(t, "NOW ", sizeof t);
         sv_cat(t, g->chord_name, sizeof t);
@@ -1290,7 +1307,7 @@ static void sv_panel_sets(sa_ui *u)
             sv_cat(t, " ", sizeof t);
             sv_cat(t, sa_note_name(si->key % 12), sizeof t);
             sv_cat(t, si->scale == SA_SC_MAJOR ? " MAJ" : si->scale == SA_SC_DORIAN ? " DOR" :
-                      si->scale == SA_SC_PHRYGIAN ? " PHR" : " MIN", sizeof t);
+                      si->scale == SA_SC_PHRYGIAN ? " PHR" : si->scale == SA_SC_LYDIAN ? " LYD" : " MIN", sizeof t);
         }
         cv_text_fit(26, y + 1, &AF_S, t, si->wait ? T_ACCENT : on ? T_ACCENT : si->used ? T_TEXT : T_DIM, bg, 86);
     }
@@ -3202,6 +3219,10 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         return;
     case SV_PG_KEY: {
         sa_harm *h = &g->ed_harm;
+        if (u->key2) {
+            if (i == 0) s->chx = (uint8_t)sv_clampi(s->chx + d, 0, SA_CXS - 1);
+            return;
+        }
         u->changed = true;
         if (i == 0) h->key = (uint8_t)sv_wrap(h->key + d, 12);
         else if (i == 1) h->scale = (uint8_t)sv_clampi(h->scale + d, 0, SA_SCALES - 1);
@@ -3819,6 +3840,7 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             break;
         }
         if (u->page == SV_PG_MIXER) break;         /* (GLO turns its pages) */
+        if (u->page == SV_PG_KEY) { u->key2 = !u->key2; u->force = true; break; }   /* (Overfall FM) KEY 2: CHORD */
         if (u->page == SV_PG_LAYER) {
             int p[SV_MAXPAGES], n = sv_pages(u, p);
             u->fx = (u->fx + 1) % n;
@@ -3831,6 +3853,7 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             else sv_view(u, SV_V_HOME);
         } else {
             u->back = u->page == SV_PG_LAYER ? SV_PG_LAYER : SV_PG_MAIN;
+            u->key2 = false;
             sv_goto(u, SV_PG_KEY);
         }
         break;

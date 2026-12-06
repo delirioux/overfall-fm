@@ -202,6 +202,7 @@ typedef struct {
     int ss_slot, ss_act;                  /* .. the one picked, LOAD (0) or SAVE (1) */
     bool menu4, ss_start;                 /* MENU's fourth page: SESSIONS; opened from the start page (LOAD A GROOVE) */
     bool arm_chain;                       /* the groove armed (set_next) is the CHAIN's next, not one picked by hand */
+    bool key2;                            /* (Overfall FM) KEY's second page (FX): CHORD, the chords' notes */
     bool started;                         /* a groove taken up since power-on (CONTINUE LAST GROOVE: back to it) */
     int set_slot, set_act;                /* SETS: the set picked, the action (SV_SA_*) */
     int req_act, req_slot;                /* REC on SETS: what the glue is to do (req_act -1: nothing) */

@@ -66,7 +66,7 @@ once you stop; a load stops the band (PLAY plays it). Two copies of each: a powe
 | PRESETS | the next track | |
 | FX | the track's next page; on HOME: opens the track picked (the GROOVE: its pages, ADD TRACK the last) | on HOME, a track's row: arms DELETE (SEQ deletes it) |
 | GLO | the MIXER (a column per track, PRESETS picks a track: KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO), STYLE, LIVE, then PATTERNS (KNOB 1 picks a pattern, KNOB 2 the ACTION: PLAY, SAVE, CLEAR, SONG, COMPOSE; SEQ does it) and CHAIN (the patterns in order, each for its bars) | |
-| SCL | the key and the chords | |
+| SCL | the key, the scale (MINOR, DORIAN, PHRYGIAN, MAJOR, LYDIAN) and the chords; FX: CHORD (TRIADS, 7THS, 9THS), at once | |
 | SELECT | the tempo, from any page | |
 | ALGORITHM | | |
 | SEQ | enter: drops what waits on the next bar; on a page, its own (START, ADD TRACK, DELETE, PATTERNS, EDIT: done) | GENERATE: the track picked or open written new by the composer, from the next bar (the GROOVE: new chords and every track) |
