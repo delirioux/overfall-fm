@@ -3885,6 +3885,20 @@ bool sv_edit_midi(sa_ui *u, int note, bool down)
     return sv_edit_key(u, ((note - SV_KEY_LO) % 27 + 27) % 27, note, true, true);
 }
 
+/* (Overfall FM) the layer MIDI IN plays, as the keys would: HOME's picked track (DRUMS: the kit), a track's open page;
+ * -1 none (HOME with nothing picked, the start page, STEP BY STEP, MENU) */
+int sv_midi_layer(sa_ui *u)
+{
+    if (u->page == SV_PG_START || u->page == SV_PG_WIZ || u->page == SV_PG_MENU) return -1;
+    if (u->page == SV_PG_MAIN) {
+        if (!sv_htrack(u)) return -1;
+        int v = sv_hview(u);
+        return v == SV_V_DRUMS ? SA_L_DRUM0 : sv_slot_of_view(v);
+    }
+    if (sv_on_layer(u) && u->layer >= 0) return u->layer;
+    return sv_on_layer(u) && sv_drum_view(u) ? SA_L_DRUM0 : -1;
+}
+
 void sv_key(sa_ui *u, int note, bool down)
 {
     if (note < SV_KEY_LO || note > SV_KEY_HI)

@@ -399,6 +399,13 @@ EXPORT uint32_t web_midi(uint32_t status, uint32_t d1, uint32_t d2)
         return 1;
     return (uint32_t)midi_enqueue((status >> 4) | status << 8 | (d1 & 127u) << 16 | (d2 & 127u) << 24, 1);
 }
+/* (Overfall FM) the same as it comes in by the TRS input (midi_uart.c: source 2) */
+EXPORT uint32_t web_midi_trs(uint32_t status, uint32_t d1, uint32_t d2)
+{
+    if (status < 0x80u || status >= 0xF0u)
+        return 1;
+    return (uint32_t)midi_enqueue((status >> 4) | status << 8 | (d1 & 127u) << 16 | (d2 & 127u) << 24, 2);
+}
 
 /* the LEDs: bit b = the button labelled b lit (bit 14: PLAY's green), keys bit k; the dim glow and the breath alike */
 static uint32_t led_on(const uint8_t *l, uint32_t id)

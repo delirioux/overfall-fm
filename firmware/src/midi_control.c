@@ -128,12 +128,14 @@ static void midi_play(track_t *t, uint32_t ch, uint32_t note, uint32_t vel)
 
 static int sa_midi_ours(uint32_t ch);              /* (sa_fw.c: a channel Overfall FM sends its layers on) */
 static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel);   /* (sa_fw.c: REC, from MIDI) */
+static int sa_midi_in_note(uint32_t note, uint32_t vel);   /* (sa_fw.c: a note in, on the track picked) */
 static int sa_midi_edit(uint32_t note, uint32_t vel);   /* (sa_fw.c: EDIT, from MIDI) */
 static void midi_note_event(uint32_t ch, uint32_t note, uint32_t vel)
 {
-    if (sa_midi_ours(ch)) return;                  /* (Overfall FM: its own notes coming back, a DAW's thru: not played
-                                                    * again, on whatever sound the channel would reach) */
+    if (midi_ev_src == 1u && sa_midi_ours(ch))     /* (Overfall FM: its own notes coming back over USB, a DAW's thru:  */
+        return;                                    /* not played again; the TRS input always taken) */
     if (sa_midi_edit(note, vel)) return;           /* (Overfall FM: EDIT takes it, as a key) */
+    if (sa_midi_in_note(note, vel)) return;        /* (Overfall FM: the track picked plays it, REC takes it) */
     midi_channel_t *c = midi_channel(ch);
     uint32_t id = midi_notes[ch][note] & 0x7Fu;
     sa_midi_rec(vel ? (uint32_t)trk_index(midi_track(ch)) : (id ? id - 1u : 255u), note, vel);   /* (REC: into the track) */
@@ -398,15 +400,13 @@ static volatile uint8_t *const mpc_io;
  * channel aftertouch, Program Change, so they stay free for other instruments. */
 static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
-    if (song.g[G_ROUTE] != 1 && !midi_in_block(ch))
-        return;
     if (st == 0x90u || st == 0x80u)
         midi_note_event(ch, d1, st == 0x90u ? d2 : 0);
     else if (st == 0xE0u) {
         midi_channel(ch)->bend = (int16_t)((int32_t)(d1 | (d2 << 7)) - 8192);
         midi_expression_channel(ch);
     } else if (st == 0xB0u) {
-        if (sa_midi_ours(ch) && (d1 == 7u || d1 == 10u || d1 == 74u))
+        if (midi_ev_src == 1u && sa_midi_ours(ch) && (d1 == 7u || d1 == 10u || d1 == 74u))
             return;                                /* (Overfall FM's own controllers coming back: not taken again) */
         mod_midi(midi_track(ch), st, d1, d2);
         midi_control(ch, d1, d2);

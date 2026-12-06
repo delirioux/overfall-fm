@@ -221,6 +221,7 @@ typedef struct {
 void sv_init(sa_ui *u, sa_groove *g);
 void sv_knob(sa_ui *u, int knob, int delta);
 void sv_button(sa_ui *u, int button, bool down);
+int sv_midi_layer(sa_ui *u);                /* (MIDI IN: the layer a note plays, -1 none) */
 void sv_key(sa_ui *u, int note, bool down);
 bool sv_edit_midi(sa_ui *u, int note, bool down);   /* (Overfall FM) a MIDI note in on EDIT: as a key there; true: taken */
 void sv_tick(sa_ui *u, int ms);

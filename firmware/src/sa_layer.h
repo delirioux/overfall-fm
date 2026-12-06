@@ -413,6 +413,7 @@ uint8_t sa_tracks_pick(uint32_t seed);              /* a fresh groove's tracks (
 void sa_compose_settings(sa_settings *s, uint32_t seed, uint8_t tracks);   /* a groove written into s: those tracks */
 void sa_all_off(sa_groove *g);
 void sa_mute(sa_groove *g, int l, bool m);
+void sa_midi_play(sa_groove *g, int layer, int note, int vel);   /* (MIDI IN: a note on a layer, vel 0 off) */
 void sa_key(sa_groove *g, int k, int note, bool down, int layer);   /* a key on the layer (its part), snapped */
 void sa_key_drum(sa_groove *g, int k, int dv, bool down);          /* a key playing a drum voice (SA_DV_*) */
 int sa_synth_free_part(const sa_groove *g, int except);   /* a part no other synth layer of the copy holds; -1 none */

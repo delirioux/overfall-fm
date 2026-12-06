@@ -2119,6 +2119,15 @@ void sa_process(sa_groove *g, int frames)
     pan_block(g);
 }
 
+/* (Overfall FM) MIDI IN: a note on a layer's part as it comes (no SNAP; on the drums its General MIDI number), vel 0 off */
+void sa_midi_play(sa_groove *g, int layer, int note, int vel)
+{
+    if (layer < 0 || layer >= SA_LAYERS || note < 0 || note > 127) return;
+    const sa_code *c = &g->s.code[layer];
+    int part = c->type == SA_T_DRUM ? SA_PART_DRUMS : c->type == SA_T_SYNTH ? (int)c->part : -1;
+    if (part >= 0) emit(g, vel > 0, part, note, vel);
+}
+
 void sa_key_drum(sa_groove *g, int k, int dv, bool down) { sa_key(g, k, -1 - clampi(dv, 0, SA_DVS - 1), down, -2); }
 
 void sa_key(sa_groove *g, int k, int note_in, bool down, int layer)

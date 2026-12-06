@@ -1283,11 +1283,12 @@ static int32_t midi_slot(uint32_t ch)      /* the track channel ch plays, -1 non
     return omni;
 }
 static int midi_in_block(uint32_t ch) { return midi_slot(ch) >= 0; }   /* ch is heard by a track (never with SEL) */
-static track_t *midi_track(uint32_t ch)
+static track_t *midi_track(uint32_t ch)          /* (Overfall FM: any channel plays the track picked, as the keys) */
 {
-    int32_t k = midi_slot(ch);
-    return k >= 0 ? &trk[k] : TSEL;
+    (void)ch;
+    return TSEL;
 }
+static uint8_t midi_ev_src;                      /* the message being taken came by: 1 USB, 2 the TRS input */
 
 #include "midi_control.c"
 #include "midi_clock.c"
@@ -1443,8 +1444,10 @@ static void events_block(uint32_t n)
         if (status >= 0xF8u) {
             sa_midi_rt(status, ms);                 /* (Overfall FM's MIDI clock: CLOCK EXT follows it) */
             continue;
-        } else
+        } else {
+            midi_ev_src = (uint8_t)source;
             midi_event(st, ch, d1, d2);
+        }
     }
     if (clock_mode) {
         seq_n = 0;

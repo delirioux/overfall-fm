@@ -94,9 +94,11 @@ press(B.SCL); press(B.HOME);
   check(`MIDI OUT's channels as out of the box after a boot (${chs}; a boot saved them OFF before)`, chs === '1 2 3 10');
   // (a DAW passing Overfall FM's notes back, its drums on channel 1: LEAD's sound played them)
   peak = 0; w.web_midi(0x90, 36, 110); run(0.3); w.web_midi(0x80, 36, 0); run(0.3); const echo = peak;
-  peak = 0; w.web_midi(0x93, 36, 110); run(0.3); w.web_midi(0x83, 36, 0); run(0.3); const other = peak;
-  check(`MIDI in: a note on LEAD's own channel 1 dropped (${echo.toFixed(3)}, quiet ${quiet.toFixed(3)}), on 4 played (${other.toFixed(3)})`,
+  peak = 0; w.web_midi(0x95, 48, 110); run(0.3); w.web_midi(0x85, 48, 0); run(0.3); const other = peak;
+  check(`MIDI in: a note on LEAD's own channel 1 dropped over USB (${echo.toFixed(3)}, quiet ${quiet.toFixed(3)}), on 6 the picked track played (${other.toFixed(3)})`,
         echo < 0.002 && other > 0.01);
+  peak = 0; w.web_midi_trs(0x90, 48, 110); run(0.3); w.web_midi_trs(0x80, 48, 0); run(0.3); const trs = peak;
+  check(`MIDI in: channel 1 by the TRS input played (${trs.toFixed(3)})`, trs > 0.01);
   press(B.PLAY); run(0.3);
 }
 {   // EDIT held: TAPE STOP, the mix slows to silence; let go: back

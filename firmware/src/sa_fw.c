@@ -1475,6 +1475,22 @@ static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel)
     if (layer >= 0) sa_rec_note(&sa_g, layer, (int)note, (int)vel, vel != 0);
 }
 
+/* (Overfall FM) MIDI IN, a note: on the track picked, as the keys (the layer it started on gets its off), and REC takes
+ * it. 1: taken; 0 with nothing picked (Felucca's path, then: nothing it routes plays) */
+static int8_t sa_midi_held[128];                             /* the layer + 1 a note sounds on */
+static int sa_midi_in_note(uint32_t note, uint32_t vel)
+{
+    if (!sa_u.g || note > 127u) return 0;
+    int layer = vel ? sv_midi_layer(&sa_u) : sa_midi_held[note] - 1;
+    if (layer < 0 || layer >= SA_LAYERS) return vel ? 0 : 1;
+    const sa_code *c = &sa_g.s.code[layer];
+    if (vel && sa_midi_held[note]) sa_midi_play(&sa_g, sa_midi_held[note] - 1, (int)note, 0);   /* (pressed again) */
+    sa_midi_held[note] = (int8_t)(vel ? layer + 1 : 0);
+    sa_midi_play(&sa_g, layer, (int)note, (int)vel);
+    sa_midi_rec(c->type == SA_T_DRUM ? SA_PART_DRUMS : c->part, note, vel);   /* (REC: into the track) */
+    return 1;
+}
+
 /* ---- MOVES: the UI's held moves onto Felucca's PERFORM effects (perform.c) and the groove ---- */
 static int sa_wash_bar = -1;                                 /* WASH let go: off on the next 1 (this bar) */
 static void sa_perf(uint32_t e, int down) { fm1_irq_off(); perf_press(e, down); fm1_irq_on(); }
