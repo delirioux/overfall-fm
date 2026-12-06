@@ -1,5 +1,5 @@
-boot: start page                   screen c6d6ec7c sound 030a5dc5 page 8 bpm 175
-start: NEW EMPTY GROOVE picked     screen c6d6ec7c sound 5423ddc5 page 8 bpm 175
+boot: start page                   screen f46b7e34 sound 030a5dc5 page 8 bpm 175
+start: NEW EMPTY GROOVE picked     screen f46b7e34 sound 5423ddc5 page 8 bpm 175
 empty groove: HOME                 screen 1ee82903 sound 3a0addc5 page 0 bpm 120
 GENERATE                           screen c9455d57 sound d9569dc5 page 0 bpm 120
 playing                            screen c680d428 sound 96760a29 page 0 bpm 120
@@ -41,7 +41,7 @@ EDIT                               screen 2cf3d0f3 sound 26d9c614 page 0 bpm 120
 a key                              screen 2b4fbb98 sound ddb4cf61 page 0 bpm 120
 MIDI note                          screen 9e537238 sound fc27fcd1 page 0 bpm 120
 stopped, tails                     screen fc925318 sound 6ef68c05 page 0 bpm 120
-HOME held: start page              screen 64a19261 sound 6abc9dc5 page 8 bpm 120
+HOME held: start page              screen 093eebad sound 6abc9dc5 page 8 bpm 120
 MENU                               screen 4c438a54 sound 3a0addc5 page 3 bpm 120
 MIDI OUT                           screen 952c68ca sound 3a0addc5 page 3 bpm 120
 SYSTEM                             screen 87a17bd5 sound 3a0addc5 page 3 bpm 120

@@ -292,7 +292,7 @@ static int sv_drum_rows(const sa_ui *u, int *rows)
     return SA_DROWS;
 }
 static int sv_drow_count(const sa_ui *u) { (void)u; return SA_DROWS; }
-#define SV_STARTS 5                                /* (Overfall FM: GENERATE A GROOVE and LOAD A PATTERN gone; LOAD A
+#define SV_STARTS 4                                /* (Overfall FM: GENERATE A GROOVE and LOAD A PATTERN gone; LOAD A
                                                     * GROOVE: MENU > SESSIONS; CONTINUE LAST GROOVE first) */
 static void sv_msg(sa_ui *u, const char *m);
 static void sv_edit_live(sa_ui *u);
@@ -488,7 +488,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     }
     case SV_PG_START:                              /* (Overfall FM) the start page: KNOB 1 picks */
     {
-        static const char *const N[SV_STARTS] = {"LAST", "EMPTY", "COMPOSE", "STEPS", "LOAD"};
+        static const char *const N[SV_STARTS] = {"LAST", "EMPTY", "COMPOSE", "LOAD"};
         int k = sv_clampi(u->start_pick, 0, SV_STARTS - 1);
         sv_card_txt(&c[0], "START", N[k], k * 1000 / (SV_STARTS - 1), false);
     }
@@ -529,6 +529,9 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_txt(&c[2], "BEAT", SAS_DS_NAME[ds % SA_DSS], ds * 1000 / (SA_DSS - 1), u->wz_ds != 0);
             sv_card_txt(&c[3], "BASS LN", SAS_BS_NAME[bs % SA_BSS], bs * 1000 / (SA_BSS - 1), u->wz_bs != 0);
             break; }
+        case SV_WZ_DONE:                           /* what it makes: A GROOVE (one, evolving) or A SONG (PATTERNS 1-5) */
+            sv_card_txt(&c[0], "MAKE", u->wz_mode ? "A GROOVE" : "A SONG", u->wz_mode ? 0 : 1000, false);
+            break;
         default: break;
         }
         return;
@@ -907,7 +910,7 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
     case SV_PG_KEY: sv_cpy(t, "KEY", n); break;
     case SV_PG_SETS: sv_cpy(t, "PATTERNS", n); break;
     case SV_PG_WIZ:
-        sv_cpy(t, u->wz_mode ? "COMPOSE: " : "COMPOSE STEP BY STEP: ", n);
+        sv_cpy(t, "COMPOSE: ", n);
         sv_cat(t, SV_WZ_NAME[sv_clampi(u->wz_step, 0, SV_WZ_N - 1)], n);
         break;
     case SV_PG_START: sv_cpy(t, "START", n); break;
@@ -991,7 +994,7 @@ static void sv_draw_foot(sa_ui *u)
         np = sv_pages(u, pg);
         sv_cpy(l, sv_vname(u, u->view), sizeof l);
     } else {
-        sv_cpy(l, u->page == SV_PG_MAIN ? (u->home2 == 4 ? "ADD TRACK" : "HOME") : u->page == SV_PG_KEY ? "KEY" : u->page == SV_PG_SETS ? "PATTERNS" : u->page == SV_PG_WIZ ? "NEW SONG" : u->page == SV_PG_START ? "START" :
+        sv_cpy(l, u->page == SV_PG_MAIN ? (u->home2 == 4 ? "ADD TRACK" : "HOME") : u->page == SV_PG_KEY ? "KEY" : u->page == SV_PG_SETS ? "PATTERNS" : u->page == SV_PG_WIZ ? "COMPOSE" : u->page == SV_PG_START ? "START" :
                   u->page == SV_PG_MIXER ? (u->mixmute == 5 ? "CHAIN" : "MIXER") : u->page == SV_PG_EDIT ? sv_vname(u, u->view) : "MENU", sizeof l);
     }
     if (g->rec_state) {                            /* (Overfall FM) REC */
@@ -2376,10 +2379,12 @@ static void sv_panel_wiz(sa_ui *u)
             sv_label(10, 30, "A GROOVE, EVERY TRACK WRITTEN,", T_TEXT);
             sv_label(10, 46, "THAT GROWS FROM AN INTRO AND", T_TEXT);
             sv_label(10, 62, "KEEPS EVOLVING AS IT PLAYS.", T_TEXT);
+            sv_label(10, 78, "KNOB 1: A SONG INSTEAD", T_DIM);
         } else {
             sv_label(10, 30, "PATTERNS 1-5: INTRO VERSE CHORUS", T_TEXT);
             sv_label(10, 46, "BREAK OUTRO; THE CHAIN FROM THE", T_TEXT);
             sv_label(10, 62, "INTRO TO THE OUTRO. 6-8 STAY.", T_TEXT);
+            sv_label(10, 78, "KNOB 1: ONE GROOVE INSTEAD", T_DIM);
         }
         break;
     }
@@ -2389,8 +2394,8 @@ static void sv_panel_wiz(sa_ui *u)
 static void sv_goto(sa_ui *u, int page);
 static void sv_view(sa_ui *u, int v);
 /* (Overfall FM) the start page: what the session starts as */
-static const char *const SV_START_NAME[SV_STARTS] = {"CONTINUE LAST GROOVE", "NEW EMPTY GROOVE", "COMPOSE A GROOVE", "COMPOSE STEP BY STEP",
-                                                     "LOAD A GROOVE"};
+static const char *const SV_START_NAME[SV_STARTS] = {"CONTINUE LAST GROOVE", "NEW EMPTY GROOVE", "COMPOSE A GROOVE",
+                                                     "LOAD A GROOVE"};   /* (COMPOSE: a groove or a song, on its DONE) */
 /* (Overfall FM) STEP BY STEP, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the sounds and the kit),
  * CHORDS, DONE; every step filled in from the style (a style picked: its tempo, scale, kit and first sounds), COMPOSE's
  * as STEP BY STEP's. PRESETS steps through them, SEQ writes it from any step */
@@ -2466,8 +2471,8 @@ static void sv_start_go(sa_ui *u)
         u->started = true;
         sv_view(u, SV_V_HOME);
         break;
-    case 2: u->started = true; sv_wiz_open(u, 1); break;   /* COMPOSE A GROOVE */
-    case 4:                                        /* (Overfall FM) LOAD A GROOVE: MENU > SESSIONS, LOAD */
+    case 2: u->started = true; sv_wiz_open(u, 1); break;   /* COMPOSE A GROOVE (DONE: A GROOVE or A SONG) */
+    case 3:                                        /* (Overfall FM) LOAD A GROOVE: MENU > SESSIONS, LOAD */
         sv_goto(u, SV_PG_MENU);
         u->menu2 = u->menu3 = u->menu4 = true;
         u->ss_start = true;
@@ -2475,7 +2480,7 @@ static void sv_start_go(sa_ui *u)
         for (int k = 0; k < SV_SESS; ++k) if (u->sess[k].used) { u->ss_slot = k; break; }
         u->force = true;
         break;
-    default: u->started = true; sv_wiz_open(u, 0); break;
+    default: break;
     }
 }
 
@@ -3193,6 +3198,9 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             if (i == 0) u->wz_prog = sv_wrap(u->wz_prog + d, SA_PROGS);
             else if (i == 2) u->wz_ds = sv_clampi((u->wz_ds ? u->wz_ds : sas_style_beat(u->wz_style, false)) + d, 1, SA_DSS - 1);
             else if (i == 3) u->wz_bs = sv_clampi((u->wz_bs ? u->wz_bs : sas_style_beat(u->wz_style, true)) + d, 1, SA_BSS - 1);
+            break;
+        case SV_WZ_DONE:
+            if (i == 0) u->wz_mode = d > 0 ? 0 : 1;   /* (right: A SONG, left: A GROOVE) */
             break;
         default: break;
         }
