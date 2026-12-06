@@ -24,6 +24,7 @@ static struct {
     int32_t sp_lp, sp_hp, sp_he, sp_size;   /* .. its loop low-pass, low cut (and its remainder), the loop
                                              * length (Q8, glides) */
     uint32_t sp_ph;                      /* .. the output tap's wobble */
+    uint32_t quiet;                      /* (CPU) samples in a row with the sends and the wet all but silent */
 } fx;
 
 /* SPRING (G_RTYPE 1): one spring of a spring tank, mono like the other buses, in the ROOM's own buffers (no
@@ -558,8 +559,39 @@ static __attribute__((noinline)) void rev_switch(const int32_t *rev_in, int32_t 
 }
 
 /* process the three buses for one block; sends in, wet stereo-equal out */
+/* (CPU) the buses at rest: the sends all but silent (FX_HUSH) and the wet out below it for FX_QUIET blocks running
+ * (the tails: as good as died out). Then nothing is run, the wet is silence; what is left in the lines (under
+ * FX_HUSH, some -80 dB) stays till a send comes, and plays out from there. FX_QUIET: past the longest DELAY (an
+ * echo still on its way in the line), and some */
+#define FX_HUSH 8
+#define FX_QUIET (DLY_LEN + 8192u)
+static int fx_hushed(const int32_t *x, uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++)
+        if ((uint32_t)(x[i] + FX_HUSH) > 2u * FX_HUSH) return 0;
+    return 1;
+}
+static void fx_buses_run(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
+                         uint32_t n);
 static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
                      uint32_t n)
+{
+    uint32_t i;
+    if (fx.quiet >= FX_QUIET && fx_hushed(rev_in, n) && fx_hushed(dly_in, n) && fx_hushed(cho_in, n)) {
+        for (i = 0; i < n; i++)
+            wet[i] = 0;
+        hl.side = 0;
+        return;
+    }
+    fx_buses_run(cho_in, dly_in, rev_in, wet, n);
+    if (fx_hushed(wet, n) && (!hl.side || fx_hushed(rev_side, n)) && fx_hushed(rev_in, n) && fx_hushed(dly_in, n) &&
+        fx_hushed(cho_in, n))
+        fx.quiet = fx.quiet < FX_QUIET ? fx.quiet + n : FX_QUIET;
+    else
+        fx.quiet = 0;
+}
+static void fx_buses_run(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
+                         uint32_t n)
 {
     uint32_t i, dl = delay_samples();
     int32_t fb = song.g[G_DFDBK] * 230, col = 2000 + song.g[G_DCOLOR] * 240;
@@ -1179,12 +1211,27 @@ static void mix_block(int32_t *out, uint32_t n)
         perf_master(out, n);
         return;
     }
-    for (i = 0; i < n; i++) {
-        int32_t l = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
-        int32_t r = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
-        master_out(&l, &r);
-        out[2u * i] = l;
-        out[2u * i + 1u] = r;
+    {   /* (CPU) the master at rest: the mix all but silent, the last block out as good as silence (its filters only
+         * die away from there): silence out, the filters as they are */
+        static uint8_t mo_quiet;
+        int hush = mo_quiet;
+        for (i = 0; hush && i < n; i++)
+            hush = (uint32_t)(mix_l[i] + wet[i] + 4) <= 8u && (uint32_t)(mix_r[i] + wet[i] + 4) <= 8u;
+        if (hush) {
+            for (i = 0; i < 2u * n; i++)
+                out[i] = 0;
+            return;
+        }
+        int32_t pk = 0;
+        for (i = 0; i < n; i++) {
+            int32_t l = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
+            int32_t r = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
+            master_out(&l, &r);
+            out[2u * i] = l;
+            out[2u * i + 1u] = r;
+            pk |= (l < 0 ? -l : l) | (r < 0 ? -r : r);
+        }
+        mo_quiet = pk <= 3;
     }
 }
 
@@ -1192,6 +1239,7 @@ static void mix_block(int32_t *out, uint32_t n)
  * the last groove under the new one's 1) */
 void fx_clear(void)
 {
+    fx.quiet = FX_QUIET;                                /* (the lines empty: at rest at once) */
     for (uint32_t i = 0; i < DLY_LEN; ++i) dly_buf[i] = 0;
     for (uint32_t i = 0; i < CHO_LEN; ++i) cho_buf[i] = 0;
     for (uint32_t i = 0; i < sizeof rev_comb / sizeof rev_comb[0]; ++i) rev_comb[i] = 0;

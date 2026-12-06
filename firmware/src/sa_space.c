@@ -79,6 +79,15 @@ static float sp_az_now[SPC_N], sp_dist_now[SPC_N], sp_h_now[SPC_N];   /* where e
 static void sa_space_prepare(uint32_t i, float az, float dist, float h, int move, int speed, float depth, float amt,
                              float bars)
 {
+    static struct { float az, dist, h, depth, amt, bars; int move, speed; } was[SPC_N] __attribute__((section(".pool")));
+    /* (CPU) the last block's place (in the pool: no RAM) */
+    if (i >= SPC_N) return;
+    if (move == SP_STILL) bars = 0.0f;           /* (still: the bars change nothing) */
+    if (sp_k[i].on && was[i].az == az && was[i].dist == dist && was[i].h == h && was[i].depth == depth &&
+        was[i].amt == amt && was[i].bars == bars && was[i].move == move && was[i].speed == speed)
+        return;                                  /* the same place as the last block: its coefficients kept */
+    was[i].az = az, was[i].dist = dist, was[i].h = h, was[i].depth = depth, was[i].amt = amt, was[i].bars = bars;
+    was[i].move = move, was[i].speed = speed;
     if (sp_c700 == 0.0f) sp_c700 = 1.0f - sp_exp2(-6.2831853f * 700.0f / SP_SR * 1.4427f);
     if (move != SP_STILL) {
         float ph = bars / SP_BARS[speed & 7] + (float)i * 0.137f, dep = 0.2f + 0.8f * depth;
