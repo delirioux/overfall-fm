@@ -1297,6 +1297,7 @@ static void sa_fw_init(void)
     /* (MIDI OUT: every start on 1 2 3 10, sv_init's, whatever was set before: a channel turned OFF comes back) */
     sa_sets_scan();
     sa_ss_scan();                                            /* (Overfall FM) MENU > SESSIONS */
+    if (!sa_u.sets[SV_LAST].used) sa_u.start_pick = 1;       /* (no LAST: NEW EMPTY GROOVE picked) */
     sa_apply();
 }
 

@@ -297,8 +297,8 @@ static int sv_drum_rows(const sa_ui *u, int *rows)
     return SA_DROWS;
 }
 static int sv_drow_count(const sa_ui *u) { (void)u; return SA_DROWS; }
-#define SV_STARTS 4                                /* (Overfall FM: GENERATE A GROOVE and LOAD A PATTERN gone; LOAD A
-                                                    * GROOVE: MENU > SESSIONS) */
+#define SV_STARTS 5                                /* (Overfall FM: GENERATE A GROOVE and LOAD A PATTERN gone; LOAD A
+                                                    * GROOVE: MENU > SESSIONS; CONTINUE LAST GROOVE first) */
 static void sv_msg(sa_ui *u, const char *m);
 static void sv_edit_live(sa_ui *u);
 /* a row's INSTR, turned: another drum of its channel, at once */
@@ -492,8 +492,11 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         return;
     }
     case SV_PG_START:                              /* (Overfall FM) the start page: KNOB 1 picks */
-        sv_card_txt(&c[0], "START", sv_clampi(u->start_pick, 0, SV_STARTS - 1) == 0 ? "EMPTY" : u->start_pick == 1 ? "COMPOSE"
-                    : u->start_pick == 2 ? "STEPS" : "LOAD", u->start_pick * 1000 / (SV_STARTS - 1), false);
+    {
+        static const char *const N[SV_STARTS] = {"LAST", "EMPTY", "COMPOSE", "STEPS", "LOAD"};
+        int k = sv_clampi(u->start_pick, 0, SV_STARTS - 1);
+        sv_card_txt(&c[0], "START", N[k], k * 1000 / (SV_STARTS - 1), false);
+    }
         for (int i = 1; i < 4; ++i) sv_card_off(&c[i]);
         return;
     case SV_PG_WIZ: {                              /* (Overfall FM) NEW SONG, step by step */
@@ -2390,7 +2393,7 @@ static void sv_panel_wiz(sa_ui *u)
 static void sv_goto(sa_ui *u, int page);
 static void sv_view(sa_ui *u, int v);
 /* (Overfall FM) the start page: what the session starts as */
-static const char *const SV_START_NAME[SV_STARTS] = {"NEW EMPTY GROOVE", "COMPOSE A GROOVE", "COMPOSE STEP BY STEP",
+static const char *const SV_START_NAME[SV_STARTS] = {"CONTINUE LAST GROOVE", "NEW EMPTY GROOVE", "COMPOSE A GROOVE", "COMPOSE STEP BY STEP",
                                                      "LOAD A GROOVE"};
 /* (Overfall FM) STEP BY STEP, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the sounds and the kit),
  * CHORDS, DONE; every step filled in from the style (a style picked: its tempo, scale, kit and first sounds), COMPOSE's
@@ -2444,7 +2447,16 @@ static void sv_wz_snd_turn(sa_ui *u, int i, int d)
 static void sv_start_go(sa_ui *u)
 {
     switch (sv_clampi(u->start_pick, 0, SV_STARTS - 1)) {
-    case 0:                                        /* every track empty, in the groove's style, key, tempo, time */
+    case 0:                                        /* CONTINUE LAST GROOVE: the one going (HOME held), else LAST's */
+        if (!u->started) {
+            if (!u->sets[SV_LAST].used) { sv_msg(u, "NO LAST GROOVE"); return; }
+            u->req_act = SV_SA_LOAD;
+            u->req_slot = SV_LAST;
+        }
+        u->started = true;
+        sv_view(u, SV_V_HOME);
+        break;
+    case 1:                                        /* every track empty, in the groove's style, key, tempo, time */
         u->wz_mode = 1;
         u->wz_style = u->g->s.style;
         u->wz_ds = u->wz_bs = 0;
@@ -2455,10 +2467,11 @@ static void sv_start_go(sa_ui *u)
         u->wz_prog = u->g->s.harm.prog;
         u->req_act = SV_SA_EMPTY;                  /* (every track empty) */
         u->req_slot = 0;
+        u->started = true;
         sv_view(u, SV_V_HOME);
         break;
-    case 1: sv_wiz_open(u, 1); break;              /* COMPOSE A GROOVE */
-    case 3:                                        /* (Overfall FM) LOAD A GROOVE: MENU > SESSIONS, LOAD */
+    case 2: u->started = true; sv_wiz_open(u, 1); break;   /* COMPOSE A GROOVE */
+    case 4:                                        /* (Overfall FM) LOAD A GROOVE: MENU > SESSIONS, LOAD */
         sv_goto(u, SV_PG_MENU);
         u->menu2 = u->menu3 = u->menu4 = true;
         u->ss_start = true;
@@ -2466,7 +2479,7 @@ static void sv_start_go(sa_ui *u)
         for (int k = 0; k < SV_SESS; ++k) if (u->sess[k].used) { u->ss_slot = k; break; }
         u->force = true;
         break;
-    default: sv_wiz_open(u, 0); break;
+    default: u->started = true; sv_wiz_open(u, 0); break;
     }
 }
 
@@ -3581,6 +3594,7 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             int k = sv_clampi(u->ss_slot, 0, SV_SESS - 1);
             if (!u->ss_act && !u->sess[k].used) { sv_msg(u, "THAT SESSION IS EMPTY"); break; }
             u->req_act = u->ss_act ? SV_SA_SSAVE : SV_SA_SLOAD;
+            if (!u->ss_act) u->started = true;
             u->req_slot = k;
             if (!u->ss_act) { u->ss_start = false; sv_view(u, SV_V_HOME); }   /* (loaded: HOME, PLAY plays it) */
             break;

@@ -199,6 +199,7 @@ typedef struct {
     sv_ss_info sess[SV_SESS];             /* (Overfall FM) MENU > SESSIONS: what each holds */
     int ss_slot, ss_act;                  /* .. the one picked, LOAD (0) or SAVE (1) */
     bool menu4, ss_start;                 /* MENU's fourth page: SESSIONS; opened from the start page (LOAD A GROOVE) */
+    bool started;                         /* a groove taken up since power-on (CONTINUE LAST GROOVE: back to it) */
     int set_slot, set_act;                /* SETS: the set picked, the action (SV_SA_*) */
     int req_act, req_slot;                /* REC on SETS: what the glue is to do (req_act -1: nothing) */
     int sback, sback_layer;               /* the page SAVE goes back to */
