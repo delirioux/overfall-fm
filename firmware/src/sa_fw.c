@@ -1196,9 +1196,11 @@ void fx_clear(void);                                         /* (fx.c) */
 static void sa_instr_carry(void)
 {
     uint16_t m = sa_u.instr_chg, mx = sa_u.mix_chg | sa_g.set_chg;
+    uint8_t hm = sa_g.harm_chg;
     sa_u.instr_chg = sa_u.mix_chg = 0;
     sa_g.set_chg = 0;
-    if (!(m | mx) || !sa_u.song.on) return;
+    sa_g.harm_chg = 0;
+    if (!(m | mx | hm) || !sa_u.song.on) return;
     for (int k = -1; k < (int)SV_SETS; ++k) {
         sa_settings *t = k < 0 ? &sa_song_set : &sa_bank[k];
         if (k >= 0) {
@@ -1229,6 +1231,10 @@ static void sa_instr_carry(void)
                 if (p < SA_SYNTHS) { t->pl[p] = sa_g.s.pl[p]; t->trans[p] = sa_g.s.trans[p]; }
             }
         }
+        if (hm & 1u) t->harm.key = sa_g.s.harm.key;          /* (the KEY page's, each as you changed it: the song in it) */
+        if (hm & 2u) t->harm.scale = sa_g.s.harm.scale;
+        if (hm & 4u) t->harm.prog = sa_g.s.harm.prog;
+        if (hm & 8u) t->harm.bars = sa_g.s.harm.bars;
         if (mx & 0x4000u) {                                  /* (the whole groove's: FILTER, SWING, RESO, PUMP, REVERB ..) */
             t->filter = sa_g.s.filter; t->feel = sa_g.s.feel; t->mreso = sa_g.s.mreso; t->pump = sa_g.s.pump;
             t->reverb = sa_g.s.reverb; t->delay = sa_g.s.delay; t->width = sa_g.s.width;

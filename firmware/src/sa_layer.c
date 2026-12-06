@@ -1443,6 +1443,8 @@ static void drop_now(sa_groove *g)
     for (int l = 0; l < SA_LAYERS; ++l)            /* (your GATE, your arpeggiator: noted, for the CHAIN) */
         if (memcmp(&g->ed_gate[l], &g->s.gate[l], sizeof g->ed_gate[l]) || memcmp(&g->ed[l].amode, &g->s.code[l].amode, 4))
             g->set_chg |= (uint16_t)(1u << l);
+    g->harm_chg |= (uint8_t)((g->ed_harm.key != g->s.harm.key) | (g->ed_harm.scale != g->s.harm.scale) << 1 |
+                             (g->ed_harm.prog != g->s.harm.prog) << 2 | (g->ed_harm.bars != g->s.harm.bars) << 3);
     memcpy(g->s.code, g->ed, sizeof g->ed);
     memcpy(g->s.gate, g->ed_gate, sizeof g->ed_gate);
     g->s.harm = g->ed_harm;
