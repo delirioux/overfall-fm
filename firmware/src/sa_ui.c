@@ -308,8 +308,7 @@ static void sv_instr_turn(sa_ui *u, int d)
     g->ed[l].sound = g->s.code[l].sound = list[at / SA_DVARS];
     u->instr_chg |= (uint16_t)(1u << l);
     g->ed[l].amode = g->s.code[l].amode = (uint8_t)(at % SA_DVARS);
-    g->sound_sig++;
-    sv_msg(u, sv_layer_name(u, l));
+    g->sound_sig++;                                /* (no message: the card names it) */
 }
 static void sv_drum_sync(sa_ui *u)               /* the row picked: its slot */
 {
@@ -452,6 +451,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         if (u->home2 == 1) {                       /* HOME, FX: SPACE, the whole mix's RESO; (Overfall FM) Siren
                                                     * Space's AMOUNT, the room's SIZE and TONE */
             sv_card_num(&c[0], "RESO", s->mreso, 0, 100);
+            if (s->filter >= 100) sv_card_off(&c[0]);   /* (HOME's FILTER OPEN: its RESO not shown) */
             sv_card_num(&c[1], "CUES", 80 + s->sp_amt, 0, 100);   /* (Siren Space's AMOUNT) */
             sv_card_num(&c[2], "SIZE", 50 + s->room_size, 0, 100);
             sv_card_num(&c[3], "TONE", 50 + s->room_tone, 0, 100);
@@ -720,6 +720,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         sv_card_txt(&c[2], "RANGE", t, (e->arange - 1) * 1000 / 3, e->arange != lc->arange);
         sv_card_num(&c[3], "GATE", e->agate, 10, 100);
         c[3].pend = e->agate != lc->agate;
+        if (!e->amode) for (int k = 1; k < 4; ++k) sv_card_off(&c[k]);   /* (ARP OFF: its RATE, RANGE, GATE not shown) */
         break;
     }
     case SVP_PAN: {
@@ -753,6 +754,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         c[2].pend = ge->width != gl->width;
         sv_card_num(&c[3], "SMOOTH", ge->smooth, 0, 100);
         c[3].pend = ge->smooth != gl->smooth;
+        if (!ge->pat && !ge->own) for (int k = 1; k < 4; ++k) sv_card_off(&c[k]);   /* (GATE OFF: the rest not shown) */
         break;
     }
     case SVP_3D: {
@@ -848,6 +850,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_txt(&c[1], "SPEED", SP[s->sp[p].speed % 8], s->sp[p].speed * 1000 / 7, false);
             sv_card_num(&c[2], "DEPTH", s->sp[p].depth, 0, 100);
             sv_card_off(&c[3]);
+            if (!s->sp[p].move) { sv_card_off(&c[1]); sv_card_off(&c[2]); }   /* (STILL: no SPEED, no DEPTH) */
         }
         break;
     }
@@ -2944,13 +2947,6 @@ static void sv_sound_turn(sa_ui *u, int knob, int d)
         at = sv_clampi(at + d, 0, n - 1);
         if (n && list[at] != cur) { sa_sound_now(g, l, list[at]); u->instr_chg |= (uint16_t)(1u << l); }
     }
-    if (g->s.code[l].sound != cur) {               /* another sound: its name, briefly, in the header */
-        char m[32];
-        sv_cpy(m, sv_vname(u, u->view), sizeof m);
-        sv_cat(m, ": ", sizeof m);
-        sv_cat(m, sas_of(g->s.code[l].sound)->name, sizeof m);
-        sv_msg(u, m);
-    }
     if (g->s.code[l].sound != cur && g->s.code[l].part < SA_SYNTHS) {   /* another sound: its type's pump */
         g->s.pl[g->s.code[l].part].depth = sas_pump_of(g->s.code[l].sound);
         g->s.pl[g->s.code[l].part].on = 1;
@@ -3673,7 +3669,7 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             u->page = SV_PG_LAYER;
             u->rec = false;
             u->force = true;
-            sv_msg(u, "EDIT: KEPT");
+            /* (no message: what EDIT wrote is always kept) */
             break;
         }
         if (u->page == SV_PG_WIZ) {                /* (Overfall FM) NEW SONG: COMPOSE STEP BY STEP writes a song (PATTERNS
@@ -3863,12 +3859,6 @@ static void sv_edit_held(sa_ui *u, int ms)
         if (!u->eh[i].on || u->eh[i].done || (u->eh[i].ms += (int16_t)ms) < SV_EDIT_HOLD) continue;
         u->eh[i].done = 1;
         sa_step_press(u->g, u->eh[i].layer, u->eh[i].st, u->eh[i].pitch, true);
-        char m[24], a[4];
-        sv_cpy(m, "STEP ", sizeof m);
-        sv_fmt_int(a, u->eh[i].st + 1);
-        sv_cat(m, a, sizeof m);
-        sv_cat(m, ": OFF", sizeof m);
-        sv_msg(u, m);
         u->changed = true;
         sv_edit_live(u);
     }
@@ -3950,16 +3940,13 @@ void sv_key(sa_ui *u, int note, bool down)
                                                     * the keys quiet */
     if (down && sv_htrack(u)) {
         /* (Overfall FM) HOME, a track picked: the keys play along on it, or try its sound when stopped, as Overfall's */
-        int v = sv_hview(u);
-        char m[32] = "KEYS: ";
+        int v = sv_hview(u);                       /* (no message: the key's sound is heard) */
         if (v == SV_V_DRUMS) {                     /* DRUMS: the kit's drums across the keys, kick lowest */
             static const uint8_t DEF[SA_DROWS] = {SA_DV_KICK, SA_DV_SNARE, SA_DV_CLAP, SA_DV_HAT, SA_DV_TOM, SA_DV_RIM,
                                                   SA_DV_CONGA};   /* (a row not in the groove: its usual drum) */
             const sa_code *c = &u->g->s.code[SA_L_DRUM0 + k % SA_DROWS];
             int dv = c->type == SA_T_DRUM ? c->sound : DEF[k % SA_DROWS];
             u->key_home[k] = (int8_t)(-2 - dv);
-            sv_cat(m, sa_dv_name(dv), sizeof m);
-            if (!u->g->rec_state) sv_msg(u, m);
             sa_key_drum(u->g, k, dv, true);
             SV_LOCK();
             sa_rec_note(u->g, SA_L_DRUM0 + k % SA_DROWS, 60, 104, true);   /* (REC: into the row the key plays) */
@@ -3967,10 +3954,6 @@ void sv_key(sa_ui *u, int note, bool down)
             return;
         }
         int layer = sv_slot_of_view(v);
-        sv_cat(m, sv_vname(u, v), sizeof m);
-        sv_cat(m, ", ", sizeof m);
-        sv_cat(m, sv_layer_name(u, layer), sizeof m);
-        sv_msg(u, m);
         u->key_home[k] = (int8_t)layer;
         u->key_sent[k] = note + 12 * u->oct;
         sa_key(u->g, k, u->key_sent[k], true, layer);
@@ -4011,10 +3994,6 @@ void sv_key(sa_ui *u, int note, bool down)
         if (u->g->ed[u->layer].type != SA_T_DRUM) return;
         int dv = u->g->ed[u->layer].sound;
         if (down) {
-            char m[32];
-            sv_cpy(m, "KEYS: DRUMS, ", sizeof m);
-            sv_cat(m, sa_dv_name(dv), sizeof m);
-            if (!u->g->rec_state) sv_msg(u, m);
             SV_LOCK();
             sa_rec_note(u->g, u->layer, 60, 104, true);   /* (Overfall FM) REC: a hit on this row */
             SV_UNLOCK();
@@ -4023,12 +4002,6 @@ void sv_key(sa_ui *u, int note, bool down)
         return;
     }
     if (down) {
-        char m[32];                                /* what the keys play, briefly in the header */
-        sv_cpy(m, "KEYS: ", sizeof m);
-        sv_cat(m, lay ? sv_vname(u, u->view) : "LEAD", sizeof m);
-        sv_cat(m, ", ", sizeof m);
-        sv_cat(m, sv_layer_name(u, layer), sizeof m);
-        if (!u->g->rec_state) sv_msg(u, m);
         u->key_sent[k] = note + 12 * u->oct;
         sa_key(u->g, k, u->key_sent[k], true, layer);
         SV_LOCK();

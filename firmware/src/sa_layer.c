@@ -1676,8 +1676,7 @@ static void bar_line(sa_groove *g)
         sa_evolve_stale(g);                        /* (the next turn: written ahead again) */
     }
     if (g->set_next) {
-        set_now(g);
-        msg(g, "IN ON THE 1");
+        set_now(g);                                /* (no message: the ON THE 1 badge said it, and it is heard) */
     } else if (g->drop_armed) {
         drop_now(g);
         msg(g, "DROPPED");

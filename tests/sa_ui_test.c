@@ -265,8 +265,14 @@ int main(int argc, char **argv)
     CHECK(g.s.pump == 45, "PUMP (%d)", g.s.pump);
     /* HOME, FX: RESO and WIDTH of the whole mix */
     press(SV_B_FX);
+    int reso0 = g.s.mreso;
     sv_knob(&ui, SV_K1, 20);
-    CHECK(ui.home2 && g.s.mreso == 40, "HOME, FX: RESO (%d)", g.s.mreso);
+    CHECK(ui.home2 && g.s.mreso == reso0, "HOME, FX: RESO not shown with the FILTER OPEN: the knob does nothing (%d)", g.s.mreso);
+    int filt = g.s.filter;
+    g.s.filter = 60;
+    sv_knob(&ui, SV_K1, 20);
+    CHECK(ui.home2 && g.s.mreso == reso0 + 40, "HOME, FX: RESO, the FILTER closing (%d)", g.s.mreso);
+    g.s.filter = (uint8_t)filt;
     shot("02c_home_reso");
     press(SV_B_FX);                                /* (0.8.32) PARTS: PHRASE A/B EVOLVE */
     CHECK(ui.home2 == 2, "FX again: HOME PARTS");
@@ -324,11 +330,12 @@ int main(int argc, char **argv)
     CHECK(ui.page == SV_PG_MAIN && ui.hsel == 1, "PRESETS on HOME: DRUMS picked, still HOME");
     shot("02e_home_drums_picked");
     sv_key(&ui, SV_KEY_LO, true);                  /* (Overfall FM) the keys play the picked track */
-    CHECK(ui.page == SV_PG_MAIN && !strncmp(ui.msg, "KEYS: KICK", 10), "HOME, DRUMS picked: the lowest key a kick (%s)", ui.msg);
+    CHECK(ui.page == SV_PG_MAIN && ui.key_home[0] == -2 - SA_DV_KICK && strncmp(ui.msg, "KEYS", 4),
+          "HOME, DRUMS picked: the lowest key a kick, no message (%s)", ui.msg);
     sv_key(&ui, SV_KEY_LO, false);
     sv_knob(&ui, SV_K_PRESETS, 1);
     sv_key(&ui, 57, true);
-    CHECK(!strncmp(ui.msg, "KEYS: BASS, ", 12) && ui.key_home[57 - SV_KEY_LO] == SA_L_BASS, "HOME, BASS picked: the keys play it (%s)", ui.msg);
+    CHECK(strncmp(ui.msg, "KEYS", 4) && ui.key_home[57 - SV_KEY_LO] == SA_L_BASS, "HOME, BASS picked: the keys play it, no message (%s)", ui.msg);
     sv_knob(&ui, SV_K_PRESETS, 1);                 /* (picked another while held: the key lets go on BASS) */
     sv_key(&ui, 57, false);
     CHECK(ui.key_home[57 - SV_KEY_LO] == -1 && ui.key_sent[57 - SV_KEY_LO] == -1, "let go on the track it played");
@@ -347,7 +354,7 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K_PRESETS, -1);
     CHECK(ui.view == SV_V_BASS && ui.layer == SA_L_BASS, "PRESETS, back: BASS");
     sv_key(&ui, 57, true);
-    CHECK(ui.msg_ms > 0 && !strncmp(ui.msg, "KEYS: BASS, ", 12), "a key: what it plays (%s)", ui.msg);
+    CHECK(strncmp(ui.msg, "KEYS", 4) && ui.key_sent[57 - SV_KEY_LO] >= 0, "a key: it plays, no message (%s)", ui.msg);
     sv_key(&ui, 57, false);
     {
         uint32_t seen = 0;
@@ -410,6 +417,32 @@ int main(int argc, char **argv)
     ui.instr_chg = 0;
     sv_knob(&ui, SV_K3, 2);
     CHECK(g.s.trans[SA_L_BASS] == 2 && !sa_pending(&g), "TRANSPOSE: +2, at once");
+    {   /* (Overfall FM) a setting that needs another on: not shown (and its knob does nothing) till it is */
+        sv_card c[4];
+        int am = g.ed[SA_L_BASS].amode, gp = g.ed_gate[SA_L_BASS].pat, go = g.ed_gate[SA_L_BASS].own;
+        int p = sv_track_part(&ui), mv = g.s.sp[p].move;
+        fx_to(SVP_ARP);
+        g.ed[SA_L_BASS].amode = 0;
+        sv_cards_of(&ui, c);
+        CHECK(!c[0].off && c[1].off && c[2].off && c[3].off, "ARP OFF: RATE, RANGE, GATE not shown");
+        g.ed[SA_L_BASS].amode = 1;
+        sv_cards_of(&ui, c);
+        CHECK(!c[1].off && !c[2].off && !c[3].off, "ARP on: RATE, RANGE, GATE shown");
+        g.ed[SA_L_BASS].amode = (uint8_t)am;
+        fx_to(SVP_GATE);
+        g.ed_gate[SA_L_BASS].pat = 0;
+        g.ed_gate[SA_L_BASS].own = 0;
+        sv_cards_of(&ui, c);
+        CHECK(!c[0].off && c[1].off && c[2].off && c[3].off, "GATE OFF: DEPTH, WIDTH, SMOOTH not shown");
+        g.ed_gate[SA_L_BASS].pat = (uint8_t)gp;
+        g.ed_gate[SA_L_BASS].own = (uint8_t)go;
+        fx_to(SVP_MOVE);
+        g.s.sp[p].move = 0;
+        sv_cards_of(&ui, c);
+        CHECK(!c[0].off && c[1].off && c[2].off, "MOVE STILL: SPEED, DEPTH not shown");
+        g.s.sp[p].move = (uint8_t)mv;
+        fx_to(SVP_TRACK);
+    }
     sv_knob(&ui, SV_K3, -2);
     shot("06_bass_mix");
     sv_knob(&ui, SV_K2, -10);
@@ -591,7 +624,7 @@ int main(int argc, char **argv)
     {
         int before = part_on[SA_PART_DRUMS];
         sv_key(&ui, SV_KEY_LO + 7, true);
-        CHECK(part_on[SA_PART_DRUMS] == before + 1 && !strcmp(ui.msg, "KEYS: DRUMS, KICK"), "any key plays the drum picked (%s)",
+        CHECK(part_on[SA_PART_DRUMS] == before + 1 && strncmp(ui.msg, "KEYS", 4), "any key plays the drum picked, no message (%s)",
               ui.msg);
         sv_key(&ui, SV_KEY_LO + 7, false);
     }
@@ -600,8 +633,8 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, 3);
     CHECK(ui.layer == SA_L_DRUM0 + SA_DR_HATS && g.s.code[ui.layer].sound == SA_DV_HAT, "DRUM: the HATS row, a HAT");
     sv_knob(&ui, SV_K2, 1);
-    CHECK(g.s.code[ui.layer].sound == SA_DV_HAT && g.s.code[ui.layer].amode == 1 && !strcmp(ui.msg, "HAT TIGHT"),
-          "INSTR: HAT TIGHT, a variation (%s)", ui.msg);
+    CHECK(g.s.code[ui.layer].sound == SA_DV_HAT && g.s.code[ui.layer].amode == 1 && strcmp(ui.msg, "HAT TIGHT"),
+          "INSTR: HAT TIGHT, a variation (the card says it, no message: %s)", ui.msg);
     shot("13b_drums_variation");
     sv_knob(&ui, SV_K2, SA_DVARS - 1);
     CHECK(g.s.code[ui.layer].sound == SA_DV_OPEN && g.s.code[ui.layer].amode == 0 && !sa_pending(&g),
