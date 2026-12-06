@@ -1135,12 +1135,8 @@ static __attribute__((noinline)) uint32_t seq_time(track_t *t, uint32_t idx, uin
 static const motion_store_t *chain_motion(const track_t *t)
 {
     uint32_t s = chain.lane[trk_index(t)];
-#if FELUCCA_SARDINE
     (void)s;
     return !chain.running ? &motion : 0;     /* (Overfall FM: Felucca's song never runs) */
-#else
-    return !chain.running ? &motion : s < 4u ? &chain.source[s].motion : 0;
-#endif
 }
 
 /* step idx plays: its chance (the one roll, as seq_step made it: a step that does not play applies no lock), the
@@ -1376,9 +1372,7 @@ static int32_t click_beat_now(void)
     return clk_pos == CLK_START ? 0 : (int32_t)(clk_step >> 2);
 }
 
-#if FELUCCA_SARDINE
 static void sa_midi_rt(uint32_t status, uint32_t ms);   /* (sa_fw.c) */
-#endif
 /* everything that happens between two rendered blocks */
 static void events_block(uint32_t n)
 {
@@ -1465,10 +1459,8 @@ static void events_block(uint32_t n)
         uint32_t source = midi_in_source[at] ? midi_in_source[at] : 1u, ms = midi_in_ms[at];
         mi_r++;
         if (status >= 0xF8u) {
-#if FELUCCA_SARDINE
             sa_midi_rt(status, ms);                 /* (Overfall FM's MIDI clock: CLOCK EXT follows it) */
             continue;
-#endif
             if (clock_mode == source) {
                 if (status == 0xF8u)
                     midi_clock_pulse(ms);

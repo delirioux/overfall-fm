@@ -38,20 +38,14 @@ static __attribute__((noinline)) void uac_tap_q15(int32_t *out, uint32_t n)
 }
 #endif
 
-#if FELUCCA_SARDINE
 static void sa_audio_pre(uint32_t n);                   /* Overfall FM (sa_fw.c): its notes into the tracks, */
 static void sa_audio_post(int32_t *out, uint32_t n);    /* (nothing after the mix yet) */
-#endif
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
     uint32_t i;
-#if FELUCCA_SARDINE
     sa_audio_pre(n);
-#endif
     mix_block(out, n);
-#if FELUCCA_SARDINE
     sa_audio_post(out, n);
-#endif
 #if FELUCCA_UAC
     if (uac.feed)                                       /* the USB audio input: the same master output */
         uac_tap_q15(out, n);
@@ -102,13 +96,11 @@ static void shed_voice(void)
         shed_count++;
         return;
     }
-#if FELUCCA_SARDINE
     if (ofs_side_shed(0) || ofs_side_shed(1)) {        /* (Overfall FM) ARP's and SFX's voices, outside the parts: one
                                                         * let go, else one held, before a part's held note */
         shed_count++;
         return;
     }
-#endif
     for (p = 0; p < NPART; p++) {
         const track_t *t = &trk[p];
         uint32_t mode = trk_vmode(t), low = mode == V_POLY ? lowest_held(t) : 0u;
@@ -162,13 +154,11 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
             song.cpu_q8 = load / CPU_AVG;
             audio_cpu_rem = load % CPU_AVG;
         }
-#if FELUCCA_SARDINE
         for (uint32_t k = 0; k < NTRK + 2u; ++k) {      /* (Overfall FM) each track's share of the half, smoothed */
             uint32_t tk = sa_part_ticks[k];
             sa_part_ticks[k] = 0;
             sa_part_q8[k] = (uint16_t)((sa_part_q8[k] * (CPU_AVG - 1u) + tk * 256u / (HALF_FRAMES * DAC_TICKS)) / CPU_AVG);
         }
-#endif
 #if FELUCCA_CPU2 && defined(FM1_CPU1)
         {   /* (Overfall FM) the second core's load: its ticks at work this half, against a half's, averaged as the first's */
             static uint32_t c1_seen, c1_rem;

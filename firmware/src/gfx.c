@@ -183,7 +183,6 @@ static void palette_set(uint32_t i)
 }
 
 /* settings store a tagged id; ids below 20 are the palettes of earlier firmware */
-#if FELUCCA_SARDINE
 /* Overfall FM keeps a colour of its own: stored as SA_PAL_TAG + index, so Felucca's, Tuna's, Flyfish's, Daurade's or Sill's
  * choice (UI_PAL_TAG, 256, 512, 768, 1024 or 1280 + index, or an old id) does not carry over: Overfall FM starts in OVERFALL until
  * one is chosen in Overfall FM */
@@ -193,14 +192,6 @@ static uint32_t palette_from_stored(uint32_t v)
     return v >= SA_PAL_TAG && v - SA_PAL_TAG < NPALETTES ? v - SA_PAL_TAG : UI_SHOAL_INDEX;
 }
 static uint32_t palette_to_stored(uint32_t i) { return SA_PAL_TAG + i % NPALETTES; }
-#else
-static uint32_t palette_from_stored(uint32_t v)
-{
-    if (v >= UI_PAL_TAG && v - UI_PAL_TAG < NPALETTES) return v - UI_PAL_TAG;
-    return v < 20u ? UI_PALETTE_MIGRATE[v] : UI_FALLBACK_INDEX;
-}
-static uint32_t palette_to_stored(uint32_t i) { return UI_PAL_TAG + i % NPALETTES; }
-#endif
 static int palette_stored_ok(uint32_t v) { return v < 20u || (v >= UI_PAL_TAG && v - UI_PAL_TAG < NPALETTES); }
 
 static inline uint16_t swap16(uint32_t c) { return (uint16_t)(((c >> 8) & 0xFFu) | ((c & 0xFFu) << 8)); }

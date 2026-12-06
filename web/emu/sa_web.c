@@ -247,9 +247,6 @@ static void fm1_wdt_arm(uint32_t v) { (void)v; }
 static void fm1_mailbox_clear(void) {}
 static void fm1_guard_enable(uint32_t m) { (void)m; }
 enum { FM1_GUARD_STACK = 1, FM1_GUARD_WRITE = 2, FM1_GUARD_BUS = 4, FM1_GUARD_PC = 8 };
-#if FELUCCA_CDC
-static void cdc_task(void) {}
-#endif
 /* main.c's calls into the USB driver (registers): nothing here (usb.c's own functions stay as they are) */
 #define usb_poll() ((void)0)
 #define usb_start() ((void)0)

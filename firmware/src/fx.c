@@ -901,12 +901,6 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
 static uint16_t part_cost[NTRK];                        /* the last block's, per part */
 static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, 67, 70, 174, 144, 143, 189, 309, 113, 134,
                                              181,
-#if FELUCCA_SLICE
-                                             129,
-#endif
-#if FELUCCA_ADPCM
-                                             168,      /* ADPCM (ORGAN, 1693 instructions / sample at 8 notes) */
-#endif
 };
 #endif
 
@@ -917,7 +911,6 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, 67
  * (audio.c makes them a share, sa_part_q8) */
 volatile uint32_t sa_part_ticks[NTRK + 2];
 volatile uint16_t sa_part_q8[NTRK + 2];               /* (its share: 256 the whole half) */
-#if FELUCCA_SARDINE
 #include "sa_space.c"                                   /* (Overfall FM) Siren Space: each part placed round you */
 static void sa_scope_take(uint32_t part, const int32_t *b, uint32_t n);   /* (sa_fw.c: a layer's wave for its screen) */
 static void sa_scope_side(int sd, const float *y, float g, uint32_t n);   /* (sa_fw.c: ARP's, SFX's, for VIEW) */
@@ -946,7 +939,6 @@ static void sa_side_mix(uint32_t n)
         }
     }
 }
-#endif
 /* one synth part into the dry mix and the sends of sm (mx[0]; mx[1] on the second core); a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
 static void mix_part_i(track_t *t, uint32_t n SM_DECL);
@@ -965,10 +957,8 @@ static void mix_part_i(track_t *t, uint32_t n SM_DECL)
 #endif
     mod_begin(t);                                       /* the matrix's per-block values into t->p (mod.c) */
     T_SPREAD(t) = t->p[P_SPRD] > 0 && (trk_vmode(t) == V_POLY || trk_vmode(t) == V_UNISON);   /* (SPREAD, mix_spread) */
-#if FELUCCA_SARDINE
     if (sp_k[(uint32_t)(t - trk) % NTRK].on)
         T_SPREAD(t) = 0;                                /* (Overfall FM: Siren Space places the part, no SPREAD) */
-#endif
 #if FELUCCA_CPU2
     nr = track_render(t, b, n);
     part_cost[(uint32_t)(t - trk) % NTRK] = (uint16_t)(nr * ENG_VCOST[t->engine % NENGINES] + (nr || t->tail ? 60u : 0u));
@@ -986,9 +976,7 @@ static void mix_part_i(track_t *t, uint32_t n SM_DECL)
             mod_end(t);
         return;
     }
-#if FELUCCA_SARDINE
     sa_scope_take((uint32_t)(t - trk) % NTRK, b, n);
-#endif
     if (T_SPREAD(t))
         mix_spread(t, b, n SM_ARG(sm));
     else {
@@ -1006,7 +994,6 @@ static void mix_part_i(track_t *t, uint32_t n SM_DECL)
         int32_t c = t->p[P_CHOR] * 258, d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
         int32_t xmax = c > d ? c : d;
         xmax = 0x7FFFFFFF / ((xmax > r ? xmax : r) | 1);   /* sends: loud chords at a high LEVEL */
-#if FELUCCA_SARDINE
         uint32_t sp = (uint32_t)(t - trk) % NTRK;
         if (sp_k[sp].on) {                              /* (Overfall FM) Siren Space in place of PAN; the room's send
                                                          * more with the distance and the height */
@@ -1034,7 +1021,6 @@ static void mix_part_i(track_t *t, uint32_t n SM_DECL)
             t->peak = pk;
             goto sa_placed;
         }
-#endif
         for (i = 0; i < n; i++) {
             int32_t x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x;   /* pre-shift: 8 loud voices */
             int32_t xs = clamp(x, -xmax, xmax);         /* sends: mulq15 would overflow */
@@ -1051,9 +1037,7 @@ static void mix_part_i(track_t *t, uint32_t n SM_DECL)
         }
         t->peak = pk;
     }
-#if FELUCCA_SARDINE
 sa_placed:
-#endif
     if (pf.thr)
         perf_throw(t, b, SM(d), SM(v), n);              /* perform.c: REV / ECHO THROW (1.5.1), the sends towards full */
     if (MOD(t).on)
@@ -1194,9 +1178,7 @@ static void mix_block(int32_t *out, uint32_t n)
     for (i = 0; i < NPART; i++)                         /* (one core: as 1.6) */
         mix_part(&trk[i], n);
 #endif
-#if FELUCCA_SARDINE
     sa_side_mix(n);                                     /* (Overfall FM) ARP and SFX, outside the parts */
-#endif
     if (perf)
         perf_pre(mix_l, mix_r, send_d, send_r, n);
     fx_buses(send_c, send_d, send_r, wet, n);
@@ -1204,9 +1186,7 @@ static void mix_block(int32_t *out, uint32_t n)
         rev_side_mix(mix_l, mix_r, n);                  /* HALL: stereo */
     if (scope_mix)
         scope_take_mix(n);
-#if FELUCCA_SARDINE
     sa_scope_take(SA_SCOPE_MIX, mix_l, n);              /* (the whole mix, dry: the MIXER's scope) */
-#endif
     if (perf) {
         perf_master(out, n);
         return;

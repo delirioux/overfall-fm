@@ -62,9 +62,7 @@ typedef struct {
     int8_t st;                   /* its semitones from the designed pitch (the GM map) */
     uint8_t pad;
 } drum_lane_t;
-#if FELUCCA_SARDINE
 #include "sa_ofdrum.c"            /* (Overfall FM) Overfall's drum kits: ofd_kit */
-#endif
 
 ENG_MEM_FITS("DRUM", sizeof(drum_lane_t) * DV_NLANE);
 /* 1.4.1: each part's lanes muted (bit l: lane l), the EDIT layer's black keys 1..8 (ui_layer.c EQA_DRUM): a channel
@@ -261,7 +259,6 @@ static void drum_note_on(track_t *t, voice_t *v)
     v->env = 1 << 24;                                    /* the ADSR held at full from here, not from drum_amp:
                                                           * a key-off before the first block (zero-length MIDI
                                                           * notes) would end a fresh voice at env 0 in env_tick */
-#if FELUCCA_SARDINE
     if (ofd_kit && drum_gm_part == OFD_PART) {           /* (Overfall FM) one of Overfall's kits: its drum, moved by
                                                           * the knobs and the row's variation as a Felucca kit is */
         const int16_t *p = t->p;
@@ -274,7 +271,6 @@ static void drum_note_on(track_t *t, voice_t *v)
             ofd_v[DV_HATO].c1 = ofd_coef(0.01f);
         return;
     }
-#endif
     dv_trigger(&L->v);
     if (lane == DV_HATC && K[DV_HATO].v.live)            /* a closed hat chokes the open one */
         dv_choke(&K[DV_HATO].v);
@@ -288,7 +284,6 @@ static int32_t drum_amp(track_t *t, voice_t *v, int32_t adsr)
     (void)adsr;
     if (!v->active)                                      /* (taken for another part: env_tick ended it) */
         return 0;
-#if FELUCCA_SARDINE
     if (L && ofd_kit && (uint32_t)(t - trk) % NPART == OFD_PART) {   /* (Overfall FM) Overfall's hit on the lane */
         if (!ofd_v[(uint32_t)v->s[0] & (DV_NLANE - 1u)].active) {
             v->active = v->gate = 0;
@@ -299,7 +294,6 @@ static int32_t drum_amp(track_t *t, voice_t *v, int32_t adsr)
         v->env = 1 << 24;
         return 32767;
     }
-#endif
     if (!L || (!L->v.live && !L->v.trig)) {
         v->active = v->gate = 0;
         v->stage = 0;
@@ -330,13 +324,11 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     }
     if (n > CTL)
         n = CTL;
-#if FELUCCA_SARDINE
     if (ofd_kit && (uint32_t)(t - trk) % NPART == OFD_PART) {   /* (Overfall FM) Overfall's hit, then as any lane */
         ofd_run(&ofd_v[(uint32_t)v->s[0] & (DV_NLANE - 1u)], y, n);
         (void)k; (void)mb; (void)r;
         goto ofd_done;
     }
-#endif
     r = L->role;
     dv_default(&k, r);                                   /* the knobs move every lane from its design (64) */
     const drum_lane_ov_t *ov = &drum_lane_ov[(uint32_t)(t - trk) % NPART][(uint32_t)v->s[0] & (DV_NLANE - 1u)];
@@ -355,9 +347,7 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     if (dv_uses_metal(L->c.type) && (L->v.live || L->v.trig))
         dv_metal_run(&L->mb, mb, n);
     dv_run(&L->c, &L->v, mb, y, n);
-#if FELUCCA_SARDINE
 ofd_done:
-#endif
     if ((drum_mute[(uint32_t)(t - trk) % NPART] >> ((uint32_t)v->s[0] & (DV_NLANE - 1u))) & 1u)
         return;                                          /* (a muted lane rings on unheard) */
     if (drv > 0) {                                       /* DRV: x1..x4 into the soft clip, the level kept (Q12) */
@@ -410,9 +400,5 @@ static const engine_t ENG_DRUM = {
     .poly = DV_NLANE,
     .oneshot = 1,
     .keys = drum_keys,
-#if FELUCCA_SARDINE
     .mem = sizeof(drum_lane_t) * DV_NLANE + sizeof(ofd_voice_t) * DV_NLANE,   /* (Overfall FM: Overfall's hits after the lanes) */
-#else
-    .mem = sizeof(drum_lane_t) * DV_NLANE,
-#endif
 };

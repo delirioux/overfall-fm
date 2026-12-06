@@ -94,10 +94,6 @@ static void boot_leds(void)
     crash_seen = fm1_crash.count;
     boot_clean = !crashed && !bootguard.failed && !(fm1_boot.p3_rst & 4u);
     fm1_led_dim_level(settings_leds == LEDS_DIM_LO);
-#if !FELUCCA_SARDINE                          /* (Overfall FM 0.8.46: its LED test round instead, sa_fw.c sa_led_test) */
-    if (boot_clean && !(ui_prefs & PREF_ANIM_OFF))
-        fm1_led_anim_start(settings_leds == LEDS_DIM || settings_leds == LEDS_DIM_LO);
-#endif
 }
 
 static void fm1_main(void)
@@ -114,11 +110,7 @@ static void fm1_main(void)
     settings_init();
     usb_serial_apply();                                 /* (#67: the saved USB SERIAL before usb_start) */
     lcd_init();
-#if FELUCCA_SARDINE
     sa_splash();                                        /* Overfall FM's logo (sa_fw.c) */
-#else
-    draw_splash();                                      /* ui_draw.c (1.1.5) */
-#endif
     if (felucca_dbg.magic != DBG_MAGIC) {
         memset(&felucca_dbg, 0, sizeof felucca_dbg);
         felucca_dbg.magic = DBG_MAGIC;
@@ -135,11 +127,7 @@ static void fm1_main(void)
     fm1_input_init();
     fm1_adc_init();
     panel_init();
-#if FELUCCA_SARDINE
     sa_fw_init();                                       /* Overfall FM instead of Felucca's UI (sa_fw.c) */
-#else
-    felucca_init();
-#endif
     master_boot();
     kb_boot_hold = 1;                         /* #137: no notes from the keys before the UI (seq.c keyboard_block) */
 #if FELUCCA_CPU2
@@ -166,27 +154,13 @@ static void fm1_main(void)
         panel_setup();                        /* OCT- + OCT+ held at power-on */
         settings_save();
     }
-#if !FELUCCA_SARDINE
-    autosave_boot(boot_clean);                /* (1.2) the last session's music, under the splash (Overfall FM: its own) */
-#endif
-#if FELUCCA_SARDINE
     for (ms = 30u; ms < SA_SPLASH_MS; ms += 10u) {   /* Overfall FM's logo, 0.75 s with the 30 ms above */
-#else
-    for (ms = 0; ms < 400u; ms += 10u) {      /* the splash; the pot followed (MIDI IN plays under it) */
-#endif
         fm1_delay_ms(10);
         master_poll();
-#if FELUCCA_SARDINE
         sa_led_test(ms);                      /* (0.8.46) every LED in turn, then all */
-#endif
     }
-#if FELUCCA_SARDINE
     for (ms = 0; ms < FM1_NCOL; ms++)
         fm1_led[ms] = 0;                      /* (dark till Overfall FM's first frame lights its own) */
-#endif
-#if !FELUCCA_SARDINE
-    kb_boot_hold = 0;
-#endif
     /* (Overfall FM 0.8.36: Felucca's keyboard stays silent for good. Overfall FM plays the keys itself (sa_ui.c sv_key, in the
      * scale, on the layer open); with Felucca's keyboard on as well every key also played its own raw note on the
      * first track, LEAD: two notes for one key, and a drum key sounded LEAD too) */
@@ -230,12 +204,10 @@ static void fm1_main(void)
              * go cancels it */
             static uint32_t t0;
             uint32_t both = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
-#if FELUCCA_SARDINE
             /* (Overfall FM 1.0.6: OCT- and OCT+ are WASH and THROW, held together while playing: no UBOOT then, only
              * stopped, its countdown on Overfall FM's screen. It went to UBOOT mid-set, silent, looking like a crash) */
             if (sa_g.playing) t0 = fm1_ms;
             if (ui.uboot && (fm1_in.buttons & both) == both && fm1_ms - t0 <= 5000u) sa_uboot_msg(ui.uboot);
-#endif
             if ((fm1_in.buttons & both) != both) {
                 if (ui.uboot) {
                     ui.uboot = 0;
@@ -261,9 +233,6 @@ static void fm1_main(void)
             }
         }
 #if FELUCCA_OTA
-#if !FELUCCA_SARDINE
-        if (ed_service())                               /* OTA only for a held non-editor frame */
-#endif
             ota_service();                              /* M-UPGRADE handshake (no editor here: always) */
         if (usb.ota_req) {                              /* M-UPGRADE upgrade command */
             usb.ota_req = 0;
@@ -286,33 +255,17 @@ static void fm1_main(void)
             bootguard.pending = 0;
             fm1_enter_uboot();
         }
-#if FELUCCA_CDC
-        cdc_task();
-#endif
         felucca_dbg.ui_frames++;
         felucca_dbg.page = ui.page;
         felucca_dbg.home = ui.home;
         felucca_dbg.stage = 1;
-#if FELUCCA_SARDINE
         sa_input();
         settings_poll();
         felucca_dbg.stage = 2;
         sa_frame();
-#else
-        ui_input();
-        settings_poll();                              /* queued settings save: only while stopped */
-        autosave_poll();                              /* (1.2) the music, stopped and idle: project.c */
-        felucca_dbg.stage = 2;
-        ui_leds();
-        ui_draw();
-#endif
         felucca_dbg.stage = 9;
         while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
-#if FELUCCA_SARDINE
             sa_input();
-#else
-            ui_input();
-#endif
 #if FELUCCA_OTA && !FELUCCA_SARDINE
             ed_service();                       /* editor replies without waiting for the next frame */
 #endif

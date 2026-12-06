@@ -95,6 +95,13 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 #include "sa_layer.h"
 #include "sa_sounds.h"
 #include "sa_ui.c"
+/* (the firmware's glue, sa_fw.c, is not in this test: what the shared sources call of it, nothing) */
+static int sa_midi_ours(uint32_t ch) { (void)ch; return 0; }
+static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel) { (void)part; (void)note; (void)vel; }
+static int sa_midi_edit(uint32_t note, uint32_t vel) { (void)note; (void)vel; return 0; }
+static void sa_midi_rt(uint32_t status, uint32_t ms) { (void)status; (void)ms; }
+static void sa_scope_take(uint32_t part, const int32_t *b, uint32_t n) { (void)part; (void)b; (void)n; }
+static void sa_scope_side(int sd, const float *y, float g, uint32_t n) { (void)sd; (void)y; (void)g; (void)n; }
 
 static const char *outdir;
 static int frames_written;

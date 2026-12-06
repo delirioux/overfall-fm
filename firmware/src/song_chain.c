@@ -22,9 +22,6 @@ typedef struct {
 } chain_pattern_t;
 static chain_config_t chain_config;
 static struct {
-#if !FELUCCA_SARDINE                         /* (Overfall FM: never armed, chain_prepare refuses: its 13 KB not kept) */
-    chain_pattern_t source[4];
-#endif
     chain_config_t config;
     int16_t timing[NTRK][4];                 /* the editable LEN DIV SWING GATE and QUANTIZE, back on STOP */
     uint8_t qnt[NTRK];
@@ -107,12 +104,8 @@ static const step_t *seq_steps(const track_t *t)
     if (!chain.running)
         return t->step;
     s = chain.lane[k];
-#if FELUCCA_SARDINE
     (void)s;
     return chain_silent;
-#else
-    return s < 4u ? chain.source[s].step[k] : chain_silent;
-#endif
 }
 static void motion_restore(track_t *t);
 /* a section starts (chain_start, chain_tick: once a section, not per block; not inlined: off the audio ISR's loop) */
@@ -127,12 +120,6 @@ static __attribute__((noinline)) void chain_apply(void)
         chain.lane[i] = (uint8_t)(s < 4u ? s : CHAIN_SILENT);
         seq_release(t);
         motion_restore(t);
-#if !FELUCCA_SARDINE
-        if (s < 4u) {
-            memcpy(&t->p[P_SLEN], chain.source[s].timing[i], sizeof chain.timing[i]);
-            t->p[P_SQNT] = chain.source[s].qnt[i];
-        } else
-#endif
         {
             t->p[P_SLEN] = CHAIN_SIL_LEN;
             t->p[P_SDIV] = CHAIN_SIL_DIV;

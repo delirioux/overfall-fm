@@ -122,11 +122,7 @@ static void settings_init(void)
     }
     if (settings.magic != SETTINGS_MAGIC || settings.palette >= NPALETTES) {
         settings.magic = SETTINGS_MAGIC;
-#if FELUCCA_SARDINE
         settings.palette = UI_SHOAL_INDEX;    /* Overfall FM: OVERFALL, its own */
-#else
-        settings.palette = UI_FALLBACK_INDEX;  /* (Overfall FM: OVERFALL) */
-#endif
         settings.lowcut = 0;
         settings.zoom = 0;                     /* (retired: the LEDS setting, settings_persist.c) */
     }

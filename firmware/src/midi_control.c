@@ -126,23 +126,17 @@ static void midi_play(track_t *t, uint32_t ch, uint32_t note, uint32_t vel)
     }
 }
 
-#if FELUCCA_SARDINE
 static int sa_midi_ours(uint32_t ch);              /* (sa_fw.c: a channel Overfall FM sends its layers on) */
 static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel);   /* (sa_fw.c: REC, from MIDI) */
 static int sa_midi_edit(uint32_t note, uint32_t vel);   /* (sa_fw.c: EDIT, from MIDI) */
-#endif
 static void midi_note_event(uint32_t ch, uint32_t note, uint32_t vel)
 {
-#if FELUCCA_SARDINE
     if (sa_midi_ours(ch)) return;                  /* (Overfall FM: its own notes coming back, a DAW's thru: not played
                                                     * again, on whatever sound the channel would reach) */
     if (sa_midi_edit(note, vel)) return;           /* (Overfall FM: EDIT takes it, as a key) */
-#endif
     midi_channel_t *c = midi_channel(ch);
     uint32_t id = midi_notes[ch][note] & 0x7Fu;
-#if FELUCCA_SARDINE
     sa_midi_rec(vel ? (uint32_t)trk_index(midi_track(ch)) : (id ? id - 1u : 255u), note, vel);   /* (REC: into the track) */
-#endif
     if (vel) {
         track_t *t = midi_track(ch);
         /* Repeated notes replace the previous press, including a pedal-held one. */
@@ -235,12 +229,6 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
     0x56, 0x00, 0x30, 0x80, 0x50, 0x07, 0x67, 0x00,   /* ANALOG CUT RES, -, PHASE DCW, LOFI TONE, SAMPLE CUT, VOICE Q,
                                                        * TRIO CUT RES, WHEEL - */
     0x80, 0x30, 0x30, 0x34, 0x30,                     /* GRAIN TONE, PHYS BRIT, DRUM TONE, NOISE FREQ RES, FM6 MLVL */
-#if FELUCCA_SLICE
-    0x80,                                             /* SLICE TONE */
-#endif
-#if FELUCCA_ADPCM
-    0x00,                                             /* ADPCM - (no filter) */
-#endif
 };
 /* a CC sets parameter id of track t as a knob would: 0..127 over its range */
 static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)
@@ -418,10 +406,8 @@ static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint3
         midi_channel(ch)->bend = (int16_t)((int32_t)(d1 | (d2 << 7)) - 8192);
         midi_expression_channel(ch);
     } else if (st == 0xB0u) {
-#if FELUCCA_SARDINE
         if (sa_midi_ours(ch) && (d1 == 7u || d1 == 10u || d1 == 74u))
             return;                                /* (Overfall FM's own controllers coming back: not taken again) */
-#endif
         mod_midi(midi_track(ch), st, d1, d2);
         midi_control(ch, d1, d2);
     } else if (st == 0xD0u)

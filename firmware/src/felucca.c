@@ -42,7 +42,7 @@
 #define FELUCCA_ID "FM-1_900"    /* package identity (build.py: the .fwsc marker string) */
 #endif
 #ifndef FELUCCA_SARDINE
-#define FELUCCA_SARDINE 0        /* 1: Overfall FM, live club mixing, on Felucca's sound and hardware (sa_fw.c) */
+#define FELUCCA_SARDINE 1        /* Overfall FM, always (Felucca's own UI and its build gone) */
 #endif
 #ifndef FELUCCA_CPU2
 #define FELUCCA_CPU2 1           /* 1 (1.6.1): the second core is built in and renders some parts when MENU > SYSTEM >
@@ -128,17 +128,12 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #endif
 #include "upreset.c"             /* user presets (RAM mirror; flash with FELUCCA_FLASH) */
 #include "project.c"
-#if FELUCCA_SARDINE
 #include "sa_fw.c"               /* Overfall FM's screen and its glue; its layer engine links beside (build.py) */
-#endif
 #if FELUCCA_OTA
 #include "../bsp/chip/ota.c"
 #include "ota_hw.c"
 /* (Overfall FM: Felucca's web editor gone; SysEx frames fall to ota.c, which drops them. The installer's handshake and
  * updates are ota.c's) */
-#endif
-#if FELUCCA_CDC
-#include "console.c"
 #endif
 #include "keytouch.c"           /* 1.8 AFTERTOUCH: the keys' pressure (MPL-2.0, from fm1-base) */
 #include "master.c"              /* the MASTER pot (#137: read before the audio starts) */

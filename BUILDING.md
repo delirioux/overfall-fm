@@ -104,37 +104,21 @@ web/emu/build.sh
 python3 -m http.server -d build/emu 8790     # open http://localhost:8790/
 ```
 
-`web/emu/felucca_web.c` builds the firmware's sources as the host tests do, against a simulated FM-1, and
-Emscripten compiles it to WebAssembly (`build/emu/felucca.wasm`, with `index.html`, `worklet.js` and the font in `fonts/`). The page
-keeps the flash's storage sectors (projects, user presets, settings) in the browser. Not emulated: USB (audio,
-MIDI out, the editor, updates), TRS MIDI and the user sample slots. A build of it is on the site:
-<https://hugelton.github.io/Felucca/webapp/try/>.
+`web/emu/sa_build.sh` builds Overfall FM's sources against a simulated FM-1 as WebAssembly (`build/sa_emu/`; with
+`WASI_SYSROOT` set to a WASI sysroot). `node web/emu/sa_emu_test.mjs build/sa_emu/overfall-fm.wasm` drives it as a
+player would.
 
 ## Tests
 
 ```
-tests/run_tests.sh
+sh tests/sa_tests.sh        # the layer engine, the drums, Siren Space, Overfall's synths, the UI (every page drawn
+                            # and linted for clipped or overlapping text; PNGs in build/sa_ui/)
+sh tests/sa_golden.sh       # every page walked and every style played: each screen, the sound and the flash hashed,
+                            # compared with tests/sa_golden.txt
 ```
 
-Runs the host tests and, with Node.js, the web page tests (and, with Emscripten too, the browser emulator's). Run it after `./build.sh`
-(it uses `build/` and needs `AC79_SDK` set as for the build). The suites cover flash storage,
-user presets, projects of every format, backup, the keys and knobs, MIDI (USB, TRS, clock,
-control), USB audio, the update entry and loader, the command-line installer, the UI (the real
-drawing code against stubs: every screen in every palette is rendered and checked for clipped or
-overlapping text; PNGs land in `build/ui_new/`), every engine (DRUM, NOISE, PHYS, FM6, SLICE, the
-DIGITAL conversion), the chord keys, the modulation matrix, the FX layer, the reverbs, the SLICER
-and swing. With `DAISYSP` pointing at a DaisySP checkout, the PHYS models are also compared with
-their floating-point originals; without it that test is skipped. Likewise with `SNES_SPC` pointing at a
-snes_spc 0.9.0 checkout, the ADPCM engine's voice is compared sample for sample with its `SPC_DSP.cpp`
-(`tests/adpcm_ref.cpp`, needs `c++`); without it the rest of the ADPCM test runs. Felucca-Engines' own test
-(`firmware/engines/tests/run.sh`) runs too, and its standalone host is built once more with Felucca's tables
-against the same golden renders.
-
-The regression suite (`tests/regress.c`) renders every engine and preset and compares a
-hash of each render with `tests/golden.txt`; it also checks levels, voices and the CPU
-cost (`tests/cpu_baseline.txt`, `tests/target_budget.txt`). After an intended change of
-the sound, `GOLDEN_UPDATE=1 sh tests/run_tests.sh` rewrites the hashes; `BUDGET_UPDATE=1`
-does the same for the cost files.
+`tests/sa_golden.sh` is for changes that must change nothing (code removed or moved): the same hashes before and
+after. After a change meant to be heard or seen, `sh tests/sa_golden.sh --update` makes the file again.
 
 ## Install
 
