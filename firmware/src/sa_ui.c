@@ -951,7 +951,7 @@ static void sv_draw_head(sa_ui *u)
         cv_text_on(199 - w, CAP_IN(S, SV_HEAD), &AF_S, c, cp >= 85 ? T_ACCENT : cp >= 70 ? T_TEXT : T_MID, T_BG);
         right = 199 - w - 6;
     }
-    if (bd[0]) {
+    if (bd[0] && !(u->msg_ms > 0 && m[0])) {     /* (a message just now: it gets the room, the badge back after it) */
         int32_t w = text_w(&AF_S, bd) + 10;
         cv_rrect(right - w, 4, w, SV_HEAD - 8, 3, T_ACCENT, T_BG);
         cv_text_in(right - w, 4 + CAP_IN(S, SV_HEAD - 8), w, &AF_S, bd, T_INK, T_ACCENT);
