@@ -56,8 +56,10 @@ const press = (b) => { w.web_buttons(1 << b); run(0.05); w.web_buttons(0); run(0
         keys === 0x7FFFFFF && ((btns >> 14) & 1) && allAt);
 }
 run(2);
-check(`boots Overfall FM ${str(w.web_da_version())} on MAIN, stopped`, w.web_da_page() === 0 && !w.web_playing());
-check(`a fresh groove is in (${w.web_da_style()} layers)`, w.web_da_style() === 10);   // LEAD CHORD BASS and the seven drum rows
+check(`boots Overfall FM ${str(w.web_da_version())} on the start page, stopped`, w.web_da_page() === 8 && !w.web_playing());
+press(B.HOME);                                       // (Overfall FM) HOME: past the start page, to HOME
+check(`HOME from the start page: MAIN (${w.web_da_page()})`, w.web_da_page() === 0);
+check(`a fresh groove is in (${w.web_da_style()} layers)`, w.web_da_style() === 12);   // LEAD CHORD BASS, the seven drum rows, ARP, SFX
 const groove1 = w.web_da_groove();
 check("silent while stopped", peak < 1e-3);
 
@@ -229,7 +231,9 @@ const nor = new Uint8Array(w.memory.buffer, w.web_nor(), w.web_nor_size()).slice
         [1, 2, 3].some((ch) => c[`${ch}:74`] !== undefined) && c["10:7"] === 88 && c["10:74"] === undefined);
   run(0.5);
   check("MIDI OUT: nothing changed, nothing sent", Object.keys(cc()).length === 0);
-  press(B.GLO); run(0.1);                                    // the MIXER: LEAD's volume down
+  press(B.GLO); run(0.1);                                    // the MIXER: LEAD picked (DRUMS BASS CHORD LEAD), its volume down
+  w.web_enc(EN.PRESETS, 3); run(0.1);
+  while (w.web_midi_out_next()) {}
   w.web_enc(EN.K1, -10); run(0.2);
   c = cc();
   check(`MIDI OUT: LEAD's volume turned, CC7 on 1 (${c["1:7"]})`, c["1:7"] === 63 && c["2:7"] === undefined);
