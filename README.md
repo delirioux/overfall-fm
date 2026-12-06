@@ -49,7 +49,7 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
 
 ## At power-on
 
-The start page, as on Overfall: CONTINUE LAST GROOVE (at power-on the groove you had before switching off; nothing else brings it back), NEW EMPTY GROOVE (C MAJOR, 120 BPM, 4/4), COMPOSE A GROOVE (a groove in a style, key, tempo and time,
+The start page, as on Overfall: CONTINUE LAST GROOVE (at power-on the groove you had before switching off; nothing else brings it back), NEW EMPTY GROOVE (HOUSE, C MAJOR, I V vi IV, 120 BPM, 4/4), COMPOSE A GROOVE (a groove in a style, key, tempo and time,
 its tracks written by the composer, growing from an intro and evolving) and COMPOSE STEP BY STEP (a whole song, intro to
 outro, as patterns in a chain, every track the composer's) and LOAD A GROOVE (a session you saved). PRESETS or KNOB 1
 picks, SEQ starts; HOME skips to the fresh groove.

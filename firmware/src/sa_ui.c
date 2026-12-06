@@ -2458,13 +2458,13 @@ static void sv_start_go(sa_ui *u)
         break;
     case 1:                                        /* every track empty, in the groove's style, key, tempo, time */
         u->wz_mode = 1;
-        u->wz_style = u->g->s.style;
+        u->wz_style = 0;                           /* (the most standard: HOUSE, C MAJOR, I V VI IV, 120 BPM, 4/4) */
         u->wz_ds = u->wz_bs = 0;
-        u->wz_key = 0;                             /* (the most standard: C MAJOR, 120 BPM, 4/4) */
+        u->wz_key = 0;
         u->wz_bpm = 120;
         u->wz_meter = SA_MT_44;
         u->wz_scale = SA_SC_MAJOR;
-        u->wz_prog = u->g->s.harm.prog;
+        u->wz_prog = 5;                            /* (I V VI IV in MAJOR) */
         u->req_act = SV_SA_EMPTY;                  /* (every track empty) */
         u->req_slot = 0;
         u->started = true;
