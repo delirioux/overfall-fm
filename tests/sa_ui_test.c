@@ -1336,6 +1336,20 @@ int main(int argc, char **argv)
                 memcpy(&g.ed[SA_L_ARP], a, sizeof *a);
             }
         }
+        if (g.playing) {                           /* (Overfall FM) EVOLVE's next turn written ahead, in on its bar */
+            uint8_t ev = g.s.evolve;
+            g.s.evolve = 1;
+            sa_evolve_prep(&g);
+            int l0 = -1;
+            for (int l = 0; l < SA_LAYERS && l0 < 0; ++l) if ((g.evo_mask >> l) & 1u) l0 = l;
+            sa_code want = l0 >= 0 ? g.evo[l0] : g.s.code[0];
+            int32_t b = g.evo_bar;
+            bool ok = g.evo_ok && l0 >= 0;
+            for (int k = 0; k < 8 && g.bar < b; ++k) bars(1);
+            CHECK(ok && g.bar >= b && !memcmp(g.s.code[l0].sn, want.sn, sizeof want.sn) && g.s.code[l0].hits == want.hits,
+                  "EVOLVE written ahead (layer %d, for bar %d), in on its bar as written", l0, (int)b);
+            g.s.evolve = ev;
+        }
         ui.loadm = 1;                              /* (MENU > SYSTEM > LOAD: each track's load, not its level) */
         for (int k = 0; k < 6; ++k) ui.part_load[k] = (uint8_t)(k * 9);
         ui.force = true;

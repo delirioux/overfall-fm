@@ -1205,6 +1205,62 @@ static int pick_sound(uint32_t *r, const uint16_t *list, int n) { return n > 0 ?
 static void compose_into(sa_code *dst, const sa_code *was, const sa_settings *s, int l, uint32_t seed);
 static void user_merge(sa_code *n, const sa_code *o, uint16_t keep, uint16_t gone);
 static void keep_track(sa_code *dst, const sa_code *was, int l);
+/* (Overfall FM) the track EVOLVE may write anew from layer l: its first layer (a drum track: on its hats' turn), -1: not
+ * now (not the composer's or yours, out, MANUAL, an edit waiting, just changed by you) */
+static int renew_target(const sa_groove *g, int l)
+{
+    if (l < 0 || l >= SA_LAYERS) return -1;
+    const sa_code *o = &g->s.code[l];
+    if (o->type == SA_T_NONE || !o->own || o->pat == SA_PAT_OFF || g->s.live[l].hand || sa_layer_pending(g, l)) return -1;
+    if (o->type == SA_T_DRUM && l != SA_L_DRUM0 + SA_DR_HATS) return -1;
+    int t = o->type == SA_T_DRUM ? SA_L_DRUM0 : l, n = t == SA_L_DRUM0 ? SA_DROWS : 1;
+    for (int k = 0; k < n; ++k) if (g->u_hold[t + k]) return -1;
+    return t;
+}
+void sa_evolve_stale(sa_groove *g) { g->evo_gen++; g->evo_ok = 0; }
+static uint8_t evo_prog_next(const sa_harm *h, uint32_t *r) { return (uint8_t)((h->prog + 1 + rnd(r, SA_PROGS - 1)) % SA_PROGS); }
+void sa_evolve_prep(sa_groove *g)
+{
+    if (!g->playing || !g->s.evolve) { g->evo_ok = 0; return; }
+    int32_t b = (g->bar / 4 + 1) * 4;              /* (its next turn) */
+    if (g->evo_ok && g->evo_bar == b) return;
+    uint32_t gen = g->evo_gen;
+    g->evo_ok = 0;
+    uint32_t sd = (uint32_t)b * 2654435761u + gen * 40503u, r = sd * 2654435761u ^ 0x5BD1E995u;
+    if (!r) r = 1;
+    int n = g->s.evolve == 2 ? 2 : 1, done = 0, order[SA_LAYERS];
+    uint16_t mask = 0;
+    for (int l = 0; l < SA_LAYERS; ++l) order[l] = l;
+    for (int i = SA_LAYERS - 1; i > 0; --i) { int j = rnd(&r, i + 1), t = order[i]; order[i] = order[j]; order[j] = t; }
+    for (int i = 0; i < SA_LAYERS && done < n; ++i) {
+        int t = renew_target(g, order[i]);
+        if (t < 0 || (mask >> t) & 1u) continue;
+        compose_into(g->evo, g->s.code, &g->s, t, rnd_next(&r));
+        keep_track(g->evo, g->s.code, t);         /* (EVOLVE writes notes: the settings stay) */
+        for (int k = 0; k < (t == SA_L_DRUM0 ? SA_DROWS : 1); ++k) mask |= (uint16_t)(1u << (t + k));
+        done++;
+    }
+    g->evo_ch = g->s.evolve == 2 && (sd >> 7) % 4u == 0;
+    g->evo_prog = evo_prog_next(&g->s.harm, &r);
+    if (gen != g->evo_gen) return;                 /* (changed meanwhile: written again next time round) */
+    g->evo_mask = mask;
+    g->evo_bar = b;
+    g->evo_ok = 1;
+}
+/* the turn written ahead, in at its bar: each track still free, your steps kept in it as they are now */
+static void evolve_apply(sa_groove *g)
+{
+    for (int l = 0; l < SA_LAYERS; ++l) {
+        if (!((g->evo_mask >> l) & 1u)) continue;
+        int t = renew_target(g, l < SA_L_DRUM0 + SA_DROWS && l >= SA_L_DRUM0 ? SA_L_DRUM0 + SA_DR_HATS : l);
+        if (t < 0) continue;
+        user_merge(&g->evo[l], &g->s.code[l], g->u_keep[l], g->u_gone[l]);
+        g->ed[l] = g->evo[l];
+        g->s.code[l] = g->evo[l];
+    }
+    if (g->evo_ch && !memcmp(&g->ed_harm, &g->s.harm, sizeof g->s.harm)) g->s.harm.prog = g->ed_harm.prog = g->evo_prog;
+    g->sound_sig++;
+}
 static bool renew_layer(sa_groove *g, int l, uint32_t *r)
 {
     if (l < 0 || l >= SA_LAYERS) return false;
@@ -1427,6 +1483,7 @@ static void note(sa_groove *g, int part, int n, int vel, uint32_t len)
 /* REC: the copy goes in */
 static void drop_now(sa_groove *g)
 {
+    sa_evolve_stale(g);                            /* (what dropped in: EVOLVE's next turn written with it) */
     for (int l = 0; l < SA_LAYERS; ++l) {
         const sa_code *o = &g->s.code[l], *n = &g->ed[l];
         if (!memcmp(o, n, sizeof *o)) continue;
@@ -1544,6 +1601,7 @@ void sa_build_next(sa_groove *g)
 
 static void set_now(sa_groove *g)
 {
+    sa_evolve_stale(g);
     const sa_settings *n = g->set_next;
     uint8_t pal = g->s.palette, look = g->s.look;
     uint8_t ph = g->s.phrase, ev = g->s.evolve, arc = g->s.arc, hand[SA_LAYERS];
@@ -1609,9 +1667,13 @@ static void bar_line(sa_groove *g)
     for (int l = 0; l < SA_LAYERS; ++l) if (g->u_hold[l]) g->u_hold[l]--;
     if (g->s.evolve && g->bar > 0 && g->bar % 4 == 0) {   /* (Overfall FM) EVOLVE, as Overfall's: on every 4 bars a
                                                     * track written anew, LIGHT one, MORE two (and now and then the chords) */
-        uint32_t sd = (uint32_t)g->bar * 2654435761u + g->clock;
-        bool ch = g->s.evolve == 2 && (sd >> 7) % 4u == 0;
-        part_renew(g, g->s.evolve == 2 ? 2 : 1, ch, sd);
+        if (g->evo_ok && g->evo_bar == g->bar) evolve_apply(g);   /* (written ahead: just in) */
+        else {
+            uint32_t sd = (uint32_t)g->bar * 2654435761u + g->clock;
+            bool ch = g->s.evolve == 2 && (sd >> 7) % 4u == 0;
+            part_renew(g, g->s.evolve == 2 ? 2 : 1, ch, sd);
+        }
+        sa_evolve_stale(g);                        /* (the next turn: written ahead again) */
     }
     if (g->set_next) {
         set_now(g);
@@ -2759,6 +2821,7 @@ static void user_touch(sa_groove *g, int l, int st)
     if (step_has(&g->ed[l], st)) { g->u_keep[l] |= b; g->u_gone[l] &= (uint16_t)~b; }
     else { g->u_gone[l] |= b; g->u_keep[l] &= (uint16_t)~b; }
     g->u_hold[l] = 8;
+    sa_evolve_stale(g);
 }
 /* a new line n (EVOLVE's) with your steps from o, the line as you left it */
 static void user_merge(sa_code *n, const sa_code *o, uint16_t keep, uint16_t gone)

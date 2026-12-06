@@ -1197,6 +1197,7 @@ static void sa_instr_carry(void)
 {
     uint16_t m = sa_u.instr_chg, mx = sa_u.mix_chg | sa_g.set_chg;
     uint8_t hm = sa_g.harm_chg;
+    if (m | mx | hm) sa_evolve_stale(&sa_g);                 /* (you changed something: EVOLVE's next turn written with it) */
     sa_u.instr_chg = sa_u.mix_chg = 0;
     sa_g.set_chg = 0;
     sa_g.harm_chg = 0;
@@ -1473,6 +1474,11 @@ static void sa_frame(void)
         sa_u.req_act = -1;
         if (act == SV_SA_STYLE || act == SV_SA_LIVE || act == SV_SA_COMPOSE || act == SV_SA_EMPTY || act == SV_SA_SONG)
             sa_u.restart = 1;                                /* (a new groove: the old one gone first) */
+    }
+    {   /* (Overfall FM) EVOLVE's next turn written ahead, here and not on the bar's line (again when you change something;
+         * at most every 50 ms) */
+        static uint32_t evo_at;
+        if (now - evo_at >= 50u) { evo_at = now; sa_evolve_prep(&sa_g); }
     }
     {   /* (Overfall FM) a new groove while playing: stop, a clean slate (no tails, no voices), a pause, then from the 1 */
         static uint32_t at;

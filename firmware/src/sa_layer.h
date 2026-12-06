@@ -278,6 +278,13 @@ typedef struct {
     uint16_t set_chg;                      /* (Overfall FM) a track's GATE or arpeggiator changed as it dropped in: a bit a
                                             * layer, for the CHAIN's patterns (the glue takes it) */
     uint8_t u_hold[SA_LAYERS];
+    /* (Overfall FM) EVOLVE written in advance (sa_evolve_prep, the main loop): the tracks its next turn rewrites (evo_mask),
+     * ready for bar evo_bar; anything you change makes it stale (evo_gen), it is written again with it */
+    sa_code evo[SA_LAYERS];
+    uint16_t evo_mask;
+    int32_t evo_bar;
+    uint8_t evo_ok, evo_ch, evo_prog;
+    volatile uint32_t evo_gen;
     uint8_t fill_on, fill_kind, fill_step;          /* playing it; which (ROLL TOMS BUILD STUTTER FLAM SYNCO CLAPS GHOST,
                                                      * by turns); the step of its bar */
     bool brk_held, brk_on;                          /* ARP held: BREAK, the drums and the bass out; back on the next 1 */
@@ -332,6 +339,8 @@ enum { SA_REC_OFF, SA_REC_COUNT, SA_REC_ON };
 void sa_rec(sa_groove *g, int layer, bool on);       /* (Overfall FM) REC: on: a bar's count-in (stopped: PLAY too);
                                                      * SA_L_DRUM0 + SA_DROWS: every drum row */
 void sa_rec_note(sa_groove *g, int layer, int note, int vel, bool down);   /* a key or a MIDI note into it */
+void sa_evolve_prep(sa_groove *g);            /* (Overfall FM) EVOLVE's next turn written ahead (the main loop) */
+void sa_evolve_stale(sa_groove *g);           /* .. something changed: written again */
 
 /* ---- the lists ---- */
 const char *sa_dv_name(int dv);
