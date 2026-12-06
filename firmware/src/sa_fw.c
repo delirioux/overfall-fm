@@ -1722,6 +1722,13 @@ static void sa_frame(void)
         sv_msg(&sa_u, sa_ss_save(k) ? "SESSION SAVED" : "THE FLASH FAILED");
     }
     was_playing = sa_g.playing;
+    {   static uint8_t lm_seen;                                /* (a turn restarts the wait: one write, not one a step) */
+        uint8_t lm = (uint8_t)(sa_u.loadm | sa_u.msg_s << 1);
+        if (lm != lm_seen) { lm_seen = lm; sa_save_ms = now; }
+    }
+    if (sa_u.g && !sa_g.playing && now - sa_save_ms > SA_LAST_MS &&   /* (MENU's LOAD and MSG: not a groove change) */
+        (sa_pref.pad[0] != sa_u.loadm || sa_pref.pad[1] != (uint8_t)(sa_u.msg_s + 1u)))
+        sa_prefs_save();
     if (sa_dirty && !sa_g.playing && now - sa_save_ms > SA_LAST_MS) {   /* the look; LAST, when the groove changed */
         if (sa_g.s.look != sa_pref_look || memcmp(&sa_u.song, &sa_pref.song, sizeof sa_u.song) ||
             memcmp(sa_u.midi_ch, sa_pref.midi_ch, sizeof sa_pref.midi_ch) ||

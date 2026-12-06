@@ -23,6 +23,8 @@ typedef struct {
 } favorites_t;
 
 static favorites_t favorites __attribute__((section(".pool")));
+#define FELUCCA_FAVORITES 1   /* (Overfall FM) settings_persist.c keeps them: MENU's bits in [15] (CORE 2 ...);
+                                * lost in clean-up 3, every power-on read them as 0 */
 
 
 /* MENU > DISPLAY > COLOR's 11th value, CUSTOM (1.6, #244, Discussion #239): a palette of the user's, five RGB565 colours
