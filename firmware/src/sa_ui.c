@@ -297,7 +297,8 @@ static int sv_drum_rows(const sa_ui *u, int *rows)
     return SA_DROWS;
 }
 static int sv_drow_count(const sa_ui *u) { (void)u; return SA_DROWS; }
-#define SV_STARTS 3                                /* (Overfall FM: GENERATE A GROOVE and LOAD A PATTERN gone) */
+#define SV_STARTS 4                                /* (Overfall FM: GENERATE A GROOVE and LOAD A PATTERN gone; LOAD A
+                                                    * GROOVE: MENU > SESSIONS) */
 static void sv_msg(sa_ui *u, const char *m);
 static void sv_edit_live(sa_ui *u);
 /* a row's INSTR, turned: another drum of its channel, at once */
@@ -492,7 +493,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     }
     case SV_PG_START:                              /* (Overfall FM) the start page: KNOB 1 picks */
         sv_card_txt(&c[0], "START", sv_clampi(u->start_pick, 0, SV_STARTS - 1) == 0 ? "EMPTY" : u->start_pick == 1 ? "COMPOSE"
-                    : "STEPS", u->start_pick * 1000 / (SV_STARTS - 1), false);
+                    : u->start_pick == 2 ? "STEPS" : "LOAD", u->start_pick * 1000 / (SV_STARTS - 1), false);
         for (int i = 1; i < 4; ++i) sv_card_off(&c[i]);
         return;
     case SV_PG_WIZ: {                              /* (Overfall FM) NEW SONG, step by step */
@@ -598,6 +599,15 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         }
         return;
     case SV_PG_MENU:
+        if (u->menu4) {                            /* (Overfall FM, Overfall's) SESSIONS: which, LOAD or SAVE */
+            char a[4];
+            sv_fmt_int(a, sv_clampi(u->ss_slot, 0, SV_SESS - 1) + 1);
+            sv_card_txt(&c[0], "SESSION", a, u->ss_slot * 1000 / (SV_SESS - 1), false);
+            sv_card_txt(&c[1], "ACTION", u->ss_act ? "SAVE" : "LOAD", -1, false);
+            sv_card_off(&c[2]);
+            sv_card_off(&c[3]);
+            return;
+        }
         if (u->menu3) {                            /* (Overfall FM) SYSTEM: the 2ND CORE (Felucca's, BETA) */
             sv_card_txt(&c[0], "CORE 2", u->cpu2 ? "ON" : "OFF", u->cpu2 ? 1000 : 0, u->cpu2 != u->cpu2_run);
             sv_card_txt(&c[1], "LOAD", u->loadm ? "ON" : "OFF", u->loadm ? 1000 : 0, false);   /* (each track's, on HOME) */
@@ -908,7 +918,7 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
         sv_cpy(t, sv_vname(u, u->view), n);
         sv_cat(t, "  EDIT", n);
         break;
-    case SV_PG_MENU: sv_cpy(t, u->menu3 ? "SYSTEM" : u->menu2 ? "MIDI OUT" : "MENU", n); break;
+    case SV_PG_MENU: sv_cpy(t, u->menu4 ? "SESSIONS" : u->menu3 ? "SYSTEM" : u->menu2 ? "MIDI OUT" : "MENU", n); break;
     default:
         sv_cpy(t, sv_vname(u, u->view), n);
         sv_cat(t, "  ", n);
@@ -990,6 +1000,8 @@ static void sv_draw_foot(sa_ui *u)
         sv_cpy(r, g->rec_state == SA_REC_COUNT ? "REC: COUNT-IN" : "REC: RECORDING", sizeof r);
     } else if (u->page == SV_PG_START) {
         sv_cpy(r, "SEQ: START", sizeof r);
+    } else if (u->page == SV_PG_MENU && u->menu4) {
+        sv_cpy(r, u->ss_act ? "SEQ: SAVE" : "SEQ: LOAD", sizeof r);
     } else if (u->page == SV_PG_WIZ) {
         sv_cpy(r, u->wz_mode ? "SEQ: START" : "SEQ: WRITE IT", sizeof r);
     } else if (u->page == SV_PG_SETS) {
@@ -1301,8 +1313,35 @@ static void sv_panel_midi(sa_ui *u)
     sv_label(10, 104, "PRESETS PICKS, KNOB 1 THE CHANNEL", T_DIM);
 }
 
+static void sv_panel_sessions(sa_ui *u)         /* (Overfall FM, as Overfall's MENU > SESSIONS) a row each */
+{
+    int k = sv_clampi(u->ss_slot, 0, SV_SESS - 1);
+    uint16_t raise = ux_mix(T_SURF, T_TEXT, 10);
+    for (int i = 0; i < SV_SESS; ++i) {
+        const sv_ss_info *si = &u->sess[i];
+        int32_t y = 2 + i * 12;
+        char t[40], a[8];
+        bool lit = i == k;
+        if (lit) cv_rrect(6, y - 1, 228, 12, 3, raise, T_SURF);
+        sv_fmt_int(t, i + 1);
+        cv_free_text(10, y, &AF_S, t, lit ? T_ACCENT : T_MID, lit ? raise : T_SURF, 14);
+        if (si->used) {
+            sv_fmt_int(t, si->bpm);
+            sv_cat(t, " ", sizeof t);
+            sv_cat(t, sa_note_name(si->key), sizeof t);
+            sv_cat(t, " ", sizeof t);
+            sv_cat(t, sa_scale_name(si->scale), sizeof t);
+            sv_cat(t, "  ", sizeof t);
+            sv_cat(t, SAS_STYLE[si->style % SAS_NSTYLES].name, sizeof t);
+        } else sv_cpy(t, "EMPTY", sizeof t);
+        if (si->wait) sv_cpy(a, " WAITS", sizeof a), sv_cat(t, a, sizeof t);
+        cv_free_text(28, y, &AF_S, t, !si->used ? T_DIM : lit ? T_TEXT : T_MID, lit ? raise : T_SURF, 204);
+    }
+    sv_label(10, 104, u->ss_act ? "SEQ SAVES (STOPPED: AT ONCE)" : "SEQ LOADS (THE BAND STOPS)", T_DIM);
+}
 static void sv_panel_menu(sa_ui *u)
 {
+    if (u->menu4) { sv_panel_sessions(u); return; }
     if (u->menu3) {                                /* (Overfall FM) SYSTEM */
         sv_label(10, 8, "2ND CORE: FELUCCA'S SECOND", T_TEXT);
         sv_label(10, 24, "PROCESSOR TAKES SOME TRACKS.", T_TEXT);
@@ -2351,7 +2390,8 @@ static void sv_panel_wiz(sa_ui *u)
 static void sv_goto(sa_ui *u, int page);
 static void sv_view(sa_ui *u, int v);
 /* (Overfall FM) the start page: what the session starts as */
-static const char *const SV_START_NAME[SV_STARTS] = {"NEW EMPTY GROOVE", "COMPOSE A GROOVE", "COMPOSE STEP BY STEP"};
+static const char *const SV_START_NAME[SV_STARTS] = {"NEW EMPTY GROOVE", "COMPOSE A GROOVE", "COMPOSE STEP BY STEP",
+                                                     "LOAD A GROOVE"};
 /* (Overfall FM) STEP BY STEP, as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the sounds and the kit),
  * CHORDS, DONE; every step filled in from the style (a style picked: its tempo, scale, kit and first sounds), COMPOSE's
  * as STEP BY STEP's. PRESETS steps through them, SEQ writes it from any step */
@@ -2418,6 +2458,14 @@ static void sv_start_go(sa_ui *u)
         sv_view(u, SV_V_HOME);
         break;
     case 1: sv_wiz_open(u, 1); break;              /* COMPOSE A GROOVE */
+    case 3:                                        /* (Overfall FM) LOAD A GROOVE: MENU > SESSIONS, LOAD */
+        sv_goto(u, SV_PG_MENU);
+        u->menu2 = u->menu3 = u->menu4 = true;
+        u->ss_start = true;
+        u->ss_act = 0;
+        for (int k = 0; k < SV_SESS; ++k) if (u->sess[k].used) { u->ss_slot = k; break; }
+        u->force = true;
+        break;
     default: sv_wiz_open(u, 0); break;
     }
 }
@@ -3167,6 +3215,12 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         }
         return;
     case SV_PG_MENU:
+        if (u->menu4) {                            /* (Overfall FM) SESSIONS: KNOB 1 which, KNOB 2 LOAD / SAVE */
+            if (i == 0) u->ss_slot = sv_clampi(u->ss_slot + d, 0, SV_SESS - 1);
+            else if (i == 1) u->ss_act = d > 0;
+            u->force = true;
+            return;
+        }
         if (u->menu3) {
             if (i == 2) {                          /* (Overfall's) MESSAGES: how long one stays, shown at once */
                 u->msg_s = (uint8_t)sv_clampi((u->msg_s < 5 ? u->msg_s : 1) + d, 0, 4);
@@ -3437,12 +3491,16 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_START && u->start_held) {   /* (Overfall FM) then MENU */
                 u->start_held = false;
                 sv_goto(u, SV_PG_MENU);
-                u->menu2 = u->menu3 = false;
+                u->menu2 = u->menu3 = u->menu4 = false;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu2) {   /* MENU: HOME its next page */
                 u->menu2 = true;
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu3) {   /* (Overfall FM) SYSTEM */
                 u->menu3 = true;
+                u->force = true;
+            } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu4) {   /* (Overfall's) SESSIONS */
+                u->menu4 = true;
+                u->ss_start = false;
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page != SV_PG_MAIN) {
                 int from = u->page == SV_PG_LAYER || u->page == SV_PG_EDIT ? sv_ord_of(u, u->view) : u->hsel;
@@ -3519,6 +3577,14 @@ static void sv_button_i(sa_ui *u, int b, bool down)
     switch (b) {
     case SV_B_SEQ:                                 /* drop what waits; on STYLE: a fresh groove in it */
         if (u->page == SV_PG_START) { sv_start_go(u); break; }   /* (Overfall FM) the start page: go */
+        if (u->page == SV_PG_MENU && u->menu4) {   /* (Overfall FM) SESSIONS: SEQ loads or saves the one picked */
+            int k = sv_clampi(u->ss_slot, 0, SV_SESS - 1);
+            if (!u->ss_act && !u->sess[k].used) { sv_msg(u, "THAT SESSION IS EMPTY"); break; }
+            u->req_act = u->ss_act ? SV_SA_SSAVE : SV_SA_SLOAD;
+            u->req_slot = k;
+            if (!u->ss_act) { u->ss_start = false; sv_view(u, SV_V_HOME); }   /* (loaded: HOME, PLAY plays it) */
+            break;
+        }
         if (sv_add_on(u)) {                        /* (Overfall FM) ADD TRACK: the track picked in (SEQ: ENTER) */
             int a = sv_clampi(u->tk_pick, 0, SV_ADDS - 1), t = sv_add_slot(u, a);
             if (t < 0) sv_msg(u, "EVERY TRACK IS IN");
@@ -4035,6 +4101,7 @@ void sv_tick(sa_ui *u, int ms)
             u->start_held = true;
             u->menu2 = false;
             u->menu3 = false;
+            u->menu4 = false;
             u->rec = false;
             u->home_down = false;
         }

@@ -51,7 +51,12 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
 
 The start page, as on Overfall: NEW EMPTY GROOVE, COMPOSE A GROOVE (a groove in a style, key, tempo and time,
 its tracks written by the composer, growing from an intro and evolving) and COMPOSE STEP BY STEP (a whole song, intro to
-outro, as patterns in a chain, every track the composer's). PRESETS or KNOB 1 picks, SEQ starts; HOME skips to the fresh groove.
+outro, as patterns in a chain, every track the composer's) and LOAD A GROOVE (a session you saved). PRESETS or KNOB 1
+picks, SEQ starts; HOME skips to the fresh groove.
+
+**SESSIONS** (MENU's fourth page, as Overfall's MENU > SESSIONS): eight sessions in the flash, each the groove playing,
+its eight PATTERNS and the CHAIN's song. KNOB 1 picks, KNOB 2 LOAD or SAVE, SEQ does it. A save while playing is written
+once you stop; a load stops the band (PLAY plays it). Two copies of each: a power cut while saving loses nothing.
 
 ## Controls
 

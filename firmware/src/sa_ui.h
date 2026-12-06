@@ -63,7 +63,7 @@ enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KI
 #define SV_SLOTS (SV_SETS + 1)
 enum { SV_SA_LOAD, SV_SA_STORE, SV_SA_CLEAR, SV_SA_SONGW, SV_SA_COMPW, SV_SA_ACTS, SV_SA_STYLE = 9, SV_SA_LIVE = 10,
        SV_SA_TEMPO = 13, SV_SA_SONG = 14, SV_SA_COMPOSE = 15,
-       SV_SA_EMPTY = 16 };   /* (SONGW COMPW: PATTERNS' actions that
+       SV_SA_EMPTY = 16, SV_SA_SSAVE = 17, SV_SA_SLOAD = 18 };   /* (SSAVE SSLOAD: MENU > SESSIONS) */   /* (SONGW COMPW: PATTERNS' actions that
                                                     * open NEW SONG; SONG: STEP BY STEP, COMPOSE: an empty groove) */   /* (Overfall FM) TEMPO: a pattern's own tempo or SAME */   /* (STYLE, LIVE, STYLE MIX:
                                                                                                   * GLO's pages) */
 typedef struct {
@@ -72,6 +72,10 @@ typedef struct {
     uint8_t wait;                                     /* stored while playing: written once stopped */
     uint8_t own_bpm;                                  /* (Overfall FM) the pattern brings its tempo (else SAME) */
 } sv_set_info;
+/* (Overfall FM, as Overfall's MENU > SESSIONS) a session: the groove playing, its eight PATTERNS and the CHAIN's song,
+ * eight of them in the flash; what each holds, for its row (the glue fills it) */
+#define SV_SESS 8
+typedef struct { uint8_t used, bpm, key, scale, style, wait; } sv_ss_info;
 
 /* MOVES (0.8.5): tap OCT- OCT+ EDIT REC as ever; held past SV_MOVE_MS, a live move while held (the glue plays them):
  * OCT- WASH (everything into the reverb; back dry on the next 1), OCT+ THROW (into the delay, the echoes ring out),
@@ -192,6 +196,9 @@ typedef struct {
     uint8_t sp_d_now[6];                  /* its distance now, 0..100 */                         /* (Overfall FM) MENU: the highest load shown so far (since power-on), in % */
     bool changed;                         /* a setting changed: the glue applies it (and keeps the look) */
     sv_set_info sets[SV_SLOTS];           /* what each set holds, and LAST (the glue fills it) */
+    sv_ss_info sess[SV_SESS];             /* (Overfall FM) MENU > SESSIONS: what each holds */
+    int ss_slot, ss_act;                  /* .. the one picked, LOAD (0) or SAVE (1) */
+    bool menu4, ss_start;                 /* MENU's fourth page: SESSIONS; opened from the start page (LOAD A GROOVE) */
     int set_slot, set_act;                /* SETS: the set picked, the action (SV_SA_*) */
     int req_act, req_slot;                /* REC on SETS: what the glue is to do (req_act -1: nothing) */
     int sback, sback_layer;               /* the page SAVE goes back to */

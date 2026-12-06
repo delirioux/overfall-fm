@@ -195,7 +195,15 @@ int main(int argc, char **argv)
     CHECK(ui.page == SV_PG_START && ui.start_pick == 0, "power-on: the start page, NEW EMPTY GROOVE first");
     shot("00_start");
     sv_knob(&ui, SV_K_PRESETS, 3);
-    CHECK(ui.start_pick == SV_STARTS - 1 && SV_STARTS == 3, "(Overfall FM) three ways in: EMPTY, COMPOSE A GROOVE, STEP BY STEP");
+    CHECK(ui.start_pick == SV_STARTS - 1 && SV_STARTS == 4, "(Overfall FM) four ways in: EMPTY, COMPOSE A GROOVE, STEP BY STEP, LOAD");
+    shot("00b_start_load");
+    press(SV_B_SEQ);
+    CHECK(ui.page == SV_PG_MENU && ui.menu4 && ui.ss_start && ui.ss_act == 0, "LOAD A GROOVE: MENU > SESSIONS, LOAD");
+    shot("00c_sessions");
+    press(SV_B_SEQ);
+    CHECK(ui.page == SV_PG_MENU && ui.req_act < 0, "SEQ on an empty session: nothing (it says so)");
+    sv_init(&ui, &g);
+    sv_knob(&ui, SV_K_PRESETS, 2);
     press(SV_B_SEQ);
     CHECK(ui.page == SV_PG_WIZ && !ui.wz_mode, "STEP BY STEP: NEW SONG");
     sv_init(&ui, &g);
@@ -1278,6 +1286,14 @@ int main(int argc, char **argv)
     shot("20c_system");
     sv_knob(&ui, SV_K1, -1);
     CHECK(ui.cpu2 == 0, "2ND CORE OFF");
+    press(SV_B_HOME);
+    CHECK(ui.page == SV_PG_MENU && ui.menu4, "HOME again: SESSIONS (as Overfall's)");
+    sv_knob(&ui, SV_K2, 1);
+    CHECK(ui.ss_act == 1, "KNOB 2: SAVE");
+    press(SV_B_SEQ);
+    CHECK(ui.req_act == SV_SA_SSAVE && ui.req_slot == ui.ss_slot, "SEQ: SAVE the session picked (the glue does it)");
+    ui.req_act = -1;
+    sv_knob(&ui, SV_K2, -1);
     press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MAIN, "HOME again: back HOME");
     {   /* (Overfall FM) the start page (where it boots): the keys quiet */

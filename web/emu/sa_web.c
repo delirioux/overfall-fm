@@ -526,6 +526,13 @@ EXPORT void web_test_style(uint32_t st, uint32_t seed)
     sa_set_arm(&sa_g, &base);
 }
 EXPORT void web_test_mute(uint32_t mask) { for (int l = 0; l < SA_LAYERS; ++l) sa_mute(&sa_g, l, (mask >> l) & 1u); }
+/* (the test: MENU > SESSIONS) save (1) or load (0) session k as SEQ would; what its row says after; the groove's tempo */
+EXPORT uint32_t web_test_ss(uint32_t save, uint32_t k)
+{
+    sa_set_do(save ? SV_SA_SSAVE : SV_SA_SLOAD, (int)k);
+    return sa_u.sess[k % SV_SESS].used;
+}
+EXPORT uint32_t web_da_bpm_set(uint32_t b) { sa_g.s.bpm = (uint8_t)b; return sa_g.s.bpm; }
 /* (the test: MIDI OUT) a host on the USB, and what went out to it, a USB-MIDI packet at a time (0: none) */
 EXPORT void web_usb_host(uint32_t on) { usb.config = (uint8_t)(on ? 1u : 0u); if (on) midi_links++; }
 EXPORT uint32_t web_midi_out_next(void) { return mo_r == mo_w ? 0u : midi_out_q[mo_r++ % MQ]; }

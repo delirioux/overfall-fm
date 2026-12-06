@@ -566,6 +566,108 @@ static void sa_sets_scan(void)
     }
 }
 /* (Overfall FM) the patterns saved while playing, to the flash once stopped */
+/* ---- (Overfall FM, as Overfall's MENU > SESSIONS) eight sessions in the flash the user samples had (0xA0000..0xCFFFF): a
+ * session = the groove playing, the eight PATTERNS and the CHAIN's song. Two copies each (A, B, 12 KB apiece): a save writes
+ * the older, its header last; the newer whole one (its CRC right) is the session, so a power cut loses nothing. Written
+ * only while stopped (the flash is the code's), read at any time ---- */
+#define SA_SS_BASE 0xA0000u
+#define SA_SS_COPY 0x3000u                                   /* (three sectors) */
+#define SA_SS_MAGIC 0x3153464Fu                              /* "OFS1" */
+#define SA_SS_DATA 64u
+typedef struct { uint32_t magic, seq, len, crc; uint16_t ssz, nsets; uint8_t bpm, key, scale, style; uint32_t pad[8]; } sa_ss_hdr;
+static uint32_t sa_ss_off(int k, int c) { return SA_SS_BASE + (uint32_t)(k * 2 + c) * SA_SS_COPY; }
+static uint32_t sa_ss_len(void) { return (uint32_t)(sizeof(sv_song) + SV_SETS + (SV_SETS + 1) * sizeof(sa_settings)); }
+static int8_t sa_ss_copy[SV_SESS];                           /* the newer whole copy (-1: none) */
+static uint32_t sa_ss_seq[SV_SESS];
+static int sa_ss_wait = -1;                                  /* a SAVE while playing: written once stopped */
+static bool sa_ss_check(int k, int c, sa_ss_hdr *h)         /* (its header, then its CRC through a short window) */
+{
+#if FELUCCA_FLASH
+    uint8_t w[256];
+    uint32_t off = sa_ss_off(k, c), n, crc = 0xFFFFFFFFu;
+    if (!flash_ok || st_read(off, h, sizeof *h) || h->magic != SA_SS_MAGIC || h->len != sa_ss_len() ||
+        h->ssz != sizeof(sa_settings) || h->nsets != SV_SETS)
+        return false;
+    for (uint32_t i = 0; i < h->len; i += n) {
+        n = h->len - i > sizeof w ? (uint32_t)sizeof w : h->len - i;
+        if (st_read(off + SA_SS_DATA + i, w, n)) return false;
+        crc = st_crc32_add(crc, w, n);
+    }
+    return ~crc == h->crc;
+#else
+    (void)k; (void)c; (void)h;
+    return false;
+#endif
+}
+static void sa_ss_scan(void)
+{
+    for (int k = 0; k < SV_SESS; ++k) {
+        sa_ss_hdr h[2];
+        bool ok[2] = {sa_ss_check(k, 0, &h[0]), sa_ss_check(k, 1, &h[1])};
+        int c = ok[0] && ok[1] ? (h[1].seq > h[0].seq ? 1 : 0) : ok[0] ? 0 : ok[1] ? 1 : -1;
+        sv_ss_info *si = &sa_u.sess[k];
+        memset(si, 0, sizeof *si);
+        sa_ss_copy[k] = (int8_t)c;
+        sa_ss_seq[k] = c < 0 ? 0 : h[c].seq;
+        if (c < 0) continue;
+        si->used = 1;
+        si->bpm = h[c].bpm; si->key = h[c].key; si->scale = h[c].scale; si->style = h[c].style;
+    }
+}
+static bool sa_ss_save(int k)                                /* (stopped) */
+{
+#if FELUCCA_FLASH
+    if (k < 0 || k >= SV_SESS || !flash_ok) return false;
+    int c = sa_ss_copy[k] == 0 ? 1 : 0;                      /* (the other copy than the whole one) */
+    uint32_t off = sa_ss_off(k, c), o = off + SA_SS_DATA;
+    static sa_ss_hdr h;
+    memset(&h, 0, sizeof h);
+    uint32_t crc = 0xFFFFFFFFu;
+    crc = st_crc32_add(crc, &sa_u.song, sizeof(sv_song));
+    crc = st_crc32_add(crc, sa_bank_ok, SV_SETS);
+    crc = st_crc32_add(crc, &sa_g.s, sizeof(sa_settings));
+    crc = st_crc32_add(crc, sa_bank, SV_SETS * sizeof(sa_settings));
+    for (uint32_t s = 0; s < SA_SS_COPY; s += 0x1000u)
+        if (st_erase(off + s)) return false;
+    if (st_prog(o, &sa_u.song, sizeof(sv_song)) || st_prog(o + sizeof(sv_song), sa_bank_ok, SV_SETS) ||
+        st_prog(o + sizeof(sv_song) + SV_SETS, &sa_g.s, sizeof(sa_settings)) ||
+        st_prog(o + sizeof(sv_song) + SV_SETS + sizeof(sa_settings), sa_bank, SV_SETS * sizeof(sa_settings)))
+        return false;
+    h.magic = SA_SS_MAGIC; h.seq = sa_ss_seq[k] + 1u; h.len = sa_ss_len(); h.crc = ~crc;
+    h.ssz = sizeof(sa_settings); h.nsets = SV_SETS;
+    h.bpm = sa_g.s.bpm; h.key = sa_g.s.harm.key; h.scale = sa_g.s.harm.scale; h.style = sa_g.s.style;
+    if (st_prog(off, &h, sizeof h)) return false;            /* (the header last: until then the other copy counts) */
+    sa_ss_scan();
+    return sa_ss_copy[k] == c;
+#else
+    (void)k;
+    return false;
+#endif
+}
+static bool sa_ss_load(int k)                                /* (the band stopped first, as Overfall's) */
+{
+#if FELUCCA_FLASH
+    sa_ss_hdr h;
+    if (k < 0 || k >= SV_SESS || sa_ss_copy[k] < 0 || !sa_ss_check(k, sa_ss_copy[k], &h)) return false;
+    uint32_t o = sa_ss_off(k, sa_ss_copy[k]) + SA_SS_DATA;
+    if (st_read(o, &sa_u.song, sizeof(sv_song)) || st_read(o + sizeof(sv_song), sa_bank_ok, SV_SETS) ||
+        st_read(o + sizeof(sv_song) + SV_SETS, &sa_next, sizeof(sa_settings)) ||
+        st_read(o + sizeof(sv_song) + SV_SETS + sizeof(sa_settings), sa_bank, SV_SETS * sizeof(sa_settings)))
+        return false;
+    for (int j = 0; j < SV_SETS; ++j) {
+        if (sa_bank_ok[j]) sa_settings_fix(&sa_bank[j]);
+        sa_bank_ok[j] = sa_bank_ok[j] ? 1 : 0;
+        sa_set_info_of(j, sa_bank_ok[j] ? &sa_bank[j] : 0);
+    }
+    sa_settings_fix(&sa_next);
+    sa_bank_dirty = (uint16_t)((1u << SV_SETS) - 1u);       /* (the patterns kept as this session's, over power-off) */
+    return true;
+#else
+    (void)k;
+    return false;
+#endif
+}
+
 static void sa_bank_flush(void)
 {
     for (int k = 0; k < SV_SETS && sa_bank_dirty; ++k) {
@@ -854,6 +956,41 @@ static void sa_set_do(int act, int k)
         fm1_irq_on();
         if (!sa_g.playing) sa_bank_flush();
         sv_cpy(m, "A SONG: PATTERNS 1-5, CHAIN ON", sizeof m);
+        break;
+    }
+    case SV_SA_SSAVE: {                                      /* (Overfall FM) MENU > SESSIONS: SAVE (stopped: now; else */
+        int ss = k % SV_SESS;                                /* once stopped) */
+        char a[4];
+        sv_cpy(m, "SESSION ", sizeof m);
+        sv_fmt_int(a, ss + 1);
+        sv_cat(m, a, sizeof m);
+        if (sa_g.playing) {
+            sa_ss_wait = ss;
+            sa_u.sess[ss].wait = 1;
+            sv_cat(m, ": SAVED ONCE STOPPED", sizeof m);
+        } else {
+            sa_bank_flush();
+            sv_cat(m, sa_ss_save(ss) ? " SAVED" : ": THE FLASH FAILED", sizeof m);
+        }
+        break;
+    }
+    case SV_SA_SLOAD: {                                      /* .. LOAD: the band stopped, the session in, from the 1 */
+        int ss = k % SV_SESS;
+        char a[4];
+        if (!sa_u.sess[ss].used) { sv_msg(&sa_u, "THAT SESSION IS EMPTY"); return; }
+        fm1_irq_off();
+        sa_play(&sa_g, false);
+        fm1_irq_on();
+        sv_cpy(m, "SESSION ", sizeof m);
+        sv_fmt_int(a, ss + 1);
+        sv_cat(m, a, sizeof m);
+        if (!sa_ss_load(ss)) { sv_cat(m, " DID NOT LOAD", sizeof m); break; }
+        fm1_irq_off();
+        sa_g.set_keep = false;
+        sa_set_arm(&sa_g, &sa_next);
+        fm1_irq_on();
+        sa_bank_flush();
+        sv_cat(m, " IN: PLAY", sizeof m);
         break;
     }
     case SV_SA_TEMPO:                                        /* (Overfall FM) the pattern's TEMPO: its own or SAME */
@@ -1159,6 +1296,7 @@ static void sa_fw_init(void)
     }
     /* (MIDI OUT: every start on 1 2 3 10, sv_init's, whatever was set before: a channel turned OFF comes back) */
     sa_sets_scan();
+    sa_ss_scan();                                            /* (Overfall FM) MENU > SESSIONS */
     sa_apply();
 }
 
@@ -1540,6 +1678,12 @@ static void sa_frame(void)
     /* (Overfall FM) the patterns saved while playing: once the tails have rung out (the flash stalls the audio) */
     if (sa_bank_dirty && !sa_g.playing && now - sa_save_ms > 1000u)
         sa_bank_flush();
+    if (sa_ss_wait >= 0 && !sa_g.playing && now - sa_save_ms > 1000u) {   /* (a SESSION saved while playing: now) */
+        int k = sa_ss_wait;
+        sa_ss_wait = -1;
+        sa_u.sess[k].wait = 0;
+        sv_msg(&sa_u, sa_ss_save(k) ? "SESSION SAVED" : "THE FLASH FAILED");
+    }
     was_playing = sa_g.playing;
     if (sa_dirty && !sa_g.playing && now - sa_save_ms > SA_LAST_MS) {   /* the look; LAST, when the groove changed */
         if (sa_g.s.look != sa_pref_look || memcmp(&sa_u.song, &sa_pref.song, sizeof sa_u.song) ||
