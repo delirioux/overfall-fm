@@ -593,6 +593,7 @@ static void sa_prefs_save(void)
         memcpy(sa_pref.midi_ch2, sa_u.midi_ch + 4, sizeof sa_pref.midi_ch2);
         sa_pref.snap = sa_g.snap;                            /* (0.8.37: was a pad byte, 0: OFF) */
         sa_pref.pad[0] = sa_u.loadm;                         /* (Overfall FM: the tracks' LOAD meters; 0: OFF) */
+        sa_pref.pad[1] = (uint8_t)(sa_u.msg_s + 1u);         /* (MESSAGES' time + 1; 0: never set, 1.5 s) */
         sa_pref.clock = sa_u.clock_ext;                      /* (1.0.2: was a pad byte, 0: INT) */
         sa_pref.play = sa_play_bits();                       /* (1.0.4: A/B and EVOLVE over power-off; was a pad) */
         sa_pref.midi_ok = 3;                                 /* (3: ARP's and SFX's too; 2: four channels; 0.8.6 .. 0.8.20 kept 1 with every channel OFF,
@@ -1134,6 +1135,7 @@ static void sa_fw_init(void)
     sv_init(&sa_u, &sa_g);
     sa_g.snap = sa_pref.snap == 1;                           /* SNAP as kept, OFF by default */
     sa_u.loadm = sa_pref.pad[0] == 1;                        /* (Overfall FM) the LOAD meters as kept, OFF by default */
+    sa_u.msg_s = (uint8_t)(sa_pref.pad[1] >= 1 && sa_pref.pad[1] <= 5 ? sa_pref.pad[1] - 1 : 1);   /* (MESSAGES, 1.5 s) */
     if (sa_pref.midi_ok >= 2)                                /* (Overfall FM) the MIDI channels as kept (they were never read
                                                               * back: each start the defaults) */
         for (int k = 0; k < 4; ++k) sa_u.midi_ch[k] = (uint8_t)(sa_pref.midi_ch[k] > 16 ? 0 : sa_pref.midi_ch[k]);

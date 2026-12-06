@@ -601,7 +601,12 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         if (u->menu3) {                            /* (Overfall FM) SYSTEM: the 2ND CORE (Felucca's, BETA) */
             sv_card_txt(&c[0], "CORE 2", u->cpu2 ? "ON" : "OFF", u->cpu2 ? 1000 : 0, u->cpu2 != u->cpu2_run);
             sv_card_txt(&c[1], "LOAD", u->loadm ? "ON" : "OFF", u->loadm ? 1000 : 0, false);   /* (each track's, on HOME) */
-            for (int i = 2; i < 4; ++i) sv_card_off(&c[i]);
+            {   /* (Overfall's MESSAGES) how long a message stays on the screen */
+                static const char *const MS[5] = {"1 S", "1.5 S", "2 S", "3 S", "5 S"};
+                int k = u->msg_s < 5 ? u->msg_s : 1;
+                sv_card_txt(&c[2], "MSG", MS[k], k * 250, false);
+            }
+            sv_card_off(&c[3]);
             return;
         }
         if (u->menu2) {                            /* MIDI OUT: the track picked (PRESETS), its channel (KNOB 1) */
@@ -875,7 +880,6 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
 static void sv_head_title(const sa_ui *u, char *t, unsigned n)
 {
     t[0] = 0;
-    if (u->msg_ms > 0) { sv_cpy(t, u->msg, n); return; }
     if (sv_home_plain(u) && u->hot_ms > 0 && u->hot >= 0 && u->hot < 4) {   /* (Overfall FM) HOME has no cards: the knob
                                                     * turned, its name and value up here */
         sv_card c[4];
@@ -2469,6 +2473,7 @@ static void sv_background(void)
     }
 }
 
+static void sv_draw_toast(sa_ui *u);
 void sv_draw(sa_ui *u)
 {
     if (u->page == SV_PG_LAYER && u->view == SV_V_DRUMS) sv_drum_sync(u);
@@ -2488,6 +2493,7 @@ void sv_draw(sa_ui *u)
     sv_draw_head(u);
     if (u->page == SV_PG_MAIN && u->home2 == 3) {  /* (Overfall FM) VIEW: full screen, no cards, no foot */
         sv_draw_view(u);
+        sv_draw_toast(u);
         u->force = false;
         u->frame++;
         return;
@@ -2495,6 +2501,7 @@ void sv_draw(sa_ui *u)
     if (sv_home_plain(u)) {                        /* (Overfall FM) HOME: no cards, the tracks the room */
         sv_draw_home_tall(u);
         sv_draw_foot(u);
+        sv_draw_toast(u);
         u->force = false;
         u->frame++;
         return;
@@ -2506,6 +2513,7 @@ void sv_draw(sa_ui *u)
         sv_draw_card(u, i, &c[i]);
     sv_draw_panel(u);
     sv_draw_foot(u);
+    sv_draw_toast(u);
     u->force = false;
     u->frame++;
 }
@@ -2530,10 +2538,22 @@ int sv_page_button(const sa_ui *u)
 }
 
 /* ---- input ------------------------------------------------------------------------------------------------------ */
+/* (Overfall FM, as Overfall's toast) a message on the screen, over the page, MENU > SYSTEM > MESSAGES its time */
+static const uint16_t SV_MSG_S[5] = {1000, 1500, 2000, 3000, 5000};
 static void sv_msg(sa_ui *u, const char *m)
 {
     sv_cpy(u->msg, m, sizeof u->msg);
-    u->msg_ms = 1500;
+    u->msg_ms = SV_MSG_S[u->msg_s < 5 ? u->msg_s : 1];
+}
+static void sv_draw_toast(sa_ui *u)             /* (the screen's middle, last: over whatever the page draws) */
+{
+    if (u->msg_ms <= 0 || !u->msg[0]) return;
+    int32_t w = text_w(&AF_S, u->msg) + 20;
+    if (w > 232) w = 232;
+    cv_begin((uint32_t)w, 22, T_BG);
+    cv_rrect(0, 0, w, 22, 5, T_ACCENT, T_BG);
+    cv_text_in(0, CAP_IN(S, 22), w, &AF_S, u->msg, T_INK, T_ACCENT);
+    cv_blit((uint32_t)(120 - w / 2), 110);
 }
 
 static void sv_goto(sa_ui *u, int page)
@@ -2601,6 +2621,7 @@ static void sv_apply_style(sa_ui *u)
 void sv_init(sa_ui *u, sa_groove *g)
 {
     memset(u, 0, sizeof *u);
+    u->msg_s = 1;                                  /* (MESSAGES: 1.5 s, as Overfall's) */
     u->g = g;
     sv_roles_s = &g->s;
     u->page = SV_PG_START;                         /* (Overfall FM) power-on: the start page, as Overfall's */
@@ -3147,6 +3168,11 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         return;
     case SV_PG_MENU:
         if (u->menu3) {
+            if (i == 2) {                          /* (Overfall's) MESSAGES: how long one stays, shown at once */
+                u->msg_s = (uint8_t)sv_clampi((u->msg_s < 5 ? u->msg_s : 1) + d, 0, 4);
+                u->changed = true;
+                sv_msg(u, "A MESSAGE STAYS THIS LONG");
+            }
             if (i == 1 && (d > 0) != (u->loadm != 0)) {   /* (Overfall FM) LOAD: each track's on HOME */
                 u->loadm = d > 0;
                 u->changed = true;
@@ -3955,7 +3981,7 @@ void sv_tick(sa_ui *u, int ms)
         sv_msg(u, g->msg);
     }
     if (u->hot_ms > 0) u->hot_ms -= ms;
-    if (u->msg_ms > 0) u->msg_ms -= ms;
+    if (u->msg_ms > 0 && (u->msg_ms -= ms) <= 0) u->force = true;   /* (the message gone: the page under it again) */
     sv_edit_held(u, ms);
     sv_edit_live(u);                               /* (EDIT: GENERATE, a fill: in the loop too) */
     if (u->main_ms > 0) u->main_ms -= ms;
