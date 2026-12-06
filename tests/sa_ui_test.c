@@ -1378,10 +1378,10 @@ int main(int argc, char **argv)
 
     ui.cpu2 = 0, ui.cpu2_run = 0;
     sv_knob(&ui, SV_K1, 1);
-    CHECK(ui.cpu2 == 1, "2ND CORE ON (from the next power-on)");
+    CHECK(ui.cpu2 == 1, "CORE 1 ON (from the next power-on)");
     shot("20c_system");
     sv_knob(&ui, SV_K1, -1);
-    CHECK(ui.cpu2 == 0, "2ND CORE OFF");
+    CHECK(ui.cpu2 == 0, "CORE 1 OFF");
     press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MENU && ui.menu4, "HOME again: SESSIONS (as Overfall's)");
     sv_knob(&ui, SV_K2, 1);

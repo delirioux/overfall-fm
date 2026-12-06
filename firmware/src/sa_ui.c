@@ -624,8 +624,8 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_off(&c[3]);
             return;
         }
-        if (u->menu3) {                            /* (Overfall FM) SYSTEM: the 2ND CORE (Felucca's, BETA) */
-            sv_card_txt(&c[0], "CORE 2", u->cpu2 ? "ON" : "OFF", u->cpu2 ? 1000 : 0, u->cpu2 != u->cpu2_run);
+        if (u->menu3) {                            /* (Overfall FM) SYSTEM: CORE 1 (Felucca's, BETA) */
+            sv_card_txt(&c[0], "CORE 1", u->cpu2 ? "ON" : "OFF", u->cpu2 ? 1000 : 0, u->cpu2 != u->cpu2_run);
             sv_card_txt(&c[1], "LOAD", u->loadm ? "ON" : "OFF", u->loadm ? 1000 : 0, false);   /* (each track's, on HOME) */
             {   /* (Overfall's MESSAGES) how long a message stays on the screen */
                 static const char *const MS[5] = {"1 S", "1.5 S", "2 S", "3 S", "5 S"};
@@ -984,7 +984,7 @@ static void sv_draw_head(sa_ui *u)
     sv_fmt_int(b, g->s.bpm);
     cv_text_on(28, CAP_IN(M, SV_HEAD), &AF_M, b, hot ? T_ACCENT : T_TEXT, T_BG);
     int32_t right = 208;
-    {   /* (Overfall FM) the CPU, beside the battery: the audio's load now, in % (85 and up: the accent, voices go); CORE 2
+    {   /* (Overfall FM) the CPU, beside the battery: the audio's load now, in % (85 and up: the accent, voices go); CORE 1
          * running: both cores, the first's / the second's */
         char c[12], a[6];
         int cp = sv_clampi(u->cpu, 0, 999), c1 = sv_clampi(u->cpu1, 0, 999);
@@ -1373,7 +1373,7 @@ static void sv_panel_menu(sa_ui *u)
 {
     if (u->menu4) { sv_panel_sessions(u); return; }
     if (u->menu3) {                                /* (Overfall FM) SYSTEM */
-        sv_label(10, 8, "2ND CORE: FELUCCA'S SECOND", T_TEXT);
+        sv_label(10, 8, "CORE 1: FELUCCA'S SECOND", T_TEXT);
         sv_label(10, 24, "PROCESSOR TAKES SOME TRACKS.", T_TEXT);
         sv_label(10, 44, "BETA. FROM THE NEXT POWER-ON;", T_MID);
         sv_label(10, 60, "IF IT MISREADS IT TURNS ITSELF", T_MID);
@@ -1404,8 +1404,8 @@ static void sv_panel_menu(sa_ui *u)
             int now = k ? u->cpu1 : u->cpu, hi = k ? u->cpu1_high : u->cpu_high;
             bool off = k && !u->cpu2_run;
             int32_t y = 77 + k * 13;
-            cv_text_on(30, y, &AF_S, k ? "CPU 1" : "CPU 0", off ? T_DIM : T_TEXT, T_SURF);
-            if (off) { cv_text_on(80, y, &AF_S, "OFF (SYSTEM: CORE 2)", T_DIM, T_SURF); continue; }
+            cv_text_on(30, y, &AF_S, k ? "CORE 1" : "CORE 0", off ? T_DIM : T_TEXT, T_SURF);
+            if (off) { cv_text_on(80, y, &AF_S, "OFF (SYSTEM: CORE 1)", T_DIM, T_SURF); continue; }
             sv_fmt_int(t, sv_clampi(now, 0, 100));
             sv_cat(t, " %", sizeof t);
             cv_text_on(80, y, &AF_S, t, now >= 85 ? T_ACCENT : T_THEME, T_SURF);
@@ -3314,7 +3314,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             }
             if (i == 0 && (d > 0) != (u->cpu2 != 0)) {
                 u->cpu2 = d > 0;
-                sv_msg(u, u->cpu2 ? "2ND CORE ON: RESTART" : "2ND CORE OFF: RESTART");
+                sv_msg(u, u->cpu2 ? "CORE 1 ON: RESTART" : "CORE 1 OFF: RESTART");
                 u->changed = true;
             }
             return;

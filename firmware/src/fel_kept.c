@@ -23,7 +23,7 @@ typedef struct {
 } favorites_t;
 
 static favorites_t favorites __attribute__((section(".pool")));
-#define FELUCCA_FAVORITES 1   /* (Overfall FM) settings_persist.c keeps them: MENU's bits in [15] (CORE 2 ...);
+#define FELUCCA_FAVORITES 1   /* (Overfall FM) settings_persist.c keeps them: MENU's bits in [15] (CORE 1 ...);
                                 * lost in clean-up 3, every power-on read them as 0 */
 
 
