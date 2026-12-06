@@ -366,9 +366,12 @@ int main(int argc, char **argv)
         CHECK(!memcmp(&was, &g.ed[SA_L_BASS], sizeof was) && !sa_pending(&g), "ALGORITHM: nothing any more");
     }
     sv_button(&ui, SV_B_SEQ, true);
+    CHECK(!strstr(ui.msg, "DROP"), "SEQ pressed where it can be held: nothing yet (%s)", ui.msg);
     run_ms(1100);
     sv_button(&ui, SV_B_SEQ, false);
+    run_ms(50);
     CHECK(g.ed[SA_L_BASS].own && sa_pending(&g) == 1 && g.drop_armed, "SEQ held: GENERATE, a new bass part on the next bar");
+    CHECK(strstr(ui.msg, "TAKE") != NULL, "SEQ held: one message, the TAKE (%s)", ui.msg);
     {
         int notes = 0;
         for (int i = 0; i < 16; ++i) notes += g.ed[SA_L_BASS].sn[i] != SA_NO_NOTE;

@@ -1,7 +1,7 @@
 boot: start page                   screen f46b7e34 sound 030a5dc5 page 8 bpm 175
 start: NEW EMPTY GROOVE picked     screen f46b7e34 sound 5423ddc5 page 8 bpm 175
 empty groove: HOME                 screen 1ee82903 sound 3a0addc5 page 0 bpm 120
-GENERATE                           screen c9455d57 sound d9569dc5 page 0 bpm 120
+GENERATE                           screen 823de6f7 sound d9569dc5 page 0 bpm 120
 playing                            screen c680d428 sound 96760a29 page 0 bpm 120
 VIEW                               screen 48e64a40 sound 94f8a4cb page 0 bpm 120
 HOME again                         screen 777f5474 sound b0030ece page 0 bpm 120

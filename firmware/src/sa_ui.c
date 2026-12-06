@@ -2909,6 +2909,7 @@ static void sv_generate(sa_ui *u, int v, int d)
     if (t == 0) { sa_compose_groove(g, seed); u->restart = 1; }   /* (a new groove: the old one gone first) */
     else sa_compose(g, v == SV_V_DRUMS ? SA_L_DRUM0 : sv_slot_of_view(v), seed);
     sa_drop(g);                                    /* (from the next bar: no SEQ to press) */
+    g->msg_new = 0;                                /* (its DROPPED not shown: the TAKE says it) */
     SV_UNLOCK();
     if (t == 0) sv_cpy(m, "NEW CHORDS, EVERY TRACK", sizeof m);
     else {
@@ -3494,12 +3495,21 @@ static void sv_button_i(sa_ui *u, int b, bool down)
 {
     sa_groove *g = u->g;
     if (b == SV_B_SEQ) {                           /* (held a second: GENERATE, sv_tick; a tap acts as ever) */
-        u->seq_down = down;
-        u->seq_ms = 0;
-        if (down)                                  /* (Overfall FM: only on HOME and a track's pages; where SEQ does
+        if (down) {                                /* (Overfall FM: only on HOME and a track's pages; where SEQ does
                                                     * a page's own thing, the start, ADD, a delete, held does nothing) */
+            u->seq_down = true;
+            u->seq_ms = 0;
             u->seq_fired = !((u->page == SV_PG_MAIN && !sv_add_on(u) && !u->del_arm) || u->page == SV_PG_LAYER ||
                              u->page == SV_PG_EDIT);
+            if (!u->seq_fired) return;             /* (where it can be held: the tap acts when let go, as FX's) */
+        } else {
+            bool tap = u->seq_down && !u->seq_fired;   /* (let go before GENERATE: the tap's action, now) */
+            u->seq_down = false;
+            u->seq_ms = 0;
+            if (!tap) return;
+            u->seq_fired = true;
+            down = true;
+        }
     }
     if (b == SV_B_PLAY) {                          /* (0.8.38) stopped: PLAY at once; playing: a tap stops (on letting
                                                     * go), held half a second FADE (sv_tick): out over a bar */
