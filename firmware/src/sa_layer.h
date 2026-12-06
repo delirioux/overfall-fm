@@ -152,7 +152,8 @@ int sa_sin5(int k);                                 /* sin(k * 5 degrees) * 127 
 /* a synth layer's pump (0.7): DEPTH (0..100 % of HOME's PUMP), RELEASE (0 tight .. 100 breathing; 50: back over 0.7 of
  * a beat), SOURCE (the kick layer's hits, or every beat), ON. At once. on 2: not set yet, the glue sets DEPTH by the
  * sound's type (sas_fix) */
-enum { SA_PS_KICK, SA_PS_BEAT, SA_PSRCS };
+enum { SA_PS_KICK, SA_PS_BEAT, SA_PS_8THS, SA_PS_OFF, SA_PSRCS };   /* (Overfall FM: 8THS twice a beat, OFF on the
+                                                                        * off-beats, the bounce) */
 typedef struct { uint8_t depth, rel, src, on; } sa_pumpl;
 
 /* the key and the chords: code too */

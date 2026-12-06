@@ -108,6 +108,7 @@ typedef struct {
     uint32_t nz;
     float ic[2];
     ofd_svf_c fc;
+    float tl;                                     /* (Overfall FM) KIT TONE's split: the lows below ~600 Hz */
 } ofd_voice_t;
 
 static uint8_t ofd_kit;                       /* the drum part's: 0 its Felucca kit, 1..OFD_KITS one of these */
@@ -405,10 +406,17 @@ static float ofd_tick(ofd_voice_t *d)
 }
 
 /* a block of a lane's hit into y (the DRUM engine's lane scale: about +-24000 at full), as dv_run fills it */
+/* (Overfall FM) KIT TONE: the kit warm or cold, a tilt round ~600 Hz on every hit: -1 warm (the lows up, the highs
+ * far down), 0 as made (TONE 55), +1 cold (the lows down, the highs up); sas_drums sets it */
+static float ofd_tilt;
+static inline void ofd_tilt_set(int tone) { ofd_tilt = tone >= 55 ? (float)(tone - 55) * (1.0f / 45.0f) : (float)(tone - 55) * (1.0f / 55.0f); }
 static void ofd_run(ofd_voice_t *d, int32_t *y, uint32_t n)
 {
+    const float gl = 1.0f - 0.3f * ofd_tilt, gh = 1.0f + 0.8f * ofd_tilt, c = 0.075f;
     for (uint32_t i = 0; i < n; i++) {
         float s = d->active ? ofd_tick(d) * 22000.0f : 0.0f;
+        d->tl += c * (s - d->tl);
+        s = d->tl * gl + (s - d->tl) * gh;
         y[i] = (int32_t)(s > 32000.0f ? 32000.0f : s < -32000.0f ? -32000.0f : s);
     }
 }

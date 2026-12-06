@@ -106,7 +106,7 @@ static void fm1_main(void)
     if (!bootguard.failed && (ui_prefs2 & (PREF_CPU2_ON >> 16))) {
         /* the second core (felucca-bsp chip/fm1_cpu1.h; fx.c mix_block hands it parts), at power-on, before the
          * audio and the timers (started later it never reaches its entry). It starts in the chip's ROM: fm1_cpu1_start
-         * opens the PC limits meanwhile. MENU > 2ND CORE OFF (the default), a crash in the last boot's first 30 s, or
+         * opens the PC limits meanwhile. MENU > 2ND CORE OFF (ON out of the box since Overfall FM 0.2, sa_fw.c), a crash in the last boot's first 30 s, or
          * no answer: one core, as 1.6 */
         fm1_cpu1_start();
     }

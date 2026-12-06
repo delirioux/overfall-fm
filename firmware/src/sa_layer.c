@@ -2026,9 +2026,11 @@ static void pump_block(sa_groove *g)
         const sa_pumpl *pl = &g->s.pl[p];
         float d = 0.0f, t = -1.0f;
         if (g->playing && pl->on && pl->depth && g->s.pump) {
-            if (pl->src == SA_PS_BEAT) {
-                uint32_t fpb = (uint32_t)(g->sr * beat);
-                t = fpb ? (float)(g->clock % fpb) / g->sr : -1.0f;
+            if (pl->src != SA_PS_KICK) {          /* (a grid: every beat, every 8th, or the 8ths between the beats) */
+                uint32_t fpb = (uint32_t)(g->sr * (pl->src == SA_PS_BEAT ? beat : beat * 0.5f));
+                uint32_t at = pl->src == SA_PS_OFF ? (uint32_t)(g->clock + (uint32_t)(g->sr * beat * 0.5f)) : (uint32_t)g->clock;
+                if (pl->src == SA_PS_OFF) fpb = (uint32_t)(g->sr * beat);
+                t = fpb ? (float)(at % fpb) / g->sr : -1.0f;
             } else if (g->kicked) {
                 t = (float)(g->clock - g->kick_clock) / g->sr;
             }

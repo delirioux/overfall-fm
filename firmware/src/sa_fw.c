@@ -339,7 +339,7 @@ static void sa_audio_pre(uint32_t n)
         const sa_settings *ss = &sa_g.s;
         float bars = sa_g.playing && sa_g.bar >= 0 ? (float)sa_g.bar + (float)sa_g.tick / (float)(sa_g.tpb > 0 ? sa_g.tpb : SA_TPB) : 0.0f;
         for (uint32_t p = 0; p < SA_PARTS; ++p)
-            sa_space_prepare(p, (float)ss->sp[p].az * 5.0f, (float)ss->sp[p].dist * 0.01f, (float)ss->sp[p].h * 0.02f,
+            sa_space_prepare(p, (float)ss->sp[p].az * 5.0f, (float)ss->sp[p].dist * 0.01f, 0.0f /* (HEIGHT gone) */,
                              ss->sp[p].move, ss->sp[p].speed, (float)ss->sp[p].depth * 0.01f,
                              (float)(80 + ss->sp_amt) * 0.01f, bars);
     }
@@ -1271,6 +1271,16 @@ static void sa_fw_init(void)
     sas_pool_make(&sa_pl);
     sa_prefs_load();
     sa_pref.boots++;                                         /* each start its own groove (the count kept) */
+#if FELUCCA_CPU2 && FELUCCA_FLASH
+    if (!(sa_pref.pad[2] & 1u)) {                            /* (Overfall FM 0.2) CORE 2 ON out of the box: once on every
+                                                              * FM-1 (main.c starts it right after, this boot); turned OFF
+                                                              * after that, it stays OFF. A crash in a boot's first 30 s
+                                                              * still turns it off (main.c) */
+        sa_pref.pad[2] |= 1u;
+        ui_prefs2 |= (uint8_t)(PREF_CPU2_ON >> 16);
+        settings_save();
+    }
+#endif
     sa_prefs_save();
     sas_style_apply(&sa_g.s, (int)(sa_pref.boots * 2654435761u >> 8) % SAS_NSTYLES, sa_pref.boots * 7919u + 1u, &sa_pl,
                     sa_tracks_pick(sa_pref.boots));          /* (Overfall FM) power-on's groove: a style, the composer's */

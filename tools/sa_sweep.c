@@ -2,7 +2,7 @@
  * Overfall FM's settings sweep (host): every knob on every page a player reaches, turned to its lowest and then its
  * highest, the same groove played after each, and what changed measured: the whole difference, loudness, brightness,
  * stereo width, and the notes (how many, and whether they are the same notes). One line per knob and style, as CSV
- * (sa_sweep [STYLES [PAGE]]: the first STYLES of four, PAGE only):
+ * (sa_sweep [STYLES [PAGE|ALL [ROLES]]]: the first STYLES of four, PAGE only; ROLES: CHORD a PAD, LEAD a PLUCK):
  *   style,page,track,knob,label,low,high,diff_db,loud_db,bright_db,width_db,notes_lo,notes_hi,same_notes
  * diff_db: the two takes' difference against the sound (0 dB: all of it changed; -40: a trace). */
 #include "../web/emu/sa_web.c"
@@ -51,12 +51,23 @@ static feat features(const float *l, const float *r)
 }
 
 /* the groove again, from its start: stopped, the tails gone, the style's groove armed, played */
+static int pad_pluck;                            /* (ROLES: the CHORD track a PAD, the LEAD track a PLUCK) */
 static void fresh(int st, uint32_t seed)
 {
     if (sa_g.playing) press_b(10);
     rend(0, 0, SR * 3);
     web_test_style((uint32_t)st, seed);
     rend(0, 0, SR / 4);
+    if (pad_pluck) {                              /* (their sounds and parts as ADD TRACK would make them) */
+        if (!sa_track_in(&sa_g, SA_TK_LEAD)) sa_track_add(&sa_g, SA_TK_LEAD, seed);
+        sv_role_put(&sa_u, SA_TK_CHORD, SA_RO_PAD);
+        sv_role_put(&sa_u, SA_TK_LEAD, SA_RO_PLUCK);
+        sa_u.take[1 + SA_TK_CHORD] = sa_u.take[1 + SA_TK_LEAD] = 777u;
+        sv_generate(&sa_u, SV_V_CHORD, true);
+        sv_generate(&sa_u, SV_V_LEAD, true);
+        sa_drop(&sa_g);
+        rend(0, 0, SR / 4);
+    }
 }
 static void play_take(float *l, float *r, uint32_t *nn, uint32_t *nh)
 {
@@ -160,6 +171,7 @@ int main(int argc, char **argv)
         {"MIXER", W_MIXER, 0, 0}, {"MIXER 2", W_MIXER, 0, 1}, {"MIXER 3", W_MIXER, 0, 2}, {"LIVE", W_MIXER, 0, 4},
     };
     int nst = argc > 1 ? atoi(argv[1]) : 4;
+    pad_pluck = argc > 3 && !strcmp(argv[3], "ROLES");
     web_nor_erase();
     web_boot();
     rend(0, 0, SR * 3);
@@ -172,7 +184,8 @@ int main(int argc, char **argv)
         fresh(st, 4242u + (uint32_t)si);
         for (unsigned wi = 0; wi < sizeof W / sizeof W[0]; ++wi)
             for (int kn = 0; kn < 4; ++kn) {
-                if (argc > 2 && strcmp(W[wi].page, argv[2])) break;   /* (a page named: that one only) */
+                if (argc > 2 && strcmp(argv[2], "ALL") && strcmp(W[wi].page, argv[2])) break;
+                if (pad_pluck && W[wi].kind == W_TRACK && W[wi].view != SV_V_CHORD && W[wi].view != SV_V_LEAD) break;   /* (a page named: that one only) */
                 char lab[16], lo[24], hi[24];
                 uint32_t nlo, hlo, nhi, hhi;
                 /* each take in its own process, forked from the same moment: the same state to the last sample (an

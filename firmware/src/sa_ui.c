@@ -319,16 +319,16 @@ static void sv_drum_sync(sa_ui *u)               /* the row picked: its slot */
 
 /* (Overfall FM) a FEEL setting the composer, for this track's ROLE, makes no difference a listener hears with
  * (tools/sa_sweep.c: under -30 dB on the mix, the part written again): not shown there (shown on the tracks where it
- * is heard). PAD and PLUCK: as yet not measured, all shown */
+ * is heard). PAD's composer goes by none of DENSITY, ENERGY, SWING, CMPLX, MOOD */
 static bool sv_feel_heard(const sa_settings *s, int part, int f)
 {
     int ro = part == SA_PART_DRUMS ? -1 : sa_role(s, part);
     switch (f) {
-    case SA_FL_DENSITY: return ro != SA_RO_ARP;
-    case SA_FL_ENERGY: return ro != -1 && ro != SA_RO_ARP && ro != SA_RO_SFX;
-    case SA_FL_SWING: return ro != SA_RO_LEAD && ro != SA_RO_SFX;
-    case SA_FL_COMPLEX: return ro != SA_RO_CHORDS && ro != SA_RO_ARP;
-    case SA_FL_MOOD: return ro != -1 && ro != SA_RO_BASS && ro != SA_RO_CHORDS && ro != SA_RO_ARP;
+    case SA_FL_DENSITY: return ro != SA_RO_ARP && ro != SA_RO_PAD;
+    case SA_FL_ENERGY: return ro != -1 && ro != SA_RO_ARP && ro != SA_RO_SFX && ro != SA_RO_PAD && ro != SA_RO_PLUCK;
+    case SA_FL_SWING: return ro != SA_RO_LEAD && ro != SA_RO_SFX && ro != SA_RO_PAD && ro != SA_RO_PLUCK;
+    case SA_FL_COMPLEX: return ro != SA_RO_CHORDS && ro != SA_RO_ARP && ro != SA_RO_PAD;
+    case SA_FL_MOOD: return ro != -1 && ro != SA_RO_BASS && ro != SA_RO_CHORDS && ro != SA_RO_ARP && ro != SA_RO_PAD;
     default: return true;
     }
 }
@@ -429,6 +429,7 @@ static void sv_track_cards(sa_ui *u, int l, sv_card *c)
         int dn = g->s.fl[sv_clampi(lc->part, 0, SA_PARTS - 1)][SA_FL_DENSITY] + 50;
         sv_card_num(&c[3], "DENSITY", dn, 0, 100);
         c[3].pend = memcmp(e, lc, sizeof *e) != 0;   /* (the part waiting for the next bar: the second colour) */
+        if (!sv_feel_heard(&g->s, lc->part, SA_FL_DENSITY)) sv_card_off(&c[3]);   /* (a PAD: its part goes by none) */
     }
 }
 
@@ -810,11 +811,14 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         sv_cat(t, " %", sizeof t);
         sv_card_txt(&c[0], "DEPTH", t, q->depth * 10, false);
         sv_card_num(&c[1], "RELEASE", q->rel, 0, 100);
-        sv_card_txt(&c[2], "SOURCE", q->src == SA_PS_BEAT ? "BEAT" : "KICK", -1, false);
+        {
+            static const char *const SRC[SA_PSRCS] = {"KICK", "BEAT", "8THS", "OFFBEAT"};
+            sv_card_txt(&c[2], "SOURCE", SRC[q->src % SA_PSRCS], q->src * 1000 / (SA_PSRCS - 1), false);
+        }
         sv_card_txt(&c[3], "PUMP", q->on ? "ON" : "OFF", -1, false);
-        {   /* (Overfall FM) a LEAD or SFX: ON/OFF, RELEASE and SOURCE not heard (its DEPTH is): not shown */
+        {   /* (Overfall FM) a LEAD, PLUCK or SFX: ON/OFF, RELEASE, SOURCE not heard (its DEPTH is): not shown */
             int ro = sa_role(s, sv_clampi(lc->part, 0, SA_SYNTHS - 1));
-            if (ro == SA_RO_LEAD || ro == SA_RO_SFX) for (int k = 1; k < 4; ++k) sv_card_off(&c[k]);
+            if (ro == SA_RO_LEAD || ro == SA_RO_SFX || ro == SA_RO_PLUCK) for (int k = 1; k < 4; ++k) sv_card_off(&c[k]);
         }
         break;
     }
@@ -863,12 +867,11 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         static const char *const SP[8] = {"16 BARS", "8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2 BAR", "1/4 BAR", "1/8 BAR"};
         int p = sv_track_part(u);
         if (sv_page_now(u) == SVP_SPACE) {
-            int az = s->sp[p].az * 5, h = s->sp[p].h;
+            int az = s->sp[p].az * 5;
             if (az > 0) { t[0] = '+'; sv_fmt_int(t + 1, az); } else sv_fmt_int(t, az);
             sv_card_txt(&c[0], "ANGLE", t, (s->sp[p].az + 36) * 1000 / 72, false);
             sv_card_num(&c[1], "DIST", s->sp[p].dist, 0, 100);
-            if (h > 0) { t[0] = '+'; sv_fmt_int(t + 1, h); } else sv_fmt_int(t, h);
-            sv_card_txt(&c[2], "HEIGHT", t, (h + 50) * 10, false);
+            sv_card_off(&c[2]);                    /* (Overfall FM: HEIGHT gone, hardly heard) */
             sv_card_txt(&c[3], "MOVE", MV[s->sp[p].move % 4], s->sp[p].move * 1000 / 3, false);
         } else {
             sv_card_txt(&c[0], "MOVE", MV[s->sp[p].move % 4], s->sp[p].move * 1000 / 3, false);
@@ -1896,7 +1899,8 @@ static void sv_panel_pump(sa_ui *u)
         py = y;
     }
     cv_rect(x0, y0 - 2, 2, h + 4, T_THEME);
-    sv_label(10, 100, master0 ? "HOME'S PUMP AT 0: NOTHING PUMPS" : q->src == SA_PS_BEAT ? "ON EVERY BEAT" : "UNDER THE KICK LAYER'S HITS",
+    sv_label(10, 100, master0 ? "HOME'S PUMP AT 0: NOTHING PUMPS" : q->src == SA_PS_BEAT ? "ON EVERY BEAT" : q->src == SA_PS_8THS ? "ON EVERY 8TH: FAST" :
+             q->src == SA_PS_OFF ? "ON THE OFF-BEATS: THE BOUNCE" : "UNDER THE KICK LAYER'S HITS",
              master0 ? T_ACCENT : T_DIM);
 }
 
@@ -2021,8 +2025,6 @@ static void sv_panel_space(sa_ui *u)
     sv_label(134, 50, "FRONT IS UP", T_MID);
     sv_label(134, 66, "ON SPEAKERS", T_MID);
     sv_label(134, 80, "AND HEADPHONES", T_MID);
-    sv_label(10, 106, s->sp[me].h > 0 ? "ABOVE YOU: BRIGHTER, MORE ROOM" : s->sp[me].h < 0 ? "BELOW YOU: DARKER, THE FLOOR" :
-                                                                                 "AT EAR HEIGHT", T_MID);
 }
 
 static void sv_panel_layer(sa_ui *u)
@@ -3444,7 +3446,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         sa_pumpl *q = &s->pl[sv_clampi(e->part, 0, SA_SYNTHS - 1)];
         if (i == 0) SV_ADJ(q->depth, 5, 0, 100);
         else if (i == 1) SV_ADJ(q->rel, 5, 0, 100);
-        else if (i == 2) q->src = (uint8_t)(d > 0 ? SA_PS_BEAT : SA_PS_KICK);
+        else if (i == 2) q->src = (uint8_t)sv_clampi(q->src + d, 0, SA_PSRCS - 1);
         else q->on = (uint8_t)(d > 0);
         if (i < 2) q->on = 1;
         break;
@@ -3479,8 +3481,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         if (sv_page_now(u) == SVP_SPACE) {
             if (i == 0) s->sp[p].az = (int8_t)sv_clampi(s->sp[p].az + d, -36, 36);
             else if (i == 1) s->sp[p].dist = (uint8_t)sv_clampi(s->sp[p].dist + d * 2, 0, 100);
-            else if (i == 2) s->sp[p].h = (int8_t)sv_clampi(s->sp[p].h + d * 2, -50, 50);
-            else s->sp[p].move = (uint8_t)sv_clampi(s->sp[p].move + d, 0, 3);
+            else if (i == 3) s->sp[p].move = (uint8_t)sv_clampi(s->sp[p].move + d, 0, 3);
         } else {
             if (i == 0) s->sp[p].move = (uint8_t)sv_clampi(s->sp[p].move + d, 0, 3);
             else if (i == 1) s->sp[p].speed = (uint8_t)sv_clampi(s->sp[p].speed + d, 0, 7);

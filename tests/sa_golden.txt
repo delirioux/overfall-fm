@@ -44,11 +44,11 @@ stopped, tails                     screen 83b5de9d sound f28c409b page 0 bpm 120
 HOME held: start page              screen 093eebad sound 6abc9dc5 page 8 bpm 120
 MENU                               screen 4c438a54 sound 3a0addc5 page 3 bpm 120
 MIDI OUT                           screen 87e87f94 sound 3a0addc5 page 3 bpm 120
-SYSTEM                             screen 87a17bd5 sound 3a0addc5 page 3 bpm 120
+SYSTEM                             screen 2c519616 sound 3a0addc5 page 3 bpm 120
 SESSIONS                           screen 8a70b29b sound 3a0addc5 page 3 bpm 120
 HOME                               screen 1bb1d8d5 sound 3a0addc5 page 0 bpm 120
 session save 1 load 0
-flash after the walk               flash 88ce2fd2
+flash after the walk               flash 5ffa07bf
 style HOUSE                        screen 474fd538 sound ea087382 page 0 bpm 124
 style TECH HOUSE                   screen d090cc76 sound cf451905 page 0 bpm 125
 style DEEP HOUSE                   screen bdcfc0e2 sound 3d1997c9 page 0 bpm 121
@@ -67,11 +67,11 @@ style DRUM & BASS                  screen cbaa7358 sound 13c7c32e page 0 bpm 170
 style SURPRISE ME                  screen 9d3f8ef8 sound 4386421f page 0 bpm 117
 style BIG BAND                     screen d862edec sound 6617fb02 page 0 bpm 149
 style FANFARE                      screen 0c24b5ee sound 308b2c55 page 0 bpm 111
-style LOUNGE                       screen 932303ba sound a430b76a page 0 bpm 122
-style AMBIENT                      screen 12281cc1 sound 3be3543f page 0 bpm 70
+style LOUNGE                       screen 932303ba sound f5c0f73a page 0 bpm 122
+style AMBIENT                      screen 12281cc1 sound 05a21751 page 0 bpm 70
 style COSMIC SYNTH                 screen d721d5a4 sound 74e19527 page 0 bpm 104
 style BOSSA NOVA                   screen 00cee04d sound 038cf9f7 page 0 bpm 95
-style DOWNTEMPO                    screen 55606d24 sound 6be3f25a page 0 bpm 88
+style DOWNTEMPO                    screen 55606d24 sound 6f24820e page 0 bpm 88
 style NU-METAL                     screen 3e2b93a1 sound 3edf7dbf page 0 bpm 100
 style NU-METAL BALLAD              screen 153a3cf1 sound e36af213 page 0 bpm 70
 style NIGHT                        screen dcc060b0 sound a4c55016 page 0 bpm 99
