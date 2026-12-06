@@ -933,6 +933,23 @@ int main(int argc, char **argv)
             if (!strcmp(SAS_STYLE[k].name, "JAZZ")) jazz = k;
             if (!strcmp(SAS_STYLE[k].name, "LATIN")) latin = k;
         }
+        for (int k = 0; k < SAS_NSTYLES; ++k)            /* a fresh groove: sas_fix (the load's check) changes nothing */
+            for (uint32_t sd = 1; sd < 9; ++sd) {
+                static sa_settings u;
+                sas_style_apply(&t, k, sd, &pl, 0x3F);
+                sa_compose_settings(&t, sd, 0x0F);
+                u = t;
+                sas_fix(&u);
+                if (memcmp(&u, &t, sizeof t)) {
+                    const uint8_t *x = (const uint8_t *)&u, *y = (const uint8_t *)&t;
+                    size_t o = 0;
+                    while (x[o] == y[o]) ++o;
+                    printf("FIX CHANGES %s seed %u at byte %zu (%u -> %u)\n", SAS_STYLE[k].name, (unsigned)sd, o, y[o], x[o]);
+                    CHECK(0, "a fresh groove passes sas_fix unchanged");
+                    k = SAS_NSTYLES;
+                    break;
+                }
+            }
         sas_style_apply(&t, house, 11, &pl, 0x3F);
         t.meter = SA_MT_44;
         sa_compose_settings(&t, 5, 0x0F);

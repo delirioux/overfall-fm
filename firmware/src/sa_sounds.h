@@ -729,7 +729,13 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
         static const uint8_t MODE[5] = {SA_AR_UP, SA_AR_UPDOWN, SA_AR_DOWN, SA_AR_CONVERGE, SA_AR_PINKY};
         sa_code *c = &s->code[SA_L_ARP];
         int a = SAS_R(2), k = y->chord[a] ? sas_find(y->chord[a]) : -1;
-        if (k < 0 || !sas_fits(SA_PART_ARP, k)) k = pool->nkeys ? pool->keys[SAS_R(pool->nkeys)] : sas_default(SA_PART_ARP);
+        if (k < 0 || !sas_fits(SA_PART_ARP, k)) {      /* (else a pool's keys that fits the side slot, else the default) */
+            int n = pool->nkeys, w = n ? SAS_R(n) : 0;
+            k = -1;
+            for (int i = 0; i < n && k < 0; ++i)
+                if (sas_fits(SA_PART_ARP, pool->keys[(w + i) % n])) k = pool->keys[(w + i) % n];
+            if (k < 0) k = sas_default(SA_PART_ARP);
+        }
         c->sound = (uint16_t)k;
         c->amode = MODE[SAS_R(5)];
         c->arate = (uint8_t)(SAS_R(3) ? SA_RATE_16 : SA_RATE_8);

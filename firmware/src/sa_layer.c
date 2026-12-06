@@ -1137,7 +1137,7 @@ void sa_settings_fix(sa_settings *s)
             if (mod_skip(c->type, m->type, m->val)) m->type = SA_M_OFF;
         }
         c->own = (uint8_t)(c->own ? 1 : 0);
-        c->ooct = (uint8_t)clampi(c->ooct, 1, 6);
+        if (c->type == SA_T_SYNTH) c->ooct = (uint8_t)clampi(c->ooct, 1, 6);   /* (a drum's: unused, left as made) */
         for (int i = 0; i < 16; ++i)               /* (a note sn: any int8 is one, relative (SA_REL0) or not) */
             c->sl[i] = (uint8_t)clampi(c->sl[i], 1, 16);
         c->amode = (uint8_t)(c->amode < (c->type == SA_T_DRUM ? SA_DVARS : SA_AR_MODES) ? c->amode : 0);   /* (a drum: its
