@@ -29,7 +29,7 @@ HOME: ADD TRACK                    screen 0dbd7b48 sound 8cefa70a page 0 bpm 120
 HOME: back                         screen 89c6345d sound d00f3f6b page 0 bpm 120
 KEY                                screen b508c8cb sound f92a5bd7 page 2 bpm 120
 KEY turned                         screen cbbdfd6e sound 7ef92b72 page 2 bpm 120
-MIXER                              screen 12d7f05a sound 5daa3b52 page 5 bpm 120
+MIXER                              screen acd9ea50 sound 5daa3b52 page 5 bpm 120
 MIXER level                        screen d081f6f8 sound 94c67509 page 5 bpm 120
 STYLE                              screen b7880db2 sound 8119687a page 5 bpm 120
 LIVE                               screen 0717de69 sound 01de0469 page 5 bpm 120

@@ -441,6 +441,9 @@ int main(int argc, char **argv)
         sv_cards_of(&ui, c);
         CHECK(!c[0].off && c[1].off && c[2].off, "MOVE STILL: SPEED, DEPTH not shown");
         g.s.sp[p].move = (uint8_t)mv;
+        fx_to(SVP_FEEL2);                         /* (Overfall FM) not heard on a bass: FEEL's MOOD (CMPLX is) */
+        sv_cards_of(&ui, c);
+        CHECK(c[1].off && !c[2].off && !strcmp(c[2].label, "CMPLX"), "BASS: FEEL's MOOD not shown, CMPLX shown");
         fx_to(SVP_TRACK);
     }
     sv_knob(&ui, SV_K3, -2);

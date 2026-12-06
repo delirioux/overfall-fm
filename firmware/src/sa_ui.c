@@ -317,6 +317,22 @@ static void sv_drum_sync(sa_ui *u)               /* the row picked: its slot */
     u->layer = u->drow < n ? rows[u->drow] : -1;
 }
 
+/* (Overfall FM) a FEEL setting the composer, for this track's ROLE, makes no difference a listener hears with
+ * (tools/sa_sweep.c: under -30 dB on the mix, the part written again): not shown there (shown on the tracks where it
+ * is heard). PAD and PLUCK: as yet not measured, all shown */
+static bool sv_feel_heard(const sa_settings *s, int part, int f)
+{
+    int ro = part == SA_PART_DRUMS ? -1 : sa_role(s, part);
+    switch (f) {
+    case SA_FL_DENSITY: return ro != SA_RO_ARP;
+    case SA_FL_ENERGY: return ro != -1 && ro != SA_RO_ARP && ro != SA_RO_SFX;
+    case SA_FL_SWING: return ro != SA_RO_LEAD && ro != SA_RO_SFX;
+    case SA_FL_COMPLEX: return ro != SA_RO_CHORDS && ro != SA_RO_ARP;
+    case SA_FL_MOOD: return ro != -1 && ro != SA_RO_BASS && ro != SA_RO_CHORDS && ro != SA_RO_ARP;
+    default: return true;
+    }
+}
+
 /* a layer's pages, in FX's order */
 /* (Overfall FM) a track's pages in Overfall's order: TRACK, SOUND, ARP and GATE, the place (PAN, PAN 3D, PUMP), FEEL
  * (the modifiers), MANUAL (with TYPE and MUTE). DRUMS: TRACK (the row, its drum, its level and accent), SOUND (the
@@ -593,6 +609,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             if (p == SA_PART_DRUMS) sv_card_txt(&c[1], "PUMP", "-", -1, false);   /* (the drums never duck) */
             else sv_card_num(&c[1], "PUMP", s->pl[p].on ? s->pl[p].depth : 0, 0, 100);
             sv_card_num(&c[2], "ENERGY", e, 0, 100);
+            if (!sv_feel_heard(s, p, SA_FL_ENERGY)) sv_card_off(&c[2]);   /* (FEEL's ENERGY: not heard on this track) */
             sv_card_txt(&c[3], MS[ms], ms == 2 ? "ALONE" : ms ? "OUT" : sv_pname(u, p), ms * 500, ms > 0);
         }
         return;
@@ -707,6 +724,8 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_num(&c[1], "RESO", v->reso, 0, 100);
             sv_card_num(&c[2], "DRIVE", v->drive, 0, 100);
             sv_card_num(&c[3], "ENV", v->env, 0, 100);
+            if (lc->part == SA_PART_ARP || lc->part == SA_PART_SFX) sv_card_off(&c[2]);   /* (ARP's, SFX's voices: no DRIVE
+                                                    * on them, Felucca's insert not in their path) */
             if (sas_of_engine(lc->sound) == 4) { sv_card_off(&c[1]); sv_card_off(&c[3]); }   /* (Overfall's tape keys: no
                                                     * filter, no RESO, no ENV) */
         }
@@ -793,6 +812,10 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         sv_card_num(&c[1], "RELEASE", q->rel, 0, 100);
         sv_card_txt(&c[2], "SOURCE", q->src == SA_PS_BEAT ? "BEAT" : "KICK", -1, false);
         sv_card_txt(&c[3], "PUMP", q->on ? "ON" : "OFF", -1, false);
+        {   /* (Overfall FM) a LEAD or SFX: ON/OFF, RELEASE and SOURCE not heard (its DEPTH is): not shown */
+            int ro = sa_role(s, sv_clampi(lc->part, 0, SA_SYNTHS - 1));
+            if (ro == SA_RO_LEAD || ro == SA_RO_SFX) for (int k = 1; k < 4; ++k) sv_card_off(&c[k]);
+        }
         break;
     }
     case SVP_MOD:
@@ -862,6 +885,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         for (int i = 0; i < 4; ++i) {
             int f = (sv_page_now(u) == SVP_FEEL2 ? 4 : 0) + i;
             sv_card_num(&c[i], FN[f], SA_FL_FROM0(f) ? fl[f] : 50 + fl[f], 0, 100);
+            if (!sv_feel_heard(s, sv_track_part(u), f)) sv_card_off(&c[i]);   /* (not heard on this track) */
         }
         break;
     }
