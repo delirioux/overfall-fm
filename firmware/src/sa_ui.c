@@ -2866,33 +2866,66 @@ static void sv_track_knob(sa_ui *u, int l, int i, int d)
     u->changed = true;
 }
 
-static void sv_knob_i(sa_ui *u, int k, int d);
-void sv_knob(sa_ui *u, int k, int d)               /* (Overfall FM) a track's setting changed, noted: for the patterns after */
-{                                                  /* this (the CHAIN's), as the instruments are */
+/* (Overfall FM) a track's settings as they were before a knob or a button: what changed is noted for the CHAIN's patterns
+ * (sa_fw.c carries it into them, as the instruments) */
+typedef struct {
+    sa_live live[SA_LAYERS];
+    sa_gate gate[SA_LAYERS];
+    sa_pan pan[SA_LAYERS];
+    uint8_t ar[SA_LAYERS][4], dv, dm, gl[16];
+    uint8_t sp[SA_PARTS][sizeof ((sa_settings *)0)->sp[0]], pl[SA_SYNTHS][sizeof ((sa_settings *)0)->pl[0]];
+    int8_t fl[SA_PARTS][8], tr[SA_SYNTHS];
+} sv_snap;
+static void sv_snap_glob(const sa_settings *s, uint8_t *gl)
+{
+    const uint8_t v[16] = {s->filter, s->feel, s->mreso, s->pump, s->reverb, s->delay, s->width, (uint8_t)s->sp_amt,
+                           (uint8_t)s->room_size, (uint8_t)s->room_tone, s->evolve, s->ktune, s->ktone, s->kdecay, s->kdrive, 0};
+    memcpy(gl, v, 16);
+}
+static void sv_snap_take(const sa_settings *s, sv_snap *w)
+{
+    memcpy(w->live, s->live, sizeof w->live);
+    memcpy(w->gate, s->gate, sizeof w->gate);
+    memcpy(w->pan, s->pan, sizeof w->pan);
+    memcpy(w->sp, s->sp, sizeof w->sp);
+    memcpy(w->pl, s->pl, sizeof w->pl);
+    memcpy(w->fl, s->fl, sizeof w->fl);
+    memcpy(w->tr, s->trans, sizeof w->tr);
+    for (int l = 0; l < SA_LAYERS; ++l) memcpy(w->ar[l], &s->code[l].amode, 4);
+    w->dv = s->dvol;
+    w->dm = s->dmute;
+    sv_snap_glob(s, w->gl);
+}
+static void sv_snap_note(sa_ui *u, const sv_snap *w)
+{
     const sa_settings *s = &u->g->s;
-    sa_live was[SA_LAYERS];
-    sa_gate wg[SA_LAYERS];
-    uint8_t ar[SA_LAYERS][4], dv = s->dvol, dm = s->dmute;
-    uint8_t wsp[SA_PARTS][sizeof s->sp[0]], wpl[SA_SYNTHS][sizeof s->pl[0]];
-    int8_t wfl[SA_PARTS][8];
-    memcpy(was, s->live, sizeof was);
-    memcpy(wg, s->gate, sizeof wg);
-    memcpy(wsp, s->sp, sizeof wsp);
-    memcpy(wpl, s->pl, sizeof wpl);
-    memcpy(wfl, s->fl, sizeof wfl);
-    for (int l = 0; l < SA_LAYERS; ++l) memcpy(ar[l], &s->code[l].amode, 4);
-    sv_knob_i(u, k, d);
-    for (int l = 0; l < SA_LAYERS; ++l)            /* (LEVEL, MUTE, CUT .., its GATE, its arpeggiator) */
-        if (memcmp(&was[l], &s->live[l], sizeof was[l]) || memcmp(&wg[l], &s->gate[l], sizeof wg[l]) ||
-            memcmp(ar[l], &s->code[l].amode, 4))
+    uint8_t gn[16];
+    uint16_t was = u->mix_chg;
+    for (int l = 0; l < SA_LAYERS; ++l)            /* (LEVEL, MUTE, CUT .., its GATE, PAN, arpeggiator) */
+        if (memcmp(&w->live[l], &s->live[l], sizeof w->live[l]) || memcmp(&w->gate[l], &s->gate[l], sizeof w->gate[l]) ||
+            memcmp(w->ar[l], &s->code[l].amode, 4) || memcmp(&w->pan[l], &s->pan[l], sizeof w->pan[l]))
             u->mix_chg |= (uint16_t)(1u << l);
-    for (int p = 0; p < SA_PARTS; ++p) {           /* (its part's: SPACE, PUMP, FEEL) */
-        bool ch = memcmp(wsp[p], &s->sp[p], sizeof wsp[p]) || memcmp(wfl[p], s->fl[p], sizeof wfl[p]) ||
-                  (p < SA_SYNTHS && memcmp(wpl[p], &s->pl[p], sizeof wpl[p]));
+    for (int p = 0; p < SA_PARTS; ++p) {           /* (its part's: SPACE, PUMP, FEEL, TRANSPOSE) */
+        bool ch = memcmp(w->sp[p], &s->sp[p], sizeof w->sp[p]) || memcmp(w->fl[p], s->fl[p], sizeof w->fl[p]) ||
+                  (p < SA_SYNTHS && (memcmp(w->pl[p], &s->pl[p], sizeof w->pl[p]) || w->tr[p] != s->trans[p]));
         int l = p == SA_PART_DRUMS ? -1 : sa_part_layer(p);
         if (ch) u->mix_chg |= (uint16_t)(l < 0 ? 0x8000u : 1u << l);
     }
-    if (dv != s->dvol || dm != s->dmute) u->mix_chg |= 0x8000u;
+    if (w->dv != s->dvol || w->dm != s->dmute) u->mix_chg |= 0x8000u;
+    sv_snap_glob(s, gn);
+    if (memcmp(w->gl, gn, sizeof gn)) u->mix_chg |= 0x4000u;   /* (the whole groove's: HOME's FILTER, SWING, RESO, PUMP; the
+                                                    * SPACE's REVERB DELAY WIDTH, the room; EVOLVE; the kit's TUNE ..) */
+    int n = 0;
+    for (uint16_t m = (uint16_t)(u->mix_chg & ~was & 0x0FFFu); m; m &= (uint16_t)(m - 1u)) n++;
+    if (n > 3) u->mix_chg = was;                   /* (many tracks at once: another groove came in, not a change of yours) */
+}
+static void sv_knob_i(sa_ui *u, int k, int d);
+void sv_knob(sa_ui *u, int k, int d)
+{
+    sv_snap w;
+    sv_snap_take(&u->g->s, &w);
+    sv_knob_i(u, k, d);
+    sv_snap_note(u, &w);
 }
 static void sv_knob_i(sa_ui *u, int k, int d)
 {
@@ -3314,7 +3347,15 @@ static void sv_knob_i(sa_ui *u, int k, int d)
 #undef SV_ADJ
 }
 
-void sv_button(sa_ui *u, int b, bool down)
+static void sv_button_i(sa_ui *u, int b, bool down);
+void sv_button(sa_ui *u, int b, bool down)         /* (Overfall FM) a setting a button changed (a MUTE ..): noted, as a knob's */
+{
+    sv_snap w;
+    sv_snap_take(&u->g->s, &w);
+    sv_button_i(u, b, down);
+    sv_snap_note(u, &w);
+}
+static void sv_button_i(sa_ui *u, int b, bool down)
 {
     sa_groove *g = u->g;
     if (b == SV_B_SEQ) {                           /* (held a second: GENERATE, sv_tick; a tap acts as ever) */

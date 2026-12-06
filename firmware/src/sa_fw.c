@@ -1220,13 +1220,21 @@ static void sa_instr_carry(void)
             t->live[l] = sa_g.s.live[l];
             t->live[l].hand = h;
             t->gate[l] = sa_g.s.gate[l];
+            t->pan[l] = sa_g.s.pan[l];
             if (t->code[l].type == sa_g.s.code[l].type) memcpy(&t->code[l].amode, &sa_g.s.code[l].amode, 4);
             int p = sa_g.s.code[l].part;
             if (sa_g.s.code[l].type == SA_T_SYNTH && p < SA_PARTS) {
                 t->sp[p] = sa_g.s.sp[p];
                 memcpy(t->fl[p], sa_g.s.fl[p], sizeof t->fl[p]);
-                if (p < SA_SYNTHS) t->pl[p] = sa_g.s.pl[p];
+                if (p < SA_SYNTHS) { t->pl[p] = sa_g.s.pl[p]; t->trans[p] = sa_g.s.trans[p]; }
             }
+        }
+        if (mx & 0x4000u) {                                  /* (the whole groove's: FILTER, SWING, RESO, PUMP, REVERB ..) */
+            t->filter = sa_g.s.filter; t->feel = sa_g.s.feel; t->mreso = sa_g.s.mreso; t->pump = sa_g.s.pump;
+            t->reverb = sa_g.s.reverb; t->delay = sa_g.s.delay; t->width = sa_g.s.width;
+            t->sp_amt = sa_g.s.sp_amt; t->room_size = sa_g.s.room_size; t->room_tone = sa_g.s.room_tone;
+            t->evolve = sa_g.s.evolve;
+            t->ktune = sa_g.s.ktune; t->ktone = sa_g.s.ktone; t->kdecay = sa_g.s.kdecay; t->kdrive = sa_g.s.kdrive;
         }
         if (mx & 0x8000u) {
             t->dvol = sa_g.s.dvol;
