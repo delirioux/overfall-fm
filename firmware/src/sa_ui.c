@@ -4136,6 +4136,8 @@ uint32_t sv_play_dim(const sa_ui *u)
 void sv_tick(sa_ui *u, int ms)
 {
     sa_groove *g = u->g;
+    if (g->playing) u->started = true;             /* (Overfall FM) a groove played (PLAY on the start page too): it is
+                                                    * the one CONTINUE goes back to, LAST not loaded over it */
     if (g->msg_new) {
         g->msg_new = 0;
         sv_msg(u, g->msg);

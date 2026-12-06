@@ -212,6 +212,13 @@ int main(int argc, char **argv)
     ui.start_pick = 0;
     press(SV_B_SEQ);
     CHECK(ui.page == SV_PG_MAIN && ui.req_act < 0, "CONTINUE once going: back to the groove, nothing loaded");
+    sv_init(&ui, &g);                              /* (power-on, PLAY on the start page, no choice made) */
+    ui.sets[SV_LAST].used = 1;
+    g.playing = true;
+    sv_tick(&ui, 16);
+    g.playing = false;
+    press(SV_B_SEQ);
+    CHECK(ui.req_act < 0 && ui.page == SV_PG_MAIN, "CONTINUE after a groove played: that one, LAST not loaded over it");
     sv_init(&ui, &g);
     sv_knob(&ui, SV_K_PRESETS, 3);
     CHECK(ui.start_pick == SV_STARTS - 1 && SV_STARTS == 4, "(Overfall FM) four ways in: LAST, EMPTY, COMPOSE A GROOVE, LOAD");
