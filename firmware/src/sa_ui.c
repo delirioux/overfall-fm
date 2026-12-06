@@ -1009,7 +1009,7 @@ static void sv_draw_foot(sa_ui *u)
         sv_cpy(r, u->wz_mode ? "SEQ: START" : "SEQ: WRITE IT", sizeof r);
     } else if (u->page == SV_PG_SETS) {
         static const char *const ACT[SV_SA_ACTS] = {"SEQ: PLAY IT", "SEQ: SAVE INTO IT", "SEQ: CLEAR", "SEQ: NEW SONG", "SEQ: COMPOSE"};
-        sv_cpy(r, g->set_next ? "IN ON THE 1" : ACT[sv_wrap(u->set_act, SV_SA_ACTS)], sizeof r);
+        sv_cpy(r, g->set_next && !u->arm_chain ? "IN ON THE 1" : ACT[sv_wrap(u->set_act, SV_SA_ACTS)], sizeof r);
     } else if (sv_add_on(u)) {                     /* (Overfall FM) SEQ enters: here it adds, armed it deletes */
         sv_cpy(r, "SEQ: ADD", sizeof r);
     } else if (u->del_arm) {
@@ -1027,7 +1027,7 @@ static void sv_draw_foot(sa_ui *u)
     } else if (u->page == SV_PG_MAIN) {
         sv_cpy(r, u->home2 == 3 ? "HOME: BACK" : u->home2 == 4 ? "SEQ: ADD" : u->hsel > 0 ? "FX: OPEN" : u->home2 == 2 ? "FX: ADD TRACK" : u->home2 == 1 ? "FX: PARTS" : "FX: RESO", sizeof r);
     } else if (u->page == SV_PG_MIXER) {
-        sv_cpy(r, u->mixmute == 5 ? "GLO: BACK" : u->mixmute == 4 ? (u->g->set_next ? "IN ON THE 1" : u->g->playing && sa_build_peek(u->g) >= 0 ? "SEQ: NEXT IN" : "SEQ: SET IT UP") : u->mixmute == 3 ? (u->g->set_next ? "IN ON THE 1" : "SEQ: A NEW GROOVE") : "GLO: STYLE", sizeof r);
+        sv_cpy(r, u->mixmute == 5 ? "GLO: BACK" : u->mixmute == 4 ? (u->g->set_next && !u->arm_chain ? "IN ON THE 1" : u->g->playing && sa_build_peek(u->g) >= 0 ? "SEQ: NEXT IN" : "SEQ: SET IT UP") : u->mixmute == 3 ? (u->g->set_next && !u->arm_chain ? "IN ON THE 1" : "SEQ: A NEW GROOVE") : "GLO: STYLE", sizeof r);
     }
     uint32_t sig = sv_hash(sv_hash((uint32_t)(now + 1) * 7u + (uint32_t)g->playing * 3u + ux.gen * 11u +
                                    (uint32_t)u->fx * 101u + (uint32_t)np * 1009u, l), r);
@@ -2607,15 +2607,45 @@ static void sv_msg(sa_ui *u, const char *m)
     sv_cpy(u->msg, m, sizeof u->msg);
     u->msg_ms = SV_MSG_S[u->msg_s < 5 ? u->msg_s : 1];
 }
+#define SV_TOAST_Y 110
+static sa_ui *sv_toast_u;                       /* (the one whose message goes over every blit) */
+static int32_t sv_toast_w(const sa_ui *u)
+{
+    int32_t w = text_w(&AF_S, u->msg) + 20;
+    return w > 232 ? 232 : w;
+}
+static void sv_toast_paint(const sa_ui *u, int32_t x, int32_t y, int32_t w)
+{
+    cv_rrect(x, y, w, 22, 5, T_ACCENT, T_BG);
+    cv_text_in(x, y + CAP_IN(S, 22), w, &AF_S, u->msg, T_INK, T_ACCENT);
+}
+/* (cv_pre_blit) a page's part blitted where the message is: the message drawn into it first, so the screen never
+ * shows the part without it (it flickered: the part, then the message over it) */
+static void sv_toast_over(uint32_t x, uint32_t y, uint32_t r0)
+{
+    const sa_ui *u = sv_toast_u;
+    if (!u || u->msg_ms <= 0 || !u->msg[0]) return;
+    int32_t w = sv_toast_w(u), tx = 120 - w / 2;
+    if ((int32_t)x >= tx + w || (int32_t)(x + cv_w) <= tx || (int32_t)(y + cv_h) <= SV_TOAST_Y ||
+        (int32_t)(y + r0) >= SV_TOAST_Y + 22)
+        return;
+    int32_t oy = cv_oy;
+    int16_t c0 = cv_cy0, c1 = cv_cy1;
+    cv_oy = 0, cv_cy0 = 0, cv_cy1 = (int16_t)cv_h;
+    sv_toast_paint(u, tx - (int32_t)x, SV_TOAST_Y - (int32_t)y, w);
+    cv_oy = oy, cv_cy0 = c0, cv_cy1 = c1;
+}
 static void sv_draw_toast(sa_ui *u)             /* (the screen's middle, last: over whatever the page draws) */
 {
+    sv_toast_u = u;
+    cv_pre_blit = GFX_HOOKS ? 0 : sv_toast_over;   /* (the host's lint: a part's text out of its canvas; not there) */
     if (u->msg_ms <= 0 || !u->msg[0]) return;
-    int32_t w = text_w(&AF_S, u->msg) + 20;
-    if (w > 232) w = 232;
+    int32_t w = sv_toast_w(u);
     cv_begin((uint32_t)w, 22, T_BG);
-    cv_rrect(0, 0, w, 22, 5, T_ACCENT, T_BG);
-    cv_text_in(0, CAP_IN(S, 22), w, &AF_S, u->msg, T_INK, T_ACCENT);
-    cv_blit((uint32_t)(120 - w / 2), 110);
+    sv_toast_paint(u, 0, 0, w);
+    cv_pre_blit = 0;                            /* (its own blit: drawn already) */
+    cv_blit((uint32_t)(120 - w / 2), SV_TOAST_Y);
+    cv_pre_blit = GFX_HOOKS ? 0 : sv_toast_over;
 }
 
 static void sv_goto(sa_ui *u, int page)

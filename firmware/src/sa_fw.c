@@ -819,6 +819,7 @@ static void sa_set_do(int act, int k)
         fm1_irq_off();
         sa_g.set_keep = true;                                /* (1.0.3: kept as it comes in, not as asked) */
         sa_set_arm(&sa_g, &sa_next);
+        sa_u.arm_chain = false;
         fm1_irq_on();
         sv_cpy(m, SAS_STYLE[k % SAS_NSTYLES].name, sizeof m);
         sv_cat(m, sa_g.playing ? ": ON THE 1" : " IN", sizeof m);
@@ -843,6 +844,7 @@ static void sa_set_do(int act, int k)
         sa_g.build_cue = (uint8_t)st;
         sa_g.set_keep = true;
         sa_set_arm(&sa_g, &sa_next);
+        sa_u.arm_chain = false;
         fm1_irq_on();
         sv_cpy(m, "LIVE: ", sizeof m);
         sv_cat(m, SAS_STYLE[k % SAS_NSTYLES].name, sizeof m);
@@ -864,6 +866,7 @@ static void sa_set_do(int act, int k)
         fm1_irq_off();
         sa_g.set_keep = false;                               /* (a pattern: its own) */
         sa_set_arm(&sa_g, &sa_next);
+        sa_u.arm_chain = false;
         fm1_irq_on();
         sv_cat(m, sa_g.playing ? ": ON THE 1" : " IN", sizeof m);
         break;
@@ -928,6 +931,7 @@ static void sa_set_do(int act, int k)
             fm1_irq_off();
             sa_g.set_keep = false;
             sa_set_arm(&sa_g, &base);
+            sa_u.arm_chain = false;
             fm1_irq_on();
             sa_u.song.on = 0;
             sv_cpy(m, "COMPOSED: IT GROWS, EVOLVES", sizeof m);
@@ -943,6 +947,7 @@ static void sa_set_do(int act, int k)
             fm1_irq_off();
             sa_g.set_keep = false;
             sa_set_arm(&sa_g, &base);
+            sa_u.arm_chain = false;
             fm1_irq_on();
             sa_u.song.on = 0;
             sv_cpy(m, "EMPTY: TRACK BY TRACK", sizeof m);
@@ -953,6 +958,7 @@ static void sa_set_do(int act, int k)
         sa_g.s.bpm = base.bpm;                               /* (the song's tempo, which every section keeps) */
         sa_g.set_keep = false;
         sa_set_arm(&sa_g, &sa_bank[0]);
+        sa_u.arm_chain = false;
         fm1_irq_on();
         if (!sa_g.playing) sa_bank_flush();
         sv_cpy(m, "A SONG: PATTERNS 1-5, CHAIN ON", sizeof m);
@@ -988,6 +994,7 @@ static void sa_set_do(int act, int k)
         fm1_irq_off();
         sa_g.set_keep = false;
         sa_set_arm(&sa_g, &sa_next);
+        sa_u.arm_chain = false;
         fm1_irq_on();
         sa_bank_flush();
         sv_cat(m, " IN: PLAY", sizeof m);
@@ -1327,6 +1334,7 @@ static bool sa_song_arm(int k)
     fm1_irq_off();
     sa_g.set_keep = false;                                   /* (SONG: each set its own) */
     sa_set_arm(&sa_g, &sa_song_set);
+    sa_u.arm_chain = true;                                   /* (no "IN ON THE 1" for it: nobody picked it) */
     fm1_irq_on();
     return true;
 }

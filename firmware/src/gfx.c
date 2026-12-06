@@ -224,9 +224,12 @@ static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
         cv_px[i] = s;
 }
 
+/* (Overfall FM) what goes over every blit (its message: sa_ui.c), drawn into the canvas first: no flicker under it */
+static void (*cv_pre_blit)(uint32_t x, uint32_t y, uint32_t r0);
 static void cv_blit(uint32_t x, uint32_t y)
 {
     GFX_HOOK_BLIT(x, y, 0u);
+    if (cv_pre_blit) cv_pre_blit(x, y, 0u);
     lcd_blit(x, y, cv_w, cv_h, cv_px);
 }
 
@@ -234,6 +237,7 @@ static void cv_blit(uint32_t x, uint32_t y)
 static void cv_blit_from(uint32_t x, uint32_t y, uint32_t r0)
 {
     GFX_HOOK_BLIT(x, y, r0);
+    if (cv_pre_blit) cv_pre_blit(x, y, r0);
     if (r0 < cv_h)
         lcd_blit(x, y + r0, cv_w, cv_h - r0, cv_px + r0 * cv_w);
 }
