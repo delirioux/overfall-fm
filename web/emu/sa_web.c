@@ -163,14 +163,7 @@ static void lcd_init(void) {}
 
 #include "../../firmware/src/gfx.c"
 #include "../../firmware/src/panel.c"
-#include "../../firmware/src/ui.c"
-#include "../../firmware/src/menu_items.c"
-#include "../../firmware/src/icons.c"
-#include "../../firmware/src/ui_graph.c"
-#include "../../firmware/src/ui_draw.c"
-#include "../../firmware/src/ui_menu.c"
-#include "../../firmware/src/ui_input.c"
-#include "../../firmware/src/ui_layer.c"
+#include "../../firmware/src/fel_kept.c"   /* (what Overfall FM keeps of Felucca's UI) */
 
 /* ------------------------------------------------------------ the flash --- */
 static uint32_t web_flash_writes;
