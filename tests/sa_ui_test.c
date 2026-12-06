@@ -224,7 +224,7 @@ int main(int argc, char **argv)
     sv_init(&ui, &g);
     sv_knob(&ui, SV_K1, 1);
     press(SV_B_SEQ);
-    CHECK(ui.req_act == SV_SA_EMPTY && ui.page == SV_PG_MAIN, "NEW EMPTY GROOVE: an empty groove asked, HOME");
+    CHECK(ui.req_act == SV_SA_EMPTY && ui.page == SV_PG_MAIN && ui.wz_bpm == 120 && ui.wz_key == 0 && ui.wz_scale == SA_SC_MAJOR, "NEW EMPTY GROOVE: an empty groove asked (C MAJOR, 120 BPM), HOME");
     ui.req_act = -1;
     sv_init(&ui, &g);
     sv_view(&ui, SV_V_HOME);                       /* (Overfall FM: GENERATE A GROOVE gone; the fresh groove, HOME) */

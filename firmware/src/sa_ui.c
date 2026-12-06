@@ -2460,10 +2460,10 @@ static void sv_start_go(sa_ui *u)
         u->wz_mode = 1;
         u->wz_style = u->g->s.style;
         u->wz_ds = u->wz_bs = 0;
-        u->wz_key = u->g->s.harm.key;
-        u->wz_bpm = u->g->s.bpm;
-        u->wz_meter = u->g->s.meter;
-        u->wz_scale = u->g->s.harm.scale;
+        u->wz_key = 0;                             /* (the most standard: C MAJOR, 120 BPM, 4/4) */
+        u->wz_bpm = 120;
+        u->wz_meter = SA_MT_44;
+        u->wz_scale = SA_SC_MAJOR;
         u->wz_prog = u->g->s.harm.prog;
         u->req_act = SV_SA_EMPTY;                  /* (every track empty) */
         u->req_slot = 0;
