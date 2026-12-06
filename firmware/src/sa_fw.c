@@ -1195,8 +1195,9 @@ static bool sa_song_arm(int k)
 void fx_clear(void);                                         /* (fx.c) */
 static void sa_instr_carry(void)
 {
-    uint16_t m = sa_u.instr_chg, mx = sa_u.mix_chg;
+    uint16_t m = sa_u.instr_chg, mx = sa_u.mix_chg | sa_g.set_chg;
     sa_u.instr_chg = sa_u.mix_chg = 0;
+    sa_g.set_chg = 0;
     if (!(m | mx) || !sa_u.song.on) return;
     for (int k = -1; k < (int)SV_SETS; ++k) {
         sa_settings *t = k < 0 ? &sa_song_set : &sa_bank[k];
@@ -1212,9 +1213,27 @@ static void sa_instr_carry(void)
             if (t->code[l].type == SA_T_DRUM) t->code[l].amode = sa_g.s.code[l].amode;   /* (a drum's variation) */
         }
         if (m & 0x8000u) t->kit = sa_g.s.kit;
-        for (int l = 0; l < SA_LAYERS; ++l)                  /* (a track's mixer too: LEVEL, MUTE, CUT ..) */
-            if ((mx >> l) & 1u) { uint8_t h = t->live[l].hand; t->live[l] = sa_g.s.live[l]; t->live[l].hand = h; }
-        if (mx & 0x8000u) { t->dvol = sa_g.s.dvol; t->dmute = sa_g.s.dmute; }
+        for (int l = 0; l < SA_LAYERS; ++l) {                /* (a track's settings too: its mixer (LEVEL, MUTE, CUT ..),
+                                                              * GATE, arpeggiator, its part's SPACE, PUMP, FEEL) */
+            if (!((mx >> l) & 1u)) continue;
+            uint8_t h = t->live[l].hand;
+            t->live[l] = sa_g.s.live[l];
+            t->live[l].hand = h;
+            t->gate[l] = sa_g.s.gate[l];
+            if (t->code[l].type == sa_g.s.code[l].type) memcpy(&t->code[l].amode, &sa_g.s.code[l].amode, 4);
+            int p = sa_g.s.code[l].part;
+            if (sa_g.s.code[l].type == SA_T_SYNTH && p < SA_PARTS) {
+                t->sp[p] = sa_g.s.sp[p];
+                memcpy(t->fl[p], sa_g.s.fl[p], sizeof t->fl[p]);
+                if (p < SA_SYNTHS) t->pl[p] = sa_g.s.pl[p];
+            }
+        }
+        if (mx & 0x8000u) {
+            t->dvol = sa_g.s.dvol;
+            t->dmute = sa_g.s.dmute;
+            t->sp[SA_PART_DRUMS] = sa_g.s.sp[SA_PART_DRUMS];
+            memcpy(t->fl[SA_PART_DRUMS], sa_g.s.fl[SA_PART_DRUMS], sizeof t->fl[0]);
+        }
         fm1_irq_on();
         if (k >= 0) sa_bank_dirty |= (uint16_t)(1u << k);
     }

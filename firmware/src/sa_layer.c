@@ -1204,6 +1204,7 @@ static int pick_sound(uint32_t *r, const uint16_t *list, int n) { return n > 0 ?
 /* a layer its new line; false: none to give */
 static void compose_into(sa_code *dst, const sa_code *was, const sa_settings *s, int l, uint32_t seed);
 static void user_merge(sa_code *n, const sa_code *o, uint16_t keep, uint16_t gone);
+static void keep_track(sa_code *dst, const sa_code *was, int l);
 static bool renew_layer(sa_groove *g, int l, uint32_t *r)
 {
     if (l < 0 || l >= SA_LAYERS) return false;
@@ -1215,6 +1216,7 @@ static bool renew_layer(sa_groove *g, int l, uint32_t *r)
             int t = o->type == SA_T_DRUM ? SA_L_DRUM0 : l, n = t == SA_L_DRUM0 ? SA_DROWS : 1;
             for (int k = 0; k < n; ++k) if (g->u_hold[t + k]) return false;   /* (you just changed it: left alone) */
             compose_into(g->ed, g->s.code, &g->s, t, rnd_next(r));
+            keep_track(g->ed, g->s.code, t);       /* (EVOLVE writes notes: the settings stay) */
             for (int k = 0; k < n; ++k) {          /* your steps kept in the new line */
                 user_merge(&g->ed[t + k], &g->s.code[t + k], g->u_keep[t + k], g->u_gone[t + k]);
                 g->s.code[t + k] = g->ed[t + k];
@@ -1438,6 +1440,9 @@ static void drop_now(sa_groove *g)
         }
         g->arp_i[l] = 0;
     }
+    for (int l = 0; l < SA_LAYERS; ++l)            /* (your GATE, your arpeggiator: noted, for the CHAIN) */
+        if (memcmp(&g->ed_gate[l], &g->s.gate[l], sizeof g->ed_gate[l]) || memcmp(&g->ed[l].amode, &g->s.code[l].amode, 4))
+            g->set_chg |= (uint16_t)(1u << l);
     memcpy(g->s.code, g->ed, sizeof g->ed);
     memcpy(g->s.gate, g->ed_gate, sizeof g->ed_gate);
     g->s.harm = g->ed_harm;
@@ -2556,7 +2561,25 @@ static void compose_into(sa_code *dst, const sa_code *was, const sa_settings *s,
     comp_cut(c, s);
 }
 
-void sa_compose(sa_groove *g, int l, uint32_t seed) { compose_into(g->ed, g->s.code, &g->s, l, seed); }
+/* (Overfall FM) a track written anew keeps its settings, the user's: the arpeggiator (MODE, RATE, RANGE, GATE), a drum's
+ * variation; only its notes are new (a track that was out: all the composer's) */
+static void keep_sets(sa_code *n, const sa_code *o)
+{
+    if (o->type != n->type || o->pat == SA_PAT_OFF || o->type == SA_T_NONE) return;
+    n->amode = o->amode;
+    if (n->type == SA_T_SYNTH) { n->arate = o->arate; n->arange = o->arange; n->agate = o->agate; }
+}
+static void keep_track(sa_code *dst, const sa_code *was, int l)
+{
+    if (l >= SA_L_DRUM0 && l < SA_L_DRUM0 + SA_DROWS)
+        for (int k = 0; k < SA_DROWS; ++k) keep_sets(&dst[SA_L_DRUM0 + k], &was[SA_L_DRUM0 + k]);
+    else keep_sets(&dst[l], &was[l]);
+}
+void sa_compose(sa_groove *g, int l, uint32_t seed)
+{
+    compose_into(g->ed, g->s.code, &g->s, l, seed);
+    keep_track(g->ed, g->s.code, l);               /* (GENERATE: a new take, the settings yours) */
+}
 
 /* (Overfall FM) the tracks: DRUMS (every drum row), BASS, CHORD, LEAD, ARP, SFX. A track is in the groove while it has
  * a pattern (a drum row any); out, its pattern OFF */

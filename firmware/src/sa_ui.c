@@ -2867,15 +2867,31 @@ static void sv_track_knob(sa_ui *u, int l, int i, int d)
 }
 
 static void sv_knob_i(sa_ui *u, int k, int d);
-void sv_knob(sa_ui *u, int k, int d)               /* (Overfall FM) a mixer change noted, for the patterns after this */
-{
+void sv_knob(sa_ui *u, int k, int d)               /* (Overfall FM) a track's setting changed, noted: for the patterns after */
+{                                                  /* this (the CHAIN's), as the instruments are */
     const sa_settings *s = &u->g->s;
     sa_live was[SA_LAYERS];
-    uint8_t dv = s->dvol, dm = s->dmute;
+    sa_gate wg[SA_LAYERS];
+    uint8_t ar[SA_LAYERS][4], dv = s->dvol, dm = s->dmute;
+    uint8_t wsp[SA_PARTS][sizeof s->sp[0]], wpl[SA_SYNTHS][sizeof s->pl[0]];
+    int8_t wfl[SA_PARTS][8];
     memcpy(was, s->live, sizeof was);
+    memcpy(wg, s->gate, sizeof wg);
+    memcpy(wsp, s->sp, sizeof wsp);
+    memcpy(wpl, s->pl, sizeof wpl);
+    memcpy(wfl, s->fl, sizeof wfl);
+    for (int l = 0; l < SA_LAYERS; ++l) memcpy(ar[l], &s->code[l].amode, 4);
     sv_knob_i(u, k, d);
-    for (int l = 0; l < SA_LAYERS; ++l)
-        if (memcmp(&was[l], &s->live[l], sizeof was[l])) u->mix_chg |= (uint16_t)(1u << l);
+    for (int l = 0; l < SA_LAYERS; ++l)            /* (LEVEL, MUTE, CUT .., its GATE, its arpeggiator) */
+        if (memcmp(&was[l], &s->live[l], sizeof was[l]) || memcmp(&wg[l], &s->gate[l], sizeof wg[l]) ||
+            memcmp(ar[l], &s->code[l].amode, 4))
+            u->mix_chg |= (uint16_t)(1u << l);
+    for (int p = 0; p < SA_PARTS; ++p) {           /* (its part's: SPACE, PUMP, FEEL) */
+        bool ch = memcmp(wsp[p], &s->sp[p], sizeof wsp[p]) || memcmp(wfl[p], s->fl[p], sizeof wfl[p]) ||
+                  (p < SA_SYNTHS && memcmp(wpl[p], &s->pl[p], sizeof wpl[p]));
+        int l = p == SA_PART_DRUMS ? -1 : sa_part_layer(p);
+        if (ch) u->mix_chg |= (uint16_t)(l < 0 ? 0x8000u : 1u << l);
+    }
     if (dv != s->dvol || dm != s->dmute) u->mix_chg |= 0x8000u;
 }
 static void sv_knob_i(sa_ui *u, int k, int d)

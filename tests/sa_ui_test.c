@@ -1325,6 +1325,17 @@ int main(int argc, char **argv)
         }
         press(SV_B_ENV);
         CHECK(!sv_add_on(&ui), "every slot full: ENV says so, no ADD TRACK");
+        {   /* (Overfall FM) a track written anew (GENERATE, EVOLVE) keeps the user's settings: an ARP's GATE stays */
+            sa_code *a = &g.s.code[SA_L_ARP];
+            if (a->pat != SA_PAT_OFF && a->type == SA_T_SYNTH) {
+                a->agate = 95;
+                a->arate = SA_RATE_8;
+                sa_compose(&g, SA_L_ARP, 4242u);
+                CHECK(g.ed[SA_L_ARP].agate == 95 && g.ed[SA_L_ARP].arate == SA_RATE_8, "GENERATE on ARP: its GATE and RATE kept (%d)",
+                      g.ed[SA_L_ARP].agate);
+                memcpy(&g.ed[SA_L_ARP], a, sizeof *a);
+            }
+        }
         ui.loadm = 1;                              /* (MENU > SYSTEM > LOAD: each track's load, not its level) */
         for (int k = 0; k < 6; ++k) ui.part_load[k] = (uint8_t)(k * 9);
         ui.force = true;

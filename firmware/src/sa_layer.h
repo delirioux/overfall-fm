@@ -273,6 +273,8 @@ typedef struct {
     /* (Overfall FM) what you changed by hand, kept: the steps you set (keep) or took out (gone) on a track, EVOLVE
      * writes its new lines around them; u_hold: bars EVOLVE leaves a track you just touched alone */
     uint16_t u_keep[SA_LAYERS], u_gone[SA_LAYERS];
+    uint16_t set_chg;                      /* (Overfall FM) a track's GATE or arpeggiator changed as it dropped in: a bit a
+                                            * layer, for the CHAIN's patterns (the glue takes it) */
     uint8_t u_hold[SA_LAYERS];
     uint8_t fill_on, fill_kind, fill_step;          /* playing it; which (ROLL TOMS BUILD STUTTER FLAM SYNCO CLAPS GHOST,
                                                      * by turns); the step of its bar */
