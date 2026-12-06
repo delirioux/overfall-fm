@@ -2696,9 +2696,14 @@ static void sv_draw_panel(sa_ui *u)
 
 static void sv_background(void)
 {
+    void (*hook)(uint32_t, uint32_t, uint32_t) = cv_pre_blit;
+    cv_pre_blit = 0;                               /* (one canvas blitted six times: a message drawn into it where it
+                                                    * crosses the message would go along to the strips below, a line of
+                                                    * its colour left in the rows only the background covers) */
     cv_begin(240, 40, T_BG);
     for (int y = 0; y < 240; y += 40)
         cv_blit(0, (uint32_t)y);
+    cv_pre_blit = hook;
     if (ux.style == ST_LINE) {
         cv_begin(240, 1, T_RULE);
         cv_blit(0, SV_HEAD + 1);
