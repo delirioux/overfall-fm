@@ -1369,7 +1369,15 @@ static uint16_t sv_play_bits(sa_ui *u, int l)
     int now = sv_now(g);
     if (!g->playing) return u->main_bits[l];
     uint32_t m = (2u << (now < 0 ? 0 : now)) - 1u;
-    return (uint16_t)((g->hits[l] & m) | (g->hits_last[l] & ~m));
+    /* (Overfall FM) the rest of the bar: what its pattern will play (not the last bar's hits: after a fill, held ENV,
+     * those were the fill's, the pattern looked empty till it played again); an arpeggio's: the last bar's */
+    const sa_code *c = &g->s.code[l];
+    uint16_t ahead = g->hits_last[l];
+    if (c->own && c->pat != SA_PAT_OFF && !(c->type == SA_T_SYNTH && c->amode != SA_AR_OFF)) {
+        ahead = c->type == SA_T_DRUM ? c->hits : c->chord;
+        for (int st = 0; c->type == SA_T_SYNTH && st < 16; ++st) if (c->sn[st] != SA_NO_NOTE) ahead |= (uint16_t)(1u << st);
+    }
+    return (uint16_t)((g->hits[l] & m) | (ahead & ~m));
 }
 
 /* (Overfall FM) a level as dB (80: 0 dB, square law as the mix plays it), "-INF" at 0 */
