@@ -101,11 +101,6 @@ static __attribute__((noinline)) uint8_t grid_key_note(uint32_t k)
 /* GLO > SONG (song.grid 3): key k's slot, the white keys A3 B3 C4 D4 (white places 2..5: keys 4 6 7 9 from F) A..D; -1 = a
  * key that plays. A table, not key_place (a loop); the audio ISR's key loop reads SONG_KEYS, the same keys */
 #define SONG_KEYS (1u << 4 | 1u << 6 | 1u << 7 | 1u << 9)
-static int32_t song_key(uint32_t k)
-{
-    static const int8_t S[10] = {-1, -1, -1, -1, 0, -1, 1, 2, -1, 3};
-    return k < 10u ? S[k] : -1;
-}
 
 static uint32_t scale_mask(const track_t *t)
 {
@@ -497,8 +492,6 @@ static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
     t->arp_pos = 0;
     arp_fire(t, period);
 }
-
-static void arp_tick(track_t *t, uint32_t n) { arp_step(t, n, n); }
 
 /* -------------------------------------------------------- note input --- */
 /* the length of step idx in samples: SWING (the track's + the global, at most 100) makes the even steps longer
@@ -1359,17 +1352,6 @@ static void click_tick(uint32_t adv)
     }
     if (beat && click_wanted())
         click_req = (uint8_t)beat;
-}
-/* the beat of the bar the click is on (0..3: 0 the accented first), -1 stopped: the count-in's, else the playing
- * transport's (clk_step, internal or external clock). It moves in the block a beat clicks in (the header's metronome,
- * ui_draw.c, swings on it; CLICK OFF it moves all the same) */
-static int32_t click_beat_now(void)
-{
-    if (cin_left)
-        return (int32_t)((uint32_t)(cin_total - cin_left) % 4u);
-    if (!song.playing)
-        return -1;
-    return clk_pos == CLK_START ? 0 : (int32_t)(clk_step >> 2);
 }
 
 static void sa_midi_rt(uint32_t status, uint32_t ms);   /* (sa_fw.c) */

@@ -182,12 +182,6 @@ static const param_desc_t INS_DESC[3][3] = {
     {PU("RATE", F_LFOHZ, 64, 0, 0), PU("DEPTH", F_PCT, 96, 0, 0), PU("FDBK", F_PCT, 96, 0, 0)},
 };
 #undef PU
-static const param_desc_t *ins_desc(int32_t type, uint32_t k)
-{
-    if (type <= 0 || type >= (int32_t)NELEM(N_ITYPE))
-        return &TP[P_IA + k];
-    return &INS_DESC[type < 5 ? 0 : type == 5 ? 1 : 2][k];   /* (IT_SOFT .. IT_FUZZ, IT_CRUSH, the swept ones) */
-}
 
 static const param_desc_t GP[G_COUNT] = {
     [G_BPM] = PD("BPM", F_BPM, 40, 240, 120),
@@ -228,20 +222,6 @@ static const param_desc_t GP[G_COUNT] = {
     [G_DRREV] = PD("-", F_INT, 0, 0, 0),
 };
 
-static const param_desc_t *track_desc(const track_t *t, uint32_t id)
-{
-    if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
-        const engine_t *e = ENGINES[eng_idx(t->eng_req)];
-        const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
-        return d ? d : &e->edit[id - P_E0];
-    }
-    if (id >= P_IA && id <= P_IC)                     /* the INSERT's values as its TYPE names them */
-        return ins_desc(t->p[P_ITYPE], id - P_IA);
-    if (t->p[P_ESYNC] && (id == P_ATK || id == P_DEC || id == P_REL))   /* ENV SYNC: note values (1.5, #175) */
-        return &ESYNC_DESC[id == P_ATK ? 0 : id == P_DEC ? 1 : 2];
-    return &TP[id];
-}
-
 /* the descriptor of parameter id for engine e without the engine's desc hook (the device display
  * only; range and default are the same): what the editor protocol, user presets and projects use */
 static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
@@ -273,23 +253,6 @@ static int32_t param_fit(const param_desc_t *d, int32_t v)
     return d->names == N_DRUM_KIT ? enum_orig(d, v) : v;
 }
 
-/* v is a value a knob passes over: an alias, or one of FM6's bank slots without a voice */
-static int enum_skip(const param_desc_t *d, int32_t v)
-{
-    return enum_orig(d, v) != v || (d->names == N_FM6_PATCH && !fm6_slot_ok(v));
-}
-/* a knob moved an F_ENUM from `from` to v: past any value it skips in that direction; with none left to the end, the
- * last one it does not skip on the way from `from` (else `from`) */
-static int32_t enum_step(const param_desc_t *d, int32_t from, int32_t v)
-{
-    int32_t dir = v > from ? 1 : -1, w = v;
-    while (w != from && enum_skip(d, w))
-        w = w + dir > d->max || w + dir < d->min ? from : w + dir;
-    while (w == from && v != from && enum_skip(d, v))
-        v -= dir;
-    return w == from ? v : w;
-}
-
 /* #48: the note divisions in the order of their length, longest first (triplets between their neighbours), on the
  * knobs and the gauges; the stored values (N_DIV, N_SLDIV indices: projects, presets, the editor protocol) stay.
  * -> the shown order of d's values (index: position, entry: value), 0 = the values' own order */
@@ -297,142 +260,6 @@ static const uint8_t DIV_ORDER[10] = {9, 8, 7, 6, 0, 1, 4, 2, 5, 3};   /* 4BAR 2
 static const uint8_t SLDIV_ORDER[6] = {0, 3, 1, 4, 2, 5};              /* 1/8 8T 1/16 16T 1/32 32T */
 static const uint8_t DTIME_ORDER[13] = {9, 8, 7, 6, 12, 0, 10, 1, 11, 4, 2, 5, 3};   /* 4BAR 2BAR 1/1 1/2 1/4D 1/4 1/8D
                                                                                       * 1/8 1/16D 8T 1/16 16T 1/32 */
-static const uint8_t *enum_order(const param_desc_t *d)
-{
-    return d->names == N_DIV ? DIV_ORDER : d->names == N_SLDIV ? SLDIV_ORDER : d->names == N_DTIME ? DTIME_ORDER : 0;
-}
-static int32_t enum_rank(const param_desc_t *d, int32_t v)   /* v's place in the shown order (+ min): the gauges */
-{
-    const uint8_t *o = enum_order(d);
-    int32_t r;
-    for (r = 0; o && r < d->max - d->min; r++)
-        if (o[r] == v - d->min)
-            break;
-    return o ? r + d->min : v;
-}
-/* a knob turned `steps` (signed) from v: clamped, over the shown order, past aliases (enum_step) */
-static int32_t param_turn(const param_desc_t *d, int32_t v, int32_t steps)
-{
-    const uint8_t *o = enum_order(d);
-    if (o)
-        return o[clamp(enum_rank(d, v) - d->min + steps, 0, d->max - d->min)] + d->min;
-    if (d->names == ESYNC_NAMES) {                    /* ENV SYNC: a note value a step (the first value showing it) */
-        int32_t k = clamp((int32_t)esync_idx(v) + steps, 0, ESYNC_N - 1);
-        return (k * 128 + ESYNC_N - 1) / ESYNC_N;
-    }
-    return enum_step(d, v, clamp(v + steps, d->min, d->max));
-}
-
-static uint8_t fmt_named;        /* the last param_format was a name (F_ENUM, even "4"): ui_draw.c's digits do not roll it */
-
-/* value string (<= 5 chars) and unit for a parameter value */
-static void param_format(const param_desc_t *d, int32_t v, char *val, const char **unit)
-{
-    *unit = "";
-    fmt_named = d->fmt == F_ENUM;
-    switch (d->fmt) {
-    case F_PCT:                                     /* a 0..100 range (SWG) is its value, others a share of 127 */
-        fmt_int(val, d->max == 100 ? v : (v * 100 + 63) / 127);
-        *unit = "%";
-        break;
-    case F_BIPCT:                                   /* -64..63 as -100..+100 % (1.5.5, #199: each side over its own
-                                                     * range; up to 1.5.1 / 64 both ways, the top read +98) */
-        fmt_int(val, v * 100 / 64);
-        if (v > 0) {
-            char t[8];
-            fmt_int(t, v * 100 / 63);
-            val[0] = '+';
-            str_cpy(val + 1, t, 6);
-        }
-        *unit = "%";
-        break;
-    case F_TIME: {
-        uint32_t ms10 = TIME_MS_X10[v & 127];
-        if (ms10 < 100u) {
-            fmt_fix(val, (int32_t)ms10, 1);
-            *unit = "ms";
-        } else if (ms10 < 10000u) {
-            fmt_int(val, (int32_t)((ms10 + 5u) / 10u));
-            *unit = "ms";
-        } else {
-            fmt_fix(val, (int32_t)(ms10 / 100u), 2);
-            if (ms10 >= 100000u)
-                fmt_fix(val, (int32_t)(ms10 / 1000u), 1);
-            *unit = "s";
-        }
-        break;
-    }
-    case F_LFOHZ: {
-        uint32_t h = LFO_HZ_X100[v & 127];
-        if (h < 1000u)
-            fmt_fix(val, (int32_t)h, 2);
-        else
-            fmt_fix(val, (int32_t)(h / 10u), 1);
-        *unit = "Hz";
-        break;
-    }
-    case F_CUTOFF: {
-        uint32_t h = CUTOFF_HZ[v & 127];
-        if (h < 1000u) {
-            fmt_int(val, (int32_t)h);
-            *unit = "Hz";
-        } else {
-            fmt_fix(val, (int32_t)(h / 100u), 1);
-            *unit = "kHz";
-        }
-        break;
-    }
-    case F_DB:
-        if (v <= 0) {
-            str_cpy(val, "OFF", 6);
-        } else {
-            fmt_fix(val, LEVEL_DB_X10[v], 1);
-            *unit = "dB";
-        }
-        break;
-    case F_SEMI:
-        fmt_int(val, v);
-        if (v > 0) {
-            char t[8];
-            fmt_int(t, v);
-            val[0] = '+';
-            str_cpy(val + 1, t, 6);
-        }
-        *unit = "st";
-        break;
-    case F_ENUM:
-        str_cpy(val, d->names[v < d->min ? d->min : v > d->max ? d->max : v], 7);
-        if (d->unit)
-            *unit = d->unit;
-        break;
-    case F_BPM:
-        fmt_int(val, v);
-        *unit = "BPM";
-        break;
-    case F_NOTE:
-        str_cpy(val, N_NOTE[v % 12], 7);
-        break;
-    case F_ONOFF:
-        str_cpy(val, N_ONOFF[v ? 1 : 0], 7);
-        break;
-    case F_STEPS:
-        fmt_int(val, v);
-        *unit = "STEP";
-        break;
-    default:
-        if (d->names) {                               /* F_INT with a 0-terminated name list: the range */
-            uint32_t k = 0;                           /* split evenly over the names (engine desc hooks) */
-            while (d->names[k])
-                k++;
-            str_cpy(val, d->names[(uint32_t)(clamp(v, d->min, d->max) - d->min) * k / (uint32_t)(d->max - d->min + 1)], 7);
-        } else {
-            fmt_int(val, v);
-        }
-        if (d->unit)
-            *unit = d->unit;
-        break;
-    }
-}
 
 /* ------------------------------------------------------------ pages --- */
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
@@ -505,25 +332,3 @@ static const page_t PAGES[] = {
     {"CLOCK", FAM_TRK, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_CLOCK, 0xFF}},
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
-static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */
-
-static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
-{
-    uint32_t id = pg->id[slot];
-    if (id == 0xFFu) {
-        *valp = 0;
-        return 0;
-    }
-    if (pg->scope == SC_STEP || pg->scope == SC_TRK) {
-        *valp = 0;
-        return 0;
-    }
-    if (pg->scope == SC_GLOBAL) {
-        *valp = &song.g[id];
-        return &GP[id];
-    }
-    if (pg->graph == GR_MOD)                          /* SRC DST AMT of the slot shown */
-        id += 3u * mod_ui_slot;
-    *valp = &TSEL->p[id];
-    return track_desc(TSEL, id);
-}

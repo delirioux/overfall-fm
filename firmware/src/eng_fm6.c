@@ -46,7 +46,6 @@ static uint8_t fm6_patch[NTRK][FP_SIZE + 1u];   /* the tracks' patches (main loo
 static volatile uint32_t fm6_pgen[NTRK];         /* +1 after each write of fm6_patch[t] (32 bits: one aligned word, a single
                                                   * store for the audio side; with fm6_eff_drop) */
 static uint8_t fm6_slot[NTRK];                   /* the SLOT value last loaded (main loop); 0xFF = none */
-static uint8_t fm6_own[NTRK][FM6_PACKED] __attribute__((section(".pool")));   /* the own patch while SLOT shows a factory one (fm6_poll) */
 static uint8_t fm6_own_ok;                       /* bit tr: fm6_own[tr] holds it */
 static struct {                                  /* the patch through the macros: the audio ISR's copy */
     uint8_t p[FP_SIZE + 1u];
@@ -136,34 +135,6 @@ static void fm6_unpack(const uint8_t *b, uint8_t *v)
     fm6_sanitize(v);
 }
 
-/* 155-byte voice -> 128-byte packed record (7-bit bytes: it travels in SysEx as it is) */
-static void fm6_pack(const uint8_t *v, uint8_t *b)
-{
-    uint32_t k, i;
-    for (k = 0; k < 6u; k++) {
-        const uint8_t *o = v + k * FP_OP;
-        uint8_t *d = b + k * 17u;
-        for (i = 0; i < 11u; i++)
-            d[i] = o[i] & 0x7Fu;
-        d[11] = (uint8_t)((o[FP_LC] & 3u) | (o[FP_RC] & 3u) << 2);
-        d[12] = (uint8_t)((o[FP_RS] & 7u) | (o[FP_DET] & 15u) << 3);
-        d[13] = (uint8_t)((o[FP_AMS] & 3u) | (o[FP_KVS] & 7u) << 2);
-        d[14] = o[FP_OL] & 0x7Fu;
-        d[15] = (uint8_t)((o[FP_MODE] & 1u) | (o[FP_FC] & 31u) << 1);
-        d[16] = o[FP_FF] & 0x7Fu;
-    }
-    for (i = 0; i < 9u; i++)
-        b[102 + i] = v[FP_PR1 + i] & 0x7Fu;
-    b[110] &= 31u;
-    b[111] = (uint8_t)((v[FP_FB] & 7u) | (v[FP_OKS] & 1u) << 3);
-    for (i = 0; i < 4u; i++)
-        b[112 + i] = v[FP_LFS + i] & 0x7Fu;
-    b[116] = (uint8_t)((v[FP_LKS] & 1u) | (v[FP_LFW] & 7u) << 1 | (v[FP_LPMS] & 7u) << 4);
-    b[117] = v[FP_TRNSP] & 0x7Fu;
-    for (i = 0; i < 10u; i++)
-        b[118 + i] = v[FP_NAME + i] & 0x7Fu;
-}
-
 /* ---------------------------------------------------- the track's patch --- */
 /* track tr's patch = v (155 bytes, sanitized). Main loop: the ISR takes it at its next block */
 static void fm6_set_patch(uint32_t tr, const uint8_t *v)
@@ -240,38 +211,6 @@ static void fm6_init(void)
     for (tr = 0; tr < NTRK; tr++) {
         fm6_set_patch(tr, v);
         fm6_slot[tr] = 0xFFu;
-    }
-}
-
-/* main loop: SLOT turned (a knob, the editor, MIDI, motion) -> that factory patch or bank voice; from OWN the own
- * patch is kept aside (fm6_own), and turning back to OWN brings it back. A bank slot without a voice (the editor, a
- * MIDI CC) is refused: SLOT goes back to what it was, nothing loads */
-static void fm6_poll(void)
-{
-    uint32_t tr, bit;
-    for (tr = 0; tr < NTRK; tr++) {
-        int32_t s = trk[tr].p[P_E7];
-        if (trk[tr].eng_req != ENGI_FM6 || s == fm6_slot[tr])
-            continue;
-        bit = 1u << tr;
-        if (s < 0 || (s >= (int32_t)FM6_NFACTORY && fm6_bank_slot(s) < 0)) {   /* OWN */
-            if (fm6_own_ok & bit) {
-                uint8_t v[FP_SIZE + 1u];
-                fm6_unpack(fm6_own[tr], v);
-                fm6_set_patch(tr, v);
-            }
-            fm6_own_ok &= (uint8_t)~bit;
-            fm6_slot[tr] = FM6_OWN;
-            if (s != FM6_OWN)
-                trk[tr].p[P_E7] = FM6_OWN;
-            continue;
-        }
-        if (fm6_slot[tr] == FM6_OWN && !(fm6_own_ok & bit) && fm6_slot_ok(s)) {
-            fm6_pack(fm6_patch[tr], fm6_own[tr]);
-            fm6_own_ok |= (uint8_t)bit;
-        }
-        if (fm6_load_slot(tr, (uint32_t)s))                  /* a bank slot without a voice: SLOT back */
-            trk[tr].p[P_E7] = (int16_t)(fm6_slot[tr] <= FM6_OWN + FM6_NBANK ? fm6_slot[tr] : FM6_OWN);
     }
 }
 

@@ -11,20 +11,11 @@ static int project_used(uint32_t slot);
 
 static int up_used(uint32_t k);              /* user presets: upreset.c */
 
-static uint32_t up_cat(uint32_t k);
-
 static int project_name(uint32_t slot, char *b);
 
 static int project_info(uint32_t slot, char *b, uint16_t *len48, uint32_t *den, uint8_t *n);
 
 static int project_erase(uint32_t slot);
-
-static uint32_t user_of(const track_t *t)    /* user preset slot its sound came from, UP_SLOTS = none */
-{
-    return t->user && up_used(t->user - 1u) ? t->user - 1u : UP_SLOTS;
-}
-
-static uint32_t up_gen;                      /* bumped on every user bank change (redraws) */
 
 typedef struct {
     uint8_t factory[16][32]; /* engine 0..15, preset 0..255 */
@@ -65,12 +56,6 @@ static void cpal_fix(void)
 
 static uint32_t cpal_on(void) { return (ui_cpal_flags & (CPAL_STORED | CPAL_ACTIVE)) == (CPAL_STORED | CPAL_ACTIVE); }
 
-static uint32_t palette_n(void) { return NPALETTES + ((ui_cpal_flags & CPAL_STORED) ? 1u : 0u); }     /* COLOR's values */
-
-static uint32_t palette_cur(void) { return cpal_on() ? NPALETTES : settings.palette % NPALETTES; }
-
-static const char *palette_name(uint32_t v) { return v == NPALETTES ? "CUSTOM" : UI_PALETTES[v % NPALETTES].name; }
-
 /* the palette in use into gfx.c (the settings changed under it: a start, an import, a restore, a STYLE change) */
 static void palette_apply(void)
 {
@@ -96,46 +81,7 @@ static void palette_apply(void)
 #define FELUCCA_CATEGORY 1
 enum { CAT_NONE, CAT_BASS, CAT_LEAD, CAT_PAD, CAT_PLUCK, CAT_KEYS, CAT_DRUM, CAT_FX, CAT_OTHER, CAT_N };
 static const char *const CAT_NAME[CAT_N] = {"-", "BASS", "LEAD", "PAD", "PLUCK", "KEYS", "DRUM", "FX", "OTHER"};
-/* the category a sound without one is listed under: a kit (DRUM, SLICE: engines 10, 13) DRUM, any other OTHER */
-static uint32_t cat_of_engine(uint32_t e) { return e == 10u || e == 13u ? CAT_DRUM : CAT_OTHER; }
 
-#ifndef UP_HOST
-/* the factory presets' categories: per engine number (engines.c ENGINES[]), a letter per preset in its order (B BASS,
- * L LEAD, P PAD, U PLUCK, K KEYS, D DRUM, F FX, O OTHER); a preset past its string (DIGITAL's, FELUCCA_FM4 builds
- * only; SAMPLE's retired PERC, past SMP_NPRESETS): its engine's (cat_of_engine). tests/ui_test.c checks every string
- * against its engine's preset count. A preset's category is a hint for browsing: nothing else reads it */
-static const char *const PRESET_CAT[16] = {
-    "LPBPBKLBULLP",              /* 0 ANALOG: SAW LEAD, SOFT PAD, SQR BASS, PWM STR, ACID, SINE KEY, RAVE, SUB BASS,
-                                  * PLUCK, BRASS, WIND, STRINGS */
-    "",                          /* 1 DIGITAL (retired) */
-    "LKPLUU",                    /* 2 PHASE: BRASS, ORGAN, STRING, RESO, BELL, WIRE */
-    "LBLLL",                     /* 3 LOFI: PULSE LD, WAVE BASS, ARP 8BIT, WAVE LEAD, STEP LEAD */
-    "KKLL",                      /* 4 SAMPLE: PIANO, (PIANO: the retired TRANH's alias), FLUTE, SAX */
-    "PLBF",                      /* 5 VOICE: CHOIR AAH, VOX LEAD, WOW BASS, WHISPER */
-    "BLLUP",                     /* 6 TRIO: FAT BASS, ARP LEAD, SYNC LEAD, RING BELL, CHIP CHOIR */
-    "KKKKK",                     /* 7 WHEEL: the organs */
-    "PFPP",                      /* 8 GRAIN: CLOUD PAD, GLITCH, FROZEN, SHIMMER */
-    "UUUPUDDPU",                 /* 9 PHYS: BELL TREE, MARIMBA, PLUCK, BOWED METAL, KALIMBA, HAND DRUM, TOMS, DRONE
-                                  * STRING, HARP */
-    "DDDD",                      /* 10 DRUM: DRUM KIT; 1.5.6: DEEP KIT, TIGHT KIT, PERC KIT */
-    "FFFF",                      /* 11 NOISE: WIND, RAIN, ARCADE, METAL */
-    "KUBLPUKU",                  /* 12 FM6: TINE EP, BELL, FM BASS, BRASS, PAD, MARIMBA, ORGAN, PLUCK */
-    "DD",                        /* 13 SLICE: CHOP, STUTTER */
-    "LLBBKKPD",                  /* 14 ADPCM: SQUARE LEAD, PULSE LEAD, SAW BASS, SUB BASS, SOFT SINE, ORGAN, ECHO PAD,
-                                  * NOISE HAT */
-};
-static uint32_t preset_cat(uint32_t e, uint32_t k)    /* factory preset k of engine e */
-{
-    static const char L[] = "?BLPUKDFO";               /* (a letter's index is its CAT_*) */
-    const char *s = e < NELEM(PRESET_CAT) && PRESET_CAT[e] ? PRESET_CAT[e] : "";
-    uint32_t i, c;
-    for (i = 0; i < k && s[i]; i++)
-        ;
-    for (c = 1; s[i] && L[c] && L[c] != s[i]; c++)
-        ;
-    return s[i] && L[c] ? c : cat_of_engine(e);
-}
-#endif
 #endif
 
 
@@ -205,8 +151,6 @@ static uint32_t preset_cat(uint32_t e, uint32_t k)    /* factory preset k of eng
  * VEL as PAGE (its bit 4), before 1.5.5 both as BPM) */
 enum { SEL_BPM, SEL_PAGE, SEL_MODW, SEL_VEL, SEL_N };
 
-static uint32_t sel_mode(void) { return ((ui_prefs2 >> 4) & 1u) | ((ui_prefs2 >> 5) & 2u); }
-
 /* 1.3 (Discussions #112, #134): MENU > DISPLAY > HOME, what the HOME page shows under its four cards: 0 SCOPE (the
  * oscilloscope, as before), 1 TRACKS (the four tracks as rows: ui_graph.c draw_home_tracks), 2 LEVELS (1.5, #134: the
  * rows of TRACKS, and KNOB 1..4 the LEVEL of T1..T4 in place of the engine's four: home_param). A byte of its own no
@@ -220,18 +164,9 @@ static uint32_t sel_mode(void) { return ((ui_prefs2 >> 4) & 1u) | ((ui_prefs2 >>
  * Saved with the settings; read only while LEDS is INV (menu_items.c leds_row) */
 #define ui_leds_inv (favorites.factory[15][25])
 
-static uint32_t leds_inv(void) { return settings_leds == LEDS_INV && ui_leds_inv - 1u < 2u ? ui_leds_inv : 0u; }
-
 enum { HV_SCOPE, HV_TRACKS, HV_LEVELS, HV_COUNT };
 
 enum { RP_CLICK, RP_LEVEL, RP_COUNTIN };
-
-static uint32_t rp_get(uint32_t f)                     /* a field as the MENU steps it: 0..2 */
-{
-    uint32_t v = (ui_rec_prefs >> (2u * f)) & 3u;
-    v = v == 3u ? 0u : v;
-    return f == RP_LEVEL ? (v == 0u ? 1u : v == 1u ? 0u : 2u) : v;   /* (LEVEL: LOW MID HIGH, MID stored as 0) */
-}
 
 /* MENU > STYLE (ui_menu.c): ST_FLAT ST_LINE (gfx.c) in another byte no engine uses, saved with the settings;
  * 0 in older ones = FLAT; 2, the retired PIXEL (1.0.1), reads as LINE; anything else unknown as FLAT (settings_persist.c). gfx.c draws from its copy, ux.style
@@ -354,11 +289,6 @@ static struct {
     uint32_t eat_t;              /* fm1_ms of the last swallowed knob detent */
 } scrn;
 
-static uint32_t scr_get(void)                          /* the MENU's value: 0 NEVER .. 4 60 MIN */
-{
-    return ui_scr < NELEM(SCR_DEC) ? SCR_DEC[ui_scr] : SCR_DEF;
-}
-
 static void scr_wake_now(void)                         /* main.c: the crash screen, UPDATE, UBOOT */
 {
     if (scrn.st != SCR_ON)
@@ -480,31 +410,6 @@ static uint32_t track_sig(const track_t *t)      /* the sound (an FM6 track's pa
     return h ^ ((motion.on >> k) & 1u);
 }
 
-static uint32_t motion_sig(const track_t *t)     /* the track's motion only (the sound moves while it plays) */
-{
-    uint32_t h = 2166136261u, k = trk_index(t);
-    for (uint32_t j = 0; j < motion.count; j++)
-        if ((motion.event[j].place >> 6) == k) h = fnv(h, &motion.event[j], sizeof motion.event[j]);
-    return h ^ ((motion.on >> k) & 1u);
-}
-
-/* the track's pattern as a song plays it from a slot: the steps, LEN DIV SWING GATE, QUANTIZE, the automation (the
- * editable ones: while a song plays the header shows the section's slot instead) */
-static uint32_t pat_from_sig(const track_t *t)
-{
-    int16_t q = t->p[P_SQNT];
-    uint32_t h = fnv(fnv(steps_sig(t), &t->p[P_SLEN], 4u * sizeof t->p[0]), &q, sizeof q);
-    return h ^ motion_sig(t);
-}
-
-static void pat_from_set(uint32_t slot)             /* every track's pattern is slot's now (1..4), 0 none */
-{
-    for (uint32_t k = 0; k < NTRK; k++) {
-        pat_from[k] = (uint8_t)slot;
-        pat_from_h[k] = pat_from_sig(&trk[k]);
-    }
-}
-
 
 /* load_begin, the copy taken: a pattern load drops the track's motion (its steps go); a sound load pauses it (PLAY
  * OFF while the sound changes under it) and load_end keeps what still means the same (motion_sound_loaded) */
@@ -595,45 +500,6 @@ static void load_end(track_t *t)
 
 
 static int param_kept(uint32_t i);
-
-
-/* a 16-step pattern (PATTERNS[] format, user presets too) into steps 1..16, the rest empty, LEN 16 */
-static void load_pat16(track_t *t, const uint8_t *note, const uint8_t *flags)
-{
-    uint32_t i;
-    for (i = 0; i < NSTEP; i++) {
-        step_t *s = &t->step[i];
-        uint8_t n = i < 16u ? note[i] : 0, fl = i < 16u ? flags[i] : 0;
-        s->note[0] = n;
-        s->n = n ? 1 : 0;
-        s->time = (fl & 4u) ? ST_TIE : n ? ST_NOTE : ST_REST;
-        s->flags = n ? (fl & (SF_ACCENT | SF_SLIDE | SF_RATCH)) : 0;
-        s->vel = n ? 96 : 0;
-        s->hit = s->acc = 0;
-        s->probability = 0;
-        if (drum_track(t))                           /* a DRUM track: the lanes' notes as its grid */
-            step_to_grid(s);
-    }
-    t->p[P_SLEN] = 16;
-}
-
-
-/* a 16-step drum grid (user presets of version 3: lane hits, their accents) into steps 1..16, the rest empty,
- * LEN 16 */
-static void load_grid16(track_t *t, const uint8_t *hit, const uint8_t *acc)
-{
-    uint32_t i;
-    for (i = 0; i < NSTEP; i++) {
-        step_t *s = &t->step[i];
-        step_clear(s);
-        if (i < 16u && hit[i]) {
-            s->time = ST_NOTE;
-            s->hit = hit[i];
-            s->acc = acc[i] & hit[i];
-        }
-    }
-    t->p[P_SLEN] = 16;
-}
 
 
 static void track_defaults_steps(track_t *t)
@@ -778,13 +644,6 @@ static void track_defaults(track_t *t)
     track_defaults_steps(t);
 }
 
-/* the category of the sound track t plays: its user preset's, else its factory preset's (the NAME screen's default) */
-static uint32_t track_cat(const track_t *t)
-{
-    uint32_t u = user_of(t);
-    return u < UP_SLOTS ? up_cat(u) : preset_cat(t->eng_req % NENGINES, t->preset);
-}
-
 static struct { uint8_t on, page, home, layer; } set_later __attribute__((section(".pool")));   /* (.bss as before) */
 
 static void settings_later(void)
@@ -795,19 +654,7 @@ static void settings_later(void)
     set_later.layer = ui.layer;
 }
 
-static uint32_t ev_row(uint32_t n) { return ui.ev_row < n ? ui.ev_row : n - 1u; }
-
 static uint8_t *const ml_tab = favorites.factory[14];
-
-static uint32_t ml_get(uint32_t i) { return ml_tab[2u * i] | (uint32_t)ml_tab[2u * i + 1u] << 8; }
-
-static uint32_t ml_count(void)
-{
-    uint32_t i, n = 0;
-    for (i = 0; i < ML_N; i++)
-        n += (ml_get(i) >> 9) != 0u;
-    return n;
-}
 
 
 /* SPDX-License-Identifier: GPL-3.0-only
@@ -848,8 +695,6 @@ enum { MI_COLOR, MI_STYLE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_SCOPE, MI_H
 #else
 #define MI_TEXT(row) 0
 #endif
-
-static int menu_valued(uint32_t row) { return row < MI_VALUES && row != MI_LCLEAR; }   /* (a row with a value) */
 
 #define MI_TCH(row) ((row) >= MI_TCH1 && (row) <= MI_TCH4)   /* 1.5.5 (#202): T1..T4 CHANNEL, MIDI IN TRACK's */
 
@@ -902,14 +747,6 @@ static const uint8_t MI_TAB[MI_COUNT] = {
 #define TUNE_MIN (-50)
 
 #define TUNE_N 101u
-
-static uint32_t mtab_rows(uint32_t t)                  /* .. and how many it has */
-{
-    uint32_t i, n = 0;
-    for (i = 0; i < MI_COUNT; i++)
-        n += MI_TAB[i] == t;
-    return n;
-}
 
 /* STYLE (ui_style, gfx.c ST_*): FLAT the filled cards; LINE black areas divided by 1 px rules (#50, #57: the 0.9 look)
  * (1.0.2: PIXEL retired, a saved PIXEL reads as LINE) */
@@ -971,15 +808,6 @@ static void usb_serial_apply(void)
 {
 }
 
-static const menu_flag_t *menu_flag(uint32_t row)
-{
-    uint32_t i;
-    for (i = 0; i < NELEM(MENU_FLAGS); i++)
-        if (MENU_FLAGS[i].row == row)
-            return &MENU_FLAGS[i];
-    return 0;
-}
-
 
 /* MENU > LEDS's values: the stored modes in the menu's order (LEDS_MENU: OFF DIM LO DIM HI INV), then 1.5.6's INV LO and
  * INV HI (#212, ui.c ui_leds_inv), appended so that the editor's values 0..3 keep their meaning */
@@ -990,80 +818,6 @@ static const char *const LEDS_ROW_N[LEDS_ROWS] = {"OFF", "DIM LO", "DIM HI", "IN
 
 /* MENU > CONTROL > SELECT (ui.c sel_mode): BPM, PAGE (1.5.5, #188), MODW, VEL (1.5.6, #84), append-only */
 static const char *const SELECT_N[SEL_N] = {"BPM", "PAGE", "MODW", "VEL"};
-
-
-/* a row's value as 0..menu_n(row) - 1 in the order the menu steps it (LEDS: OFF DIM LO DIM HI INV INV LO INV HI) */
-static uint32_t menu_n(uint32_t row)
-{
-    return row == MI_COLOR ? palette_n() : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) ? 3u :
-           row == MI_HOLD ? 4u : row == MI_LEDS ? LEDS_ROWS : row == MI_SCROFF ? NELEM(SCROFF_N) :
-           row == MI_TUNE ? TUNE_N : row == MI_MIDIIN ? NELEM(N_ROUTE) : MI_TCH(row) ? MCH_N : row == MI_ANIM ? 3u : row == MI_HOME ? HV_COUNT :
-           row == MI_SELECT ? SEL_N : 2u;
-}
-
-static uint32_t menu_get(uint32_t row)
-{
-    const menu_flag_t *f = menu_flag(row);
-    uint32_t i = 0;
-    if (f)
-        return ((ui_prefs | (uint32_t)ui_rec_prefs << 8 | (uint32_t)ui_prefs2 << 16) & f->bit) != 0;
-    switch (row) {
-    case MI_COLOR: return palette_cur();
-    case MI_STYLE: return ui_style == ST_LINE;
-    case MI_LOWCUT: return settings.lowcut % 3u;
-    case MI_HOLD: return settings_hold % 4u;
-    case MI_SCROFF: return scr_get();
-    case MI_ANIM: return ui_prefs & PREF_ANIM_OFF ? 1u : (ui_idle & 1u) ? 2u : 0u;
-    case MI_HOME: return ui_home_view < HV_COUNT ? ui_home_view : HV_SCOPE;
-    case MI_SELECT: return sel_mode();
-    case MI_CLICK: case MI_CLKLVL: case MI_COUNTIN: return rp_get(row - MI_CLICK);
-    case MI_TUNE: return (uint32_t)(clamp(song.g[G_TUNE], TUNE_MIN, TUNE_MIN + (int32_t)TUNE_N - 1) - TUNE_MIN);
-    case MI_MIDIIN: return (uint32_t)clamp(song.g[G_ROUTE], 0, (int32_t)NELEM(N_ROUTE) - 1);
-    case MI_TCH1: case MI_TCH2: case MI_TCH3: case MI_TCH4: return mch_get(row - MI_TCH1);
-    case MI_LEDS:
-        while (i + 1u < LEDS_COUNT && LEDS_MENU[i] != settings_leds)
-            i++;
-        return leds_inv() ? LEDS_COUNT - 1u + leds_inv() : i;
-    }
-    return 0;
-}
-
-static const char *menu_vname(uint32_t row, uint32_t v)
-{
-    const menu_flag_t *f = menu_flag(row);
-    if (f)
-        return f->name[v & 1u];
-    switch (row) {
-    case MI_COLOR: return palette_name(v);
-    case MI_STYLE: return STYLE_N[v & 1u];
-    case MI_LOWCUT: return SPK_EQ[v % 3u];
-    case MI_HOLD: return HOLD_N[v & 3u];
-    case MI_CLICK: return CLICK_N[v % 3u];
-    case MI_CLKLVL: return CLKLVL_N[v % 3u];
-    case MI_COUNTIN: return COUNTIN_N[v % 3u];
-    case MI_SCROFF: return SCROFF_N[v % NELEM(SCROFF_N)];
-    case MI_ANIM: return ANIM_N[v % 3u];
-    case MI_HOME: return HOME_N[v % HV_COUNT];
-    case MI_SELECT: return SELECT_N[v % SEL_N];
-    case MI_LEDS: return LEDS_ROW_N[v % LEDS_ROWS];
-    case MI_MIDIIN: return N_ROUTE[v % NELEM(N_ROUTE)];
-    case MI_TCH1: case MI_TCH2: case MI_TCH3: case MI_TCH4: {   /* "1".."16", OMNI, OFF */
-        static char b[4];
-        if (v >= 16u)
-            return v == MCH_OMNI ? "OMNI" : "OFF";
-        fmt_int(b, (int32_t)v + 1);
-        return b;
-    }
-    case MI_TUNE: {                                    /* the cents, signed ("+12", "0", "-7"; the menu adds "ct") */
-        static char b[8];
-        int32_t c = (int32_t)(v % TUNE_N) + TUNE_MIN;
-        b[0] = '+';
-        fmt_int(b + (c > 0), c);
-        return b;
-    }
-    }
-    return "";
-}
 
 
 /* track k's indicator (1.0.2): not an icon of the font (its numerals alias at 12 to 16 px) but the digit 1..4 in
@@ -1168,43 +922,6 @@ static int32_t cv_icon_mid(int32_t x, int32_t cy, uint32_t size, uint32_t id, ui
  * arc is lo .. hi (in vc), the rest of the ring the track (tr); bg lies under the ring */
 #define KA_END 384
 
-static void knob_arc(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const uint8_t *ang, int32_t lo, int32_t hi,
-                     uint16_t tr, uint16_t vc, uint16_t bg)
-{
-    const uint16_t *rt = ramp(tr, bg), *rv = ramp(vc, bg);
-    int32_t i, j, m;
-    for (j = 0; j < r; j++)
-        for (i = 0; i < r; i++) {
-            uint32_t k = (uint32_t)(j * r + i), a = (cov[k >> 1] >> ((k & 1u) ? 0 : 4)) & 15u;
-            int32_t q = ang[k];
-            if (!a)
-                continue;
-            for (m = 0; m < 4; m++) {                /* top right, bottom right, bottom left, top left */
-                int32_t s = m == 0 ? q : m == 1 ? 512 - q : m == 2 ? q - 512 : -q;
-                int32_t px = m < 2 ? x + r + i : x + r - 1 - i, py = (m == 0 || m == 3 ? y + r - 1 - j : y + r + j) + cv_oy;
-                if (s < -KA_END || s > KA_END || (uint32_t)px >= cv_w || (uint32_t)py >= cv_h)
-                    continue;
-                cv_px[(uint32_t)py * cv_w + (uint32_t)px] = (s >= lo && s <= hi ? rv : rt)[a];
-            }
-        }
-}
-
-/* value v of lo..hi as an arc: from the start, or (bipolar, lo < 0) from 12 o'clock with a 1 px nub at 0 */
-static void knob(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const uint8_t *ang, int32_t v, int32_t lo,
-                 int32_t hi, uint16_t vc)
-{
-    int32_t a0, a1;
-    if (lo < 0) {
-        int32_t s = v * KA_END / (v < 0 ? -lo : hi);
-        a0 = (s < 0 ? s : 0) - 8;
-        a1 = (s > 0 ? s : 0) + 8;
-    } else {
-        a0 = -KA_END;
-        a1 = v > lo ? -KA_END + (v - lo) * 2 * KA_END / (hi - lo) : -KA_END - 1;
-    }
-    knob_arc(x, y, r, cov, ang, a0, a1, T_RAISE, vc, T_SURF);
-}
-
 
 static int32_t batt_level(void)                         /* thresholds 531 / 561 / 591 on ADC ch3 */
 {
@@ -1233,96 +950,6 @@ static int32_t batt_shown(void)
 #define MR_LX 16                                       /* its label */
 
 #define MR_VR 224                                      /* its value's right edge */
-
-static int menu_large(void) { return (ui_prefs & PREF_LARGE) != 0u; }
-
-static uint32_t menu_tab(void) { return MI_TAB[ui.menu_sel % MI_COUNT]; }
-
-/* the shown tab's rows: 24 px (LARGE 28, a tab of up to 5 rows), 2 px apart (a tab of 6: 1 px, its panel then ends
- * 6 px above the key hints as the others do; the rule between two rows is that gap row; 1.2, a tab of 7: 21 px rows
- * 1 px apart, its panel then ends 4 px lower, LARGE too; 1.3, a tab of 8: 18 px rows 1 px apart, the same end) */
-static int32_t mr_h(void)
-{
-    uint32_t n = mtab_rows(menu_tab());
-    return n > 7u ? 18 : n > 6u ? 21 : menu_large() && n <= 5u ? 28 : 24;
-}
-
-static int32_t mr_gap(void) { return mtab_rows(menu_tab()) <= 5u ? 2 : 1; }
-
-static int32_t mr_y(uint32_t k) { return MP_Y + MP_PAD + (int32_t)k * (mr_h() + mr_gap()); }
-
-
-/* a two-valued row whose values are ON and OFF: a switch (a 26 x 14 cushion, its knob at the right when ON) */
-static void menu_switch(int32_t xr, int32_t y, int32_t h, int on, int sel)
-{
-    int32_t x = xr - 26, ty = y + HALF_UP(h - 14);
-    uint16_t under = sel ? T_THEME : T_SURF;
-    uint16_t track = sel ? (on ? T_INK : ux_mix(T_THEME, T_INK, 35)) : on ? T_THEME : T_DIM;
-    uint16_t knob = sel ? (on ? T_THEME : T_INK) : on ? T_INK : T_TEXT;
-    cv_rrect(x, ty, 26, 14, -7, track, under);
-    cv_rrect(on ? x + 14 : x + 2, ty + 2, 10, 10, -5, knob, track);
-}
-
-/* the tab's row k (menu_items.c row `row`) */
-static void menu_row(uint32_t k, uint32_t row)
-{
-    int32_t y = mr_y(k), h = mr_h(), vy = y + CAP_IN(M, h);   /* the label and its value: M (a list's rows) */
-    int sel = row == ui.menu_sel;
-    uint16_t bg = sel ? T_THEME : T_SURF, fg = sel ? T_INK : T_TEXT, val = sel ? T_INK : T_THEME;
-    const char *v;
-    if (!sel && MI_TCH(row) && song.g[G_ROUTE] != ROUTE_TRACK)
-        val = T_MID;                                   /* (1.5.5: T1..T4 CHANNEL, unused but with MIDI IN TRACK) */
-    v = menu_valued(row) ? menu_vname(row, menu_get(row)) : "";
-    if (sel)
-        cv_rrect(MR_X, y, MR_W, h, 6, T_THEME, T_SURF);
-    else if (k && row - 1u != ui.menu_sel)             /* a rule from the row above (none beside the selected one) */
-        cv_rect(MR_X + 6, y - 1, MR_W - 12, 1, ux.style ? T_RULE : T_LINE);
-    GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row name centred up/down");
-    cv_text_on(MR_LX, vy, &AF_M, MI_NAME[row], fg, bg);
-    if (row == MI_LCLEAR) {                            /* LEARN CLEAR (1.5): how many CCs are learned, "NONE" */
-        char b[8] = "NONE";
-        if (ml_count()) {
-            fmt_int(b, (int32_t)ml_count());
-            str_cpy(b + str_len(b), " CC", 4);
-        }
-        GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row value centred up/down");
-        cv_text_r(MR_VR, vy, &AF_M, b, val, bg);
-        return;
-    }
-    if (row >= MI_VALUES) {                            /* CLEAR ALL, CALIBRATION, ABOUT: OCT+ opens them */
-        GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row chevron centred up/down");
-        cv_icon_in(MR_VR - 12, y, 0, h, 12, ICON_X_RIGHT, sel ? T_INK : T_MID, bg);
-        return;
-    }
-    if (row == MI_HOLD || row == MI_TUNE) {            /* "0.4" s, "+12" ct: the value and its unit */
-        char b[8] = "0.4";
-        b[2] = (char)('0' + HOLD_MS[settings_hold % 4u] / 100u);
-        GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row value centred up/down");
-        GFX_HOOK_ALIGN(0, 0, 0, vy + AF_M.asc, AL_B, "menu row unit on its value's baseline");
-        cv_text_r(cv_text_r(MR_VR, vy + AF_M.asc - AF_S.asc, &AF_S, row == MI_TUNE ? "ct" : "s", sel ? T_INK : T_MID, bg) - 3,
-                  vy, &AF_M, row == MI_TUNE ? v : b, val, bg);
-        return;
-    }
-    if (menu_n(row) == 2u && (str_eq(v, "ON") || str_eq(v, "OFF")) && !MI_TEXT(row)) {
-        menu_switch(MR_VR, y, h, str_eq(v, "ON"), sel);
-        return;
-    }
-    GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row value centred up/down");
-    if (row != MI_COLOR) {
-        cv_text_r(MR_VR, vy, &AF_M, v, val, bg);
-        return;
-    }
-    {   /* COLOR: the palette's name and its five colours (BG SURF TEXT THEME ACCENT), live */
-        uint32_t c;
-        const uint16_t *tok = &T_BG;
-        int32_t x0 = MR_VR - 74, sy = y + HALF_UP(h - 12);
-        cv_text_r(x0 - 6, vy, &AF_M, v, val, bg);
-        for (c = 0; c < 5u; c++) {
-            cv_rrect(x0 + (int32_t)c * 15, sy, 12, 12, -3, T_RAISE, bg);       /* a rim for the dark ones */
-            cv_rrect(x0 + 1 + (int32_t)c * 15, sy + 1, 10, 10, -2, tok[c], T_RAISE);
-        }
-    }
-}
 
 
 /* ----------------------------------------------------------- LEDs --- */

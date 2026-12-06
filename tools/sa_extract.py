@@ -34,7 +34,7 @@ def strip(text):
     return re.sub(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', blank, text, flags=re.S)
 
 
-def pieces(lines):
+def pieces(lines, blank=False):
     """top-level pieces: (text, code) with code the comment-free text"""
     text = "\n".join(lines)
     code = strip(text)
@@ -102,7 +102,7 @@ def pieces(lines):
         i += 1
     if start < n:
         res.append((start, n))
-    return [(text[a:b], code[a:b]) for a, b in res if text[a:b].strip()]
+    return [(text[a:b], code[a:b]) for a, b in res if blank or text[a:b].strip()]
 
 
 def defines(code):

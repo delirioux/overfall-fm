@@ -68,24 +68,8 @@ static const char *const SMP_ALL_NAMES[SMP_NALL] = {SMP_SET_NAMES_INIT, "USR1", 
 #ifndef SMP_USER_XIP                                /* host tests: a RAM image of the slots */
 #define SMP_USER_XIP(k) fm1_xip_ptr(SMP_USER_BASE + (k) * SMP_USER_SIZE)
 #endif
-static const uint8_t *smp_user_xip(uint32_t k) { return SMP_USER_XIP(k); }
 #define slc_user_scan(k, valid) ((void)0)
 static uint32_t smp_user_gen;                       /* + 1 per slot scan (GRAIN: its seek index follows uploads) */
-
-/* (re)read slot k from flash: valid header -> zones usable; call after boot and after an upload
- * (main loop: SLICE scans the slot's audio here). The zones are checked in a copy: an unusable slot leaves
- * every zone of it empty (n 0: a voice still on it ends), never a half-checked one */
-static void smp_user_scan(uint32_t k)
-{
-    const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(k);
-    smp_zone_t zt[16];
-    uint32_t i, base, nz = 0;
-    smp_user_gen++;
-    usr_nz[k] = 0;
-    slc_user_scan(k, 0);
-    (void)h, (void)zt, (void)i, (void)base, (void)nz;
-    return;
-}
 
 /* A missing sample (SAMPLE, GRAIN, SLICE: an empty or invalid user slot, a set this build has no data for) plays
  * this instead, like a hardware sampler with its sample gone: a plain sine at the note's pitch (+ d16, 1/16

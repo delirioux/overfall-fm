@@ -84,28 +84,7 @@ static void track_lfo_end(track_t *t)
         t->lfo_fade = t->p[P_LFADE] ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
     }
 }
-static void track_lfo_tick(track_t *t)                  /* (both at once: the tests) */
-{
-    track_lfo_adv(t);
-    track_lfo_end(t);
-}
 #else
-static void track_lfo_tick(track_t *t)                  /* (one core: the whole block in track_render, as up to 1.6) */
-{
-    uint32_t old = t->lfo_ph;
-    t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t) : LFO_INC[t->p[P_LRATE] & 127];
-    if (t->lfo_ph < old) {
-        t->lfo_prev = (int16_t)mod_sh(t);               /* mod.c SLEW: it glides on from there */
-        t->lfo_rnd = lfo_rand(t);
-    }
-    t->lfo_val = lfo_wave(t, t->lfo_ph);
-    if (t->p[P_LPOL])                                   /* UNI: 0..+1 (the depths reach as far, one way only) */
-        t->lfo_val = (t->lfo_val + 32768) >> 1;
-    if (t->lfo_fade < 32767) {
-        int32_t step = (int32_t)(ENV_LIN[t->p[P_LFADE] & 127] >> 9);
-        t->lfo_fade = t->p[P_LFADE] ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
-    }
-}
 #endif
 
 /* voices the engine may use (POLY and UNISON): its cap, else all of them */

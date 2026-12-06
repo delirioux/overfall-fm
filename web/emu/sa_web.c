@@ -200,7 +200,6 @@ static uint32_t fl_jedec_ram(void) { return 0x856014u; }             /* the FM-1
 static void fl_plain_window_init(void) {}
 #define FL_FAR(fn) (fn)
 #include "../../firmware/src/storage.c"
-#include "../../firmware/src/upreset.c"
 #include "../../firmware/src/project.c"
 static uint32_t web_master_adc = 512;   /* MASTER, 0..1023 as the ADC reads it */
 enum { FM1_ADC_BATT = 3, FM1_ADC_MASTER = 4 };
@@ -450,7 +449,6 @@ EXPORT uint8_t *web_anim_levels(void)
     return lv;
 }
 
-EXPORT uint32_t web_test_user_preset(uint32_t i) { return (uint32_t)up_used(i); }
 
 EXPORT uint16_t *web_screen(void) { return web_fb; }
 EXPORT uint32_t web_screen_draws(void) { return web_draws; }

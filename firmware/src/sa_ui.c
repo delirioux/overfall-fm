@@ -252,11 +252,6 @@ static int sv_mix_state(const sa_groove *g, int p)   /* KNOB 4: 0 ON, 1 MUTE, 2 
 {
     return (g->solo >> p) & 1u ? 2 : sv_ch_mute(&g->s, p) ? 1 : 0;
 }
-static bool sv_ch_in(const sa_groove *g, int p)
-{
-    static const uint8_t TK[SA_PARTS] = {SA_TK_LEAD, SA_TK_CHORD, SA_TK_BASS, SA_TK_DRUMS, SA_TK_ARP, SA_TK_SFX};
-    return sa_track_in(g, TK[p]);
-}
 /* the code the screen edits (the copy) and what plays */
 static sa_code *sv_ed(sa_ui *u) { return &u->g->ed[sv_clampi(u->layer, 0, SA_LAYERS - 1)]; }
 /* (0.8.30) PAN and PAN 3D: one or the other on a layer. PAN is on when it moves or sits off the centre; PAN 3D wins
