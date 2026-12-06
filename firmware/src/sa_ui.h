@@ -113,7 +113,9 @@ typedef struct {
     int wz_ds, wz_bs;                     /* (Overfall FM) the wizard's BEAT and BASS LINE: 0 the style's, else SA_DS_* / SA_BS_* */
     int wz_step, wz_scale, wz_kit, wz_prog;           /* (Overfall FM) its step (SV_WZ_*), SCALE, KIT, CHORDS */
     int wz_snd[3];                                    /* (Overfall FM) BASS CHORDS LEAD sounds (sa_sounds.h) */
-    int gen[1 + SA_TRACKS];               /* (Overfall FM) GENERATE's take per track (GROOVE, then SA_TK_*): ALGORITHM turns it */
+    uint32_t take[1 + SA_TRACKS];         /* (Overfall FM) the take each plays (GROOVE, then SA_TK_*): random, its seed;
+                                          * DENSITY writes the same take sparser or busier */
+    uint32_t rng;                         /* (Overfall FM) the takes' random numbers */
     int hsel;                             /* (Overfall FM) HOME's row picked (PRESETS): 0 GROOVE, then the groove's tracks
                                            * (DRUMS BASS CHORDS LEAD ARP SFX, those it has), then TRACKS */
     int tk_pick;                          /* (Overfall FM) ADD TRACK: the track picked (SA_TK_*) */

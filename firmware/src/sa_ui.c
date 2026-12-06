@@ -391,7 +391,7 @@ static int sv_fills(const sa_ui *u);                 /* (below: EDIT's FILLs) */
 static const char *sv_fill_name(const sa_ui *u, int f);
 static int sv_now(const sa_groove *g) { return g->playing && g->tick >= 0 ? g->tick / SA_TPS : -1; }
 
-/* (Overfall FM) a synth track's TRACK cards: INSTR (its type's list), VOLUME, TRANSPOSE, VARIATION (its pattern, which
+/* (Overfall FM) a synth track's TRACK cards: INSTR (its type's list), VOLUME, TRANSPOSE, DENSITY (the part written again;
  * waits for SEQ: shown in the second colour). The track's page and HOME (the track picked) both show them */
 static void sv_track_cards(sa_ui *u, int l, sv_card *c)
 {
@@ -410,13 +410,10 @@ static void sv_track_cards(sa_ui *u, int l, sv_card *c)
     if (sa_role(&g->s, lc->part) == SA_RO_BASS) {   /* (Overfall's knob 4 on a bass) BASS LINE */
         int bs = (int)SA_BASS_OF(&g->s);
         sv_card_txt(&c[3], "BASS LN", SAS_BS_NAME[bs % SA_BSS], bs * 1000 / (SA_BSS - 1), false);
-    } else {   /* (Overfall FM) VARIATION: the composer's take (SEQ held: the next) */
-        int tk = 1 + sv_clampi(sv_track_of_view(sv_view_of_layer(l)), 0, SA_TRACKS - 1);
-        sv_cpy(t, "TAKE ", sizeof t);
-        char a[8];
-        sv_fmt_int(a, u->gen[tk]);
-        sv_cat(t, a, sizeof t);
-        sv_card_txt(&c[3], "VARIAT", t, -1, memcmp(e, lc, sizeof *e) != 0);
+    } else {   /* (Overfall FM) DENSITY: how many notes the composer writes (FEEL's; the part written again) */
+        int dn = g->s.fl[sv_clampi(lc->part, 0, SA_PARTS - 1)][SA_FL_DENSITY] + 50;
+        sv_card_num(&c[3], "DENSITY", dn, 0, 100);
+        c[3].pend = memcmp(e, lc, sizeof *e) != 0;   /* (the part waiting for the next bar: the second colour) */
     }
 }
 
@@ -2863,16 +2860,24 @@ static void sv_role_put(sa_ui *u, int t, int r)
     SV_UNLOCK();
     u->instr_chg |= (uint16_t)(1u << l);
 }
+/* (Overfall FM) a new take's seed: random (a running number stirred by the time it is asked at) */
+static uint32_t sv_rand(sa_ui *u)
+{
+    uint32_t x = u->rng ^ (u->frame * 2654435761u) ^ ((uint32_t)u->g->tick_n << 7) ^ 0x9E3779B9u;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    return u->rng = x ? x : 1u;
+}
+
 /* (Overfall FM) a track in (written by the composer, from the next bar) or out (at once) */
 static void sv_track_inout(sa_ui *u, int t, bool in)
 {
     sa_groove *g = u->g;
     char m[32];
     if (sa_track_in(g, t) == in) return;
-    u->gen[1 + t] = sv_clampi(u->gen[1 + t] + 1, 0, 999);
+    u->take[1 + t] = sv_rand(u);
     SV_LOCK();
     if (in) {
-        sa_track_add(g, t, (uint32_t)u->gen[1 + t] * 7919u + (uint32_t)t * 104729u + (uint32_t)g->s.style * 131u + 7u);
+        sa_track_add(g, t, u->take[1 + t]);
         int l = sa_track_layer(t);                 /* (a synth track: a sound it takes) */
         if (sa_syn_layer(l) && !sas_fits_r(g->s.code[l].part, sa_role(&g->s, g->s.code[l].part), g->s.code[l].sound))
             g->s.code[l].sound = g->ed[l].sound = (uint16_t)sas_default_r(g->s.code[l].part, sa_role(&g->s, g->s.code[l].part));
@@ -2895,16 +2900,16 @@ static void sv_track_inout(sa_ui *u, int t, bool in)
 }
 
 /* (Overfall FM) GENERATE (SEQ held), as Overfall's: the composer writes the track's part new, from the next bar; on the
- * GROOVE new chords and every track's part. d: the take (+1 the next; VARIATION turns back and forth through them,
- * the same take the same part while the groove is as it was) */
-static void sv_generate(sa_ui *u, int v, int d)
+ * GROOVE new chords and every track's part. A new take is random (nothing remembered: a take liked, saved as a
+ * pattern); again (DENSITY turned) the same take written once more */
+static void sv_generate(sa_ui *u, int v, bool again)
 {
     sa_groove *g = u->g;
     int t = v == SV_V_HOME ? 0 : 1 + sv_clampi(sv_track_of_view(v), 0, SA_TRACKS - 1);
     if (t > 0 && !sa_track_in(g, t - 1)) return;
-    u->gen[t] = sv_clampi(u->gen[t] + d, 0, 999);
-    uint32_t seed = (uint32_t)u->gen[t] * 7919u + (uint32_t)t * 104729u + (uint32_t)g->s.style * 131u + 1u;
-    char m[32], a[8];
+    if (!again || !u->take[t]) u->take[t] = sv_rand(u);
+    uint32_t seed = u->take[t];
+    char m[32];
     SV_LOCK();
     if (t == 0) { sa_compose_groove(g, seed); u->restart = 1; }   /* (a new groove: the old one gone first) */
     else sa_compose(g, v == SV_V_DRUMS ? SA_L_DRUM0 : sv_slot_of_view(v), seed);
@@ -2914,11 +2919,9 @@ static void sv_generate(sa_ui *u, int v, int d)
     if (t == 0) sv_cpy(m, "NEW CHORDS, EVERY TRACK", sizeof m);
     else {
         sv_cpy(m, sv_vname(u, v), sizeof m);
-        sv_cat(m, ": TAKE ", sizeof m);
-        sv_fmt_int(a, u->gen[t]);
-        sv_cat(m, a, sizeof m);
+        sv_cat(m, again ? ": DENSITY" : ": NEW TAKE", sizeof m);
     }
-    sv_msg(u, m);
+    if (!again) sv_msg(u, m);
     u->changed = true;
     u->force = true;
 }
@@ -2957,7 +2960,7 @@ static void sv_sound_turn(sa_ui *u, int knob, int d)
 /* (Overfall FM) a synth track's TRACK knobs (its page, or HOME with it picked) */
 static void sv_sound_turn(sa_ui *u, int knob, int d);
 /* (Overfall FM, as Overfall's knob 4) a drum track's BEAT, a bass's BASS LINE: the track written anew from the next bar */
-static void sv_generate(sa_ui *u, int v, int d);
+static void sv_generate(sa_ui *u, int v, bool again);
 static void sv_beat_turn(sa_ui *u, bool bass, int d)
 {
     sa_settings *s = &u->g->s;
@@ -2966,10 +2969,10 @@ static void sv_beat_turn(sa_ui *u, bool bass, int d)
     else ds = sv_clampi(ds + d, 0, SA_DSS - 1);
     if (ds == (int)SA_BEAT_OF(s) && bs == (int)SA_BASS_OF(s)) return;
     SA_BEAT_SET(s, ds, bs);
-    if (!bass) { sv_generate(u, SV_V_DRUMS, 0); return; }
+    if (!bass) { sv_generate(u, SV_V_DRUMS, true); return; }
     static const uint8_t SV[5] = {SV_V_LEAD, SV_V_CHORD, SV_V_BASS, SV_V_ARP, SV_V_SFX};   /* (every BASS track) */
     for (int k = 0; k < 5; ++k)
-        if (sa_role(s, sv_view_part(SV[k])) == SA_RO_BASS) sv_generate(u, SV[k], 0);
+        if (sa_role(s, sv_view_part(SV[k])) == SA_RO_BASS) sv_generate(u, SV[k], true);
 }
 static void sv_track_knob(sa_ui *u, int l, int i, int d)
 {
@@ -2982,8 +2985,13 @@ static void sv_track_knob(sa_ui *u, int l, int i, int d)
         int8_t *t = &g->s.trans[sv_clampi(g->s.code[l].part, 0, SA_SYNTHS - 1)];
         *t = (int8_t)sv_clampi(*t + d, -24, 24);
     } else if (sa_role(&g->s, g->s.code[l].part) == SA_RO_BASS) sv_beat_turn(u, true, d);   /* (Overfall's) BASS LINE (SEQ held: another take) */
-    else sv_generate(u, sv_view_of_layer(l), d);   /* (Overfall FM) VARIATION: the composer's takes, from the next
-                                                    * bar */
+    else {                                         /* (Overfall FM) DENSITY: the same take, sparser or busier, from
+                                                    * the next bar */
+        int8_t *x = &g->s.fl[sv_clampi(g->s.code[l].part, 0, SA_PARTS - 1)][SA_FL_DENSITY];
+        int was = *x;
+        *x = (int8_t)sv_clampi(*x + d * 5, -50, 50);
+        if (*x != was) sv_generate(u, sv_view_of_layer(l), true);
+    }
     u->layer = keep;
     u->changed = true;
 }
@@ -4128,7 +4136,7 @@ void sv_tick(sa_ui *u, int ms)
         /* (Overfall FM) SEQ held: GENERATE, as Overfall's F4: the track picked (HOME) or open; on the GROOVE new chords
          * and every track */
         int v = u->page == SV_PG_MAIN ? (u->home2 == 3 ? SV_V_HOME : sv_hview(u)) : u->view;
-        sv_generate(u, v, 1);
+        sv_generate(u, v, false);
     }
     for (int mv = 0; mv < SV_MOVES; ++mv)          /* MOVES: held long enough */
         if ((u->hb_down >> mv) & 1u && !((u->moves >> mv) & 1u) && (u->hb_ms[mv] += ms) >= SV_MOVE_MS) {

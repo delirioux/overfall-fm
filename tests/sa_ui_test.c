@@ -400,7 +400,7 @@ int main(int argc, char **argv)
         CHECK(g.rec_state == SA_REC_OFF, "REC again: the take ends");
     }
     /* FX through BASS's pages and back to its home; another layer opens on its home */
-    fx_to(SVP_TRACK);                              /* (Overfall FM) TRACK: INSTR VOLUME TRANSPOSE VARIATION */
+    fx_to(SVP_TRACK);                              /* (Overfall FM) TRACK: INSTR VOLUME TRANSPOSE DENSITY */
     CHECK(sv_page_now(&ui) == SVP_TRACK, "FX: TRACK");
     int snd = g.s.code[SA_L_BASS].sound;
     sv_knob(&ui, SV_K1, 1);
@@ -843,12 +843,30 @@ int main(int argc, char **argv)
     /* (Overfall FM) SEQ held on a track's page: its GENERATE; on START (SEQ's own job) nothing more */
     {
         to_view(SV_V_BASS);
-        int tk = ui.gen[1 + SA_TK_BASS];
+        uint32_t tk = ui.take[1 + SA_TK_BASS];
         sv_button(&ui, SV_B_SEQ, true);
         run_ms(1100);
         sv_button(&ui, SV_B_SEQ, false);
-        CHECK(ui.gen[1 + SA_TK_BASS] == tk + 1 && strstr(ui.msg, "BASS: TAKE"), "SEQ held on BASS: its next take (%s)", ui.msg);
+        uint32_t tk2 = ui.take[1 + SA_TK_BASS];
+        CHECK(tk2 != tk && strstr(ui.msg, "BASS: NEW TAKE"), "SEQ held on BASS: a new take, random (%s)", ui.msg);
+        sv_button(&ui, SV_B_SEQ, true);
+        run_ms(1100);
+        sv_button(&ui, SV_B_SEQ, false);
+        CHECK(ui.take[1 + SA_TK_BASS] != tk2, "SEQ held again: another take");
         bars(1);
+        if (sa_track_in(&g, SA_TK_LEAD)) {           /* (Overfall FM) KNOB 4 on a lead: DENSITY, the same take again */
+            to_view(SV_V_LEAD);
+            fx_to(SVP_TRACK);
+            int dn = g.s.fl[g.s.code[SA_L_LEAD].part][SA_FL_DENSITY];
+            uint32_t tl = ui.take[1 + SA_TK_LEAD];
+            sv_knob(&ui, SV_K4, dn > 0 ? -2 : 2);
+            CHECK(g.s.fl[g.s.code[SA_L_LEAD].part][SA_FL_DENSITY] == dn + (dn > 0 ? -10 : 10) && g.drop_armed &&
+                  (!tl || ui.take[1 + SA_TK_LEAD] == tl), "DENSITY: 10 more or less, LEAD written again from the next bar");
+            shot("31_density");
+            bars(1);
+            press(SV_B_HOME);
+            to_view(SV_V_BASS);
+        }
         press(SV_B_HOME);
     }
     /* MOVES: a tap is the button's job; held past 300 ms a move, the button's job not done */
