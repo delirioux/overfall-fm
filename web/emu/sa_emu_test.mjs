@@ -74,17 +74,19 @@ for (let i = 0; i < 20; i++) { run(0.05); sc |= w.web_scopes_on(); }
 check(`HOME on HOME: VIEW's scopes, the drums' among them (${sc.toString(2)})`, (sc & 8) && sc > 8);
 press(B.HOME);
 
-// PRESETS to a layer, FX through its pages, SCL the KEY page, HOME back; SELECT is the tempo
+// PRESETS picks a track on HOME (DRUMS BASS CHORD LEAD), FX opens it, FX its pages, SCL the KEY page; SELECT the tempo
 const pages = [];
-w.web_enc(EN.PRESETS, 2); run(0.2); pages.push(w.web_da_page(), w.web_da_view());   // CHORD: LAYER
-w.web_enc(EN.PRESETS, 1); run(0.2);                  // BASS (playing)
+w.web_enc(EN.PRESETS, -10); run(0.1); w.web_enc(EN.PRESETS, 3); run(0.2);
+press(B.FX); pages.push(w.web_da_page(), w.web_da_view());                            // CHORD: its page
+press(B.HOME); w.web_enc(EN.PRESETS, -1); run(0.2); press(B.FX);                      // BASS (playing)
 let wv = 0;
 for (let i = 0; i < 40; i++) { run(0.05); wv = Math.max(wv, w.web_da_wave()); }
-check(`a layer's wave while it plays (${wv} points)`, w.web_da_page() === 1 && wv === 96);
-w.web_enc(EN.PRESETS, -1); run(0.2);
-press(B.FX); pages.push(w.web_da_fx());                                                // its SOUND page
+check(`a track's wave while it plays (${wv} points)`, w.web_da_page() === 1 && w.web_da_view() === 3 && wv === 96);
+press(B.FX); pages.push(w.web_da_fx());                                                // its first FX page
 press(B.SCL); pages.push(w.web_da_page());                                             // KEY
-check(`PRESETS, FX, SCL: CHORD, SOUND, KEY (${pages.join(" ")})`, pages[0] === 1 && pages[1] === 2 && pages[2] === 1 && pages[3] === 2);
+check(`PRESETS, FX, FX, SCL: CHORD's page, an FX page, KEY (${pages.join(" ")})`,
+      pages[0] === 1 && pages[1] === 2 && pages[2] === 1 && pages[3] === 2);
+press(B.SCL); press(B.HOME);
 {   // MIDI in: a note on a channel Overfall FM sends on (its own, echoed back by a DAW) is not played again
   w.web_buttons(0); if (w.web_playing()) press(B.PLAY); run(1.5);   // stopped, quiet
   peak = 0; run(0.3); const quiet = peak;
@@ -127,14 +129,15 @@ w.web_enc(EN.K1, -2);  // FILTER
 run(4);
 check("a setting changed, stopped: LAST keeps it", w.web_flash_writes_count() > writes && w.web_da_set_used(8) === 1);
 const groove1b = w.web_da_groove();
-press(B.SAVE);
-check("SAVE opens SETS", w.web_da_page() === 4);
-w.web_enc(EN.K2, 1); run(0.1);  // STORE
-w.web_enc(EN.K1, 2); run(0.1);  // set 3
-press(B.REC); run(0.2);
-check("REC: STORE writes set 3", w.web_da_set_used(2) && !w.web_da_set_used(0));
-w.web_enc(EN.K1, -2); run(0.1);  // set 1 (over the old project)
-press(B.REC); run(0.2);
+press(B.HOME); press(B.GLO); press(B.GLO); press(B.GLO); press(B.GLO);           // GLO: MIXER STYLE LIVE PATTERNS
+check(`GLO four times: PATTERNS (${w.web_da_page()})`, w.web_da_page() === 4);
+w.web_enc(EN.K2, 1); run(0.1);  // SAVE INTO IT
+w.web_enc(EN.K1, 2); run(0.1);  // pattern 3
+press(B.SEQ); run(0.2);
+check("PATTERNS: SEQ saves into pattern 3", w.web_da_set_used(2) && !w.web_da_set_used(0));
+w.web_enc(EN.K1, -2); run(0.1);  // pattern 1
+press(B.SEQ); run(0.2);
+w.web_enc(EN.K2, -1); run(0.1);  // PLAY IT
 w.web_enc(EN.K1, 2); run(0.1);
 if (w.web_playing()) press(B.PLAY);
 w.web_set_play(1, 2); run(3.6);                            // (1.0.4) A/B 8 BARS, EVOLVE MORE: kept over power-off
@@ -146,28 +149,29 @@ const nor = new Uint8Array(w.memory.buffer, w.web_nor(), w.web_nor_size()).slice
   new Uint8Array(w.memory.buffer, w.web_nor(), w.web_nor_size()).set(nor);
   w.web_boot();
   run(1);
-  check("the next start: another groove", w.web_da_groove() !== groove1 && w.web_da_style() === 10);
-  check(`the next start: A/B and EVOLVE as they were (${w.web_play_bits()})`, w.web_play_bits() === (1 | 2 << 2));
-  check("the next start: sets 1 and 3 still there", w.web_da_set_used(2) === 1 && w.web_da_set_used(0) === 1);
-  press(B.SAVE);
-  w.web_enc(EN.K1, 2); run(0.1);
-  press(B.REC); run(0.2);
-  check("REC: LOAD brings set 3 back", w.web_da_groove() === groove1);
-  w.web_enc(EN.K1, 9); run(0.1);
-  press(B.REC); run(0.2);
-  check("REC: LOAD LAST brings the last groove back", w.web_da_groove() === groove1b);
-  press(B.SAVE); run(0.2);                                   // (back from SETS)
-  press(B.GLO); press(B.GLO); press(B.GLO); press(B.GLO);    // GLO's STYLE page
-  w.web_enc(EN.K1, -20); run(0.1); w.web_enc(EN.K1, 7); run(0.1);   // the 8th style: GABBER (170..180)
-  const g0 = w.web_da_groove();
+  check(`the next start: the start page, another groove (${w.web_da_page()})`,
+        w.web_da_page() === 8 && w.web_da_groove() !== groove1 && w.web_da_style() === 12);
+  check(`the next start: EVOLVE as it was (${w.web_play_bits()})`, w.web_play_bits() === (2 << 2));
+  check("the next start: patterns 1 and 3 still there", w.web_da_set_used(2) === 1 && w.web_da_set_used(0) === 1);
+  press(B.HOME); press(B.GLO); press(B.GLO); press(B.GLO); press(B.GLO);   // PATTERNS
+  w.web_enc(EN.K1, 2); run(0.1);                             // pattern 3, PLAY IT
   press(B.SEQ); run(0.3);
+  check(`PATTERNS: SEQ plays pattern 3 (${w.web_da_page()})`, w.web_da_groove() === groove1);
+  w.web_enc(EN.K1, 9); run(0.1);                             // LAST
+  press(B.SEQ); run(0.3);
+  check("PATTERNS: SEQ on LAST brings the last groove back", w.web_da_groove() === groove1b);
+  press(B.HOME); press(B.GLO); press(B.GLO);                 // GLO's STYLE page
+  let gabber = 0;
+  for (let k = 0; k < w.web_style_count(); k++) if (str(w.web_style_name(k)) === "GABBER") gabber = k;
+  w.web_enc(EN.K1, -60); run(0.1); w.web_enc(EN.K1, gabber); run(0.1);   // GABBER (170..180)
+  const g0 = w.web_da_groove();
+  press(B.SEQ); run(0.5);
   check(`STYLE: SEQ, a groove in it (${w.web_da_bpm()} BPM)`, w.web_da_groove() !== g0 && w.web_da_bpm() >= 170 && w.web_da_bpm() <= 180);
-  // (0.8.32) SEQ held a second on HOME: the part resting (B, while A plays) new, the groove playing as it is
-  {
-    press(B.GLO); press(B.GLO); press(B.GLO); run(2);        // (from STYLE: LIVE, SONG, back HOME; the style in)
-    const a0 = w.web_da_groove(), b0 = w.web_da_partb();
-    w.web_buttons(1 << B.SEQ); run(1.3); w.web_buttons(0); run(0.3);
-    check("HOME, SEQ held: the part resting new, the one playing as it is", w.web_da_partb() !== b0 && w.web_da_groove() === a0);
+  {   // SEQ held a second on HOME: GENERATE, a new groove
+    press(B.HOME); run(1);
+    const a0 = w.web_da_groove();
+    w.web_buttons(1 << B.SEQ); run(1.3); w.web_buttons(0); run(1);
+    check("HOME, SEQ held: GENERATE, a new groove", w.web_da_groove() !== a0);
   }
   // (0.8.35) an in-key kit (HYPNO): the kick on each bar's chord root
   {
@@ -182,6 +186,7 @@ const nor = new Uint8Array(w.memory.buffer, w.web_nor(), w.web_nor_size()).slice
   }
   // (0.8.36) a key plays one note: Overfall FM's, in the scale (Felucca's own keyboard silent)
   {
+    w.web_enc(EN.PRESETS, -10); run(0.1); w.web_enc(EN.PRESETS, 4); run(0.2);   // (HOME: LEAD picked, the keys its)
     w.web_usb_host(1); run(0.2);
     while (w.web_midi_out_next()) {}
     let twice = 0;
@@ -231,12 +236,12 @@ const nor = new Uint8Array(w.memory.buffer, w.web_nor(), w.web_nor_size()).slice
         [1, 2, 3].some((ch) => c[`${ch}:74`] !== undefined) && c["10:7"] === 88 && c["10:74"] === undefined);
   run(0.5);
   check("MIDI OUT: nothing changed, nothing sent", Object.keys(cc()).length === 0);
-  press(B.GLO); run(0.1);                                    // the MIXER: LEAD picked (DRUMS BASS CHORD LEAD), its volume down
-  w.web_enc(EN.PRESETS, 3); run(0.1);
+  press(B.HOME); press(B.GLO); run(0.1);                     // the MIXER: the first track (DRUMS), its volume down
+  w.web_enc(EN.PRESETS, -10); run(0.1);
   while (w.web_midi_out_next()) {}
   w.web_enc(EN.K1, -10); run(0.2);
   c = cc();
-  check(`MIDI OUT: LEAD's volume turned, CC7 on 1 (${c["1:7"]})`, c["1:7"] === 63 && c["2:7"] === undefined);
+  check(`MIDI OUT: DRUMS' volume turned, CC7 on 10 only (${JSON.stringify(c)})`, c["10:7"] !== undefined && Object.keys(c).filter((k) => k.endsWith(":7")).length === 1);
 }
 
 console.log(fails ? `overfall-fm emu: ${fails} FAILED` : "overfall-fm emu: all passed");

@@ -1443,12 +1443,6 @@ static void events_block(uint32_t n)
         if (status >= 0xF8u) {
             sa_midi_rt(status, ms);                 /* (Overfall FM's MIDI clock: CLOCK EXT follows it) */
             continue;
-            if (clock_mode == source) {
-                if (status == 0xF8u)
-                    midi_clock_pulse(ms);
-                else
-                    midi_clock_transport(status, ms);
-            }
         } else
             midi_event(st, ch, d1, d2);
     }
