@@ -219,6 +219,13 @@ int main(int argc, char **argv)
     g.playing = false;
     press(SV_B_SEQ);
     CHECK(ui.req_act < 0 && ui.page == SV_PG_MAIN, "CONTINUE after a groove played: that one, LAST not loaded over it");
+    sv_init(&ui, &g);                              /* (power-on, off the start page to HOME, a groove GENERATEd, back) */
+    ui.sets[SV_LAST].used = 1;
+    ui.page = SV_PG_MAIN;
+    sv_tick(&ui, 16);
+    ui.page = SV_PG_START;
+    press(SV_B_SEQ);
+    CHECK(ui.req_act < 0 && ui.page == SV_PG_MAIN, "CONTINUE after working on a groove (stopped): that one, LAST not loaded");
     sv_init(&ui, &g);
     sv_knob(&ui, SV_K_PRESETS, 3);
     CHECK(ui.start_pick == SV_STARTS - 1 && SV_STARTS == 4, "(Overfall FM) four ways in: LAST, EMPTY, COMPOSE A GROOVE, LOAD");
@@ -452,11 +459,7 @@ int main(int argc, char **argv)
         CHECK(!c[0].off && c[1].off && c[2].off && c[3].off, "GATE OFF: DEPTH, WIDTH, SMOOTH not shown");
         g.ed_gate[SA_L_BASS].pat = (uint8_t)gp;
         g.ed_gate[SA_L_BASS].own = (uint8_t)go;
-        fx_to(SVP_MOVE);
-        g.s.sp[p].move = 0;
-        sv_cards_of(&ui, c);
-        CHECK(!c[0].off && c[1].off && c[2].off, "MOVE STILL: SPEED, DEPTH not shown");
-        g.s.sp[p].move = (uint8_t)mv;
+        (void)mv;
         fx_to(SVP_FEEL2);                         /* (Overfall FM) not heard on a bass: FEEL's MOOD (CMPLX is) */
         sv_cards_of(&ui, c);
         CHECK(c[1].off && !c[2].off && !strcmp(c[2].label, "CMPLX"), "BASS: FEEL's MOOD not shown, CMPLX shown");
@@ -492,15 +495,10 @@ int main(int argc, char **argv)
           g.s.sp[SA_L_BASS].dist, g.s.sp[SA_L_BASS].h);
     shot("07_bass_space");
     sv_knob(&ui, SV_K4, 1);
-    CHECK(g.s.sp[SA_L_BASS].move == 1, "MOVE: ORBIT");
+    CHECK(g.s.sp[SA_L_BASS].move == 0, "BASS: no MOVE (hardly heard), KNOB 4 nothing");
     press(SV_B_FX);
-    CHECK(sv_page_now(&ui) == SVP_MOVE, "FX: MOVE");
-    sv_knob(&ui, SV_K2, 3);
-    CHECK(g.s.sp[SA_L_BASS].speed == 3, "SPEED: 2 BARS");
-    shot("07b_bass_move");
+    CHECK(sv_page_now(&ui) == SVP_PUMP, "FX: past SPACE, PUMP (no MOVE page on a BASS)");
     all_palettes("bass_space");
-    sv_knob(&ui, SV_K1, -1);
-    sv_knob(&ui, SV_K2, -3);
     fx_to(SVP_SPACE);
     sv_knob(&ui, SV_K1, -18);
     sv_knob(&ui, SV_K2, -20);

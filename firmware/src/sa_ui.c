@@ -344,8 +344,7 @@ static int sv_pages(const sa_ui *u, int *p)
     if (u->view == SV_V_DRUMS) {
         p[n++] = SVP_HOME;
         p[n++] = SVP_KIT;
-        p[n++] = SVP_SPACE;
-        p[n++] = SVP_MOVE;
+        p[n++] = SVP_SPACE;                        /* (no MOVE: a kit's movement hardly heard, -21..-23 dB) */
         p[n++] = SVP_FEEL;
         p[n++] = SVP_FEEL2;
         p[n++] = SVP_HAND;
@@ -356,7 +355,7 @@ static int sv_pages(const sa_ui *u, int *p)
     p[n++] = SVP_ARP;
     p[n++] = SVP_GATE;
     p[n++] = SVP_SPACE;                            /* (Overfall FM: Siren Space, in place of PAN and PAN 3D) */
-    p[n++] = SVP_MOVE;
+    if (u->view != SV_V_BASS) p[n++] = SVP_MOVE;    /* (BASS: low, no place cues; its movement hardly heard) */
     p[n++] = SVP_PUMP;
     p[n++] = SVP_FEEL;
     p[n++] = SVP_FEEL2;
@@ -873,6 +872,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_num(&c[1], "DIST", s->sp[p].dist, 0, 100);
             sv_card_off(&c[2]);                    /* (Overfall FM: HEIGHT gone, hardly heard) */
             sv_card_txt(&c[3], "MOVE", MV[s->sp[p].move % 4], s->sp[p].move * 1000 / 3, false);
+            if (p == SA_PART_DRUMS || p == 2) sv_card_off(&c[3]);   /* (BASS, DRUMS: their MOVE hardly heard) */
         } else {
             sv_card_txt(&c[0], "MOVE", MV[s->sp[p].move % 4], s->sp[p].move * 1000 / 3, false);
             sv_card_txt(&c[1], "SPEED", SP[s->sp[p].speed % 8], s->sp[p].speed * 1000 / 7, false);
@@ -4136,8 +4136,10 @@ uint32_t sv_play_dim(const sa_ui *u)
 void sv_tick(sa_ui *u, int ms)
 {
     sa_groove *g = u->g;
-    if (g->playing) u->started = true;             /* (Overfall FM) a groove played (PLAY on the start page too): it is
-                                                    * the one CONTINUE goes back to, LAST not loaded over it */
+    if (g->playing || (u->page != SV_PG_START && u->page != SV_PG_MENU))
+        u->started = true;                         /* (Overfall FM) a groove played, or worked on (any page past the
+                                                    * start page but MENU: GENERATE, a track, an edit): it is the one
+                                                    * CONTINUE goes back to, LAST not loaded over it */
     if (g->msg_new) {
         g->msg_new = 0;
         sv_msg(u, g->msg);
