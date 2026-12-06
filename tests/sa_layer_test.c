@@ -529,7 +529,7 @@ int main(void)
         }
         sa_settings z;
         sa_random(&z, 7, &(sa_pool){0});
-        CHECK(z.progb == 0 && z.patb[BS] == 0 && z.abauto == 0, "(Overfall FM) PART A/B gone: its fields 0");
+        CHECK(z.chx == SA_CX_TRIADS && z.patb[BS] == 0 && z.abauto == 0, "(Overfall FM) PART A/B gone: its fields 0; CHORD TRIADS");
     }
 
     {   /* (Overfall FM) the tracks: built up from none; ARP and SFX on their own parts (4, 5), muted silent */
