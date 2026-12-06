@@ -618,7 +618,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         if (u->menu4) {                            /* (Overfall FM, Overfall's) SESSIONS: which, LOAD or SAVE */
             char a[4];
             sv_fmt_int(a, sv_clampi(u->ss_slot, 0, SV_SESS - 1) + 1);
-            sv_card_txt(&c[0], "SESSION", a, u->ss_slot * 1000 / (SV_SESS - 1), false);
+            sv_card_txt(&c[0], "SESSION", u->ss_slot < 0 ? "DEMO" : a, (u->ss_slot + 1) * 1000 / SV_SESS, false);
             sv_card_txt(&c[1], "ACTION", u->ss_act ? "SAVE" : "LOAD", -1, false);
             sv_card_off(&c[2]);
             sv_card_off(&c[3]);
@@ -1345,14 +1345,19 @@ static void sv_panel_midi(sa_ui *u)
 
 static void sv_panel_sessions(sa_ui *u)         /* (Overfall FM, as Overfall's MENU > SESSIONS) a row each */
 {
-    int k = sv_clampi(u->ss_slot, 0, SV_SESS - 1);
+    int k = sv_clampi(u->ss_slot, -1, SV_SESS - 1);
     uint16_t raise = ux_mix(T_SURF, T_TEXT, 10);
+    if (!u->ss_act) {                              /* (Overfall FM) LOAD: THE DEMO first, as Overfall's */
+        bool lit = k < 0;
+        if (lit) cv_rrect(6, 1, 228, 11, 3, raise, T_SURF);
+        cv_free_text(28, 2, &AF_S, "THE DEMO", lit ? T_TEXT : T_MID, lit ? raise : T_SURF, 204);
+    }
     for (int i = 0; i < SV_SESS; ++i) {
         const sv_ss_info *si = &u->sess[i];
-        int32_t y = 2 + i * 12;
+        int32_t y = 13 + i * 11;
         char t[40], a[8];
         bool lit = i == k;
-        if (lit) cv_rrect(6, y - 1, 228, 12, 3, raise, T_SURF);
+        if (lit) cv_rrect(6, y - 1, 228, 11, 3, raise, T_SURF);
         sv_fmt_int(t, i + 1);
         cv_free_text(10, y, &AF_S, t, lit ? T_ACCENT : T_MID, lit ? raise : T_SURF, 14);
         if (si->used) {
@@ -2505,6 +2510,7 @@ static void sv_start_go(sa_ui *u)
         u->menu2 = u->menu3 = u->menu4 = true;
         u->ss_start = true;
         u->ss_act = 0;
+        u->ss_slot = -1;                           /* (THE DEMO, first, as Overfall's; else the first session kept) */
         for (int k = 0; k < SV_SESS; ++k) if (u->sess[k].used) { u->ss_slot = k; break; }
         u->force = true;
         break;
@@ -3296,8 +3302,8 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         return;
     case SV_PG_MENU:
         if (u->menu4) {                            /* (Overfall FM) SESSIONS: KNOB 1 which, KNOB 2 LOAD / SAVE */
-            if (i == 0) u->ss_slot = sv_clampi(u->ss_slot + d, 0, SV_SESS - 1);
-            else if (i == 1) u->ss_act = d > 0;
+            if (i == 0) u->ss_slot = sv_clampi(u->ss_slot + d, u->ss_act ? 0 : -1, SV_SESS - 1);   /* (-1: THE DEMO, LOAD's) */
+            else if (i == 1) { u->ss_act = d > 0; if (u->ss_act && u->ss_slot < 0) u->ss_slot = 0; }
             u->force = true;
             return;
         }
@@ -3666,6 +3672,14 @@ static void sv_button_i(sa_ui *u, int b, bool down)
     case SV_B_SEQ:                                 /* drop what waits; on STYLE: a fresh groove in it */
         if (u->page == SV_PG_START) { sv_start_go(u); break; }   /* (Overfall FM) the start page: go */
         if (u->page == SV_PG_MENU && u->menu4) {   /* (Overfall FM) SESSIONS: SEQ loads or saves the one picked */
+            if (!u->ss_act && u->ss_slot < 0) {    /* (Overfall FM) THE DEMO: Overfall's, made again (sa_fw.c) */
+                u->req_act = SV_SA_DEMO;
+                u->req_slot = 0;
+                u->started = true;
+                u->ss_start = false;
+                sv_view(u, SV_V_HOME);
+                break;
+            }
             int k = sv_clampi(u->ss_slot, 0, SV_SESS - 1);
             if (!u->ss_act && !u->sess[k].used) { sv_msg(u, "THAT SESSION IS EMPTY"); break; }
             u->req_act = u->ss_act ? SV_SA_SSAVE : SV_SA_SLOAD;

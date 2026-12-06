@@ -63,7 +63,7 @@ enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KI
 #define SV_SLOTS (SV_SETS + 1)
 enum { SV_SA_LOAD, SV_SA_STORE, SV_SA_CLEAR, SV_SA_SONGW, SV_SA_COMPW, SV_SA_ACTS, SV_SA_STYLE = 9, SV_SA_LIVE = 10,
        SV_SA_TEMPO = 13, SV_SA_SONG = 14, SV_SA_COMPOSE = 15,
-       SV_SA_EMPTY = 16, SV_SA_SSAVE = 17, SV_SA_SLOAD = 18 };   /* (SSAVE SSLOAD: MENU > SESSIONS) */   /* (SONGW COMPW: PATTERNS' actions that
+       SV_SA_EMPTY = 16, SV_SA_SSAVE = 17, SV_SA_SLOAD = 18, SV_SA_DEMO = 19 };   /* (SSAVE SSLOAD: MENU > SESSIONS) */   /* (SONGW COMPW: PATTERNS' actions that
                                                     * open NEW SONG; SONG: STEP BY STEP, COMPOSE: an empty groove) */   /* (Overfall FM) TEMPO: a pattern's own tempo or SAME */   /* (STYLE, LIVE, STYLE MIX:
                                                                                                   * GLO's pages) */
 typedef struct {

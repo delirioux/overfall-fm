@@ -1460,6 +1460,197 @@ static void sa_song(void)
     }
 }
 
+/* (Overfall FM) THE DEMO: Overfall's (of_mkdemo.h, songs/README.md) made again on the FM-1, its parts in its order, keys,
+ * tempos and meters, each composed by the composer from a fixed seed as it comes (a bar ahead, into sa_song_set; the
+ * PATTERNS untouched) and dressed as Overfall dresses it: PUMP, Siren Space, ARP, DRIVE, the sounds; its LFOs on the
+ * filter played here (the track's CUT, over 4 bars); its FLANGER, CHORUS, TAPE and CRUSH as near as the FM-1 has
+ * (a little SWAY for a chorus, a darker CUT and a warm kit for tape, the kit's DRIVE for crush). Round and round; STOP,
+ * or anything loaded, ends it. Lydian (the opening) plays MAJOR, the nearest the FM-1 has */
+enum { DSP_STILL, DSP_ORBIT, DSP_SWAY, DSP_FLYBY };     /* (sa_space.c SP_*) */
+enum { DM_NONE, DM_COSMIC, DM_AMBIENT, DM_HOUSE, DM_TRANCE, DM_TECH, DM_DISCO, DM_LOFI, DM_DNB, DM_POP, DM_JARRE };
+typedef struct { const char *style; uint8_t key, scale, meter, bpm, bars, dress, tracks; } sa_demo_part;
+static const sa_demo_part SA_DEMO[] = {
+    {"COSMIC SYNTH", 1, SA_SC_MAJOR, SA_MT_54, 100, 16, DM_COSMIC, 0x0F},   /* the opening, C# (lydian), 5/4 */
+    {"DOWNTEMPO", 2, SA_SC_DORIAN, SA_MT_44, 88, 8, DM_AMBIENT, 0x0F},
+    {"HOUSE", 9, SA_SC_DORIAN, SA_MT_44, 124, 16, DM_HOUSE, 0x0F},
+    {"TRANCE", 4, SA_SC_MINOR, SA_MT_44, 138, 16, DM_TRANCE, 0x1F},
+    {"TECH HOUSE", 5, SA_SC_PHRYGIAN, SA_MT_78A, 126, 16, DM_TECH, 0x0F},
+    {"FRENCH DISCO", 10, SA_SC_DORIAN, SA_MT_44, 118, 16, DM_DISCO, 0x0F},
+    {"LO-FI", 7, SA_SC_DORIAN, SA_MT_44, 86, 16, DM_LOFI, 0x0F},
+    {"DRUM & BASS", 6, SA_SC_MINOR, SA_MT_44, 172, 16, DM_DNB, 0x0F},
+    {"80S POP", 0, SA_SC_MAJOR, SA_MT_44, 118, 8, DM_POP, 0x0F},
+    {"80S POP", 2, SA_SC_MAJOR, SA_MT_44, 118, 8, DM_POP, 0x0F},       /* the KEY CHANGE: a tone up, the same groove */
+    {"NU-METAL", 2, SA_SC_MINOR, SA_MT_44, 100, 16, DM_NONE, 0x0F},
+    {"COSMIC SYNTH", 9, SA_SC_MINOR, SA_MT_44, 116, 16, DM_JARRE, 0x1F},   /* the way out: Jarre's */
+};
+#define SA_DEMO_N ((int)(sizeof SA_DEMO / sizeof SA_DEMO[0]))
+static struct { bool on; int8_t part, next; int start, end; uint8_t bl, bd, bc; } sa_dm;   /* bl bd bc: the breathing
+                                                              * track's layer, depth (0: none), CUT at rest */
+static uint8_t sa_dm_bl, sa_dm_bd;                           /* (the next part's, till its bar line) */
+static int sa_dm_style(const char *n)
+{
+    for (int i = 0; i < SAS_NSTYLES; ++i) {
+        const char *a = SAS_STYLE[i].name, *b = n;
+        while (*a && *a == *b) { ++a; ++b; }
+        if (!*a && !*b) return i;
+    }
+    return 0;
+}
+/* (parts: LEAD 0, CHORD 1, BASS 2, ARP SA_PART_ARP) */
+static void sa_dm_snd(sa_settings *s, int l, int part, const char *n)
+{
+    int k = sas_find(n);
+    if (k >= 0 && (part < SA_PART_ARP || sas_of(k)->engine == SAS_OF)) s->code[l].sound = (uint16_t)k;   /* (a side voice: an
+                                                              * Overfall sound, of any role: SEQ SQUARE is a bass) */
+}
+static void sa_dm_space(sa_settings *s, int part, int move, int bars, int depth, int dist)
+{
+    s->sp[part].move = (uint8_t)move;
+    s->sp[part].speed = (uint8_t)(bars >= 8 ? 1 : bars >= 4 ? 2 : bars >= 2 ? 3 : 4);   /* (a turn in that many bars) */
+    s->sp[part].depth = (uint8_t)depth;
+    s->sp[part].dist = (uint8_t)dist;
+}
+static void sa_dm_pump(sa_settings *s, int part, int depth)
+{
+    s->pl[part].on = 1;
+    s->pl[part].depth = (uint8_t)depth;
+    s->pl[part].src = SA_PS_KICK;
+    if (s->pump < 60) s->pump = 60;
+}
+static void sa_dm_arp(sa_settings *s)                        /* UP, 1/16, 2 octaves */
+{
+    sa_code *c = &s->code[SA_L_ARP];
+    c->amode = SA_AR_UP; c->arate = SA_RATE_16; c->arange = 2; c->agate = 60;
+}
+static void sa_demo_make(int k, sa_settings *s)
+{
+    const sa_demo_part *d = &SA_DEMO[k];
+    uint32_t seed = 0x0DE30u + (uint32_t)(k == 9 ? 8 : k) * 7919u;   /* (fixed: the same demo every time; the key change
+                                                              * its part again) */
+    sas_style_apply(s, sa_dm_style(d->style), seed, &sa_pl, d->tracks);
+    s->harm.key = d->key;
+    s->harm.scale = d->scale;
+    s->meter = d->meter;
+    s->bpm = d->bpm;
+    s->pad[0] |= 1u;                                         /* (its own tempo) */
+    s->intro = s->arc = 0;
+    s->evolve = 0;
+    s->palette = sa_g.s.palette;
+    s->look = sa_g.s.look;
+    sa_dm_bl = 0; sa_dm_bd = 0;
+    switch (d->dress) {
+    case DM_COSMIC:
+        sa_dm_space(s, 1, DSP_FLYBY, 4, 90, 50);  /* the pad flies by */
+        sa_dm_space(s, 0, DSP_SWAY, 2, 25, 30);    /* (the light FLANGER: a little movement) */
+        break;
+    case DM_AMBIENT:
+        sa_dm_space(s, 1, DSP_ORBIT, 4, 50, 50);  /* the pad slowly round you, gently opening */
+        sa_dm_bl = SA_L_CHORD; sa_dm_bd = 25;
+        break;
+    case DM_HOUSE:
+        sa_dm_pump(s, 1, 80);
+        sa_dm_pump(s, 2, 35);
+        sa_dm_bl = SA_L_CHORD; sa_dm_bd = 60;                      /* the filter breathing */
+        sa_dm_snd(s, SA_L_LEAD, 0, "SOFT LEAD");
+        sa_dm_space(s, 0, DSP_SWAY, 2, 35, 30);
+        break;
+    case DM_TRANCE:
+        sa_dm_snd(s, SA_L_ARP, SA_PART_ARP, "PLUCK");
+        sa_dm_arp(s);
+        sa_dm_snd(s, SA_L_LEAD, 0, "BRIGHT LEAD");
+        sa_dm_space(s, 0, DSP_SWAY, 2, 30, 30);    /* (its CHORUS) */
+        sa_dm_snd(s, SA_L_CHORD, 1, "HARD PAD SAW");
+        sa_dm_space(s, 1, DSP_SWAY, 4, 40, 40);
+        sa_dm_pump(s, 1, 60);
+        break;
+    case DM_TECH:
+        sa_dm_snd(s, SA_L_CHORD, 1, "HARD PLUCK FM");
+        s->live[SA_L_BASS].drive = 30;
+        s->kdrive = (uint8_t)(s->kdrive + 20 > 100 ? 100 : s->kdrive + 20);   /* (the CRUSH on the percussion) */
+        sa_dm_pump(s, 1, 60);
+        break;
+    case DM_DISCO:
+        sa_dm_bl = SA_L_CHORD; sa_dm_bd = 50;                      /* the filtered loop */
+        sa_dm_pump(s, 1, 55);
+        break;
+    case DM_LOFI:
+        sa_dm_snd(s, SA_L_CHORD, 1, "SILK STRINGS");
+        s->live[SA_L_CHORD].cut = 70;                        /* (worn TAPE: darker, a warm kit) */
+        s->ktone = 35;
+        sa_dm_space(s, 0, DSP_ORBIT, 8, 50, 60);   /* (the drone slowly round you) */
+        break;
+    case DM_DNB:
+        sa_dm_snd(s, SA_L_CHORD, 1, "E PIANO");
+        sa_dm_pump(s, 1, 70);
+        sa_dm_snd(s, SA_L_LEAD, 0, "SYNC LEAD");
+        sa_dm_space(s, 0, DSP_FLYBY, 2, 50, 30);
+        s->live[SA_L_BASS].drive = 25;
+        break;
+    case DM_POP:
+        sa_dm_pump(s, 1, 40);
+        sa_dm_space(s, 0, DSP_SWAY, 2, 30, 30);    /* (its CHORUS) */
+        break;
+    case DM_JARRE:
+        sa_dm_snd(s, SA_L_ARP, SA_PART_ARP, "SEQ SQUARE");   /* the sequencer running, flying by */
+        sa_dm_arp(s);
+        sa_dm_space(s, SA_PART_ARP, DSP_FLYBY, 4, 70, 40);
+        sa_dm_snd(s, SA_L_CHORD, 1, "STRING MACHINE");
+        sa_dm_space(s, 1, DSP_SWAY, 8, 40, 50);   /* (slowly phasing) */
+        sa_dm_bl = SA_L_BASS; sa_dm_bd = 50;                       /* the bass sequence's filter sweeping */
+        sa_dm_snd(s, SA_L_LEAD, 0, "SYNC LEAD");
+        sa_dm_space(s, 0, DSP_SWAY, 2, 40, 30);
+        break;
+    default: break;
+    }
+}
+static void sa_demo_arm(int k)
+{
+    sa_demo_make(k, &sa_song_set);
+    fm1_irq_off();
+    sa_g.set_keep = false;
+    sa_set_arm(&sa_g, &sa_song_set);
+    sa_u.arm_chain = true;                                   /* (no "IN ON THE 1") */
+    fm1_irq_on();
+}
+static void sa_demo_start(void)
+{
+    sa_u.song.on = 0;
+    if (sa_g.playing) sa_play(&sa_g, false);
+    sa_demo_arm(0);
+    sa_dm.on = true;
+    sa_dm.part = 0;
+    sa_dm.next = -1;
+    sa_dm.end = -1;
+    sa_dm.bl = sa_dm_bl; sa_dm.bd = sa_dm_bd; sa_dm.bc = sa_song_set.live[sa_dm_bl].cut;
+    fm1_irq_off();
+    sa_play(&sa_g, true);
+    fm1_irq_on();
+}
+static void sa_demo(void)
+{
+    if (!sa_dm.on) return;
+    if (!sa_g.playing) { if (sa_dm.end >= 0) sa_dm.on = false; return; }   /* STOP: the demo over */
+    int bar = sa_g.bar < 0 ? 0 : sa_g.bar;
+    if (sa_dm.end < 0) { sa_dm.start = bar; sa_dm.end = bar + SA_DEMO[sa_dm.part].bars; }
+    if (sa_dm.next < 0 && bar >= sa_dm.end - 1) {           /* the next part, for the bar line */
+        sa_dm.next = (int8_t)((sa_dm.part + 1) % SA_DEMO_N);
+        sa_demo_arm(sa_dm.next);
+    }
+    if (sa_dm.next >= 0 && bar >= sa_dm.end) {
+        sa_dm.part = sa_dm.next;
+        sa_dm.next = -1;
+        sa_dm.start = sa_dm.end;
+        sa_dm.end += SA_DEMO[sa_dm.part].bars;
+        sa_dm.bl = sa_dm_bl; sa_dm.bd = sa_dm_bd; sa_dm.bc = sa_g.s.live[sa_dm_bl].cut;
+    }
+    if (sa_dm.bd && bar >= sa_dm.start && sa_g.tpb > 0) {    /* the filter breathing: over 4 bars, from open */
+        int ph = (((bar - sa_dm.start) & 3) * sa_g.tpb + (sa_g.tick < 0 ? 0 : sa_g.tick)) * SA_AZ_STEPS / (4 * sa_g.tpb);
+        int c = 127 - sa_sin5(ph + SA_AZ_STEPS / 4);         /* (1 - cos: 0 .. 254) */
+        int v = (int)sa_dm.bc - c * (int)sa_dm.bd * 55 / (254 * 100);
+        sa_g.s.live[sa_dm.bl].cut = (uint8_t)(v < 5 ? 5 : v);
+    }
+}
+
 /* MIDI in: a note on a channel Overfall FM sends a layer on is its own coming back (a DAW echoing what it gets): dropped */
 static int sa_midi_ours(uint32_t ch)
 {
@@ -1647,7 +1838,8 @@ static void sa_frame(void)
     }
     if (sa_u.req_act >= 0) {
         int act = sa_u.req_act;
-        sa_set_do(sa_u.req_act, sa_u.req_slot);
+        if (act == SV_SA_DEMO) sa_demo_start();
+        else { sa_dm.on = false; sa_set_do(sa_u.req_act, sa_u.req_slot); }
         sa_u.req_act = -1;
         if (act == SV_SA_STYLE || act == SV_SA_LIVE || act == SV_SA_COMPOSE || act == SV_SA_EMPTY || act == SV_SA_SONG)
             sa_u.restart = 1;                                /* (a new groove: the old one gone first) */
@@ -1680,6 +1872,7 @@ static void sa_frame(void)
     }
     sa_instr_carry();
     sa_song();
+    sa_demo();
     sa_moves();
     sa_apply();
     sa_midi_cc();

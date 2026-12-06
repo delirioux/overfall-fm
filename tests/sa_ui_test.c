@@ -216,9 +216,18 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K_PRESETS, 3);
     CHECK(ui.start_pick == SV_STARTS - 1 && SV_STARTS == 4, "(Overfall FM) four ways in: LAST, EMPTY, COMPOSE A GROOVE, LOAD");
     shot("00b_start_load");
+    {   sa_ui d;                                   /* (Overfall FM) LOAD A GROOVE: THE DEMO first (no session kept) */
+        sv_init(&d, &g);
+        sv_knob(&d, SV_K_PRESETS, 3);
+        sv_button(&d, SV_B_SEQ, true); sv_button(&d, SV_B_SEQ, false);
+        CHECK(d.menu4 && d.ss_slot == -1, "LOAD A GROOVE: THE DEMO picked");
+        sv_button(&d, SV_B_SEQ, true); sv_button(&d, SV_B_SEQ, false);
+        CHECK(d.req_act == SV_SA_DEMO && d.started && d.view == SV_V_HOME, "THE DEMO: asked for, HOME");
+    }
     press(SV_B_SEQ);
     CHECK(ui.page == SV_PG_MENU && ui.menu4 && ui.ss_start && ui.ss_act == 0, "LOAD A GROOVE: MENU > SESSIONS, LOAD");
     shot("00c_sessions");
+    sv_knob(&ui, SV_K1, 1);                        /* (past THE DEMO: session 1) */
     press(SV_B_SEQ);
     CHECK(ui.page == SV_PG_MENU && ui.req_act < 0, "SEQ on an empty session: nothing (it says so)");
     sv_init(&ui, &g);
