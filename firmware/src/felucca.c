@@ -134,10 +134,8 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #if FELUCCA_OTA
 #include "../bsp/chip/ota.c"
 #include "ota_hw.c"
-#if !FELUCCA_SARDINE                /* (Overfall FM: no editor for Felucca's sounds and projects; its SysEx frames fall to ota.c,
-                                  * which drops them. The installer's handshake and updates are ota.c's) */
-#include "editor.c"              /* web editor SysEx (needs the OTA SysEx plumbing) */
-#endif
+/* (Overfall FM: Felucca's web editor gone; SysEx frames fall to ota.c, which drops them. The installer's handshake and
+ * updates are ota.c's) */
 #endif
 #if FELUCCA_CDC
 #include "console.c"
