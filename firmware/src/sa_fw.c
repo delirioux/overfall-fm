@@ -1305,11 +1305,12 @@ static void sa_fw_init(void)
     sa_prefs_load();
     sa_pref.boots++;                                         /* each start its own groove (the count kept) */
 #if FELUCCA_CPU2 && FELUCCA_FLASH
-    if (!(sa_pref.pad[2] & 1u)) {                            /* (Overfall FM 0.2) CORE 2 ON out of the box: once on every
+    if (!(sa_pref.pad[2] & 2u)) {                            /* (bit 1: bit 0 spent while MENU's bits were not kept
+                                                              * over power-off, CORE 1 lost again: once more) */                            /* (Overfall FM 0.2) CORE 2 ON out of the box: once on every
                                                               * FM-1 (main.c starts it right after, this boot); turned OFF
                                                               * after that, it stays OFF. A crash in a boot's first 30 s
                                                               * still turns it off (main.c) */
-        sa_pref.pad[2] |= 1u;
+        sa_pref.pad[2] |= 3u;
         ui_prefs2 |= (uint8_t)(PREF_CPU2_ON >> 16);
         settings_save();
     }
