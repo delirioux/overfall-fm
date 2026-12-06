@@ -707,6 +707,8 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_num(&c[1], "RESO", v->reso, 0, 100);
             sv_card_num(&c[2], "DRIVE", v->drive, 0, 100);
             sv_card_num(&c[3], "ENV", v->env, 0, 100);
+            if (sas_of_engine(lc->sound) == 4) { sv_card_off(&c[1]); sv_card_off(&c[3]); }   /* (Overfall's tape keys: no
+                                                    * filter, no RESO, no ENV) */
         }
         break;
     case SVP_ARP: {

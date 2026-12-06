@@ -243,8 +243,29 @@ static inline float oan_wave(int w, float ph, float dt)
     default: return vd_sin(ph);
     }
 }
+/* (Overfall FM) the track's RESO and ENV on the sound being rendered: -1..+1, 0 the sound as made (RESO 30, ENV 50).
+ * RESO: ANALOG and WAVETABLE the filter's resonance, FM the edge (the modulators' depth, the feedback), PHYSICAL the ring; ENV: ANALOG and WAVETABLE how
+ * far the filter (and the wave) sweeps on a note, FM how fast the brightness falls after the attack, PHYSICAL how hard
+ * the note is struck */
+static float ofs_mr, ofs_menv;
+static void ofs_macros(int reso, int env)
+{
+    ofs_mr = reso >= 30 ? (float)(reso - 30) * (1.0f / 70.0f) : (float)(reso - 30) * (1.0f / 30.0f);
+    ofs_menv = (float)(env - 50) * (1.0f / 50.0f);
+}
+static float ofs_res_of(float res)                /* a filter's resonance 0..1, RESO on it */
+{
+    float r = res * vd_exp2(ofs_mr * 1.5f) + (ofs_mr > 0.0f ? ofs_mr * 0.5f : 0.0f);
+    return r > 1.4f ? 1.4f : r;
+}
+static float ofs_env_of(float amt)                /* a filter envelope's reach (octaves), ENV on it */
+{
+    float a = amt * (1.0f + ofs_menv) + (ofs_menv > 0.0f ? ofs_menv * 2.0f : 0.0f);
+    return a < 0.0f ? 0.0f : a;
+}
 static void oan_render(ofs_voice_t *v, const ofs_an *p, float fb, float *out, int n)
 {
+    const float env_amt = ofs_env_of(p->env_amt), res = ofs_res_of(p->res);
     float bright = vd_exp2((fb - 0.5f) * 2.5f);
     float d2 = vd_exp2((p->tune2 + p->detune * 0.01f) / 12.0f);
     float keytrk = vd_exp2((v->note - 60) * 0.5f / 12.0f);
@@ -253,9 +274,9 @@ static void oan_render(ofs_voice_t *v, const ofs_an *p, float fb, float *out, in
     for (int s0 = 0; s0 < n; s0 += OFS_SUB) {
         int m = n - s0 < OFS_SUB ? n - s0 : OFS_SUB;
         float fe = v->fenv.level;
-        float cut = p->cutoff * keytrk * bright * vd_exp2(p->env_amt * fe * (0.6f + 0.4f * v->vel));
+        float cut = p->cutoff * keytrk * bright * vd_exp2(env_amt * fe * (0.6f + 0.4f * v->vel));
         cut = vd_clamp(cut, 30.0f, OFS_SR * 0.45f);
-        vd_svf_set(&v->fc, cut, 0.5f + p->res * 6.0f, OFS_SR);
+        vd_svf_set(&v->fc, cut, 0.5f + res * 6.0f, OFS_SR);
         float dt1 = v->freq / OFS_SR, dt2 = v->freq * d2 / OFS_SR;
         for (int i = 0; i < m; i++) {
             float x = oan_wave(p->wave1, v->ph1, dt1) * m1 + oan_wave(p->wave2, v->ph2, dt2) * m2;
@@ -277,9 +298,15 @@ static void oan_render(ofs_voice_t *v, const ofs_an *p, float fb, float *out, in
 static void ofm_render(ofs_voice_t *v, const ofs_fm *p, float fb, float *out, int n)
 {
     float bright = 0.4f + 1.2f * vd_clamp(fb, 0.0f, 1.2f);
-    float depth = bright * (1.0f - p->vel_bright + p->vel_bright * v->vel);
+    float depth = bright * (1.0f - p->vel_bright + p->vel_bright * v->vel) * vd_exp2(ofs_mr);   /* (RESO: the edge,
+                                                  * the modulators deeper or shallower, with the feedback) */
     float dts[4], dc[4];
-    for (int k = 0; k < 4; k++) { dts[k] = v->freq * p->ratio[k] / OFS_SR; dc[k] = vd_coef(p->decay[k], OFS_SR / OFS_SUB); }
+    const float fbk = vd_clamp(p->feedback * (1.0f + ofs_mr) + (ofs_mr > 0.0f ? ofs_mr * 0.6f : 0.0f), 0.0f, 1.5f);
+    for (int k = 0; k < 4; k++) {
+        dts[k] = v->freq * p->ratio[k] / OFS_SR;
+        dc[k] = vd_coef(k ? p->decay[k] * vd_exp2(-ofs_menv * 1.5f) : p->decay[k], OFS_SR / OFS_SUB);   /* (ENV: the
+                                                  * modulators' fall, faster: a brighter attack dying down) */
+    }
     for (int s0 = 0; s0 < n; s0 += OFS_SUB) {
         int m = n - s0 < OFS_SUB ? n - s0 : OFS_SUB;
         float l[4];
@@ -288,7 +315,7 @@ static void ofm_render(ofs_voice_t *v, const ofs_fm *p, float fb, float *out, in
             l[k] = p->level[k] * v->oenv[k] * (k ? depth : 1.0f);
         }
         for (int i = 0; i < m; i++) {
-            float o4 = vd_sin(v->oph[3] + v->fb_prev * p->feedback) * l[3];
+            float o4 = vd_sin(v->oph[3] + v->fb_prev * fbk) * l[3];
             v->fb_prev = o4;
             float o1, o2, o3, y;
             switch (p->algo) {
@@ -541,14 +568,14 @@ static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, in
     if (v->pm_type != p->type) { v->active = 0; return; }
     if (opm_nature(p->type)) { ont_render(v, p, fb, out, n); return; }
     int16_t *buf = v->b.s;
-    float bright = vd_clamp(p->bright + (fb - 0.5f) * 0.6f, 0.0f, 1.0f);
+    float bright = vd_clamp(p->bright + (fb - 0.5f) * 0.6f + ofs_menv * 0.35f, 0.0f, 1.0f);   /* (ENV: struck harder) */
     float pf = v->freq, g = 0.0f;
     if (opm_str(p->type)) {
         float len = OFS_SR / pf - 0.5f;
         if (len > OFS_PN - 4) len = OFS_PN - 4;
         if (len < 2) len = 2;
         v->pm_len = len;
-        g = of_pole(-6.9078f / (p->decay * pf));
+        g = of_pole(-6.9078f / (p->decay * vd_exp2(ofs_mr * 1.5f) * pf));   /* (RESO: the ring, longer or shorter) */
     }
     float lpk = 0.2f + 0.75f * bright;
     float vib = p->vib > 0.0f ? p->vib : 0.0f;
@@ -702,14 +729,15 @@ static void owt_render(ofs_voice_t *v, const ofs_wt *p, float fb, float *out, in
                                                    * their fractions on a pad held for hours) */
         if (v->pm_t >= 1.0f) v->pm_t -= (float)(int)v->pm_t;
         float lfo = vd_sin(v->pm_t);
-        float pos = vd_clamp(p->pos + p->pos_env * v->fenv.level + p->lfo_pos * lfo, 0.0f, 1.0f) * (OWT_F - 1);
+        float pos = vd_clamp(p->pos + (p->pos_env * (1.0f + ofs_menv) + (ofs_menv > 0.0f ? ofs_menv * 0.3f : 0.0f)) *
+                             v->fenv.level + p->lfo_pos * lfo, 0.0f, 1.0f) * (OWT_F - 1);
         int f0 = (int)pos;
         if (f0 > OWT_F - 2) f0 = OWT_F - 2;
         float ff = pos - f0;
         const int16_t *wa = owt_tab(p->table, f0, lvl), *wb = owt_tab(p->table, f0 + 1, lvl);
         float dt1 = pf / OFS_SR, dt2 = pf * vd_exp2(p->detune / 1200.0f) / OFS_SR;
-        float cut = vd_clamp(p->cutoff * bright * vd_exp2(p->env_amt * v->fenv.level), 40.0f, OFS_SR * 0.45f);
-        vd_svf_set(&v->fc, cut, 0.5f + p->res * 6.0f, OFS_SR);
+        float cut = vd_clamp(p->cutoff * bright * vd_exp2(ofs_env_of(p->env_amt) * v->fenv.level), 40.0f, OFS_SR * 0.45f);
+        vd_svf_set(&v->fc, cut, 0.5f + ofs_res_of(p->res) * 6.0f, OFS_SR);
         for (int i = 0; i < m; i++) {
             float x = of_lerp(owt_read(wa, v->ph1), owt_read(wb, v->ph1), ff);
             if (p->detune > 0.0f) x = 0.6f * (x + of_lerp(owt_read(wa, v->ph2), owt_read(wb, v->ph2), ff));
@@ -909,6 +937,7 @@ static void ofs_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     float fb = (float)clamp(t->p[P_E1], 0, 127) * (1.0f / 127.0f);   /* Overfall's BRIGHT */
     float y[CTL];
     for (uint32_t i = 0; i < n; i++) y[i] = 0.0f;
+    ofs_macros(t->p[P_E2], t->p[P_E3]);
     ofs_run(o, pp, part, fb, y, (int)n);
     float g = OFS_GAIN / 32768.0f * o->gain;
     float a0 = (float)m->amp0 * g, da = ((float)m->amp1 - (float)m->amp0) * g / (float)n;
@@ -978,7 +1007,7 @@ static void ofs_side_all_off(int sd)
         }
 }
 /* a block of side sd into y (added, n <= CTL), BRIGHT fb 0..1; 1: something sounded */
-static int ofs_side_render(int sd, float fb, float *y, int n)
+static int ofs_side_render(int sd, float fb, int reso, int env, float *y, int n)
 {
     if ((unsigned)sd >= OFS_SIDES || n > CTL) return 0;
     ofs_voice_t *v = ofs_side_first(sd);
@@ -991,6 +1020,7 @@ static int ofs_side_render(int sd, float fb, float *y, int n)
         if (!o->active) continue;
         if (o->pid != ofs_side_pid[sd]) { o->active = 0; continue; }
         for (int k = 0; k < n; k++) t[k] = 0.0f;
+        ofs_macros(reso, env);
         ofs_run(o, pp, NPART + sd, fb, t, n);
         float g = OFS_GAIN * o->gain;
         if (o->kill) {                             /* (dropped: faded out over this block, then gone) */

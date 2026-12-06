@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Overfall FM's settings sweep (host): every knob on every page a player reaches, turned to its lowest and then its
  * highest, the same groove played after each, and what changed measured: the whole difference, loudness, brightness,
- * stereo width, and the notes (how many, and whether they are the same notes). One line per knob and style, as CSV:
+ * stereo width, and the notes (how many, and whether they are the same notes). One line per knob and style, as CSV
+ * (sa_sweep [STYLES [PAGE]]: the first STYLES of four, PAGE only):
  *   style,page,track,knob,label,low,high,diff_db,loud_db,bright_db,width_db,notes_lo,notes_hi,same_notes
  * diff_db: the two takes' difference against the sound (0 dB: all of it changed; -40: a trace). */
 #include "../web/emu/sa_web.c"
@@ -171,6 +172,7 @@ int main(int argc, char **argv)
         fresh(st, 4242u + (uint32_t)si);
         for (unsigned wi = 0; wi < sizeof W / sizeof W[0]; ++wi)
             for (int kn = 0; kn < 4; ++kn) {
+                if (argc > 2 && strcmp(W[wi].page, argv[2])) break;   /* (a page named: that one only) */
                 char lab[16], lo[24], hi[24];
                 uint32_t nlo, hlo, nhi, hhi;
                 /* each take in its own process, forked from the same moment: the same state to the last sample (an

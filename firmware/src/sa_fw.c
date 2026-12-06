@@ -303,6 +303,8 @@ static void sa_side_set(void)
         float f = (float)v->cut * (0.2f + (float)s->filter * 0.008f) * (1.0f - 0.85f * sa_g.sweep) *
                   (1.0f + (float)s->fl[p][SA_FL_BRIGHT] * 0.012f);   /* (0..160: 100 the sound as made) */
         sa_side_k[sd].fb = f < 0.0f ? 0.0f : f > 199.0f ? 1.0f : f * (64.0f / 127.0f / 100.0f);
+        sa_side_k[sd].reso = (uint8_t)sv_clampi(v->reso, 0, 100);   /* (RESO, ENV: on its engine, sa_ofsynth.c) */
+        sa_side_k[sd].env = (uint8_t)sv_clampi(v->env, 0, 100);
         sa_side_k[sd].rev = (float)sv_clampi((snd->rev ? snd->rev : REV[snd->role % SAS_ROLES]) * s->reverb / 70, 0, 127) / 127.0f;
         sa_side_k[sd].dly = (float)sv_clampi((snd->dly ? snd->dly : DLY[snd->role % SAS_ROLES]) * s->delay / 70, 0, 127) / 127.0f;
     }

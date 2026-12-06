@@ -449,6 +449,23 @@ static const uint8_t SAS_OF_PHYS[] = {
 #include "sa_ofsounds.inc"
 #undef OFS
 };
+/* (Overfall FM) the engine each of Overfall's sounds plays on (0 ANALOG, 1 FM, 2 PHYSICAL, 3 WAVETABLE, 4 the tape
+ * keys): RESO and ENV act on what it has (the tape keys: neither) */
+#define SAS_ENG_OFE_AN 0
+#define SAS_ENG_OFE_FM 1
+#define SAS_ENG_OFE_PM 2
+#define SAS_ENG_OFE_WT 3
+#define SAS_ENG_OFE_ME 4
+static const uint8_t SAS_OF_ENG[] = {
+#define OFS(n, r, e, ...) SAS_ENG_##e,
+#include "sa_ofsounds.inc"
+#undef OFS
+};
+static inline int sas_of_engine(int sound)          /* -1: not one of Overfall's */
+{
+    const sas_sound *o = sas_of(sound);
+    return o->engine == SAS_OF ? SAS_OF_ENG[o->ofs % sizeof SAS_OF_ENG] : -1;
+}
 /* (Overfall FM) the types of sound a track's ROLE takes (Overfall's roles: BASS the basses, CHORDS and PAD keys and pads,
  * LEAD leads keys and pads, PLUCK and ARP keys and leads, SFX the FX) */
 static inline uint8_t sas_roles_of_role(int ro)
@@ -848,6 +865,12 @@ static inline void sas_synth(track_t *t, const sas_sound *snd, const sas_base *b
         t->p[P_E0 + snd->reso] = sas_clamp((v->reso + s->mreso * (100 - v->reso) / 100) * 120 / 100, 0, 127);   /* (+ HOME's) */
     /* (ENV>FLT runs -64..63: ENV 50 the preset's own, 0 none, 100 twice it; a preset without one gets up to 40) */
     t->p[P_ED_FLT] = sas_clamp(b->fenv > 0 ? b->fenv * v->env / 50 : v->env * 40 / 100, 0, 63);
+    if (snd->engine == SAS_OF) {                     /* (Overfall FM) Overfall's sounds: RESO and ENV on their own engine
+                                                      * (sa_ofsynth.c ofs_macros): P_E2 RESO 0..100 (30 as made), P_E3 ENV
+                                                      * 0..100 (50 as made) */
+        t->p[P_E2] = sas_clamp(v->reso, 0, 100);
+        t->p[P_E3] = sas_clamp(v->env, 0, 100);
+    }
     t->p[P_DIST] = sas_clamp(b->dist + v->drive * 70 / 100, 0, 127);
     if (snd->glide >= 0)
         t->p[P_GLIDE] = snd->glide;

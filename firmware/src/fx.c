@@ -923,7 +923,7 @@ static void sa_side_mix(uint32_t n)
         float y[CTL], g = sa_side_k[sd].gain, rv, dl = sa_side_k[sd].dly;
         uint32_t i, sp = NTRK + (uint32_t)sd, t0 = SA_TICKS();
         for (i = 0; i < n; i++) y[i] = 0.0f;
-        int on = ofs_side_render(sd, sa_side_k[sd].fb, y, (int)n);
+        int on = ofs_side_render(sd, sa_side_k[sd].fb, sa_side_k[sd].reso, sa_side_k[sd].env, y, (int)n);
         sa_part_ticks[sp] += SA_TICKS() - t0;          /* (its load meter: the voices) */
         if (!on || g <= 0.0f) continue;
         sa_scope_side(sd, y, g, n);                     /* (HOME's VIEW: its scope and EQ) */

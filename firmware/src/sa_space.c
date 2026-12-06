@@ -180,7 +180,7 @@ static inline void sa_space_tick(uint32_t i, float x, float *l, float *r)
 /* (Overfall FM) the side's two tracks, ARP and SFX (sa_ofsynth.c ofs_side_*): what sa_fw.c sets each block (sa_audio_pre),
  * what fx.c's sa_side_mix reads. gain: the level, the pump, the gate, a STYLE MIX's fade (1: a Felucca part at LEVEL
  * 100 %); fb: BRIGHT 0..1; rev, dly: the sends 0..1 (a part's P_REV, P_DLY / 127) */
-typedef struct { float gain, fb, rev, dly; } sa_side_t;
+typedef struct { float gain, fb, rev, dly; uint8_t reso, env; } sa_side_t;   /* (reso, env: the track's RESO, ENV) */
 
 static volatile sa_side_t sa_side_k[2];
 
