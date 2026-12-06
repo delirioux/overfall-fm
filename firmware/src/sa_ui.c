@@ -1356,6 +1356,7 @@ static void sv_panel_menu(sa_ui *u)
     }
     if (u->menu2) { sv_panel_midi(u); return; }
     cv_text_on(30, 6, &AF_M, "OVERFALL FM " SA_VERSION, T_TEXT, T_SURF);
+    cv_text_on(150, 10, &AF_S, "BUILD " SA_BUILD, T_MID, T_SURF);   /* (the commit, as the package's name has it) */
     cv_text_on(30, 28, &AF_S, "A LIVE MIXING GROOVEBOX", T_MID, T_SURF);
     cv_text_on(30, 42, &AF_S, "A SMALLER OVERFALL, ON FELUCCA", T_MID, T_SURF);
     if (u->clock_ext) {                            /* (1.0.2) CLOCK EXT: the clock coming in, or none */

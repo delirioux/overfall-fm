@@ -3,4 +3,7 @@
 #ifndef SA_VERSION_H
 #define SA_VERSION_H
 #define SA_VERSION "0.2"
+#ifndef SA_BUILD                                    /* the build: the commit (tools/build.py), as in the package's name */
+#define SA_BUILD "LOCAL"
+#endif
 #endif

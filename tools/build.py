@@ -224,6 +224,14 @@ def build_app():
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
     if VERSION:
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')
+    if os.environ.get("FELUCCA_SARDINE") == "1":   # (Overfall FM) the build: the commit, as the package's name has it
+        try:
+            sha = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], capture_output=True, text=True,
+                                 check=True).stdout.strip()
+            if re.fullmatch(r"[0-9a-f]{7}", sha):
+                flags.append(f'-DSA_BUILD="{sha.upper()}"')
+        except (OSError, subprocess.CalledProcessError):
+            pass
     # felucca.c goes to LLVM IR without the optimizer, the main-loop functions (UI, stores, editor) are
     # marked minsize (tools/size_fns.py), then the IR is compiled at -Os. FELUCCA_SIZE=0: -Os everywhere
     size = os.environ.get("FELUCCA_SIZE") != "0"
