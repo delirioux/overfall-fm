@@ -1506,23 +1506,23 @@ static void sa_song(void)
  * PATTERNS untouched) and dressed as Overfall dresses it: PUMP, Siren Space, ARP, DRIVE, the sounds; its LFOs on the
  * filter played here (the track's CUT, over 4 bars); its FLANGER, CHORUS, TAPE and CRUSH as near as the FM-1 has
  * (a little SWAY for a chorus, a darker CUT and a warm kit for tape, the kit's DRIVE for crush). Round and round; STOP,
- * or anything loaded, ends it. Each part's chords as rich as Overfall's (KEY 2's CHORD) */
+ * or anything loaded, ends it. Plain chords throughout (TRIADS): smooth, easy on the ears */
 enum { DSP_STILL, DSP_ORBIT, DSP_SWAY, DSP_FLYBY };     /* (sa_space.c SP_*) */
 enum { DM_NONE, DM_COSMIC, DM_AMBIENT, DM_HOUSE, DM_TRANCE, DM_TECH, DM_DISCO, DM_LOFI, DM_DNB, DM_POP, DM_JARRE };
 typedef struct { const char *style; uint8_t key, scale, meter, bpm, bars, dress, tracks, chx; } sa_demo_part;
 static const sa_demo_part SA_DEMO[] = {
-    {"COSMIC SYNTH", 1, SA_SC_LYDIAN, SA_MT_54, 100, 16, DM_COSMIC, 0x0F, SA_CX_9THS},   /* the opening, C# (lydian), 5/4 */
-    {"DOWNTEMPO", 2, SA_SC_DORIAN, SA_MT_44, 88, 8, DM_AMBIENT, 0x0F, SA_CX_7THS},
-    {"HOUSE", 9, SA_SC_DORIAN, SA_MT_44, 124, 16, DM_HOUSE, 0x0F, SA_CX_7THS},
+    {"COSMIC SYNTH", 1, SA_SC_LYDIAN, SA_MT_54, 100, 16, DM_COSMIC, 0x0F, SA_CX_TRIADS},   /* the opening, C# (lydian), 5/4 */
+    {"DOWNTEMPO", 2, SA_SC_DORIAN, SA_MT_44, 88, 8, DM_AMBIENT, 0x0F, SA_CX_TRIADS},
+    {"HOUSE", 9, SA_SC_DORIAN, SA_MT_44, 124, 16, DM_HOUSE, 0x0F, SA_CX_TRIADS},
     {"TRANCE", 4, SA_SC_MINOR, SA_MT_44, 138, 16, DM_TRANCE, 0x1F, SA_CX_TRIADS},
     {"TECH HOUSE", 5, SA_SC_PHRYGIAN, SA_MT_78A, 126, 16, DM_TECH, 0x0F, SA_CX_TRIADS},
-    {"FRENCH DISCO", 10, SA_SC_DORIAN, SA_MT_44, 118, 16, DM_DISCO, 0x0F, SA_CX_7THS},
-    {"LO-FI", 7, SA_SC_DORIAN, SA_MT_44, 86, 16, DM_LOFI, 0x0F, SA_CX_9THS},
-    {"DRUM & BASS", 6, SA_SC_MINOR, SA_MT_44, 172, 16, DM_DNB, 0x0F, SA_CX_7THS},
+    {"FRENCH DISCO", 10, SA_SC_DORIAN, SA_MT_44, 118, 16, DM_DISCO, 0x0F, SA_CX_TRIADS},
+    {"LO-FI", 7, SA_SC_DORIAN, SA_MT_44, 86, 16, DM_LOFI, 0x0F, SA_CX_TRIADS},
+    {"DRUM & BASS", 6, SA_SC_MINOR, SA_MT_44, 172, 16, DM_DNB, 0x0F, SA_CX_TRIADS},
     {"80S POP", 0, SA_SC_MAJOR, SA_MT_44, 118, 8, DM_POP, 0x0F, SA_CX_TRIADS},
     {"80S POP", 2, SA_SC_MAJOR, SA_MT_44, 118, 8, DM_POP, 0x0F, SA_CX_TRIADS},       /* the KEY CHANGE: a tone up, the same groove */
     {"NU-METAL", 2, SA_SC_MINOR, SA_MT_44, 100, 16, DM_NONE, 0x0F, SA_CX_TRIADS},
-    {"COSMIC SYNTH", 9, SA_SC_MINOR, SA_MT_44, 116, 16, DM_JARRE, 0x1F, SA_CX_7THS},   /* the way out: Jarre's */
+    {"COSMIC SYNTH", 9, SA_SC_MINOR, SA_MT_44, 116, 16, DM_JARRE, 0x1F, SA_CX_TRIADS},   /* the way out: Jarre's */
 };
 #define SA_DEMO_N ((int)(sizeof SA_DEMO / sizeof SA_DEMO[0]))
 static struct { bool on; int8_t part, next; int start, end; uint8_t bl, bd, bc; } sa_dm;   /* bl bd bc: the breathing
