@@ -54,7 +54,7 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
 
 The start page, as on Overfall: CONTINUE LAST GROOVE (at power-on the groove you had before switching off; nothing else brings it back), NEW EMPTY GROOVE (HOUSE, C MAJOR, I V vi IV, 120 BPM, 4/4), COMPOSE A GROOVE (a groove in a style, key, tempo and time,
 its tracks written by the composer: on its DONE, KNOB 1 picks A GROOVE, growing from an intro and evolving, or A SONG, intro
-to outro as PATTERNS 1-5 in the CHAIN) and LOAD A GROOVE (THE DEMO first: Overfall's tour of 11 parts made again on the FM-1, round and round, STOP ends it; then a session you saved). PRESETS or KNOB 1
+to outro as PATTERNS 1-5 in the CHAIN) and LOAD A GROOVE (THE DEMO first: Overfall's demo song note for note (its notes, chords, sounds and song of patterns, tools/sa_mkdemo.py), round and round, STOP ends it; then a session you saved). PRESETS or KNOB 1
 picks, SEQ starts; HOME skips to the fresh groove.
 
 **SESSIONS** (MENU's fourth page, as Overfall's MENU > SESSIONS): eight sessions in the flash, each the groove playing,
