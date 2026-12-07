@@ -1486,7 +1486,7 @@ static void sv_panel_sessions(sa_ui *u)         /* (Overfall FM, as Overfall's M
         if (si->wait) sv_cpy(a, " WAITS", sizeof a), sv_cat(t, a, sizeof t);
         cv_free_text(28, y, &AF_S, t, !si->used ? T_DIM : lit ? T_TEXT : T_MID, lit ? raise : T_SURF, 204);
     }
-    sv_label(10, 104, u->ss_act ? "SEQ SAVES (STOPPED: AT ONCE)" : "SEQ LOADS (THE BAND STOPS)", T_DIM);
+    sv_label(10, 104, u->ss_act ? "PRESETS OR KNOB 1, SEQ SAVES" : "PRESETS OR KNOB 1, SEQ LOADS", T_DIM);
 }
 static void sv_panel_menu(sa_ui *u)
 {
@@ -3263,6 +3263,12 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         }
         if (u->page == SV_PG_START) {              /* (Overfall FM) the start page: PRESETS picks too */
             u->start_pick = sv_clampi(u->start_pick + d, 0, SV_STARTS - 1);
+            u->force = true;
+            return;
+        }
+        if (u->page == SV_PG_MENU && u->menu4) {   /* (Overfall FM) SESSIONS (LOAD A GROOVE's list too): PRESETS picks,
+                                                    * as on the start page it came from */
+            u->ss_slot = sv_clampi(u->ss_slot + d, u->ss_act ? 0 : -1, SV_SESS - 1);
             u->force = true;
             return;
         }

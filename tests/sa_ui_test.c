@@ -237,6 +237,9 @@ int main(int argc, char **argv)
         sv_knob(&d, SV_K_PRESETS, 3);
         sv_button(&d, SV_B_SEQ, true); sv_button(&d, SV_B_SEQ, false);
         CHECK(d.menu4 && d.ss_slot == -1, "LOAD A GROOVE: THE DEMO picked");
+        sv_knob(&d, SV_K_PRESETS, 1);
+        CHECK(d.page == SV_PG_MENU && d.menu4 && d.ss_slot == 0, "LOAD A GROOVE: PRESETS picks, as on the start page");
+        sv_knob(&d, SV_K_PRESETS, -1);
         sv_button(&d, SV_B_SEQ, true); sv_button(&d, SV_B_SEQ, false);
         CHECK(d.req_act == SV_SA_DEMO && d.started && d.view == SV_V_HOME, "THE DEMO: asked for, HOME");
     }
