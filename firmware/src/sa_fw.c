@@ -1375,6 +1375,13 @@ static bool sa_song_arm(int k)
     if (st < 0 || st >= (int)SV_SETS || !sa_bank_ok[st]) return false;
     sa_song_set = sa_bank[st];
     if (!(sa_song_set.pad[0] & 1u)) sa_song_set.bpm = sa_g.s.bpm;   /* (TEMPO SAME) */
+    for (int l = 0; l < SA_LAYERS; ++l)                      /* the sounds the band plays now, every pattern: as Overfall's,
+                                                              * the song's, not a pattern's (a pattern never brings back a
+                                                              * sound you left, however it got there) */
+        if (sa_song_set.code[l].type == SA_T_SYNTH && sa_g.s.code[l].type == SA_T_SYNTH)
+            sa_song_set.code[l].sound = sa_g.s.code[l].sound;
+    memcpy(sa_song_set.px, sa_g.s.px, sizeof sa_song_set.px);   /* (and SOUND's edits) */
+    sa_song_set.kit = sa_g.s.kit;
     sa_song_set.palette = sa_g.s.palette;
     sa_song_set.look = sa_g.s.look;
     fm1_irq_off();
