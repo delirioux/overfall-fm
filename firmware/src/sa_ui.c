@@ -1367,13 +1367,13 @@ static void sv_panel_key(sa_ui *u)
                                                "AND THE NINTH ON TOP: OPEN."};
         sv_label(10, 56, "A WHOLE CHORD'S NOTES, AT ONCE.", T_MID);
         sv_label(10, 72, CX[u->g->s.chx % SA_CXS], T_MID);
-        sv_label(10, 92, "FX: BACK TO KEY.", T_DIM);
+        sv_label(10, 92, "SCL: BACK.", T_DIM);
         return;
     }
     sv_label(10, 56, "THE SYNTH LAYERS FOLLOW THE", T_MID);
     sv_label(10, 72, "CHORD, THE DRUMS DO NOT.", T_MID);
     sv_label(10, 92, "IT DROPS WITH REC, ON THE 1.", T_MID);
-    sv_label(10, 106, "FX: CHORD (TRIADS, 7THS, 9THS)", T_DIM);
+    sv_label(10, 106, "SCL: CHORD (TRIADS, 7THS, 9THS)", T_DIM);
     if (g->playing) {
         sv_cpy(t, "NOW ", sizeof t);
         sv_cat(t, g->chord_name, sizeof t);
@@ -3978,15 +3978,18 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             break;
         }
         if (u->page == SV_PG_MIXER) break;         /* (GLO turns its pages) */
-        if (u->page == SV_PG_KEY) { u->key2 = !u->key2; u->force = true; break; }   /* (Overfall FM) KEY 2: CHORD */
         if (u->page == SV_PG_LAYER) {
             int p[SV_MAXPAGES], n = sv_pages(u, p);
             u->fx = (u->fx + 1) % n;
             u->force = true;
         }
         break;
-    case SV_B_SCL:
-        if (u->page == SV_PG_KEY) {
+    case SV_B_SCL:                                 /* SCL's pages: KEY, KEY 2 (CHORD), then back (a button turns its own) */
+        if (u->page == SV_PG_KEY && !u->key2) {
+            u->key2 = true;
+            u->force = true;
+        } else if (u->page == SV_PG_KEY) {
+            u->key2 = false;
             if (u->back == SV_PG_LAYER) { u->page = SV_PG_LAYER; u->force = true; }
             else sv_view(u, SV_V_HOME);
         } else {

@@ -739,7 +739,7 @@ int main(int argc, char **argv)
         CHECK(g.ed_harm.scale == SA_SC_LYDIAN && !strcmp(sa_scale_name(SA_SC_LYDIAN), "LYDIAN"), "SCALE: LYDIAN last");
         g.ed_harm.scale = sc;
     }
-    press(SV_B_FX);                                /* (Overfall FM) KEY 2: CHORD */
+    press(SV_B_SCL);                               /* (Overfall FM) KEY 2: CHORD, SCL's second page */
     {   sv_card c[4];
         sv_knob(&ui, SV_K1, 2);
         sv_cards_of(&ui, c);
@@ -747,12 +747,16 @@ int main(int argc, char **argv)
         shot("17b_key_chord");
         sv_knob(&ui, SV_K1, -2);
     }
+    CHECK(g.s.chx == SA_CX_TRIADS, "TRIADS again");
     press(SV_B_FX);
-    CHECK(!ui.key2 && g.s.chx == SA_CX_TRIADS, "FX: back to KEY, TRIADS");
+    CHECK(ui.page == SV_PG_KEY && ui.key2, "FX on KEY: nothing (SCL turns its pages)");
+    ui.key2 = false;
     press(SV_B_SEQ);
     bars(1);
     press(SV_B_SCL);
-    CHECK(ui.page == SV_PG_LAYER && ui.view == SV_V_DRUMS, "SCL again: back to DRUMS");
+    CHECK(ui.page == SV_PG_KEY && ui.key2, "SCL again: KEY 2");
+    press(SV_B_SCL);
+    CHECK(ui.page == SV_PG_LAYER && ui.view == SV_V_DRUMS, "SCL a third time: back to DRUMS");
     /* HOME: every layer */
     press(SV_B_HOME);
     bars(1);
