@@ -8,7 +8,9 @@
 #include <stdint.h>
 
 /* ------------------------------------------------------------ sizes --- */
-#define NVOICE 8                 /* voices per part, and the budget shared by all parts */
+#define NVOICE 8                 /* voices per part */
+#define NVOICE_BUDGET 16         /* (Overfall FM) the voices all parts sound at once (Felucca's: NVOICE, 8): a chord's
+                                  * notes and their tails, the drums' hits and the melody cut each other off at 8 */
 #define NPART 4                  /* synth parts: tracks 1..4 */
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
 #define NSTEP 64
