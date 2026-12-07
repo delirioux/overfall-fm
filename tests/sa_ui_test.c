@@ -1438,8 +1438,8 @@ int main(int argc, char **argv)
     CHECK(ui.cpu2 == 0, "CORE 1 OFF");
     press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MENU && ui.menu4, "HOME again: SESSIONS (as Overfall's)");
-    sv_knob(&ui, SV_K2, 1);
-    CHECK(ui.ss_act == 1, "KNOB 2: SAVE");
+    sv_knob(&ui, SV_K2, -1);
+    CHECK(ui.ss_act == 1 && ui.ss_slot >= 0, "MENU's SESSIONS: SAVE only (LOAD is the start page's), KNOB 2 nothing");
     press(SV_B_SEQ);
     CHECK(ui.req_act == SV_SA_SSAVE && ui.req_slot == ui.ss_slot, "SEQ: SAVE the session picked (the glue does it)");
     ui.req_act = -1;

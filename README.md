@@ -58,7 +58,7 @@ to outro as PATTERNS 1-5 in the CHAIN) and LOAD A GROOVE (THE DEMO first: Overfa
 picks, SEQ starts; HOME skips to the fresh groove.
 
 **SESSIONS** (MENU's fourth page, as Overfall's MENU > SESSIONS): eight sessions in the flash, each the groove playing,
-its eight PATTERNS and the CHAIN's song. KNOB 1 picks, KNOB 2 LOAD or SAVE, SEQ does it. A save while playing is written
+its eight PATTERNS and the CHAIN's song. KNOB 1 picks, SEQ saves (LOAD is the start page's LOAD A GROOVE, where KNOB 1 and SEQ load one). A save while playing is written
 once you stop; a load stops the band (PLAY plays it). Two copies of each: a power cut while saving loses nothing.
 
 ## Controls

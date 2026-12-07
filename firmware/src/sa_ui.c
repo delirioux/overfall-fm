@@ -722,7 +722,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             char a[4];
             sv_fmt_int(a, sv_clampi(u->ss_slot, 0, SV_SESS - 1) + 1);
             sv_card_txt(&c[0], "SESSION", u->ss_slot < 0 ? "DEMO" : a, (u->ss_slot + 1) * 1000 / SV_SESS, false);
-            sv_card_txt(&c[1], "ACTION", u->ss_act ? "SAVE" : "LOAD", -1, false);
+            sv_card_off(&c[1]);                    /* (no ACTION: MENU saves, the start page's LOAD A GROOVE loads) */
             sv_card_off(&c[2]);
             sv_card_off(&c[3]);
             return;
@@ -3453,7 +3453,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
     case SV_PG_MENU:
         if (u->menu4) {                            /* (Overfall FM) SESSIONS: KNOB 1 which, KNOB 2 LOAD / SAVE */
             if (i == 0) u->ss_slot = sv_clampi(u->ss_slot + d, u->ss_act ? 0 : -1, SV_SESS - 1);   /* (-1: THE DEMO, LOAD's) */
-            else if (i == 1) { u->ss_act = d > 0; if (u->ss_act && u->ss_slot < 0) u->ss_slot = 0; }
+
             u->force = true;
             return;
         }
@@ -3746,6 +3746,8 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu4) {   /* (Overfall's) SESSIONS */
                 u->menu4 = true;
                 u->ss_start = false;
+                u->ss_act = 1;                     /* (Overfall FM) MENU's SESSIONS: SAVE only; LOAD is the start page's */
+                if (u->ss_slot < 0) u->ss_slot = 0;
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page != SV_PG_MAIN) {
                 int from = u->page == SV_PG_LAYER || u->page == SV_PG_EDIT ? sv_ord_of(u, u->view) : u->hsel;
