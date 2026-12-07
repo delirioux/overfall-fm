@@ -263,8 +263,6 @@ typedef struct {
     uint16_t hits[SA_LAYERS], hits_last[SA_LAYERS]; /* what each layer played, a bit per sixteenth (the screen) */
     uint8_t chord_pc[4];                            /* the bar's chord as pitch classes (root third fifth seventh) */
     uint8_t chord_deg;                              /* its degree (0..6) */
-    uint8_t dm_deg;                                 /* (Overfall FM) THE DEMO: the bar's chord, its degree + 1, as
-                                                     * Overfall's song has it (0: the progression's) */
     char chord_name[8];
     struct { uint8_t note, part; uint32_t off; } held[SA_HELD];
     int nheld;

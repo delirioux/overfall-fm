@@ -481,7 +481,7 @@ static void chord_of_bar(sa_groove *g, int bar)
     int p = clampi(h->prog, 0, SA_PROGS - 1);
     int bars = h->bars >= 4 ? 4 : h->bars >= 2 ? 2 : 1;
     int i = (bar < 0 ? 0 : bar / bars) % PROG[p].n;
-    int d = g->dm_deg ? (g->dm_deg - 1) % 7 : PROG[p].deg[i], sc = clampi(h->scale, 0, SA_SCALES - 1);
+    int d = PROG[p].deg[i], sc = clampi(h->scale, 0, SA_SCALES - 1);
     if ((SCALE[sc][(d + 4) % 7] - SCALE[sc][d] + 12) % 12 == 6)
         d = (d + 5) % 7;                           /* (a diminished chord in this scale: the chord a third below it,
                                                     * two of its notes the same: dorian's VI the IV, major's VII the
