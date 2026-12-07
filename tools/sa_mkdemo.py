@@ -13,7 +13,8 @@ Overfall's lanes onto Overfall FM's tracks: DRUMS and PERC onto the drum rows (a
 the open one in PERC when that is free), BASS, LEAD; CHORD the CHORDS lane (else the PAD); SFX the PAD when CHORDS took
 CHORD (else the TEXTURE); ARP the PLUCK, with its arpeggiator. A step of two or more notes on CHORD, SFX or ARP: the
 whole chord (the bar's degree, as rich as the pattern's CHORDS); one note: that note. LEAD keeps its top note, BASS
-its lowest. A note's length in sixteenths; loud ones (velocity 100 and up) accented.
+its lowest. A note's length in sixteenths; loud ones (velocity 100 and up) accented. Kept small: each bar once (a
+repeated one, the key change's, the XFADEs' kept once), the notes from the key's C, two bytes a note.
 """
 import pathlib
 import re
@@ -146,9 +147,23 @@ DRUM = {35: ("KICK", "KICK"), 36: ("KICK", "KICK"), 37: ("RIM", "RIM"), 38: ("SN
         62: ("CONGA", "PERC"), 63: ("CONGA", "PERC"), 64: ("CONGA", "PERC"), 69: ("CABASA", "PERC"),
         70: ("SHAKER", "PERC"), 75: ("CLAVE", "RIM"), 76: ("WOOD", "PERC"), 77: ("WOOD", "PERC")}
 ROWS = ["KICK", "SNARE", "CLAP", "HATS", "TOMS", "RIM", "PERC"]
+DVS = ["KICK", "SNARE", "CLAP", "HAT", "OPEN", "RIDE", "CRASH", "RIM", "TOM", "LOTOM", "CONGA", "COWBELL", "CLAVE",
+       "SHAKER", "TAMB", "BONGO", "WOOD", "CABASA", "ZAP"]                 # (sa_layer.h SA_DV_*)
 TRK = ["LEAD", "CHORD", "BASS", "ARP", "SFX", "DRUMS"]
 
 ev, pats = [], []
+BARS, bar_id = [], {}                                # the bars, each once (a lane's bars: their numbers)
+
+
+def bar_of(evs):
+    """a bar's events (step, note byte, flags), kept once: its number"""
+    key = tuple(sorted(evs))
+    if key not in bar_id:
+        bar_id[key] = len(BARS)
+        BARS.append(key)
+    return bar_id[key]
+
+
 for k in sorted({pt for pt, _ in SLOTS}):
     pt = P[k]
     by = {}
@@ -170,19 +185,20 @@ for k in sorted({pt for pt, _ in SLOTS}):
         names.append(n)
     kit = snd(by[R_DRUMS]["preset"]) if R_DRUMS in by else "TIGHT KIT"
     lanes = []
+    key = pt["root"]
     for tr in TRK[:5]:
-        e0 = len(ev)
         L = t.get(tr)
+        per = [[] for _ in range(L["bars"] if L else 1)]
         if L:
             chordy = tr in ("CHORD", "SFX", "ARP")
             for s, vel, ln, notes in L["steps"]:
-                if chordy and len(notes) >= 2: n = 255
-                elif tr == "BASS": n = min(notes)
-                else: n = max(notes)
-                ev.append((s, n, max(1, min(16, (ln + 3) // 4)) | (0x80 if vel >= 100 else 0)))
-        lanes.append((e0, len(ev) - e0, L["bars"] if L else 1))
+                if chordy and len(notes) >= 2: n = 0     # (0: the whole chord; a note: above the key's C, + 1)
+                elif tr == "BASS": n = min(notes) - key + 1
+                else: n = max(notes) - key + 1
+                assert 0 <= n <= 255
+                per[(s // 16) % len(per)].append((s % 16, n, (max(1, min(16, (ln + 3) // 4)) - 1) | (0x10 if vel >= 100 else 0)))
+        lanes.append([bar_of(b) for b in per])
     # the drums: a voice a row, the busiest first where two want one row
-    e0 = len(ev)
     hits = {}
     dbars = 1
     for role in (R_DRUMS, R_PERC):
@@ -199,56 +215,90 @@ for k in sorted({pt for pt, _ in SLOTS}):
         if not free: continue
         if dv in [d for d, _ in row_of.values()]: continue
         r = free[0]; used.add(r); row_of[(dv, row)] = (dv, r)
-    for key, hs in hits.items():
-        if key not in row_of: continue
-        dv, r = row_of[key]
+    per = [[] for _ in range(dbars)]
+    for hk, hs in hits.items():
+        if hk not in row_of: continue
+        dv, r = row_of[hk]
         for s, vel in hs:
-            ev.append((s, ROWS.index(r) << 5 | ["KICK", "SNARE", "CLAP", "HAT", "OPEN", "RIDE", "CRASH", "RIM", "TOM",
-                       "LOTOM", "CONGA", "COWBELL", "CLAVE", "SHAKER", "TAMB", "BONGO", "WOOD", "CABASA", "ZAP"].index(dv),
-                       0x80 if vel >= 100 else 1))
-    lanes.append((e0, len(ev) - e0, dbars))
+            per[(s // 16) % dbars].append((s % 16, ROWS.index(r) << 5 | DVS.index(dv), 0x10 if vel >= 100 else 0))
+    lanes.append([bar_of(b) for b in per])
     a = t["ARP"]["arp"] if "ARP" in t else [0, 0, 3, 1]
     pad = next((i for i, tr in enumerate(TRK[:5]) if tr in t and t[tr]["role"] == R_PAD), 255)
-    pats.append(dict(k=k, pad=pad, key=pt["root"], scale=SCALE.get(pt["scale"], "SA_SC_MINOR"), meter=METER.get(pt["meter1"], "SA_MT_44"),
-                     bpm=int(round(pt["bpm"])), bars=pt["bars"], chx=min(2, pt["sev"]), kit=KITS.index(kit),
-                     prog=pt["prog"], plen=pt["plen"] or 4, names=names, arp=a,
-                     agate=int(round((t["ARP"]["alen"] if "ARP" in t else 0.5) * 100)) or 50, lanes=lanes))
+    pats.append(dict(k=k, pad=pad, key=key, scale=SCALE.get(pt["scale"], "SA_SC_MINOR"),
+                     meter=METER.get(pt["meter1"], "SA_MT_44"), bpm=int(round(pt["bpm"])), bars=pt["bars"],
+                     chx=min(2, pt["sev"]), kit=KITS.index(kit), prog=pt["prog"], plen=pt["plen"] or 4, names=names,
+                     arp=a, agate=int(round((t["ARP"]["alen"] if "ARP" in t else 0.5) * 100)) or 50, lanes=lanes))
+
+# the bars' events in a row (a bar: SA_DM_BAR0[b] .. SA_DM_BAR0[b + 1]), two bytes each, the accents a bit each
+BAR0, EV = [], []
+for b in BARS:
+    BAR0.append(len(EV))
+    for st, n, fl in b:
+        EV.append((st << 4 | (fl & 0x0F), n, fl >> 4))
+BAR0.append(len(EV))
+LBAR = []                                            # the lanes' bars in a row: each lane's first, how many
+for pt in pats:
+    ln2 = []
+    for bl in pt["lanes"]:
+        for per in (1, 2, 4):                        # (a lane that repeats itself: its shortest loop)
+            if len(bl) % per == 0 and all(bl[i] == bl[i % per] for i in range(len(bl))):
+                bl = bl[:per]
+                break
+        ln2.append((len(LBAR), len(bl)))
+        LBAR.extend(bl)
+    pt["lanes"] = ln2
 
 o = ["/* SPDX-License-Identifier: GPL-3.0-only */",
      "/* THE DEMO's notes: Overfall's demo song (github.com/delirioux/overfall songs/OVERFALL_DEMO_TOUR.overfall), its",
      " * patterns' notes and chords as Overfall wrote them, for the demo player (sa_fw.c). Made by tools/sa_mkdemo.py: do",
      " * not edit, run the tool on an Overfall checkout. */",
      "#ifndef SA_DEMO_NOTES_H", "#define SA_DEMO_NOTES_H",
-     "/* an event: step (0.. the lane's bars x 16), note (MIDI; 255 the whole chord; drums: row << 5 | voice), length in",
-     " * sixteenths | 0x80 accented */",
-     "typedef struct { uint8_t s, n, l; } sa_dmev;",
-     "/* a lane: its first event, how many, its bars (it loops); LEAD CHORD BASS ARP SFX DRUMS */",
-     "typedef struct { uint16_t e0, n; uint8_t bars; } sa_dmln;",
-     "typedef struct {",
-     "    uint8_t key, scale, meter, bpm, bars, chx, kit, plen, pad;   /* pad: the track holding the PAD (LEAD 0 .. SFX 4;",
-     "                                                     * 255 none) */",
-     "    uint8_t prog[16];                               /* a bar's chord: its degree in the scale */",
-     "    const char *snd[5];                             /* LEAD CHORD BASS ARP SFX (0: not in it) */",
-     "    uint8_t amode, arate, arange, agate;            /* ARP's arpeggiator (amode SA_AR_OFF: its notes as written) */",
-     "    sa_dmln ln[6];",
-     "} sa_dmpat;"]
-o.append(f"static const sa_dmev SA_DM_EV[{len(ev)}] = {{")
-for i in range(0, len(ev), 10):
-    o.append("    " + " ".join(f"{{{s}, {n}, {l}}}," for s, n, l in ev[i:i + 10]))
+     "/* the bars, each once (a repeated bar, the key change's, the XFADEs': kept once): bar b's events after those of the bars",
+     " * before it (SA_DM_BARN: how many), each sl: step << 4 | length - 1 (sixteenths), n: the note + 1 above the key's C (0: the",
+     " * whole chord; drums: row << 5 | voice); SA_DM_ACC an event's bit: accented */",
+     "typedef struct { uint8_t sl, n; } sa_dmev;"]
+o.append(f"static const sa_dmev SA_DM_EV[{len(EV)}] = {{")
+for i in range(0, len(EV), 12):
+    o.append("    " + " ".join(f"{{{a_}, {b_}}}," for a_, b_, _ in EV[i:i + 12]))
 o.append("};")
+bits = bytearray((len(EV) + 7) // 8)
+for i, (_, _, f) in enumerate(EV):
+    if f: bits[i >> 3] |= 1 << (i & 7)
+o.append(f"static const uint8_t SA_DM_ACC[{len(bits)}] = {{")
+for i in range(0, len(bits), 24): o.append("    " + ", ".join(str(x) for x in bits[i:i + 24]) + ",")
+o.append("};")
+NB = [BAR0[i + 1] - BAR0[i] for i in range(len(BARS))]
+assert max(NB) < 256
+o.append(f"static const uint8_t SA_DM_BARN[{len(NB)}] = {{  /* a bar's events: how many (they follow each other) */")
+for i in range(0, len(NB), 24): o.append("    " + ", ".join(str(x) for x in NB[i:i + 24]) + ",")
+o.append("};")
+o.append(f"static const uint8_t SA_DM_LBAR[{len(LBAR)}] = {{  /* the lanes' bars: a bar's number each */")
+for i in range(0, len(LBAR), 24): o.append("    " + ", ".join(str(x) for x in LBAR[i:i + 24]) + ",")
+o.append("};")
+o += ["/* a lane: its bars in SA_DM_LBAR (the first, how many: it loops); LEAD CHORD BASS ARP SFX DRUMS */",
+      "typedef struct { uint16_t b0; uint8_t bars; } sa_dmln;",
+      "typedef struct {",
+      "    uint8_t key, scale, meter, bpm, bars, chx, kit, plen, pad;   /* pad: the track holding the PAD (LEAD 0 .. SFX 4;",
+      "                                                     * 255 none) */",
+      "    uint8_t prog[16];                               /* a bar's chord: its degree in the scale */",
+      "    const char *snd[5];                             /* LEAD CHORD BASS ARP SFX (0: not in it) */",
+      "    uint8_t amode, arate, arange, agate;            /* ARP's arpeggiator (amode SA_AR_OFF: its notes as written) */",
+      "    sa_dmln ln[6];",
+      "} sa_dmpat;"]
 o.append(f"static const sa_dmpat SA_DM_PAT[{len(pats)}] = {{")
 for pt in pats:
     nm = ", ".join(f'"{n}"' if n else "0" for n in pt["names"])
-    a = pt["arp"]
-    am = AMODE[a[1]] if a[0] else "SA_AR_OFF"
+    a_ = pt["arp"]
+    am = AMODE[a_[1]] if a_[0] else "SA_AR_OFF"
     o.append(f"    {{{pt['key']}, {pt['scale']}, {pt['meter']}, {pt['bpm']}, {pt['bars']}, {pt['chx']}, {pt['kit']}, "
              f"{pt['plen']}, {pt['pad']}, {{{', '.join(map(str, pt['prog']))}}},")
-    o.append(f"     {{{nm}}}, {am}, {a[2]}, {max(1, a[3])}, {pt['agate']},")
-    o.append("     {" + ", ".join(f"{{{e0}, {n}, {b}}}" for e0, n, b in pt["lanes"]) + f"}}}},   /* Overfall's pattern {pt['k']} */")
+    o.append(f"     {{{nm}}}, {am}, {a_[2]}, {max(1, a_[3])}, {pt['agate']},")
+    o.append("     {" + ", ".join(f"{{{b0}, {n}}}" for b0, n in pt["lanes"]) + f"}}}},   /* Overfall's pattern {pt['k']} */")
 o.append("};")
 idx = {pt["k"]: i for i, pt in enumerate(pats)}
 o.append("/* the song: a pattern (SA_DM_PAT's), played this many times */")
 o.append(f"static const uint8_t SA_DM_SONG[{len(SLOTS)}][2] = {{" + ", ".join(f"{{{idx[pt]}, {r}}}" for pt, r in SLOTS) + "};")
 o.append("#endif")
 OUT.write_text("\n".join(o) + "\n")
-print(f"{len(pats)} patterns, {len(SLOTS)} slots, {len(ev)} events ({3 * len(ev)} bytes) -> {OUT}")
+size = 2 * len(EV) + len(bits) + len(BARS) + len(LBAR)
+print(f"{len(pats)} patterns, {len(SLOTS)} slots, {len(BARS)} bars ({len(EV)} notes), {size} bytes of notes -> {OUT}")

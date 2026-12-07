@@ -1554,23 +1554,31 @@ static void sa_dm_pump(sa_settings *s, int part, int depth)
     s->pl[part].src = SA_PS_KICK;
     if (s->pump < 60) s->pump = 60;
 }
-/* a lane's bar b (it loops over its own bars) into a track: its notes as written */
+/* a lane's bar b (it loops over its own bars): its events, the first and how many */
+static int sa_dm_events(const sa_dmln *ln, int b, int *n)
+{
+    int id = SA_DM_LBAR[ln->b0 + b % (ln->bars ? ln->bars : 1)], e0 = 0;
+    for (int i = 0; i < id; ++i) e0 += SA_DM_BARN[i];
+    *n = SA_DM_BARN[id];
+    return e0;
+}
+static inline bool sa_dm_acc(int e) { return (SA_DM_ACC[e >> 3] >> (e & 7)) & 1u; }
+/* a lane's bar b into a track: its notes as written (above the key's C: the key's own, so a key change moves them) */
 static void sa_dm_lane(sa_code *c, const sa_dmln *ln, int b, bool drums)
 {
     c->own = 1;
     c->hits = c->acc = c->chord = 0;
     for (int i = 0; i < SA_MODS; ++i) c->mod[i].type = SA_M_OFF;
     for (int i = 0; i < 16; ++i) { c->sn[i] = SA_NO_NOTE; c->sl[i] = 1; }
-    if (drums || !ln->n) return;
-    int lb = b % (ln->bars ? ln->bars : 1);
-    for (int i = 0; i < ln->n; ++i) {
-        const sa_dmev *e = &SA_DM_EV[ln->e0 + i];
-        if (e->s / 16 != lb) continue;
-        int st = e->s % 16;
-        c->sl[st] = (uint8_t)(e->l & 0x7F);
-        if (e->l & 0x80) c->acc |= (uint16_t)(1u << st);
-        if (e->n == 255) c->chord |= (uint16_t)(1u << st);
-        else c->sn[st] = (int8_t)(e->n - sa_song_set.harm.key);   /* (an own note: the key's C + sn, sa_layer.c) */
+    if (drums) return;
+    int n, e0 = sa_dm_events(ln, b, &n);
+    for (int i = 0; i < n; ++i) {
+        const sa_dmev *e = &SA_DM_EV[e0 + i];
+        int st = e->sl >> 4;
+        c->sl[st] = (uint8_t)((e->sl & 15) + 1);
+        if (sa_dm_acc(e0 + i)) c->acc |= (uint16_t)(1u << st);
+        if (!e->n) c->chord |= (uint16_t)(1u << st);
+        else c->sn[st] = (int8_t)(e->n - 1);             /* (an own note: the key's C + sn, sa_layer.c) */
     }
 }
 /* every track's bar b of pattern p into s; the bar's chord into the groove (with it, armed) */
@@ -1590,15 +1598,13 @@ static void sa_dm_bar(sa_settings *s, int p, int b)
         c->type = SA_T_DRUM;
         c->part = SA_PART_DRUMS;
     }
-    const sa_dmln *dl = &d->ln[5];
-    int lb = b % (dl->bars ? dl->bars : 1);
-    for (int i = 0; i < dl->n; ++i) {
-        const sa_dmev *e = &SA_DM_EV[dl->e0 + i];
-        if (e->s / 16 != lb) continue;
+    int n, e0 = sa_dm_events(&d->ln[5], b, &n);
+    for (int i = 0; i < n; ++i) {
+        const sa_dmev *e = &SA_DM_EV[e0 + i];
         sa_code *c = &s->code[SA_L_DRUM0 + (e->n >> 5) % SA_DROWS];
         c->sound = (uint16_t)(e->n & 31);
-        c->hits |= (uint16_t)(1u << (e->s % 16));
-        if (e->l & 0x80) c->acc |= (uint16_t)(1u << (e->s % 16));
+        c->hits |= (uint16_t)(1u << (e->sl >> 4));
+        if (sa_dm_acc(e0 + i)) c->acc |= (uint16_t)(1u << (e->sl >> 4));
     }
     s->harm.prog = 0;                                        /* (one chord a bar: the bar's, below) */
     s->harm.bars = 1;
@@ -1623,8 +1629,8 @@ static void sa_demo_make(int k, sa_settings *s)
     sa_dm_snd(s, SA_L_SFX, SA_PART_SFX, d->snd[4]);
     sa_code *a = &s->code[SA_L_ARP];
     a->amode = d->amode; a->arate = d->arate; a->arange = d->arange; a->agate = d->agate;
-    s->code[SA_L_SFX].amode = SA_AR_OFF;
-    for (int l = 0; l < SA_LAYERS; ++l) s->code[l].amode = l == SA_L_ARP ? d->amode : s->code[l].type == SA_T_DRUM ? s->code[l].amode : SA_AR_OFF;
+    for (int l = 0; l < SA_LAYERS; ++l)                      /* (no arpeggiator but ARP's, Overfall's) */
+        if (l != SA_L_ARP && s->code[l].type == SA_T_SYNTH) s->code[l].amode = SA_AR_OFF;
     s->palette = sa_g.s.palette;
     s->look = sa_g.s.look;
     int pad = d->pad == 1 ? 1 : d->pad == 4 ? SA_PART_SFX : 1;   /* (the part the PAD plays in) */
