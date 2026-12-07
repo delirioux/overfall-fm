@@ -363,7 +363,7 @@ static void sa_audio_pre(uint32_t n)
     sa_px_apply();                                           /* (Overfall FM) SOUND's edits into the voices' patches */
     {   /* (Overfall FM) Siren Space: each part's place for this block (sa_space.c), moving with the bars */
         const sa_settings *ss = &sa_g.s;
-        float bars = sa_g.playing && sa_g.bar >= 0 ? (float)sa_g.bar + (float)sa_g.tick / (float)(sa_g.tpb > 0 ? sa_g.tpb : SA_TPB) : 0.0f;
+        float bars = sa_bar_pos(&sa_g);                      /* (between ticks too: a fast turn smooth) */
         for (uint32_t p = 0; p < SA_PARTS; ++p)
             sa_space_prepare(p, (float)ss->sp[p].az * 5.0f, (float)ss->sp[p].dist * 0.01f, 0.0f /* (HEIGHT gone) */,
                              ss->sp[p].move, ss->sp[p].speed, (float)ss->sp[p].depth * 0.01f,

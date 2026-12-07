@@ -1925,6 +1925,19 @@ static void fill_tick(sa_groove *g, int s)
     for (int k = 0; k < 3; ++k) fill_hit(g, &p->h[s & 15][k], len);
 }
 
+/* (Overfall FM) where the band is in bars, between ticks too (a tick is a 96th of a bar: Siren Space's fast turns, an
+ * eighth of a bar, went round in twelve jumps of 30 degrees) */
+float sa_bar_pos(const sa_groove *g)
+{
+    if (!g->playing || g->bar < 0) return 0.0f;
+    int tpb = g->tpb > 0 ? g->tpb : SA_TPB;
+    float f = 0.0f, tf = tick_frames(g);
+    if (!g->ext && tf > 0.0f) {
+        f = 1.0f - g->wait / tf;
+        f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+    }
+    return (float)g->bar + ((float)(g->tick < 0 ? 0 : g->tick) + f) / (float)tpb;
+}
 static void rec_bar_line(sa_groove *g);
 static void do_tick(sa_groove *g)
 {

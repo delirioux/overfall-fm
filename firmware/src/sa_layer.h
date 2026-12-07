@@ -458,4 +458,5 @@ void sa_gate_label(const sa_gate *gt, char *out, int max);     /* "TRANCE A", "T
 void sa_gate_step(sa_groove *g, int layer, int step);          /* a gate step on or off (the copy) */
 void sa_gate_pick(sa_groove *g, int layer, int d);             /* the next ready gate (the copy) */
 
+float sa_bar_pos(const sa_groove *g);   /* (Overfall FM) the band's place in bars, between ticks too */
 #endif
