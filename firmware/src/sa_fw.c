@@ -1563,16 +1563,49 @@ static void sa_dm_arp(sa_settings *s)                        /* UP, 1/16, 2 octa
     sa_code *c = &s->code[SA_L_ARP];
     c->amode = SA_AR_UP; c->arate = SA_RATE_16; c->arange = 2; c->agate = 60;
 }
+/* each part's band, as Overfall's demo has it (its song file's lanes, by part): LEAD CHORD BASS ARP SFX sounds (0: the
+ * track out), their levels (Overfall's faders, its drums' at 80), the kit, the CHORD track a PAD or not, the SFX track
+ * the PAD beside the chords (or a drone). The styles themselves untouched */
+typedef struct { const char *snd[5]; uint8_t lv[5], kit, cpad; } sa_demo_band;
+static const sa_demo_band SA_DEMO_BAND[] = {
+    {{"CS BRASS", "CS BRASS", "SEQ SQUARE", "BRIGHT PLUCK SQUARE", "STRING MACHINE"}, {57, 54, 72, 45, 47}, 4, 0},
+    {{"BREATHY FLUTE", "TINE PIANO", "SUEDE BASS", "NYLON PLUCK", "WARM BLANKET"}, {57, 54, 72, 45, 47}, 13, 0},
+    {{"SOFT LEAD", "BRIGHT KEYS FM", "WARM BASS SAW", 0, "WARM PAD SAW"}, {57, 54, 72, 0, 47}, 2, 0},
+    {{"BRIGHT LEAD", "HARD PAD SAW", "COLD BASS SAW", "PLUCK", 0}, {57, 47, 72, 45, 0}, 2, 1},
+    {{0, "HARD PLUCK FM", "DARK BASS FM", 0, "COLD DRONE GLASS"}, {0, 54, 72, 0, 35}, 5, 0},
+    {{"WARM MELODY VOWEL", "BRIGHT KEYS SAW", "WARM BASS SQUARE", 0, "WARM PAD TAPE"}, {57, 54, 72, 0, 47}, 7, 0},
+    {{0, "SILK STRINGS", "WARM BASS SOFT", "WARM PLUCK PLUCKED", "DREAMY DRONE TAPE"}, {0, 54, 72, 45, 35}, 6, 0},
+    {{"SYNC LEAD", "E PIANO", "HARD BASS GROWL", 0, "DARK PAD GLASS"}, {57, 54, 72, 0, 47}, 5, 0},
+    {{"WARM MELODY SQUARE", "BRIGHT KEYS FM", "BRIGHT BASS FM", "BRIGHT PLUCK MALLET", "WARM PAD SAW"}, {57, 54, 72, 45, 47}, 9, 0},
+    {{"WARM MELODY SQUARE", "BRIGHT KEYS FM", "BRIGHT BASS FM", "BRIGHT PLUCK MALLET", "WARM PAD SAW"}, {57, 54, 72, 45, 47}, 9, 0},
+    {{"GRAND PIANO", "DIST GUITAR", "DIRTY BASS", "CLEAN GUITAR", "STRING MACHINE"}, {57, 54, 72, 45, 47}, 15, 0},
+    {{"SYNC LEAD", "CS BRASS", "SEQ SQUARE", "SEQ SQUARE", "STRING MACHINE"}, {57, 54, 72, 45, 47}, 4, 0},
+};
+static void sa_dm_snd(sa_settings *s, int l, int part, const char *n);
 static void sa_demo_make(int k, sa_settings *s)
 {
     const sa_demo_part *d = &SA_DEMO[k];
     uint32_t seed = 0x0DE30u + (uint32_t)(k == 9 ? 8 : k) * 7919u;   /* (fixed: the same demo every time; the key change
                                                               * its part again) */
-    sas_style_apply(s, sa_dm_style(d->style), seed, &sa_pl, d->tracks);
+    const sa_demo_band *bd = &SA_DEMO_BAND[k];
+    static const uint8_t L[5] = {SA_L_LEAD, SA_L_CHORD, SA_L_BASS, SA_L_ARP, SA_L_SFX};
+    static const uint8_t TB[5] = {0x08, 0x04, 0x02, 0x10, 0x20};   /* (the composer's track bits: DRUMS 1, BASS 2 ..) */
+    uint8_t tracks = 0x01;
+    for (int t = 0; t < 5; ++t) if (bd->snd[t]) tracks |= TB[t];
+    sas_style_apply(s, sa_dm_style(d->style), seed, &sa_pl, tracks);
     s->harm.key = d->key;
     s->harm.scale = d->scale;
     s->meter = d->meter;
     s->bpm = d->bpm;
+    sa_role_set(s, 1, bd->cpad ? SA_RO_PAD : SA_RO_CHORDS);   /* (the band's roles: what the composer writes) */
+    sa_role_set(s, SA_PART_SFX, SA_RO_PAD);
+    sa_compose_settings(s, seed, tracks);                    /* (again: in its key, scale, meter, the roles) */
+    for (int t = 0; t < 5; ++t)
+        if (bd->snd[t]) {
+            sa_dm_snd(s, L[t], t < 3 ? t : t == 3 ? SA_PART_ARP : SA_PART_SFX, bd->snd[t]);
+            s->live[L[t]].level = bd->lv[t];
+        }
+    s->kit = (uint8_t)(SA_KIT_OF0 + bd->kit);
     s->pad[0] |= 1u;                                         /* (its own tempo) */
     s->intro = s->arc = 0;
     s->evolve = 0;
@@ -1580,33 +1613,29 @@ static void sa_demo_make(int k, sa_settings *s)
     s->palette = sa_g.s.palette;
     s->look = sa_g.s.look;
     sa_dm_bl = 0; sa_dm_bd = 0;
+    int pad = bd->cpad || !bd->snd[4] ? 1 : SA_PART_SFX;     /* (the part the PAD plays in) */
     switch (d->dress) {
     case DM_COSMIC:
-        sa_dm_space(s, 1, DSP_FLYBY, 4, 90, 50);  /* the pad flies by */
+        sa_dm_space(s, pad, DSP_FLYBY, 4, 90, 50);  /* the pad flies by */
         sa_dm_space(s, 0, DSP_SWAY, 2, 25, 30);    /* (the light FLANGER: a little movement) */
         break;
     case DM_AMBIENT:
-        sa_dm_space(s, 1, DSP_ORBIT, 4, 50, 50);  /* the pad slowly round you, gently opening */
+        sa_dm_space(s, pad, DSP_ORBIT, 4, 50, 50);  /* the pad slowly round you, gently opening */
         sa_dm_bl = SA_L_CHORD; sa_dm_bd = 25;
         break;
     case DM_HOUSE:
-        sa_dm_pump(s, 1, 80);
+        sa_dm_pump(s, pad, 80);
         sa_dm_pump(s, 2, 35);
         sa_dm_bl = SA_L_CHORD; sa_dm_bd = 60;                      /* the filter breathing */
-        sa_dm_snd(s, SA_L_LEAD, 0, "SOFT LEAD");
         sa_dm_space(s, 0, DSP_SWAY, 2, 35, 30);
         break;
     case DM_TRANCE:
-        sa_dm_snd(s, SA_L_ARP, SA_PART_ARP, "PLUCK");
         sa_dm_arp(s);
-        sa_dm_snd(s, SA_L_LEAD, 0, "BRIGHT LEAD");
         sa_dm_space(s, 0, DSP_SWAY, 2, 30, 30);    /* (its CHORUS) */
-        sa_dm_snd(s, SA_L_CHORD, 1, "HARD PAD SAW");
         sa_dm_space(s, 1, DSP_SWAY, 4, 40, 40);
         sa_dm_pump(s, 1, 60);
         break;
     case DM_TECH:
-        sa_dm_snd(s, SA_L_CHORD, 1, "HARD PLUCK FM");
         s->live[SA_L_BASS].drive = 30;
         s->kdrive = (uint8_t)(s->kdrive + 20 > 100 ? 100 : s->kdrive + 20);   /* (the CRUSH on the percussion) */
         sa_dm_pump(s, 1, 60);
@@ -1616,30 +1645,24 @@ static void sa_demo_make(int k, sa_settings *s)
         sa_dm_pump(s, 1, 55);
         break;
     case DM_LOFI:
-        sa_dm_snd(s, SA_L_CHORD, 1, "SILK STRINGS");
         s->live[SA_L_CHORD].cut = 70;                        /* (worn TAPE: darker, a warm kit) */
         s->ktone = 35;
-        sa_dm_space(s, 0, DSP_ORBIT, 8, 50, 60);   /* (the drone slowly round you) */
+        sa_dm_space(s, SA_PART_SFX, DSP_ORBIT, 8, 50, 60);   /* (the drone slowly round you) */
         break;
     case DM_DNB:
-        sa_dm_snd(s, SA_L_CHORD, 1, "E PIANO");
-        sa_dm_pump(s, 1, 70);
-        sa_dm_snd(s, SA_L_LEAD, 0, "SYNC LEAD");
+        sa_dm_pump(s, pad, 70);
         sa_dm_space(s, 0, DSP_FLYBY, 2, 50, 30);
         s->live[SA_L_BASS].drive = 25;
         break;
     case DM_POP:
-        sa_dm_pump(s, 1, 40);
+        sa_dm_pump(s, pad, 40);
         sa_dm_space(s, 0, DSP_SWAY, 2, 30, 30);    /* (its CHORUS) */
         break;
     case DM_JARRE:
-        sa_dm_snd(s, SA_L_ARP, SA_PART_ARP, "SEQ SQUARE");   /* the sequencer running, flying by */
         sa_dm_arp(s);
         sa_dm_space(s, SA_PART_ARP, DSP_FLYBY, 4, 70, 40);
-        sa_dm_snd(s, SA_L_CHORD, 1, "STRING MACHINE");
-        sa_dm_space(s, 1, DSP_SWAY, 8, 40, 50);   /* (slowly phasing) */
+        sa_dm_space(s, pad, DSP_SWAY, 8, 40, 50);   /* (slowly phasing) */
         sa_dm_bl = SA_L_BASS; sa_dm_bd = 50;                       /* the bass sequence's filter sweeping */
-        sa_dm_snd(s, SA_L_LEAD, 0, "SYNC LEAD");
         sa_dm_space(s, 0, DSP_SWAY, 2, 40, 30);
         break;
     default: break;
