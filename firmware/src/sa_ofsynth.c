@@ -20,9 +20,12 @@
  * flash through the cache: its float voices are the heaviest code in the audio (M-VAVE's own DX7 voices, Melodee's
  * and Frodhes' engines run from RAM too). Its tables stay in the flash. RAM is out of a direct call's reach from the
  * flash (23 bits): the firmware calls in through the engine's table or OFS_FAR (engines.c), and the engine calls
- * nothing in the flash (its own sqrt below) */
-#if defined(OFS_RAMCODE) && OFS_RAMCODE && defined(__clang__)
-#pragma clang section text=".ram_text.ofs"
+ * nothing in the flash (its own sqrt below). OFS_FN on each function: the section attribute, as the flash driver's
+ * RAMFN (the JieLi clang ignores #pragma clang section, too old for it) */
+#if defined(OFS_RAMCODE) && OFS_RAMCODE
+#define OFS_FN __attribute__((section(".ram_text.ofs")))
+#else
+#define OFS_FN
 #endif
 
 #define OFS_SR 44100.0f
@@ -35,9 +38,9 @@
 #endif
 
 /* ---- the VIBE FM SDK's maths (Apache-2.0) ---- */
-static inline float vd_clamp(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
-static inline float vd_absf(float v) { return v < 0 ? -v : v; }
-static float vd_sin(float ph)
+OFS_FN static inline float vd_clamp(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
+OFS_FN static inline float vd_absf(float v) { return v < 0 ? -v : v; }
+OFS_FN static float vd_sin(float ph)
 {
     ph -= (float)(int)ph;
     if (ph < 0) ph += 1.0f;
@@ -46,7 +49,7 @@ static float vd_sin(float ph)
     y = 0.225f * (y * vd_absf(y) - y) + y;
     return -y;
 }
-static float vd_exp2(float x)
+OFS_FN static float vd_exp2(float x)
 {
     if (x < -126.0f) return 0.0f;
     if (x > 126.0f) x = 126.0f;
@@ -58,7 +61,7 @@ static float vd_exp2(float x)
     b.i = (uint32_t)(i + 127) << 23;
     return p * b.f;
 }
-static float vd_log2(float x)
+OFS_FN static float vd_log2(float x)
 {
     if (x <= 0) return -126.0f;
     union { float f; uint32_t i; } b;
@@ -69,7 +72,7 @@ static float vd_log2(float x)
     float p = -1.7417939f + (2.8212026f + (-1.4699568f + (0.44717955f - 0.056570851f * m) * m) * m) * m;
     return p * 1.4426950f + (float)e;
 }
-static inline float vd_tanh(float x)
+OFS_FN static inline float vd_tanh(float x)
 {
     if (x > 3) return 1;
     if (x < -3) return -1;
@@ -77,7 +80,7 @@ static inline float vd_tanh(float x)
     return x * (27 + x2) / (27 + 9 * x2);
 }
 #if defined(OFS_RAMCODE) && OFS_RAMCODE
-static inline float vd_sqrt(float x)               /* (Overfall FM) Tuna's sqrtf (tuna_libm.c), here in RAM */
+OFS_FN static inline float vd_sqrt(float x)               /* (Overfall FM) Tuna's sqrtf (tuna_libm.c), here in RAM */
 {
     if (x <= 0) return 0;
     union { float f; uint32_t u; } b = {x};
@@ -89,26 +92,26 @@ static inline float vd_sqrt(float x)               /* (Overfall FM) Tuna's sqrtf
     return y;
 }
 #else
-static inline float vd_sqrt(float x) { return x <= 0 ? 0 : __builtin_sqrtf(x); }
+OFS_FN static inline float vd_sqrt(float x) { return x <= 0 ? 0 : __builtin_sqrtf(x); }
 #endif
-static inline float vd_mtof(float n) { return 440.0f * vd_exp2((n - 69.0f) / 12.0f); }
-static inline float vd_coef(float s, float sr) { return s <= 0 ? 0 : vd_exp2(-1.442695f / (s * sr)); }
+OFS_FN static inline float vd_mtof(float n) { return 440.0f * vd_exp2((n - 69.0f) / 12.0f); }
+OFS_FN static inline float vd_coef(float s, float sr) { return s <= 0 ? 0 : vd_exp2(-1.442695f / (s * sr)); }
 typedef struct { uint32_t s; } vd_noise;
-static inline float vd_noise_next(vd_noise *n)
+OFS_FN static inline float vd_noise_next(vd_noise *n)
 {
     uint32_t x = n->s ? n->s : 0x9E3779B9u;
     x ^= x << 13; x ^= x >> 17; x ^= x << 5;
     n->s = x;
     return (float)(int32_t)x * (1.0f / 2147483648.0f);
 }
-static inline float vd_blep(float t, float dt)
+OFS_FN static inline float vd_blep(float t, float dt)
 {
     if (t < dt) { t /= dt; return t + t - t * t - 1.0f; }
     if (t > 1.0f - dt) { t = (t - 1.0f) / dt; return t * t + t + t + 1.0f; }
     return 0.0f;
 }
-static inline float vd_saw(float ph, float dt) { return 2.0f * ph - 1.0f - vd_blep(ph, dt); }
-static inline float vd_square(float ph, float dt)
+OFS_FN static inline float vd_saw(float ph, float dt) { return 2.0f * ph - 1.0f - vd_blep(ph, dt); }
+OFS_FN static inline float vd_square(float ph, float dt)
 {
     float v = ph < 0.5f ? 1.0f : -1.0f, p2 = ph + 0.5f;
     if (p2 >= 1.0f) p2 -= 1.0f;
@@ -117,14 +120,14 @@ static inline float vd_square(float ph, float dt)
 typedef struct { float ic1, ic2; } vd_svf;
 typedef struct { float lp, bp, hp; } vd_svf_out;
 typedef struct { float k, a1, a2, a3; } vd_svf_c;
-static void vd_svf_set(vd_svf_c *c, float fc, float q, float sr)
+OFS_FN static void vd_svf_set(vd_svf_c *c, float fc, float q, float sr)
 {
     fc = vd_clamp(fc, 10.0f, sr * 0.45f);
     float ph = fc / sr * 0.5f, g = vd_sin(ph) / vd_sin(ph + 0.25f);
     c->k = 1.0f / (q > 0.3f ? q : 0.3f);
     c->a1 = 1.0f / (1.0f + g * (g + c->k)); c->a2 = g * c->a1; c->a3 = g * c->a2;
 }
-static inline vd_svf_out vd_svf_tick(vd_svf *f, const vd_svf_c *c, float in)
+OFS_FN static inline vd_svf_out vd_svf_tick(vd_svf *f, const vd_svf_c *c, float in)
 {
     float v3 = in - f->ic2, v1 = c->a1 * f->ic1 + c->a2 * v3, v2 = f->ic2 + c->a2 * f->ic1 + c->a3 * v3;
     f->ic1 = 2.0f * v1 - f->ic1; f->ic2 = 2.0f * v2 - f->ic2;
@@ -132,15 +135,15 @@ static inline vd_svf_out vd_svf_tick(vd_svf *f, const vd_svf_c *c, float in)
     return o;
 }
 typedef struct { float level, a_inc, d_coef, r_coef, sustain; int stage; } vd_env;   /* 0 off 1 a 2 d 3 r */
-static void vd_env_set(vd_env *e, float a, float d, float s, float r, float sr)
+OFS_FN static void vd_env_set(vd_env *e, float a, float d, float s, float r, float sr)
 {
     e->a_inc = a > 0.0005f ? 1.0f / (a * sr) : 1.0f;
     e->d_coef = vd_coef(d / 3.0f, sr);
     e->r_coef = vd_coef(r / 3.0f, sr);
     e->sustain = s;
 }
-static inline void vd_env_gate(vd_env *e, int on) { e->stage = on ? 1 : (e->stage ? 3 : 0); }
-static inline float vd_env_next(vd_env *e)
+OFS_FN static inline void vd_env_gate(vd_env *e, int on) { e->stage = on ? 1 : (e->stage ? 3 : 0); }
+OFS_FN static inline float vd_env_next(vd_env *e)
 {
     switch (e->stage) {
     case 1: e->level += e->a_inc; if (e->level >= 1.0f) { e->level = 1.0f; e->stage = 2; } break;
@@ -150,8 +153,8 @@ static inline float vd_env_next(vd_env *e)
     }
     return e->level;
 }
-static inline float of_lerp(float a, float b, float t) { return a + (b - a) * t; }
-static inline float of_pole(float x)
+OFS_FN static inline float of_lerp(float a, float b, float t) { return a + (b - a) * t; }
+OFS_FN static inline float of_pole(float x)
 {
     return x > -0.02f ? 1.0f + x * (1.0f + x * (0.5f + x * 0.16666667f)) : vd_exp2(x * 1.4426950f);
 }
@@ -167,8 +170,8 @@ typedef struct {
 } ofs_fm;
 enum { OPM_STRING, OPM_BLOWN, OPM_MARIMBA, OPM_VIBES, OPM_BELL, OPM_KALIMBA, OPM_RAIN, OPM_DROPS, OPM_FALLS, OPM_THUNDER,
        OPM_SLEIGH, OPM_HANDBELL, OPM_CHURCH, OPM_CELESTA, OPM_EGTR, OPM_DGTR, OPM_SCRATCH, OPM_COUNT };
-static inline int opm_str(int t) { return t == OPM_STRING || t == OPM_EGTR || t == OPM_DGTR; }
-static inline int opm_nature(int t) { return t >= OPM_RAIN && t <= OPM_THUNDER; }
+OFS_FN static inline int opm_str(int t) { return t == OPM_STRING || t == OPM_EGTR || t == OPM_DGTR; }
+OFS_FN static inline int opm_nature(int t) { return t >= OPM_RAIN && t <= OPM_THUNDER; }
 typedef struct { uint8_t type; float decay, bright, body, hard, detune, release, vib; } ofs_pm;
 typedef struct {
     uint8_t table;
@@ -232,7 +235,7 @@ static float ofs_wow[OFS_NP][2];                  /* REELTAPE's motor: its two s
                                                   * Overfall's from its clock, which loses its fractions after hours) */
 static uint32_t ofs_ages;
 
-static ofs_voice_t *ofs_voice_of(track_t *t, voice_t *v)
+OFS_FN static ofs_voice_t *ofs_voice_of(track_t *t, voice_t *v)
 {
     if (t < &trk[0] || t >= &trk[NPART]) return 0;
     uint32_t i = (uint32_t)(v - t->v);
@@ -240,14 +243,8 @@ static ofs_voice_t *ofs_voice_of(track_t *t, voice_t *v)
 }
 /* ---- (Overfall FM) a track's sound edited (sa_px.h): its patch copied and changed, kept per slot (the three synth
  * tracks, then ARP and SFX); the glue sets it, the voices of that slot playing that patch take it ---- */
-#if defined(OFS_RAMCODE) && OFS_RAMCODE && defined(__clang__)
-#pragma clang section text=""                      /* (sa_px.h's helpers: the screen's too, in the flash) */
-#endif
 #include <stddef.h>
 #include "sa_px.h"
-#if defined(OFS_RAMCODE) && OFS_RAMCODE && defined(__clang__)
-#pragma clang section text=".ram_text.ofs"
-#endif
 #define OFS_PXO(f) ((uint16_t)offsetof(ofs_patch, f))
 #define OFS_PXB 0x8000u                                /* (a byte field: an enum) */
 static const uint16_t OFS_PX_AN[] = {OFS_PXO(p.an.wave1) | OFS_PXB, OFS_PXO(p.an.wave2) | OFS_PXB, OFS_PXO(p.an.mix2),
@@ -270,10 +267,8 @@ static const uint16_t OFS_PX_ME[] = {OFS_PXO(p.me.tape) | OFS_PXB, OFS_PXO(p.me.
 _Static_assert(PX_LEN(OFS_PX_AN) == PX_LEN(PXD_AN) && PX_LEN(OFS_PX_FM) == PX_LEN(PXD_FM) &&
                PX_LEN(OFS_PX_PM) == PX_LEN(PXD_PM) && PX_LEN(OFS_PX_WT) == PX_LEN(PXD_WT) &&
                PX_LEN(OFS_PX_ME) == PX_LEN(PXD_ME), "a parameter each");
-#if defined(OFS_RAMCODE) && OFS_RAMCODE && defined(__clang__)
-#pragma clang section text=""                      /* (the sound pages' editing, ofs_px_map to ofs_px_set: in the flash,
-                                                   * beside memcpy; ofs_px_slot and ofs_pp always inlined into both) */
-#endif
+/* (the sound pages' editing, ofs_px_map to ofs_px_set: in the flash, no OFS_FN, beside memcpy; ofs_px_slot and ofs_pp
+ * always inlined into both) */
 static const uint16_t *ofs_px_map(int e, int *n)
 {
     switch (e) {
@@ -288,11 +283,11 @@ static const uint16_t *ofs_px_map(int e, int *n)
 #define OFS_PXSLOTS 5                                  /* LEAD CHORD BASS (their tracks), ARP SFX (the sides) */
 static ofs_patch ofs_px[OFS_PXSLOTS] __attribute__((section(".pool")));
 static uint16_t ofs_px_on[OFS_PXSLOTS];               /* the patch + 1 it holds (0: none) */
-static inline __attribute__((always_inline)) int ofs_px_slot(int part)                /* a voice's part (0..NPART-1 tracks, NPART + side) */
+OFS_FN static inline __attribute__((always_inline)) int ofs_px_slot(int part)                /* a voice's part (0..NPART-1 tracks, NPART + side) */
 {
     return part < 3 ? part : part >= NPART && part < NPART + 2 ? 3 + part - NPART : -1;
 }
-static inline __attribute__((always_inline)) const ofs_patch *ofs_pp(int part, int pid)
+OFS_FN static inline __attribute__((always_inline)) const ofs_patch *ofs_pp(int part, int pid)
 {
     int k = ofs_px_slot(part);
     return k >= 0 && ofs_px_on[k] == (uint16_t)(pid + 1) ? &ofs_px[k] : &OFS_PATCH[pid];
@@ -331,10 +326,7 @@ __attribute__((unused)) static void ofs_px_set(int k, int pid, const uint8_t *v)
     }
     ofs_px_on[k] = (uint16_t)(pid + 1);
 }
-#if defined(OFS_RAMCODE) && OFS_RAMCODE && defined(__clang__)
-#pragma clang section text=".ram_text.ofs"
-#endif
-static inline const ofs_patch *ofs_patch_of(const track_t *t)
+OFS_FN static inline const ofs_patch *ofs_patch_of(const track_t *t)
 {
     return ofs_pp((int)(t - trk) % NPART, clamp(t->p[P_E0], 0, OFS_NPATCH - 1));
 }
@@ -342,18 +334,18 @@ static inline const ofs_patch *ofs_patch_of(const track_t *t)
 /* ---- the wavetables ---- */
 #define OWT_F 8
 #define OWT_N 256
-static inline float owt_read(const int16_t *w, float ph)
+OFS_FN static inline float owt_read(const int16_t *w, float ph)
 {
     float p = ph * OWT_N;
     int i = (int)p;
     float f = p - i, a = w[i & (OWT_N - 1)];
     return (a + (w[(i + 1) & (OWT_N - 1)] - a) * f) * (1.0f / 32767.0f);
 }
-static inline const int16_t *owt_tab(int t, int f, int lvl) { return OFS_WT[t & 7][f & 7][lvl ? 1 : 0]; }
-static inline int owt_lvl(float pf) { return pf * 64.0f < OFS_SR * 0.45f ? 0 : 1; }
+OFS_FN static inline const int16_t *owt_tab(int t, int f, int lvl) { return OFS_WT[t & 7][f & 7][lvl ? 1 : 0]; }
+OFS_FN static inline int owt_lvl(float pf) { return pf * 64.0f < OFS_SR * 0.45f ? 0 : 1; }
 
 /* ---- ANALOG (of_synth.h) ---- */
-static inline float oan_wave(int w, float ph, float dt)
+OFS_FN static inline float oan_wave(int w, float ph, float dt)
 {
     switch (w) {
     case 0: return vd_saw(ph, dt);
@@ -367,22 +359,22 @@ static inline float oan_wave(int w, float ph, float dt)
  * far the filter (and the wave) sweeps on a note, FM how fast the brightness falls after the attack, PHYSICAL how hard
  * the note is struck */
 static float ofs_mr, ofs_menv;
-static void ofs_macros(int reso, int env)
+OFS_FN static void ofs_macros(int reso, int env)
 {
     ofs_mr = reso >= 30 ? (float)(reso - 30) * (1.0f / 70.0f) : (float)(reso - 30) * (1.0f / 30.0f);
     ofs_menv = (float)(env - 50) * (1.0f / 50.0f);
 }
-static float ofs_res_of(float res)                /* a filter's resonance 0..1, RESO on it */
+OFS_FN static float ofs_res_of(float res)                /* a filter's resonance 0..1, RESO on it */
 {
     float r = res * vd_exp2(ofs_mr * 1.5f) + (ofs_mr > 0.0f ? ofs_mr * 0.5f : 0.0f);
     return r > 1.4f ? 1.4f : r;
 }
-static float ofs_env_of(float amt)                /* a filter envelope's reach (octaves), ENV on it */
+OFS_FN static float ofs_env_of(float amt)                /* a filter envelope's reach (octaves), ENV on it */
 {
     float a = amt * (1.0f + ofs_menv) + (ofs_menv > 0.0f ? ofs_menv * 2.0f : 0.0f);
     return a < 0.0f ? 0.0f : a;
 }
-static void oan_render(ofs_voice_t *v, const ofs_an *p, float fb, float *out, int n)
+OFS_FN static void oan_render(ofs_voice_t *v, const ofs_an *p, float fb, float *out, int n)
 {
     const float env_amt = ofs_env_of(p->env_amt), res = ofs_res_of(p->res);
     float bright = vd_exp2((fb - 0.5f) * 2.5f);
@@ -414,7 +406,7 @@ static void oan_render(ofs_voice_t *v, const ofs_an *p, float fb, float *out, in
 }
 
 /* ---- FM (of_synth.h) ---- */
-static void ofm_render(ofs_voice_t *v, const ofs_fm *p, float fb, float *out, int n)
+OFS_FN static void ofm_render(ofs_voice_t *v, const ofs_fm *p, float fb, float *out, int n)
 {
     float bright = 0.4f + 1.2f * vd_clamp(fb, 0.0f, 1.2f);
     float depth = bright * (1.0f - p->vel_bright + p->vel_bright * v->vel) * vd_exp2(ofs_mr);   /* (RESO: the edge,
@@ -464,7 +456,7 @@ static const float OMODE_GAIN[OMODE_ROWS][4] = {
 static const float OMODE_DECAY[OMODE_ROWS][4] = {
     {1.0f, 0.35f, 0.15f, 0.08f}, {1.0f, 0.6f, 0.3f, 0.15f}, {1.0f, 0.75f, 0.55f, 0.4f}, {1.0f, 0.2f, 0.1f, 0.05f},
     {1.0f, 0.85f, 0.75f, 0.6f}, {1.0f, 0.45f, 0.25f, 0.15f}, {1.3f, 0.75f, 0.6f, 0.4f}, {1.0f, 0.22f, 0.08f, 0.04f}};
-static inline int opm_row(int t)
+OFS_FN static inline int opm_row(int t)
 {
     return t >= OPM_SLEIGH && t <= OPM_CELESTA ? 4 + t - OPM_SLEIGH : (t >= OPM_MARIMBA && t <= OPM_KALIMBA ? t - OPM_MARIMBA : 0);
 }
@@ -476,8 +468,8 @@ static inline int opm_row(int t)
 enum { NT_DROPS = 0, NT_ST = 64, NT_ECHO = 112, NT_ECHO_N = 400 };
 enum { NS_HP1, NS_HP2, NS_LP1, NS_LP2, NS_LP3, NS_B1L, NS_B1B, NS_B2L, NS_B2B, NS_B3L, NS_B3B, NS_M1, NS_M1T, NS_M2, NS_M2T,
        NS_M3, NS_M3T, NS_GUST, NS_GUSTT, NS_ROLLT, NS_ROLLN, NS_WAIT, NS_CRACK, NS_BUMP, NS_EW = NS_BUMP + 16, NS_CLK };
-static inline float ont_u(ofs_voice_t *v) { return 0.5f + 0.5f * vd_noise_next(&v->nz); }
-static void ont_drop(float *b, float f, float tau, float amp, float rise)
+OFS_FN static inline float ont_u(ofs_voice_t *v) { return 0.5f + 0.5f * vd_noise_next(&v->nz); }
+OFS_FN static void ont_drop(float *b, float f, float tau, float amp, float rise)
 {
     int k = -1;
     float q = 1e9f;
@@ -492,7 +484,7 @@ static void ont_drop(float *b, float f, float tau, float amp, float rise)
     d[0] = 1.0f; d[1] = 0.0f; d[2] = f; d[3] = vd_exp2(vd_log2(rise) / (tau * 3.0f * OFS_SR)); d[4] = amp;
     d[5] = of_pole(-1.0f / (tau * OFS_SR));
 }
-static void ont_roll(ofs_voice_t *v, float *s, const ofs_pm *p)
+OFS_FN static void ont_roll(ofs_voice_t *v, float *s, const ofs_pm *p)
 {
     float len = vd_clamp(p->decay, 1.0f, 12.0f), t = 0.0f, a = 1.0f;
     s[NS_ROLLT] = 0.0f; s[NS_ROLLN] = len;
@@ -504,7 +496,7 @@ static void ont_roll(ofs_voice_t *v, float *s, const ofs_pm *p)
         if (a > 1.0f) a = 1.0f;
     }
 }
-static void ont_on(ofs_voice_t *v, const ofs_pm *p, int fresh)
+OFS_FN static void ont_on(ofs_voice_t *v, const ofs_pm *p, int fresh)
 {
     float *b = v->b.f, *s = b + NT_ST;
     if (fresh) {
@@ -519,7 +511,7 @@ static void ont_on(ofs_voice_t *v, const ofs_pm *p, int fresh)
         ont_drop(b, v->freq * 4.0f * vd_exp2((ont_u(v) - 0.5f) * p->detune * 0.2f), vd_clamp(p->decay * 0.02f, 0.004f, 0.3f),
                 0.6f + 0.4f * v->vel, 1.2f + 0.6f * p->bright);
 }
-static void ont_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, int n)
+OFS_FN static void ont_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, int n)
 {
     float *b = v->b.f, *s = b + NT_ST;
     float bright = vd_clamp(p->bright + (fb - 0.5f) * 0.6f, 0.0f, 1.0f);
@@ -622,7 +614,7 @@ static void ont_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, in
 #undef NT_SVF
 }
 
-static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
+OFS_FN static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
 {
     float f = v->freq;
     if (!sounding || v->pm_type != p->type) { v->pm_w = 0; v->pm_lp = 0.0f; v->pm_lp2 = 0.0f; }
@@ -683,7 +675,7 @@ static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
     }
 }
 
-static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, int n)
+OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, int n)
 {
     if (v->pm_type != p->type) { v->active = 0; return; }
     if (opm_nature(p->type)) { ont_render(v, p, fb, out, n); return; }
@@ -830,7 +822,7 @@ static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, in
 }
 
 /* ---- WAVETABLE (of_engines.h) ---- */
-static void owt_on(ofs_voice_t *v, const ofs_wt *p, int sounding)
+OFS_FN static void owt_on(ofs_voice_t *v, const ofs_wt *p, int sounding)
 {
     if (!sounding) { v->ph1 = 0.0f; v->ph2 = 0.5f; v->flt.ic1 = v->flt.ic2 = 0.0f; }
     vd_env_set(&v->amp, p->aa, p->ad, p->as, p->ar, OFS_SR);
@@ -838,7 +830,7 @@ static void owt_on(ofs_voice_t *v, const ofs_wt *p, int sounding)
     vd_env_gate(&v->amp, 1); vd_env_gate(&v->fenv, 1);
     v->pm_t = 0.0f;
 }
-static void owt_render(ofs_voice_t *v, const ofs_wt *p, float fb, float *out, int n)
+OFS_FN static void owt_render(ofs_voice_t *v, const ofs_wt *p, float fb, float *out, int n)
 {
     float bright = vd_exp2((fb - 0.5f) * 2.5f);
     for (int s0 = 0; s0 < n; s0 += OFS_SUB) {
@@ -878,7 +870,7 @@ static void owt_render(ofs_voice_t *v, const ofs_wt *p, float fb, float *out, in
 #define OME_REWIND 12.0f
 static float ome_pos[OFS_NP][OME_HI - OME_LO + 1];   /* where each key's tape was let go, in seconds of tape */
 static uint32_t ome_rel[OFS_NP][OME_HI - OME_LO + 1];   /* and when (ofs_clock) */
-static void ome_on(ofs_voice_t *v, const ofs_me *p, int part, int sounding)
+OFS_FN static void ome_on(ofs_voice_t *v, const ofs_me *p, int part, int sounding)
 {
     int key = v->note;
     while (key < OME_LO) key += 12;
@@ -905,7 +897,7 @@ static void ome_on(ofs_voice_t *v, const ofs_me *p, int part, int sounding)
     v->md[0][0] = 0.0f;
     v->md[2][0] = v->md[2][1] = 0.0f;
 }
-static void ome_render(ofs_voice_t *v, const ofs_me *p, int part, float fb, float *out, int n)
+OFS_FN static void ome_render(ofs_voice_t *v, const ofs_me *p, int part, float fb, float *out, int n)
 {
     int t = p->tape % OME_N;
     static const uint8_t TAB[OME_N] = {0, 0, 2, 0};
@@ -982,7 +974,7 @@ static void ome_render(ofs_voice_t *v, const ofs_me *p, int part, float fb, floa
 
 /* ---- the engine ---- */
 /* a voice started: patch pid, the note, its velocity (0..127), on part (the clock and the tapes: OFS_NP) */
-static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int part)
+OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int part)
 {
     pid = clamp(pid, 0, OFS_NPATCH - 1);
     const ofs_patch *pp = ofs_pp(part, pid);
@@ -1018,19 +1010,19 @@ static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int part)
     o->active = 1;
 }
 
-static void ofs_note_on(track_t *t, voice_t *v)
+OFS_FN static void ofs_note_on(track_t *t, voice_t *v)
 {
     ofs_voice_t *o = ofs_voice_of(t, v);
     if (o) ofs_start(o, t->p[P_E0], v->note, v->vel, (int)(t - trk) % NPART);
 }
 
-static int ofs_done(track_t *t, voice_t *v)
+OFS_FN static int ofs_done(track_t *t, voice_t *v)
 {
     ofs_voice_t *o = ofs_voice_of(t, v);
     return !o || !o->active;
 }
 
-static void ofs_run(ofs_voice_t *o, const ofs_patch *pp, int part, float fb, float *y, int n)
+OFS_FN static void ofs_run(ofs_voice_t *o, const ofs_patch *pp, int part, float fb, float *y, int n)
 {
     switch (pp->engine) {
     case OFE_AN: oan_render(o, &pp->p.an, fb, y, n); break;
@@ -1041,7 +1033,7 @@ static void ofs_run(ofs_voice_t *o, const ofs_patch *pp, int part, float fb, flo
     }
 }
 
-static void ofs_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+OFS_FN static void ofs_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     ofs_voice_t *o = ofs_voice_of(t, v);
     if (!o || !o->active || n > CTL) return;
@@ -1067,14 +1059,14 @@ static void ofs_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     }
 }
 
-static void ofs_tick(uint32_t p)
+OFS_FN static void ofs_tick(uint32_t p)
 {
     ofs_clock[p] += CTL;
     ofs_wow[p][0] += CTL * (0.55f / OFS_SR);
     ofs_wow[p][1] += CTL * (0.23f / OFS_SR);
     for (int k = 0; k < 2; k++) if (ofs_wow[p][k] >= 1.0f) ofs_wow[p][k] -= 1.0f;
 }
-static void ofs_block(track_t *t) { ofs_tick((uint32_t)(t - trk) % NPART); }
+OFS_FN static void ofs_block(track_t *t) { ofs_tick((uint32_t)(t - trk) % NPART); }
 
 /* ---- (Overfall FM) the side: ARP's and SFX's voices, outside Felucca's parts (no track, no Felucca voice: the notes
  * straight from the groove, the envelopes Overfall's own). Mono out, at the voices' level (Felucca's voice scale);
@@ -1086,13 +1078,13 @@ static void ofs_block(track_t *t) { ofs_tick((uint32_t)(t - trk) % NPART); }
 static const uint8_t OFS_SIDE_N[OFS_SIDES] = {3, 2};   /* (ARP three, SFX two: a held sound and the next) */
 static ofs_voice_t ofs_side_v[5] __attribute__((section(".pool")));
 static int16_t ofs_side_pid[OFS_SIDES];
-static ofs_voice_t *ofs_side_first(int sd) { return &ofs_side_v[sd ? OFS_SIDE_N[0] : 0]; }
-static void ofs_side_sound(int sd, int pid)       /* its sound (another: its voices end) */
+OFS_FN static ofs_voice_t *ofs_side_first(int sd) { return &ofs_side_v[sd ? OFS_SIDE_N[0] : 0]; }
+OFS_FN static void ofs_side_sound(int sd, int pid)       /* its sound (another: its voices end) */
 {
     if ((unsigned)sd >= OFS_SIDES) return;
     ofs_side_pid[sd] = (int16_t)clamp(pid, 0, OFS_NPATCH - 1);
 }
-static void ofs_side_on(int sd, int note, int vel)
+OFS_FN static void ofs_side_on(int sd, int note, int vel)
 {
     if ((unsigned)sd >= OFS_SIDES) return;
     ofs_voice_t *v = ofs_side_first(sd), *o = 0;
@@ -1113,7 +1105,7 @@ static void ofs_side_on(int sd, int note, int vel)
     o->kill = 0;
     ofs_start(o, ofs_side_pid[sd], note, vel, NPART + sd);
 }
-static void ofs_side_off(int sd, int note)
+OFS_FN static void ofs_side_off(int sd, int note)
 {
     if ((unsigned)sd >= OFS_SIDES) return;
     ofs_voice_t *v = ofs_side_first(sd);
@@ -1123,7 +1115,7 @@ static void ofs_side_off(int sd, int note)
             vd_env_gate(&v[i].amp, 0); vd_env_gate(&v[i].fenv, 0);
         }
 }
-static void ofs_side_all_off(int sd)
+OFS_FN static void ofs_side_all_off(int sd)
 {
     if ((unsigned)sd >= OFS_SIDES) return;
     ofs_voice_t *v = ofs_side_first(sd);
@@ -1134,7 +1126,7 @@ static void ofs_side_all_off(int sd)
         }
 }
 /* a block of side sd into y (added, n <= CTL), BRIGHT fb 0..1; 1: something sounded */
-static int ofs_side_render(int sd, float fb, int reso, int env, float *y, int n)
+OFS_FN static int ofs_side_render(int sd, float fb, int reso, int env, float *y, int n)
 {
     if ((unsigned)sd >= OFS_SIDES || n > CTL) return 0;
     ofs_voice_t *v = ofs_side_first(sd);
@@ -1163,7 +1155,7 @@ static int ofs_side_render(int sd, float fb, int reso, int env, float *y, int n)
 }
 /* the CPU over its budget (audio.c shed_voice): one of the side's voices dropped, the oldest; held 0: only one already
  * let go. 1: one was */
-static int ofs_side_shed(int held)
+OFS_FN static int ofs_side_shed(int held)
 {
     ofs_voice_t *best = 0;
     for (int i = 0; i < OFS_SIDE_N[0] + OFS_SIDE_N[1]; i++) {
@@ -1204,6 +1196,3 @@ static const engine_t ENG_OVERFALL = {
     .mem = sizeof(ofs_voice_t) * OFS_POLY,
 };
 
-#if defined(OFS_RAMCODE) && OFS_RAMCODE && defined(__clang__)
-#pragma clang section text=""
-#endif
