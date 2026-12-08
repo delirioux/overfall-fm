@@ -187,6 +187,9 @@ static inline int32_t spk_bass(int32_t m)
     return sb_hl + (sb_hl >> 1);      /* x1.5 (#180: x3 peaked at 1.5 .. 3.5 x a full-scale kick, the limiter */
 }                                     /* pulled the mix down up to 16 dB on each hit and the buzz took over) */
 
+static volatile int32_t out_pk;      /* (Overfall FM) the output's peak since the glue last read it (sa_fw.c: no
+                                       * flash write while anything sounds, the tails included) */
+static uint32_t out_loud_ms;          /* (Overfall FM) fm1_ms when it last sounded (the glue; project.c settings_poll) */
 static inline void master_out(int32_t *l, int32_t *r)
 {
     int32_t al, ar, a;
@@ -203,6 +206,8 @@ static inline void master_out(int32_t *l, int32_t *r)
     al = *l < 0 ? -*l : *l;
     ar = *r < 0 ? -*r : *r;
     a = al > ar ? al : ar;
+    if (a > out_pk)
+        out_pk = a;
     if (a > lim_env)
         lim_env += (a - lim_env) >> 2;
     else if (lim_env > LIM_T)

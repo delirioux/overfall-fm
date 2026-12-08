@@ -262,6 +262,7 @@ static void settings_poll(void)
 #if FELUCCA_FLASH
     persist_t p;
     if (!persist_pending || !flash_ok || transport_busy() ||
+        (uint32_t)(fm1_ms - out_loud_ms) < 1000u ||   /* (Overfall FM) a second of quiet first: the write freezes the echo */
         (persist_pending == 2u && (uint32_t)(fm1_ms - persist_retry_ms) < 1000u))
         return;
     p = persist_saved;

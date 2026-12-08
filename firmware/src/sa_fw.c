@@ -996,8 +996,7 @@ static void sa_set_do(int act, int k)
         sa_g.set_keep = false;
         sa_set_arm(&sa_g, &sa_bank[0]);
         sa_u.arm_chain = false;
-        fm1_irq_on();
-        if (!sa_g.playing) sa_bank_flush();
+        fm1_irq_on();                                    /* (saved once it is quiet: the main loop) */
         sv_cpy(m, "A SONG: PATTERNS 1-5, CHAIN ON", sizeof m);
         break;
     }
@@ -1042,8 +1041,7 @@ static void sa_set_do(int act, int k)
         sa_bank[k].pad[0] ^= 1u;
         sa_bank[k].bpm = (sa_bank[k].pad[0] & 1u) ? sa_g.s.bpm : sa_bank[k].bpm;   /* (its own: the tempo now) */
         sa_bank_dirty |= (uint16_t)(1u << k);
-        sa_set_info_of(k, &sa_bank[k]);
-        if (!sa_g.playing) sa_bank_flush();
+        sa_set_info_of(k, &sa_bank[k]);                  /* (saved once it is quiet: the main loop) */
         sv_cat(m, (sa_bank[k].pad[0] & 1u) ? ": ITS OWN TEMPO" : ": TEMPO SAME", sizeof m);
         break;
     default:
@@ -2008,7 +2006,11 @@ static void sa_frame(void)
         sa_u.cpu2_run = *(volatile uint8_t *)&fm1_cpu1_on;
     }
 #endif
-    if (was_playing && !sa_g.playing) sa_save_ms = now;     /* (stopped: the tails ring out before the flash) */
+    if (sa_g.playing || out_pk > 64) sa_save_ms = out_loud_ms = now;        /* (Overfall FM) a flash write stalls the audio and the
+                                                              * keys: only after a second of quiet (out_pk under
+                                                              * -54 dB, the tails rung out), not a second after STOP:
+                                                              * a long reverb cracked as the write froze it */
+    out_pk = 0;
     /* (Overfall FM) the patterns saved while playing: once the tails have rung out (the flash stalls the audio) */
     if (sa_bank_dirty && !sa_g.playing && now - sa_save_ms > 1000u)
         sa_bank_flush();
