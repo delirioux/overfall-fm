@@ -367,8 +367,8 @@ static int sv_pages(const sa_ui *u, int *p)
     }
     p[n++] = SVP_ARP;
     p[n++] = SVP_GATE;
-    p[n++] = SVP_SPACE;                            /* (Overfall FM: Siren Space, in place of PAN and PAN 3D) */
-    if (u->view != SV_V_BASS) p[n++] = SVP_MOVE;    /* (BASS: low, no place cues; its movement hardly heard) */
+    p[n++] = SVP_SPACE;                            /* (Overfall FM: Siren Space, in place of PAN and PAN 3D; one page:
+                                                    * MOVE and SPEED on it, DEPTH as each track has it) */
     p[n++] = SVP_PUMP;
     p[n++] = SVP_FEEL;
     p[n++] = SVP_FEEL2;
@@ -970,7 +970,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         static const char *const MV[4] = {"STILL", "ORBIT", "SWAY", "FLY-BY"};
         static const char *const SP[8] = {"16 BARS", "8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2 BAR", "1/4 BAR", "1/8 BAR"};
         int p = sv_track_part(u);
-        if (sv_page_now(u) == SVP_SPACE) {
+        {
             int az = s->sp[p].az * 5;
             if (az > 0) { t[0] = '+'; sv_fmt_int(t + 1, az); } else sv_fmt_int(t, az);
             sv_card_txt(&c[0], "ANGLE", t, (s->sp[p].az + 36) * 1000 / 72, false);
@@ -981,12 +981,6 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_txt(&c[3], "MOVE", MV[s->sp[p].move % 4], s->sp[p].move * 1000 / 3, false);
             if (p == SA_PART_DRUMS || p == 2) { sv_card_off(&c[2]); sv_card_off(&c[3]); }   /* (BASS, DRUMS: MOVE hardly
                                                      * heard) */
-        } else {
-            sv_card_txt(&c[0], "MOVE", MV[s->sp[p].move % 4], s->sp[p].move * 1000 / 3, false);
-            sv_card_txt(&c[1], "SPEED", SP[s->sp[p].speed % 8], s->sp[p].speed * 1000 / 7, false);
-            sv_card_num(&c[2], "DEPTH", s->sp[p].depth, 0, 100);
-            sv_card_off(&c[3]);
-            if (!s->sp[p].move) { sv_card_off(&c[1]); sv_card_off(&c[2]); }   /* (STILL: no SPEED, no DEPTH) */
         }
         break;
     }
@@ -3657,16 +3651,12 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         break;
     case SVP_SPACE: case SVP_MOVE: {               /* (Overfall FM) Siren Space, at once */
         int p = sv_track_part(u);
-        if (sv_page_now(u) == SVP_SPACE) {
+        {
             if (i == 0) s->sp[p].az = (int8_t)sv_clampi(s->sp[p].az + d, -36, 36);
             else if (i == 1) s->sp[p].dist = (uint8_t)sv_clampi(s->sp[p].dist + d * 2, 0, 100);
             else if (i == 2 && s->sp[p].move && p != SA_PART_DRUMS && p != 2)
                 s->sp[p].speed = (uint8_t)sv_clampi(s->sp[p].speed + d, 0, 7);
             else if (i == 3) s->sp[p].move = (uint8_t)sv_clampi(s->sp[p].move + d, 0, 3);
-        } else {
-            if (i == 0) s->sp[p].move = (uint8_t)sv_clampi(s->sp[p].move + d, 0, 3);
-            else if (i == 1) s->sp[p].speed = (uint8_t)sv_clampi(s->sp[p].speed + d, 0, 7);
-            else if (i == 2) s->sp[p].depth = (uint8_t)sv_clampi(s->sp[p].depth + d * 2, 0, 100);
         }
         u->changed = true;
         break;
