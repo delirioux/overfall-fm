@@ -975,9 +975,12 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             if (az > 0) { t[0] = '+'; sv_fmt_int(t + 1, az); } else sv_fmt_int(t, az);
             sv_card_txt(&c[0], "ANGLE", t, (s->sp[p].az + 36) * 1000 / 72, false);
             sv_card_num(&c[1], "DIST", s->sp[p].dist, 0, 100);
-            sv_card_off(&c[2]);                    /* (Overfall FM: HEIGHT gone, hardly heard) */
+            sv_card_txt(&c[2], "SPEED", SP[s->sp[p].speed % 8], s->sp[p].speed * 1000 / 7, false);   /* (HEIGHT's
+                                                     * place: the orbit's speed beside MOVE; STILL: none) */
+            if (!s->sp[p].move) sv_card_off(&c[2]);
             sv_card_txt(&c[3], "MOVE", MV[s->sp[p].move % 4], s->sp[p].move * 1000 / 3, false);
-            if (p == SA_PART_DRUMS || p == 2) sv_card_off(&c[3]);   /* (BASS, DRUMS: their MOVE hardly heard) */
+            if (p == SA_PART_DRUMS || p == 2) { sv_card_off(&c[2]); sv_card_off(&c[3]); }   /* (BASS, DRUMS: MOVE hardly
+                                                     * heard) */
         } else {
             sv_card_txt(&c[0], "MOVE", MV[s->sp[p].move % 4], s->sp[p].move * 1000 / 3, false);
             sv_card_txt(&c[1], "SPEED", SP[s->sp[p].speed % 8], s->sp[p].speed * 1000 / 7, false);
@@ -3657,6 +3660,8 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         if (sv_page_now(u) == SVP_SPACE) {
             if (i == 0) s->sp[p].az = (int8_t)sv_clampi(s->sp[p].az + d, -36, 36);
             else if (i == 1) s->sp[p].dist = (uint8_t)sv_clampi(s->sp[p].dist + d * 2, 0, 100);
+            else if (i == 2 && s->sp[p].move && p != SA_PART_DRUMS && p != 2)
+                s->sp[p].speed = (uint8_t)sv_clampi(s->sp[p].speed + d, 0, 7);
             else if (i == 3) s->sp[p].move = (uint8_t)sv_clampi(s->sp[p].move + d, 0, 3);
         } else {
             if (i == 0) s->sp[p].move = (uint8_t)sv_clampi(s->sp[p].move + d, 0, 3);
