@@ -110,6 +110,13 @@ static uint32_t voices_busy(void)                       /* sounding voices of al
     return n;
 }
 
+/* (Overfall FM) no voice more: the budget's count reached, or (four sounding at least) the audio loaded */
+static int voice_full(void)
+{
+    uint32_t n = voices_busy();
+    return n >= NVOICE_BUDGET || (n >= 4u && voice_load_q8 >= VOICE_LOAD_CAP);
+}
+
 static uint32_t lowest_held(const track_t *t)           /* index of the lowest held note (the bass), NVOICE = none */
 {
     uint32_t i, low = NVOICE;
@@ -168,7 +175,7 @@ static int voice_room(track_t *t, int soft)
 {
     track_t *vp = 0;
     uint32_t k;
-    if (voices_busy() < NVOICE_BUDGET)
+    if (!voice_full())
         return 1;
     k = voice_victim(t, soft, &vp);
     if (k == NVOICE)
@@ -207,7 +214,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             return voice_reuse(t, &t->v[i]);
         nfree += !t->v[i].active;
     }
-    if (nfree && voices_busy() >= NVOICE_BUDGET) {
+    if (nfree && voice_full()) {
         track_t *vp = 0;
         uint32_t k = voice_victim(t, 0, &vp);
         if (k < np && vp == t)

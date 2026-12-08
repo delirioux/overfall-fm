@@ -149,6 +149,10 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
         us = shed_check(fm1_ticks() - t0);
         if (us > audio_max_us)
             audio_max_us = us;
+        {   /* (Overfall FM) the load for the voices (engines.c voice_load_q8): up at once, down over some 16 halves */
+            uint32_t l = us * 256u / (HALF_FRAMES * 1000000u / FS), h = voice_load_q8;
+            voice_load_q8 = (uint16_t)(l >= h ? (l > 65535u ? 65535u : l) : h - ((h - l + 15u) >> 4));
+        }
         {
             uint32_t load = song.cpu_q8 * (CPU_AVG - 1u) + (us * 256u) / (HALF_FRAMES * 1000000u / FS) + audio_cpu_rem;
             song.cpu_q8 = load / CPU_AVG;

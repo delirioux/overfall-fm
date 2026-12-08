@@ -1044,6 +1044,9 @@ static void ofs_block(track_t *t) { ofs_tick((uint32_t)(t - trk) % NPART); }
  * straight from the groove, the envelopes Overfall's own). Mono out, at the voices' level (Felucca's voice scale);
  * fx.c sa_side_mix places and sends it. The voices in the pool ---- */
 #define OFS_SIDES 2
+#ifndef OFS_BUSY
+#define OFS_BUSY() 0                         /* (the host tests: no load) */
+#endif
 static const uint8_t OFS_SIDE_N[OFS_SIDES] = {3, 2};   /* (ARP three, SFX two: a held sound and the next) */
 static ofs_voice_t ofs_side_v[5] __attribute__((section(".pool")));
 static int16_t ofs_side_pid[OFS_SIDES];
@@ -1060,6 +1063,10 @@ static void ofs_side_on(int sd, int note, int vel)
     for (int i = 0; i < OFS_SIDE_N[sd] && !o; i++)   /* (the same note again: its voice; else a free one; else the
                                                      * oldest) */
         if (v[i].active && v[i].note == note) o = &v[i];
+    if (!o && OFS_BUSY())                           /* (Overfall FM) the audio loaded: the oldest one sounding taken
+                                                     * over, no voice more */
+        for (int i = 0; i < OFS_SIDE_N[sd]; i++)
+            if (v[i].active && (!o || (int32_t)(v[i].age - o->age) < 0)) o = &v[i];
     for (int i = 0; i < OFS_SIDE_N[sd] && !o; i++)
         if (!v[i].active) o = &v[i];
     if (!o) {

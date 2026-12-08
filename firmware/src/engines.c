@@ -34,6 +34,12 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #include "../engines/src/eng_noise.c"
 #include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0) */
 #include "fm4_convert.c"        /* DIGITAL's tables, and its sounds -> FM6 */
+/* (Overfall FM) the audio's load as measured (audio.c, each half: up at once, down slowly), 1/256: above VOICE_LOAD_CAP
+ * a new note takes a voice over instead of adding one (voice.c voice_full, sa_ofsynth.c ARP and SFX). The voice count alone
+ * cannot see how heavy a voice is (Overfall's synths in float); this sees the time. SHED (85 %) stays the last resort */
+static volatile uint16_t voice_load_q8;
+#define VOICE_LOAD_CAP 179u                       /* 70 % */
+#define OFS_BUSY() (voice_load_q8 >= VOICE_LOAD_CAP)
 #include "sa_ofsynth.c"          /* (Overfall FM) OVERFALL: Overfall's own synths, the last engine */
 
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
