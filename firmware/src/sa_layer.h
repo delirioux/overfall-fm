@@ -44,7 +44,9 @@ enum { SA_T_NONE, SA_T_DRUM, SA_T_SYNTH };
 enum { SA_M_OFF, SA_M_FAST, SA_M_SLOW, SA_M_REV, SA_M_EVERY, SA_M_THIN, SA_M_EUCLID, SA_M_SHIFT, SA_M_LEN, SA_M_OCT,
        SA_M_PLY, SA_M_TYPES };
 enum { SA_AR_OFF, SA_AR_UP, SA_AR_DOWN, SA_AR_UPDOWN, SA_AR_DOWNUP, SA_AR_CONVERGE, SA_AR_DIVERGE, SA_AR_RANDOM,
-       SA_AR_THUMB, SA_AR_PINKY, SA_AR_STRUM, SA_AR_MODES };
+       SA_AR_THUMB, SA_AR_PINKY, SA_AR_STRUM,
+       SA_AR_P21, SA_AR_P31,                        /* (Overfall FM) two tones together then one, the chord then one */
+       SA_AR_MODES };
 enum { SA_RATE_4, SA_RATE_8, SA_RATE_8T, SA_RATE_16, SA_RATE_16T, SA_RATE_32, SA_RATES };
 enum { SA_SC_MINOR, SA_SC_DORIAN, SA_SC_PHRYGIAN, SA_SC_MAJOR, SA_SC_LYDIAN, SA_SCALES };   /* (Overfall FM: LYDIAN added,
                                                                                        * last: the saves' values kept) */

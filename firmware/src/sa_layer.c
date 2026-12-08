@@ -98,7 +98,7 @@ int sa_row_voices(int row, uint8_t *out)
 }
 uint8_t sa_dv_gm(int dv) { return DV_GM[clampi(dv, 0, SA_DVS - 1)]; }
 static const char *const ARP_NAMES[SA_AR_MODES] = {"OFF", "UP", "DOWN", "UP-DOWN", "DOWN-UP", "CONVERGE", "DIVERGE",
-                                                   "RANDOM", "THUMB", "PINKY", "STRUM"};
+                                                   "RANDOM", "THUMB", "PINKY", "STRUM", "2+1", "3+1"};
 const char *sa_arp_name(int m) { return ARP_NAMES[clampi(m, 0, SA_AR_MODES - 1)]; }
 static const char *const RATE_NAMES[SA_RATES] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"};
 static const uint8_t RATE_TICKS[SA_RATES] = {24, 12, 8, 6, 4, 3};
@@ -605,6 +605,21 @@ static void layer_bar(sa_groove *g, int l, int bar)
             if (c->amode == SA_AR_STRUM) {
                 for (int s = 0; s < ns; ++s)
                     bn_add(g, t + s, gate > 1 ? gate : 1, set[s], e[i].v - s * 3, l);
+            } else if (c->amode == SA_AR_P21 || c->amode == SA_AR_P31) {
+                /* (Overfall FM) 2+1: two of the chord's tones together, then the next one (up an octave a turn over
+                 * RANGE); 3+1: the triad together, then one tone, walking up the chord's tones. The bar's chord: the
+                 * progression's */
+                uint32_t k = g->arp_i[l]++, j = k / 2u;
+                int a = c->amode == SA_AR_P21 ? (int)(3u * j % (uint32_t)ns) : (int)(3u * (j / 3u) % (uint32_t)ns);
+                int gl = gate > 1 ? gate : 1;
+                if (!(k & 1u)) {
+                    int nn = c->amode == SA_AR_P21 ? 2 : 3;
+                    for (int s = 0; s < nn; ++s)
+                        bn_add(g, t, gl, set[(a + s) % ns], e[i].v - s * 3, l);
+                } else {
+                    int s1 = c->amode == SA_AR_P21 ? (a + 2) % ns : (a + (int)(j % 3u)) % ns;
+                    bn_add(g, t, gl, set[s1], e[i].v, l);
+                }
             } else {
                 int k = arp_pick(c->amode, g->arp_i[l]++, ns, l);
                 bn_add(g, t, gate > 1 ? gate : 1, set[k], e[i].v, l);

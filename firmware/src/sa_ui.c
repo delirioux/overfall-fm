@@ -837,7 +837,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         break;
     case SVP_ARP: {
         static const char *const SHORT[SA_AR_MODES] = {"OFF", "UP", "DOWN", "UP-DN", "DN-UP", "CONVRG", "DIVRG",
-                                                       "RANDOM", "THUMB", "PINKY", "STRUM"};
+                                                       "RANDOM", "THUMB", "PINKY", "STRUM", "2+1", "3+1"};
         sv_card_txt(&c[0], "MODE", SHORT[e->amode % SA_AR_MODES], e->amode * 1000 / (SA_AR_MODES - 1),
                     e->amode != lc->amode);
         sv_card_txt(&c[1], "RATE", sa_rate_name(e->arate), e->arate * 1000 / (SA_RATES - 1), e->arate != lc->arate);
@@ -1339,6 +1339,18 @@ static void sv_panel_arp(sa_ui *u)
         case SA_AR_THUMB: { int q = i % (2 * ns - 2); k = q % 2 ? 1 + q / 2 : 0; break; }
         case SA_AR_PINKY: { int q = i % (2 * ns - 2); k = q % 2 ? q / 2 : ns - 1; break; }
         case SA_AR_STRUM: k = -1; break;
+        case SA_AR_P21: case SA_AR_P31: {          /* (Overfall FM: as sa_layer.c layer_bar) */
+            int j = i / 2, a = e->amode == SA_AR_P21 ? 3 * j % ns : 3 * (j / 3) % ns, n = e->amode == SA_AR_P21 ? 2 : 3;
+            int32_t x = 8 + i * cw;
+            if (!(i & 1)) {
+                for (int s = 0; s < n; ++s)
+                    cv_rect(x + 1, Y + 16 + h - 6 - (a + s) % ns * (h - 8) / ns, cw - 2 > 1 ? cw - 2 : 1, 4, T_ACCENT);
+            } else {
+                int s1 = e->amode == SA_AR_P21 ? (a + 2) % ns : (a + j % 3) % ns;
+                cv_rect(x + 1, Y + 16 + h - 6 - s1 * (h - 8) / ns, cw - 2 > 1 ? cw - 2 : 1, 4, T_ACCENT);
+            }
+            continue;
+        }
         default: k = i % ns; break;
         }
         int32_t x = 8 + i * cw;
