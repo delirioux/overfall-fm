@@ -1677,16 +1677,20 @@ static void sa_demo_arm(int k)
     sa_u.arm_chain = true;                                   /* (no "IN ON THE 1") */
     fm1_irq_on();
 }
-static void sa_demo_start(void)
+static void sa_demo_rewind(void)                             /* the opening armed, the demo at its start (PLAY: on) */
 {
-    sa_u.song.on = 0;
-    if (sa_g.playing) sa_play(&sa_g, false);
     sa_demo_arm(0);
     sa_dm.on = true;
     sa_dm.part = 0;
     sa_dm.next = -1;
     sa_dm.end = -1;
     sa_dm.bl = sa_dm_bl; sa_dm.bd = sa_dm_bd; sa_dm.bc = sa_song_set.live[sa_dm_bl].cut;
+}
+static void sa_demo_start(void)
+{
+    sa_u.song.on = 0;
+    if (sa_g.playing) sa_play(&sa_g, false);
+    sa_demo_rewind();
     fm1_irq_off();
     sa_play(&sa_g, true);
     fm1_irq_on();
@@ -1694,7 +1698,8 @@ static void sa_demo_start(void)
 static void sa_demo(void)
 {
     if (!sa_dm.on) return;
-    if (!sa_g.playing) { if (sa_dm.end >= 0) sa_dm.on = false; return; }   /* STOP: the demo over */
+    if (sa_u.song.on) { sa_dm.on = false; return; }          /* the CHAIN on: the demo over (its steps play) */
+    if (!sa_g.playing) { if (sa_dm.end >= 0) sa_demo_rewind(); return; }   /* STOP: back to the opening, for PLAY */
     int bar = sa_g.bar < 0 ? 0 : sa_g.bar;
     if (sa_dm.end < 0) { sa_dm.start = bar; sa_dm.end = bar + SA_DEMO[sa_dm.part].bars; }
     if (sa_dm.next < 0 && bar >= sa_dm.end - 1) {           /* the next part, for the bar line */
