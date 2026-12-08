@@ -79,7 +79,7 @@ once you stop; a load stops the band (PLAY plays it). Two copies of each: a powe
 | ENV | ADD TRACK: opens it (again: closes it) | fill |
 | ARP / LFO | | break / sweep |
 | OCT- / OCT+ | the keys' octave | wash / throw |
-| PLAY | start / stop | fade |
+| PLAY | start / pause (on from there) | fade out, then stopped: from the 1 (paused: at once) |
 
 The keys only play music or enter steps; they never change settings. On HOME they play the track picked (its row
 opens wide, as Overfall's): along with the band, or to try its sound when stopped; the DRUMS: the kit across the keys,

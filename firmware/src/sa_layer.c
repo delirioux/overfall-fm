@@ -1646,6 +1646,10 @@ static void set_now(sa_groove *g)
 void sa_set_arm(sa_groove *g, const sa_settings *s)
 {
     g->set_next = s;
+    if (g->paused) {                               /* (Overfall FM) a new groove while paused: from its 1 */
+        sa_play(g, false);
+        return;
+    }
     if (!g->playing) {
         set_now(g);
         chord_of_bar(g, 0);
@@ -1697,6 +1701,18 @@ static void bar_line(sa_groove *g)
     bar_build(g);
 }
 
+void sa_pause(sa_groove *g)
+{
+    if (!g->playing) return;
+    sa_all_off(g);
+    g->playing = false;
+    g->paused = 1;
+    g->fade_on = 0;                                /* (a fade under way: called off, the level back) */
+    g->fade_gain = 1.0f;
+    g->rec_state = SA_REC_OFF;                     /* (REC: as a stop) */
+    msg(g, "PAUSED");
+}
+
 void sa_fade_out(sa_groove *g)
 {
     if (!g->playing || g->fade_on) return;
@@ -1728,7 +1744,17 @@ static void fade_block(sa_groove *g, int frames)
 }
 void sa_play(sa_groove *g, bool on)
 {
-    if (on == g->playing) return;
+    if (on == g->playing && !g->paused) return;
+    if (on && g->paused) {                         /* (Overfall FM) on from where it was paused */
+        g->paused = 0;
+        g->resumed = 1;
+        g->fade_on = 0;
+        g->fade_gain = 1.0f;
+        g->ext_credit = 0;
+        g->playing = true;
+        return;
+    }
+    g->paused = g->resumed = 0;                    /* (a start or a stop: from the 1) */
     g->fade_on = 0;                                /* (FADE: over; playing again at the full level) */
     if (on) g->fade_gain = 1.0f;
     sa_all_off(g);
@@ -2838,7 +2864,7 @@ void sa_rec(sa_groove *g, int layer, bool on)
     }
     g->rec_layer = (int8_t)layer;
     g->rec_state = SA_REC_COUNT;
-    g->rec_wait = g->playing ? 1 : 2;               /* (stopped: bar 0's line comes at once, the count-in is bar 0) */
+    g->rec_wait = g->playing || g->paused ? 1 : 2;               /* (stopped: bar 0's line comes at once, the count-in is bar 0) */
     if (!g->playing) sa_play(g, true);
     msg(g, "REC: COUNT-IN");
 }

@@ -542,7 +542,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     char t[20];
     switch (u->page) {
     case SV_PG_MAIN:
-        if (sv_add_on(u)) {                        /* (Overfall FM) ADD TRACK: KNOB 1 the track (ENV adds it) */
+        if (sv_add_on(u)) {                        /* (Overfall FM) ADD TRACK: KNOB 1 the track (SEQ adds it) */
             int a = sv_clampi(u->tk_pick, 0, SV_ADDS - 1);
             sv_card_txt(&c[0], "TRACK", sv_add_slot(u, a) < 0 ? "-" : a ? SV_RO_NAME[a] : "DRUMS", a * 1000 / (SV_ADDS - 1), false);
             for (int i = 1; i < 4; ++i) sv_card_off(&c[i]);
@@ -3705,10 +3705,12 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             down = true;
         }
     }
-    if (b == SV_B_PLAY) {                          /* (0.8.38) stopped: PLAY at once; playing: a tap stops (on letting
-                                                    * go), held half a second FADE (sv_tick): out over a bar */
+    if (b == SV_B_PLAY) {                          /* (0.8.38) stopped: PLAY at once; (Overfall FM) playing: a tap pauses
+                                                    * (on letting go), paused: a tap goes on from there; held half a
+                                                    * second (sv_tick): FADE out over a bar, then stopped, from the 1
+                                                    * (paused: stopped at once) */
         if (down) {
-            if (!g->playing) {
+            if (!g->playing && !g->paused) {
                 sa_play(g, true);
                 u->play_down = false;
             } else {
@@ -3719,7 +3721,9 @@ static void sv_button_i(sa_ui *u, int b, bool down)
         }
         if (u->play_down) {
             u->play_down = false;
-            sa_play(g, false);
+            if (g->playing) sa_pause(g);
+            else sa_play(g, true);
+            sv_msg(u, g->playing ? "PLAYING ON" : "PAUSED");
         }
         return;
     }
@@ -4349,10 +4353,15 @@ void sv_tick(sa_ui *u, int ms)
         }
     }
     if (u->del_arm && (u->del_ms -= ms) <= 0) u->del_arm = 0;   /* (Overfall FM) DELETE armed: two seconds */
-    if (u->play_down && (u->play_ms += ms) >= 500) {   /* PLAY held: FADE */
+    if (u->play_down && (u->play_ms += ms) >= 500) {   /* PLAY held: FADE (paused: stopped, from the 1) */
         u->play_down = false;
-        sa_fade_out(u->g);
-        sv_msg(u, "FADING OUT");
+        if (u->g->playing) {
+            sa_fade_out(u->g);
+            sv_msg(u, "FADING OUT");
+        } else {
+            sa_play(u->g, false);
+            sv_msg(u, "STOPPED: FROM THE 1");
+        }
     }
     if (u->home_down) {
         u->home_ms += ms;

@@ -331,6 +331,8 @@ typedef struct {
     /* 0.8.38, FADE (PLAY held): the whole mix down over a bar, then stopped. fade_gain: the master's gain now (the glue,
      * sa_audio_post), 0..1; after the stop it stays down a moment (the tails) and comes back for the keys */
     uint8_t fade_on;
+    uint8_t paused, resumed;                        /* (Overfall FM) PLAY tapped: paused where it was (PLAY: on from
+                                                     * there; resumed: that start a CONTINUE); a full stop is from the 1 */
     uint8_t ed_solo;                                /* (0.8.39) EDIT's SOLO: the drum row edited alone (its slot + 1; 0 none) */
     float fade_x, fade_gain, fade_rest;
     char msg[24];
@@ -396,6 +398,7 @@ void sa_set_arm(sa_groove *g, const sa_settings *s);
 typedef struct { const uint16_t *bass, *keys, *pad, *lead; uint8_t nbass, nkeys, npad, nlead; } sa_pool;
 void sa_random(sa_settings *s, uint32_t seed, const sa_pool *p);
 void sa_play(sa_groove *g, bool on);
+void sa_pause(sa_groove *g);                       /* (Overfall FM) PLAY tapped: silent, the place kept for PLAY */
 void sa_fade_out(sa_groove *g);                    /* (0.8.38) PLAY held: the mix out over a bar, then stopped */
 void sa_process(sa_groove *g, int frames);
 /* (Overfall FM) the composer: a track's part new in the edit copy (SEQ drops it; l: a synth layer, or SA_L_DRUM0 for every

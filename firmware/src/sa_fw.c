@@ -275,11 +275,13 @@ static void sa_midi_rt(uint32_t status, uint32_t ms)
         }
         sa_clk_last = ms ? ms : 1u;
         if (sa_g.playing && sa_g.ext_credit < 1000) sa_g.ext_credit++;
-    } else if (status == 0xFAu || status == 0xFBu) {           /* START, CONTINUE: from the 1 */
-        if (sa_g.playing) sa_play(&sa_g, false);
-        sa_play(&sa_g, true);
-    } else if (status == 0xFCu) {
+    } else if (status == 0xFAu || (status == 0xFBu && !sa_g.paused)) {   /* START: from the 1 (CONTINUE, not paused: too) */
         sa_play(&sa_g, false);
+        sa_play(&sa_g, true);
+    } else if (status == 0xFBu) {                           /* (Overfall FM) CONTINUE: on from where STOP paused it */
+        sa_play(&sa_g, true);
+    } else if (status == 0xFCu) {                           /* (Overfall FM) STOP: a pause, as a tap of PLAY */
+        sa_pause(&sa_g);
     }
 }
 static void sa_clock_out(uint32_t st) { midi_out_event(0x0Fu | st << 8); }
@@ -352,7 +354,7 @@ static void sa_audio_pre(uint32_t n)
     }
     sa_u.clock_in = ext && sa_clk_last && fm1_ms - sa_clk_last < 1000u;
     if (!ext && sa_g.playing && !was) {                      /* INT: START, then the clocks as it ticks */
-        sa_clock_out(0xFAu);
+        sa_clock_out(sa_g.resumed ? 0xFBu : 0xFAu);         /* (Overfall FM) on after a pause: CONTINUE */
         sent = sa_g.tick_n;
     }
     sa_process(&sa_g, (int)n);
@@ -1464,6 +1466,7 @@ static void sa_song(void)
         return;
     }
     if (!sa_g.playing) {                                     /* stopped: the first step's set in, ready for PLAY */
+        if (sa_g.paused) return;                             /* (Overfall FM) paused: its step kept, on from there */
         sa_u.song_step = -1;
         sa_song_next = -1;
         if (!sa_song_primed) {
@@ -1699,7 +1702,8 @@ static void sa_demo(void)
 {
     if (!sa_dm.on) return;
     if (sa_u.song.on) { sa_dm.on = false; return; }          /* the CHAIN on: the demo over (its steps play) */
-    if (!sa_g.playing) { if (sa_dm.end >= 0) sa_demo_rewind(); return; }   /* STOP: back to the opening, for PLAY */
+    if (!sa_g.playing) { if (sa_dm.end >= 0 && !sa_g.paused) sa_demo_rewind(); return; }   /* STOP: back to the opening,
+                                                              * for PLAY (paused: its place kept) */
     int bar = sa_g.bar < 0 ? 0 : sa_g.bar;
     if (sa_dm.end < 0) { sa_dm.start = bar; sa_dm.end = bar + SA_DEMO[sa_dm.part].bars; }
     if (sa_dm.next < 0 && bar >= sa_dm.end - 1) {           /* the next part, for the bar line */
@@ -1881,7 +1885,8 @@ static void sa_leds(void)
             led_put(nl, 14u + k, f);
             if (((edim >> k) & 1u) && !f) led_put(nd, 14u + k, 1);
         }
-    if (sa_g.playing && (!sa_g.fade_on || (fm1_ms / 100u) % 2u))   /* (FADE: blinking) */
+    if ((sa_g.playing && (!sa_g.fade_on || (fm1_ms / 100u) % 2u)) || (sa_g.paused && (fm1_ms / 500u) % 2u))
+                                                             /* (FADE: blinking; paused: slow) */
         nl[LED_PLAY_GREEN >> 3] |= (uint8_t)(1u << (LED_PLAY_GREEN & 7u));
     fm1_led_dim_level(settings_leds == LEDS_DIM_LO);
     for (c = 0; c < FM1_NCOL; c++) {
@@ -1924,7 +1929,12 @@ static void sa_frame(void)
         static bool wait;
         if (sa_u.restart) {
             sa_u.restart = 0;
-            if (sa_g.playing && (sa_g.set_next || sa_g.drop_armed)) {   /* (only with a new groove waiting) */
+            if (sa_g.paused) {                               /* (Overfall FM) paused: from the new groove's 1, stopped */
+                fm1_irq_off();
+                sa_play(&sa_g, false);
+                fm1_irq_on();
+                fx_clear();
+            } else if (sa_g.playing && (sa_g.set_next || sa_g.drop_armed)) {   /* (only with a new groove waiting) */
                 fm1_irq_off();
                 sa_play(&sa_g, false);
                 fm1_irq_on();

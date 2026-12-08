@@ -1269,7 +1269,21 @@ int main(int argc, char **argv)
         sv_button(&ui, SV_B_PLAY, true);
         run_ms(100);
         sv_button(&ui, SV_B_PLAY, false);
-        CHECK(!g.playing && !g.fade_on && g.fade_gain == 1.0f, "PLAY tapped: stopped at once, no fade");
+        CHECK(!g.playing && g.paused && !g.fade_on && g.fade_gain == 1.0f, "PLAY tapped: paused at once, no fade");
+        {
+            int bar = g.bar, tick = g.tick;
+            press(SV_B_PLAY);
+            CHECK(g.playing && !g.paused && (g.bar > bar || (g.bar == bar && g.tick >= tick)),
+                  "PLAY again: on from where it paused (bar %d tick %d -> bar %d tick %d)", bar, tick, g.bar, g.tick);
+            sv_button(&ui, SV_B_PLAY, true);
+            run_ms(100);
+            sv_button(&ui, SV_B_PLAY, false);
+            sv_button(&ui, SV_B_PLAY, true);
+            run_ms(600);
+            sv_button(&ui, SV_B_PLAY, false);
+            CHECK(!g.playing && !g.paused && g.bar == 0 && g.tick == -1 && strstr(ui.msg, "FROM THE 1"),
+                  "paused, PLAY held: stopped, from the 1 (%s)", ui.msg);
+        }
         press(SV_B_PLAY);
         sv_button(&ui, SV_B_PLAY, true);
         run_ms(600);
