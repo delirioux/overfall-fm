@@ -146,11 +146,15 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
         }
         fm1_audio_ack_half();
         audio_halves++;
-        us = shed_check(fm1_ticks() - t0);
-        if (us > audio_max_us)
-            audio_max_us = us;
-        {   /* (Overfall FM) the load for the voices (engines.c voice_load_q8): up at once, down over some 16 halves */
-            uint32_t l = us * 256u / (HALF_FRAMES * 1000000u / FS), h = voice_load_q8;
+        {
+            uint32_t all = fm1_ticks() - t0;
+            us = shed_check(all);
+            if (us > audio_max_us)
+                audio_max_us = us;
+            /* (Overfall FM) the load for the voices (engines.c voice_load_q8): up at once, down over some 16 halves.
+             * The half's whole time, the panel's TIMER5 nested in it too, as SHED counts it (us leaves that out: the
+             * gate below 70 % of that, while SHED's 85 % of the whole was hit) */
+            uint32_t l = all / FM1_TICKS_PER_US * 256u / (HALF_FRAMES * 1000000u / FS), h = voice_load_q8;
             voice_load_q8 = (uint16_t)(l >= h ? (l > 65535u ? 65535u : l) : h - ((h - l + 15u) >> 4));
         }
         {
