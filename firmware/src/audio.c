@@ -96,7 +96,7 @@ static void shed_voice(void)
         shed_count++;
         return;
     }
-    if (ofs_side_shed(0) || ofs_side_shed(1)) {        /* (Overfall FM) ARP's and SFX's voices, outside the parts: one
+    if (OFS_FAR(ofs_side_shed)(0) || OFS_FAR(ofs_side_shed)(1)) {        /* (Overfall FM) ARP's and SFX's voices, outside the parts: one
                                                         * let go, else one held, before a part's held note */
         shed_count++;
         return;

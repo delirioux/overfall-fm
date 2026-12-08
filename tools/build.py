@@ -221,6 +221,7 @@ def build_app():
         # calls soft-float routines the firmware does not have (github.com/zvenson/dinghy/issues/1)
         flags += ["-mcpu=r3", "-mfprev1"]
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
+    flags.append("-DOFS_RAMCODE=1")   # Overfall FM: the Overfall engine runs from internal RAM (sa_ofsynth.c)
     if VERSION:
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')
     if os.environ.get("FELUCCA_SARDINE") == "1":   # (Overfall FM) the build: the commit, as the package's name has it

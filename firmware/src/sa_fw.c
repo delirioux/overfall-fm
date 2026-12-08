@@ -164,8 +164,8 @@ static void sa_sound(void *ctx, const sa_event *e)
         e = &t;
     }
     if (SA_IS_SIDE(p)) {                               /* (Overfall FM) ARP, SFX: the side's voices (no MIDI out) */
-        if (e->on) ofs_side_on((int)p - SA_PART_ARP, e->note, e->vel);
-        else ofs_side_off((int)p - SA_PART_ARP, e->note);
+        if (e->on) OFS_FAR(ofs_side_on)((int)p - SA_PART_ARP, e->note, e->vel);
+        else OFS_FAR(ofs_side_off)((int)p - SA_PART_ARP, e->note);
         sa_midi_note(p, e);                            /* (ARP, SFX: MIDI out too, on their channels) */
         return;
     }
@@ -1151,7 +1151,7 @@ static void sa_apply(void)
         const sa_code *c = &s->code[l];
         if (c->type == SA_T_SYNTH && SA_IS_SIDE(c->part) && sa_loaded[c->part] != c->sound) {
             const sas_sound *snd = sas_of(c->sound);   /* (Overfall FM) ARP, SFX: Overfall's sounds only */
-            if (snd->engine == SAS_OF) ofs_side_sound(c->part - SA_PART_ARP, snd->ofs);
+            if (snd->engine == SAS_OF) OFS_FAR(ofs_side_sound)(c->part - SA_PART_ARP, snd->ofs);
             sa_loaded[c->part] = c->sound;
         } else if (c->type == SA_T_SYNTH && c->part < 3 && sa_loaded[c->part] != c->sound) {
             sa_load_synth(c->part, c->sound);
@@ -1210,7 +1210,7 @@ static void sa_apply(void)
         for (int p = 0; p < SA_SYNTHS; ++p)          /* (Overfall FM) TRANSPOSE moved: the part's notes off, then on anew */
             if (SA_IS_SYN(p) && sa_trans_now[p] != s->trans[p]) {
                 if (p < 3) trk_all_off(&trk[p]);
-                else ofs_side_all_off(p - SA_PART_ARP);
+                else OFS_FAR(ofs_side_all_off)(p - SA_PART_ARP);
                 sa_trans_now[p] = s->trans[p];
             }
         sas_drums(&trk[SA_PART_DRUMS], s);

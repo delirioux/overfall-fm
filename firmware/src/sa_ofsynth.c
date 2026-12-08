@@ -16,6 +16,15 @@
 
 #include "sa_ofwt.h"                              /* OFS_WT[8][8][2][256] (build/gen) */
 
+/* (Overfall FM) on the FM-1 the whole engine runs from internal RAM (.ram_text, copied there at boot), not from the
+ * flash through the cache: its float voices are the heaviest code in the audio (M-VAVE's own DX7 voices, Melodee's
+ * and Frodhes' engines run from RAM too). Its tables stay in the flash. RAM is out of a direct call's reach from the
+ * flash (23 bits): the firmware calls in through the engine's table or OFS_FAR (engines.c), and the engine calls
+ * nothing in the flash (its own sqrt below) */
+#if defined(OFS_RAMCODE) && OFS_RAMCODE && defined(__clang__)
+#pragma clang section text=".ram_text.ofs"
+#endif
+
 #define OFS_SR 44100.0f
 #define OFS_SUB 16
 #define OFS_POLY 5
@@ -67,7 +76,21 @@ static inline float vd_tanh(float x)
     float x2 = x * x;
     return x * (27 + x2) / (27 + 9 * x2);
 }
+#if defined(OFS_RAMCODE) && OFS_RAMCODE
+static inline float vd_sqrt(float x)               /* (Overfall FM) Tuna's sqrtf (tuna_libm.c), here in RAM */
+{
+    if (x <= 0) return 0;
+    union { float f; uint32_t u; } b = {x};
+    b.u = 0x1FBD1DF5u + (b.u >> 1);
+    float y = b.f;
+    y = 0.5f * (y + x / y);
+    y = 0.5f * (y + x / y);
+    y = 0.5f * (y + x / y);
+    return y;
+}
+#else
 static inline float vd_sqrt(float x) { return x <= 0 ? 0 : __builtin_sqrtf(x); }
+#endif
 static inline float vd_mtof(float n) { return 440.0f * vd_exp2((n - 69.0f) / 12.0f); }
 static inline float vd_coef(float s, float sr) { return s <= 0 ? 0 : vd_exp2(-1.442695f / (s * sr)); }
 typedef struct { uint32_t s; } vd_noise;
@@ -217,8 +240,14 @@ static ofs_voice_t *ofs_voice_of(track_t *t, voice_t *v)
 }
 /* ---- (Overfall FM) a track's sound edited (sa_px.h): its patch copied and changed, kept per slot (the three synth
  * tracks, then ARP and SFX); the glue sets it, the voices of that slot playing that patch take it ---- */
+#if defined(OFS_RAMCODE) && OFS_RAMCODE && defined(__clang__)
+#pragma clang section text=""                      /* (sa_px.h's helpers: the screen's too, in the flash) */
+#endif
 #include <stddef.h>
 #include "sa_px.h"
+#if defined(OFS_RAMCODE) && OFS_RAMCODE && defined(__clang__)
+#pragma clang section text=".ram_text.ofs"
+#endif
 #define OFS_PXO(f) ((uint16_t)offsetof(ofs_patch, f))
 #define OFS_PXB 0x8000u                                /* (a byte field: an enum) */
 static const uint16_t OFS_PX_AN[] = {OFS_PXO(p.an.wave1) | OFS_PXB, OFS_PXO(p.an.wave2) | OFS_PXB, OFS_PXO(p.an.mix2),
@@ -241,6 +270,10 @@ static const uint16_t OFS_PX_ME[] = {OFS_PXO(p.me.tape) | OFS_PXB, OFS_PXO(p.me.
 _Static_assert(PX_LEN(OFS_PX_AN) == PX_LEN(PXD_AN) && PX_LEN(OFS_PX_FM) == PX_LEN(PXD_FM) &&
                PX_LEN(OFS_PX_PM) == PX_LEN(PXD_PM) && PX_LEN(OFS_PX_WT) == PX_LEN(PXD_WT) &&
                PX_LEN(OFS_PX_ME) == PX_LEN(PXD_ME), "a parameter each");
+#if defined(OFS_RAMCODE) && OFS_RAMCODE && defined(__clang__)
+#pragma clang section text=""                      /* (the sound pages' editing, ofs_px_map to ofs_px_set: in the flash,
+                                                   * beside memcpy; ofs_px_slot and ofs_pp always inlined into both) */
+#endif
 static const uint16_t *ofs_px_map(int e, int *n)
 {
     switch (e) {
@@ -255,11 +288,11 @@ static const uint16_t *ofs_px_map(int e, int *n)
 #define OFS_PXSLOTS 5                                  /* LEAD CHORD BASS (their tracks), ARP SFX (the sides) */
 static ofs_patch ofs_px[OFS_PXSLOTS] __attribute__((section(".pool")));
 static uint16_t ofs_px_on[OFS_PXSLOTS];               /* the patch + 1 it holds (0: none) */
-static inline int ofs_px_slot(int part)                /* a voice's part (0..NPART-1 tracks, NPART + side) */
+static inline __attribute__((always_inline)) int ofs_px_slot(int part)                /* a voice's part (0..NPART-1 tracks, NPART + side) */
 {
     return part < 3 ? part : part >= NPART && part < NPART + 2 ? 3 + part - NPART : -1;
 }
-static inline const ofs_patch *ofs_pp(int part, int pid)
+static inline __attribute__((always_inline)) const ofs_patch *ofs_pp(int part, int pid)
 {
     int k = ofs_px_slot(part);
     return k >= 0 && ofs_px_on[k] == (uint16_t)(pid + 1) ? &ofs_px[k] : &OFS_PATCH[pid];
@@ -298,6 +331,9 @@ __attribute__((unused)) static void ofs_px_set(int k, int pid, const uint8_t *v)
     }
     ofs_px_on[k] = (uint16_t)(pid + 1);
 }
+#if defined(OFS_RAMCODE) && OFS_RAMCODE && defined(__clang__)
+#pragma clang section text=".ram_text.ofs"
+#endif
 static inline const ofs_patch *ofs_patch_of(const track_t *t)
 {
     return ofs_pp((int)(t - trk) % NPART, clamp(t->p[P_E0], 0, OFS_NPATCH - 1));
@@ -1167,3 +1203,7 @@ static const engine_t ENG_OVERFALL = {
     .done = ofs_done,
     .mem = sizeof(ofs_voice_t) * OFS_POLY,
 };
+
+#if defined(OFS_RAMCODE) && OFS_RAMCODE && defined(__clang__)
+#pragma clang section text=""
+#endif
