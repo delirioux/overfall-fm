@@ -2749,7 +2749,23 @@ void sa_track_add(sa_groove *g, int t, uint32_t seed)
         for (int r = 0; r < SA_DROWS; ++r) g->s.code[SA_L_DRUM0 + r] = g->ed[SA_L_DRUM0 + r];
     else g->s.code[l] = g->ed[l];
     g->s.live[l].mute = 0;
+    sa_evolve_stale(g);                            /* (Overfall FM) EVOLVE's next turn written again, with it */
     g->sound_sig++;
+}
+/* (Overfall FM) a pattern of the CHAIN, as a track went in or out of the groove: out, gone from it; in (where it has
+ * none), the track as the groove has it (its sound, role, level), its notes written for this pattern's key and chords */
+void sa_set_track(sa_settings *s, const sa_settings *from, int t, bool in, uint32_t seed)
+{
+    int l = sa_track_layer(t), n = l == SA_L_DRUM0 ? SA_DROWS : 1;
+    if (!in) { code_out(s->code, l); return; }
+    if (code_in(s->code, l)) return;
+    for (int k = 0; k < n; ++k) {
+        s->code[l + k] = from->code[l + k];
+        s->live[l + k] = from->live[l + k];
+        s->live[l + k].mute = 0;
+    }
+    if (l != SA_L_DRUM0) sa_role_set(s, s->code[l].part, sa_role(from, from->code[l].part));
+    compose_into(s->code, from->code, s, l, seed);
 }
 /* a track out, at once */
 void sa_track_remove(sa_groove *g, int t)
@@ -2762,6 +2778,7 @@ void sa_track_remove(sa_groove *g, int t)
             g->bn[i].vel = 0;
     if (l == SA_L_DRUM0) part_off(g, SA_PART_DRUMS);
     else part_off(g, g->s.code[l].part);
+    sa_evolve_stale(g);                            /* (Overfall FM) a turn written ahead would bring it back */
     g->sound_sig++;
 }
 /* the tracks a fresh groove has: the drums and the bass mostly, the others now and then (three at least) */

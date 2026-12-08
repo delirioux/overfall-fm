@@ -3068,6 +3068,7 @@ static void sv_track_inout(sa_ui *u, int t, bool in)
         sa_track_remove(g, t);
     }
     SV_UNLOCK();
+    u->trk_req = (uint8_t)((in ? 0x80u : 0u) | (unsigned)(t + 1));   /* (the glue: the CHAIN's patterns as well) */
     sv_cpy(m, sv_vname(u, SV_TK_VIEW[t]), sizeof m);
     sv_cat(m, in ? (g->playing ? " IN, ON THE 1" : " IN") : " OUT", sizeof m);
     sv_msg(u, m);

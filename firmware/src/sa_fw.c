@@ -1911,6 +1911,30 @@ static void sa_frame(void)
         sa_dirty = true;
         sa_save_ms = now;
     }
+    if (sa_u.trk_req) {                                      /* (Overfall FM) a track in or out: every pattern of the
+                                                              * CHAIN with it, so what comes next has it or not too */
+        int t = (sa_u.trk_req & 0x7F) - 1;
+        bool in = (sa_u.trk_req & 0x80u) != 0;
+        sa_u.trk_req = 0;
+        if (sa_u.song.on) {
+            uint16_t done = 0;
+            for (int i = 0; i < SV_STEPS; ++i) {
+                int st = sa_u.song.set[i] - 1;
+                if (st < 0 || st >= (int)SV_SETS || !sa_bank_ok[st] || ((done >> st) & 1u)) continue;
+                done |= (uint16_t)(1u << st);
+                sa_set_track(&sa_bank[st], &sa_g.s, t, in, sa_u.take[1 + t] ^ (uint32_t)(st + 1) * 0x9E3779B9u);
+                sa_set_info_of(st, &sa_bank[st]);
+                sa_bank_dirty |= (uint16_t)(1u << st);
+            }
+            if (sa_song_next >= 0) {                         /* (the next one, armed already: as its pattern now) */
+                int st = sa_u.song.set[sa_song_next] - 1;
+                fm1_irq_off();
+                if (sa_g.set_next == &sa_song_set)
+                    sa_set_track(&sa_song_set, &sa_g.s, t, in, sa_u.take[1 + t] ^ (uint32_t)(st + 1) * 0x9E3779B9u);
+                fm1_irq_on();
+            }
+        }
+    }
     if (sa_u.req_act >= 0) {
         int act = sa_u.req_act;
         if (act == SV_SA_DEMO) sa_demo_start();

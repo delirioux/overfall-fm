@@ -421,6 +421,8 @@ bool sa_track_in(const sa_groove *g, int t);        /* in the groove (or waiting
 uint8_t sa_tracks_of(const sa_settings *s);         /* the tracks s has, a bit a track */
 void sa_track_add(sa_groove *g, int t, uint32_t seed);   /* in, the composer's part, from the next bar */
 void sa_track_remove(sa_groove *g, int t);          /* out, at once */
+void sa_set_track(sa_settings *s, const sa_settings *from, int t, bool in, uint32_t seed);   /* (Overfall FM) a pattern:
+                                                    * track t out, or in as from has it, written for its key and chords */
 uint8_t sa_tracks_pick(uint32_t seed);              /* a fresh groove's tracks (three or more) */
 void sa_compose_settings(sa_settings *s, uint32_t seed, uint8_t tracks);   /* a groove written into s: those tracks */
 void sa_all_off(sa_groove *g);
