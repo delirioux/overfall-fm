@@ -231,7 +231,7 @@ typedef struct {
     int32_t pm_w; float pm_lp, pm_lp2, pm_t, pm_len;
     float md[4][2], mc[4][2], mg[4];
     int16_t pid;                                  /* the patch it plays (another one: it ends) */
-    uint8_t kill;                                 /* (the side's, dropped under load: out over its next block) */
+    uint8_t kill;                                 /* (the side's, dropped under load: the blocks left of its fade, OFS_KILL) */
     float gain;                                   /* its trim */
     union { int16_t s[OFS_PN]; float f[OFS_PN / 2]; } b;   /* the string's or the pipe's line; nature's state */
 } ofs_voice_t;
@@ -1083,6 +1083,7 @@ OFS_FN static void ofs_block(track_t *t) { ofs_tick((uint32_t)(t - trk) % NPART)
 #ifndef OFS_BUSY
 #define OFS_BUSY() 0                         /* (the host tests: no load) */
 #endif
+#define OFS_KILL 8                                /* a dropped side voice's fade, in blocks */
 static const uint8_t OFS_SIDE_N[OFS_SIDES] = {3, 2};   /* (ARP three, SFX two: a held sound and the next) */
 static ofs_voice_t ofs_side_v[5] __attribute__((section(".pool")));
 static int16_t ofs_side_pid[OFS_SIDES];
@@ -1150,10 +1151,10 @@ OFS_FN static int ofs_side_render(int sd, float fb, int reso, int env, float *y,
         ofs_macros(reso, env);
         ofs_run(o, pp, NPART + sd, fb, t, n);
         float g = OFS_GAIN * o->gain;
-        if (o->kill) {                             /* (dropped: faded out over this block, then gone) */
-            for (int k = 0; k < n; k++) y[k] += t[k] * g * (float)(n - k) / (float)n;
-            o->active = 0;
-            o->kill = 0;
+        if (o->kill) {                             /* (dropped: faded out over OFS_KILL blocks, ~6 ms, then gone) */
+            float g0 = g * (float)o->kill / (float)OFS_KILL, dg = g / ((float)OFS_KILL * (float)n);
+            for (int k = 0; k < n; k++) y[k] += t[k] * (g0 - dg * (float)k);
+            if (!--o->kill) o->active = 0;
         } else {
             for (int k = 0; k < n; k++) y[k] += t[k] * g;
         }
@@ -1172,7 +1173,7 @@ OFS_FN static int ofs_side_shed(int held)
         if (!best || (int32_t)(o->age - best->age) < 0) best = o;
     }
     if (!best) return 0;
-    best->kill = 1;
+    best->kill = OFS_KILL;
     return 1;
 }
 

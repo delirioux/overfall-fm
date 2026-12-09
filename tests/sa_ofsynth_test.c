@@ -208,14 +208,18 @@ int main(int argc, char **argv)
         for (int i = 0; i < 3; i++) n0 += ofs_side_v[i].active;
         ok &= ofs_side_shed(0) == 1 && !ofs_side_v[0].held && ofs_side_v[0].kill;   /* (the one let go first) */
         ok &= ofs_side_shed(0) == 0;               /* (no other let go) */
-        for (int k = 0; k < CTL; k++) y[k] = 0.0f;
-        ofs_side_render(0, 0.5f, 30, 50, y, CTL);
+        for (int b = 0; b < OFS_KILL; b++) {       /* (its fade: OFS_KILL blocks) */
+            for (int k = 0; k < CTL; k++) y[k] = 0.0f;
+            ofs_side_render(0, 0.5f, 30, 50, y, CTL);
+        }
         int n1 = 0;
         for (int i = 0; i < 3; i++) n1 += ofs_side_v[i].active;
         ok &= ofs_side_shed(1) == 1 && ofs_side_shed(1) == 1 && ofs_side_shed(1) == 0;
-        for (int k = 0; k < CTL; k++) y[k] = 0.0f;
-        ofs_side_render(0, 0.5f, 30, 50, y, CTL);
-        for (int k = 0; k < CTL; k++) ok &= isfinite(y[k]);
+        for (int b = 0; b < OFS_KILL; b++) {
+            for (int k = 0; k < CTL; k++) y[k] = 0.0f;
+            ofs_side_render(0, 0.5f, 30, 50, y, CTL);
+            for (int k = 0; k < CTL; k++) ok &= isfinite(y[k]);
+        }
         ok &= n0 == 3 && n1 == 2 && !ofs_side_render(0, 0.5f, 30, 50, y, CTL);
         if (!ok) { printf("sa_ofsynth: side shed: %d %d\n", n0, n1); fails++; }
     }
