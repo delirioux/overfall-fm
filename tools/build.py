@@ -307,6 +307,7 @@ def check(img, syms, dis, rt):
     rt_calls, c1_calls, c1_insns, rt_insns = [], [], 0, 0
     c1_lo = symv_in(syms, "_c1_start")
     c1_hi = symv_in(syms, "_c1_end")
+    ofs_lo, ofs_hi = symv_in(syms, "_ofs_start"), symv_in(syms, "_ofs_end")   # (Overfall FM) the Overfall engine
     for ln in rt.splitlines():
         mm = LINE.match(ln)
         if not mm:
@@ -318,6 +319,11 @@ def check(img, syms, dis, rt):
         else:
             rt_insns += 1
             if re.search(r"\bcall\b", ln):
+                # (Overfall FM) the engine (.ram_text.ofs) runs from RAM for speed, never while the flash is busy
+                # (the audio is off then): its calls within itself are fine, nothing else
+                tm = re.search(r"<[^:>]*:\s*([0-9a-f]+)\s*>", ln)
+                if ofs_lo <= int(mm.group(1), 16) < ofs_hi and tm and ofs_lo <= int(tm.group(1), 16) < ofs_hi:
+                    continue
                 rt_calls.append(ln.strip())
     if rt_calls:
         errors.append(f".ram_text contains calls: {rt_calls[:3]}")
