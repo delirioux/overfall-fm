@@ -355,20 +355,23 @@ static const dv_kit_t DV_KIT[DV_NKIT][DV_NLANE] = {
 
 /* ------------------------------------------------------- setup helpers (not in the sample loops) --- */
 /* 2^(x / 4096), 0 <= x < 16 * 4096, Q16 (a cubic for the fraction: within 0.01 %) */
-static uint32_t dv_exp2(uint32_t x)
+#ifndef OFS_FN                                     /* (Overfall FM: engines.c's; a host test alone: none) */
+#define OFS_FN
+#endif
+OFS_FN static uint32_t dv_exp2(uint32_t x)
 {
     uint32_t f = x & 4095u, m;
     m = 65536u + ((f * (45594u + ((f * (14851u + ((f * 5092u) >> 12))) >> 12))) >> 12);
     return m << (x >> 12);
 }
 /* tau (us) -> per-sample decay, Q15: e^(-1 / (tau fs)), to the second order */
-static uint32_t dv_k(uint32_t us)
+OFS_FN static uint32_t dv_k(uint32_t us)
 {
     uint32_t x = 743039u / (us | 1u);
     return x >= 32768u ? 0u : 32768u - x + ((x * x) >> 16);
 }
 /* tau (us) -> per-block decay, Q16: e^(-CTL / (tau fs)), to the fourth order */
-static uint32_t dv_kb(uint32_t us)
+OFS_FN static uint32_t dv_kb(uint32_t us)
 {
     uint32_t x = 47554467u / (us | 1u), x2, x3, x4, k;
     if (x > 46000u)
@@ -380,23 +383,23 @@ static uint32_t dv_kb(uint32_t us)
     return k > 65535u ? 65535u : k;
 }
 /* a main tau at DECAY d (us), from its tau at DECAY 0 (0.1 ms) and its span (octaves x 16) */
-static uint32_t dv_tau_of(uint32_t tau0, uint32_t oct16, uint32_t d)
+OFS_FN static uint32_t dv_tau_of(uint32_t tau0, uint32_t oct16, uint32_t d)
 {
     uint32_t m = dv_exp2(d * oct16 * 4096u / (127u * 16u));   /* Q16, below 2^21 */
     return (tau0 * ((m * 100u) >> 12)) >> 4;
 }
 /* the main tau of a type at DECAY d (us) */
-static uint32_t dv_tau(uint32_t type, uint32_t d) { return dv_tau_of(DV_DEF[type].tau0, DV_DEF[type].oct16, d); }
+OFS_FN static uint32_t dv_tau(uint32_t type, uint32_t d) { return dv_tau_of(DV_DEF[type].tau0, DV_DEF[type].oct16, d); }
 /* p16 -> the SVF's cutoff index (0..127 << 8: 30 Hz .. 16 kHz) */
-static int32_t dv_cut(int32_t p16) { return clamp(((p16 - 360) * 4785) >> 8, 0, 127 << 8); }
+OFS_FN static int32_t dv_cut(int32_t p16) { return clamp(((p16 - 360) * 4785) >> 8, 0, 127 << 8); }
 /* p16 -> one-pole coefficient, Q15: w / (1 + w), w = 2 pi f / fs */
-static int32_t dv_pole(int32_t p16)
+OFS_FN static int32_t dv_pole(int32_t p16)
 {
     int32_t w = (int32_t)(((DV_P16(p16) >> 17) * 205887u) >> 15);
     return (w << 15) / (32768 + w);
 }
 /* p16 -> a bilinear one-pole high-pass (s / (s + w), not prewarped): y = g (x - x1) + p y1, g and p in Q14 */
-static void dv_hp1(int32_t *g, int32_t *p, int32_t p16)
+OFS_FN static void dv_hp1(int32_t *g, int32_t *p, int32_t p16)
 {
     uint32_t inc = p16 > 1900 ? DV_P16(clamp(p16, 0, 2239) - 192) << 1 : DV_P16(p16);   /* (above the table: an octave
                                                           * down, doubled) */
@@ -405,9 +408,9 @@ static void dv_hp1(int32_t *g, int32_t *p, int32_t p16)
     *p = (65536 - u) * 16384 / (65536 + u);
 }
 /* 0..127 -> a / b .. 1: a gain in Q15 from v (lin) */
-static int32_t dv_lin(uint32_t v, int32_t lo, int32_t hi) { return lo + (int32_t)(((hi - lo) * (int32_t)v) / 127); }
+OFS_FN static int32_t dv_lin(uint32_t v, int32_t lo, int32_t hi) { return lo + (int32_t)(((hi - lo) * (int32_t)v) / 127); }
 
-static void dv_setup_own(dv_coef_t *c, const dv_param_t *p)
+OFS_FN static void dv_setup_own(dv_coef_t *c, const dv_param_t *p)
 {
     uint32_t t = p->type < DVT_COUNT ? p->type : 0u, d = p->decay, tn = p->tone, x = p->extra;
     int32_t p16 = clamp(DV_DEF[t].p16 + p->tune, DV_DEF[t].lo, DV_DEF[t].hi), acc = p->accent;
@@ -549,9 +552,9 @@ static void dv_setup_own(dv_coef_t *c, const dv_param_t *p)
 }
 
 /* x (0..127) of a design value v at 64: v x / 64 */
-static int32_t dv_at(int32_t v, uint32_t x) { return v * (int32_t)x / 64; }
+OFS_FN static int32_t dv_at(int32_t v, uint32_t x) { return v * (int32_t)x / 64; }
 /* a drive g (Q12, at least x1) and its level kept (Q15) */
-static void dv_drive(int32_t *g, int32_t *keep, int32_t d)
+OFS_FN static void dv_drive(int32_t *g, int32_t *keep, int32_t d)
 {
     *g = d < 4096 ? 4096 : d;
     *keep = (int32_t)((19661u << 15) / (uint32_t)softclip((19661 * *g) >> 12));
@@ -559,7 +562,7 @@ static void dv_drive(int32_t *g, int32_t *keep, int32_t d)
 
 /* a model kit's voice: the same runs, the kit's numbers (DV_KIT). TUNE TONE DECAY extra (SNAP) and the accent move
  * them as they move Felucca's own (64: the kit's design) */
-static void dv_setup_kit(dv_coef_t *c, const dv_param_t *p)
+OFS_FN static void dv_setup_kit(dv_coef_t *c, const dv_param_t *p)
 {
     uint32_t kit = DV_KITOF(p->type) - 1u, d = p->decay, tn = p->tone, x = p->extra, i;
     const dv_kit_t *K = &DV_KIT[kit][p->type & 7u];
@@ -680,7 +683,7 @@ static void dv_setup_kit(dv_coef_t *c, const dv_param_t *p)
     }
 }
 
-static void dv_setup(dv_coef_t *c, const dv_param_t *p)
+OFS_FN static void dv_setup(dv_coef_t *c, const dv_param_t *p)
 {
     if (DV_KITOF(p->type) - 1u < DV_NKIT)
         dv_setup_kit(c, p);
@@ -688,7 +691,7 @@ static void dv_setup(dv_coef_t *c, const dv_param_t *p)
         dv_setup_own(c, p);
 }
 
-static void dv_metal_tune(dv_metal_t *b, const dv_coef_t *c)
+OFS_FN static void dv_metal_tune(dv_metal_t *b, const dv_coef_t *c)
 {
     uint32_t i, inc = DV_P16(c->metal);
     const uint16_t *r = DV_METAL_R[c->mrow];
@@ -696,7 +699,7 @@ static void dv_metal_tune(dv_metal_t *b, const dv_coef_t *c)
         b->inc[i] = (inc >> 12) * r[i];
 }
 
-static __attribute__((noinline)) void dv_metal_run(dv_metal_t *b, int32_t *y, uint32_t n)
+OFS_FN static __attribute__((noinline)) void dv_metal_run(dv_metal_t *b, int32_t *y, uint32_t n)
 {
     uint32_t i, p0 = b->ph[0], p1 = b->ph[1], p2 = b->ph[2], p3 = b->ph[3], p4 = b->ph[4], p5 = b->ph[5];
     for (i = 0; i < n; i++) {
@@ -716,7 +719,7 @@ static __attribute__((noinline)) void dv_metal_run(dv_metal_t *b, int32_t *y, ui
 /* ----------------------------------------------------------------- the voices --- */
 /* SVF band-pass (dsp.c's tsvf, its band output). No clamps: every input here is within +-32768 and Q at most
  * 1.25, so the states stay below about 2 x 2 x 32768 x 1.25 and a1 s below 2^31 */
-static inline int32_t dv_bp(const tsvf_t *c, int32_t in, int32_t *s)
+OFS_FN static inline int32_t dv_bp(const tsvf_t *c, int32_t in, int32_t *s)
 {
     int32_t v3 = in - s[1];
     int32_t v1 = (c->a1 * s[0] + c->a2 * v3) >> 13;
@@ -726,7 +729,7 @@ static inline int32_t dv_bp(const tsvf_t *c, int32_t in, int32_t *s)
     return v1;
 }
 /* a slow envelope's block: the ramp start (Q20) and step per sample */
-static inline void dv_slow(int32_t *q, uint32_t kb, int32_t *a, int32_t *d)
+OFS_FN static inline void dv_slow(int32_t *q, uint32_t kb, int32_t *a, int32_t *d)
 {
     *a = *q >> 10;
     *q = mulq16(*q, kb);
@@ -735,7 +738,7 @@ static inline void dv_slow(int32_t *q, uint32_t kb, int32_t *a, int32_t *d)
 #define DV_NOISE(v) ((int32_t)noise32(&(v)->rng) >> 16)  /* white, Q15 */
 #define DV_QUIET (1 << 16)                               /* Q30: -84 dB */
 
-static __attribute__((noinline)) void dv_kick_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
+OFS_FN static __attribute__((noinline)) void dv_kick_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
 {
     uint32_t i, ph = v->ph[0], cph = v->ph[1], wph = v->ph[2], p1 = v->e[0], p2 = v->e[1], cn = v->n, r = v->e[2];
     uint32_t k2 = v->cnt ? 32768u : c->k[1], s1 = c->span[0] >> 16, s2 = c->span[1] >> 16;
@@ -765,7 +768,7 @@ static __attribute__((noinline)) void dv_kick_run(const dv_coef_t *c, dv_voice_t
     v->live = v->q[0] > DV_QUIET;
 }
 
-static __attribute__((noinline)) void dv_snare_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
+OFS_FN static __attribute__((noinline)) void dv_snare_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
 {
     uint32_t i, p0 = v->ph[0], p1 = v->ph[1], eg = v->e[0], es = v->e[1], ek = v->e[2], gs = c->span[0] >> 16;
     int32_t a, d, lp = v->s[2];
@@ -793,7 +796,7 @@ static __attribute__((noinline)) void dv_snare_run(const dv_coef_t *c, dv_voice_
     v->live = v->q[0] > DV_QUIET || es > 4u;
 }
 
-static __attribute__((noinline)) void dv_clap_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
+OFS_FN static __attribute__((noinline)) void dv_clap_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
 {
     uint32_t i, et = v->e[0], cnt = v->n;
     int32_t a, d, lp = v->s[2];
@@ -822,7 +825,7 @@ static __attribute__((noinline)) void dv_clap_run(const dv_coef_t *c, dv_voice_t
 }
 
 /* the hats: band-pass -> high-pass, + the sizzle (the raw cluster high-passed), x (decay - rise) */
-static __attribute__((noinline)) void dv_hat_run(const dv_coef_t *c, dv_voice_t *v, const int32_t *m, int32_t *y,
+OFS_FN static __attribute__((noinline)) void dv_hat_run(const dv_coef_t *c, dv_voice_t *v, const int32_t *m, int32_t *y,
                                                  uint32_t n)
 {
     uint32_t i, r = v->e[1];
@@ -843,7 +846,7 @@ static __attribute__((noinline)) void dv_hat_run(const dv_coef_t *c, dv_voice_t 
     v->live = v->q[0] > DV_QUIET;
 }
 
-static __attribute__((noinline)) void dv_tom_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
+OFS_FN static __attribute__((noinline)) void dv_tom_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
 {
     uint32_t i, ph = v->ph[0], es = v->e[0], bs = c->span[0] >> 16;
     int32_t a, d, lp = v->s[2];
@@ -866,7 +869,7 @@ static __attribute__((noinline)) void dv_tom_run(const dv_coef_t *c, dv_voice_t 
     v->live = v->q[0] > DV_QUIET;
 }
 
-static __attribute__((noinline)) void dv_rim_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
+OFS_FN static __attribute__((noinline)) void dv_rim_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
 {
     uint32_t i, p0 = v->ph[0], p1 = v->ph[1], e = v->e[0];
     for (i = 0; i < n; i++) {
@@ -882,7 +885,7 @@ static __attribute__((noinline)) void dv_rim_run(const dv_coef_t *c, dv_voice_t 
     v->live = e > 4u;
 }
 
-static __attribute__((noinline)) void dv_bell_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
+OFS_FN static __attribute__((noinline)) void dv_bell_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
 {
     uint32_t i, p0 = v->ph[0], p1 = v->ph[1], e = v->e[0];
     int32_t a, d;
@@ -901,7 +904,7 @@ static __attribute__((noinline)) void dv_bell_run(const dv_coef_t *c, dv_voice_t
     v->live = v->q[0] > DV_QUIET;
 }
 
-static __attribute__((noinline)) void dv_cym_run(const dv_coef_t *c, dv_voice_t *v, const int32_t *m, int32_t *y,
+OFS_FN static __attribute__((noinline)) void dv_cym_run(const dv_coef_t *c, dv_voice_t *v, const int32_t *m, int32_t *y,
                                                  uint32_t n)
 {
     uint32_t i;
@@ -921,7 +924,7 @@ static __attribute__((noinline)) void dv_cym_run(const dv_coef_t *c, dv_voice_t 
 
 /* (Overfall FM) the FM metals: three pairs, each carrier phase-modulated by its sine, the index from the hit's
  * brightness (per block) -> high-pass -> the ring (slow) + the stick (fast) */
-static __attribute__((noinline)) void dv_fm_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
+OFS_FN static __attribute__((noinline)) void dv_fm_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
 {
     const dv_fm_t *f = &DV_FM[c->mrow % 3u];
     uint32_t i, p0 = v->ph[0], p1 = v->ph[1], p2 = v->ph[2], m0 = (uint32_t)v->s[0], m1 = (uint32_t)v->s[1];
@@ -954,7 +957,7 @@ static __attribute__((noinline)) void dv_fm_run(const dv_coef_t *c, dv_voice_t *
 }
 
 /* a model kit's metal: the source (c->span[0], Q15) and white noise (c->span[1]) mixed into y */
-static __attribute__((noinline)) void dv_metal_mix(const dv_coef_t *c, dv_voice_t *v, const int32_t *m, int32_t *y,
+OFS_FN static __attribute__((noinline)) void dv_metal_mix(const dv_coef_t *c, dv_voice_t *v, const int32_t *m, int32_t *y,
                                                    uint32_t n)
 {
     uint32_t i;
@@ -964,7 +967,7 @@ static __attribute__((noinline)) void dv_metal_mix(const dv_coef_t *c, dv_voice_
 }
 
 /* ------------------------------------------------------------------- the API --- */
-static void dv_init(dv_voice_t *v, uint32_t type)
+OFS_FN static void dv_init(dv_voice_t *v, uint32_t type)
 {
     uint32_t i;
     for (i = 0; i < sizeof *v / 4u; i++)
@@ -972,12 +975,12 @@ static void dv_init(dv_voice_t *v, uint32_t type)
     v->type = (uint8_t)type;
 }
 
-static void dv_trigger(dv_voice_t *v) { v->trig = 1; }
-static void dv_choke(dv_voice_t *v) { v->choke = 1; }
-static uint32_t dv_uses_metal(uint32_t type) { return type == DVT_HATC || type == DVT_HATO || type == DVT_CYM; }
+OFS_FN static void dv_trigger(dv_voice_t *v) { v->trig = 1; }
+OFS_FN static void dv_choke(dv_voice_t *v) { v->choke = 1; }
+OFS_FN static uint32_t dv_uses_metal(uint32_t type) { return type == DVT_HATC || type == DVT_HATO || type == DVT_CYM; }
 
 /* a hit: every state from rest (phases, filters, noise seed), so that each hit renders the same */
-static void dv_strike(const dv_coef_t *c, dv_voice_t *v)
+OFS_FN static void dv_strike(const dv_coef_t *c, dv_voice_t *v)
 {
     dv_init(v, c->type);
     v->live = 1;
@@ -1003,7 +1006,7 @@ static void dv_strike(const dv_coef_t *c, dv_voice_t *v)
 }
 
 /* the voice at its level (c->out), Q15, under full scale: linear to -6 dBFS, a soft knee above */
-static __attribute__((noinline)) void dv_out(const dv_coef_t *c, int32_t *y, uint32_t n)
+OFS_FN static __attribute__((noinline)) void dv_out(const dv_coef_t *c, int32_t *y, uint32_t n)
 {
     uint32_t i;
     for (i = 0; i < n; i++) {
@@ -1017,7 +1020,7 @@ static __attribute__((noinline)) void dv_out(const dv_coef_t *c, int32_t *y, uin
 }
 
 /* one block of the voice into y (Q15 at its level); metal: the metal source's block, or 0 */
-static void dv_run(const dv_coef_t *c, dv_voice_t *v, const int32_t *metal, int32_t *y, uint32_t n)
+OFS_FN static void dv_run(const dv_coef_t *c, dv_voice_t *v, const int32_t *metal, int32_t *y, uint32_t n)
 {
     uint32_t i;
     if (v->trig)
@@ -1071,13 +1074,13 @@ static void dv_run(const dv_coef_t *c, dv_voice_t *v, const int32_t *metal, int3
 }
 
 /* the run a type plays through (DVT_*): itself, or its model kit's lane's */
-static uint32_t dv_run_type(uint32_t type)
+OFS_FN static uint32_t dv_run_type(uint32_t type)
 {
     return DV_KITOF(type) - 1u < DV_NKIT ? DV_KIT[DV_KITOF(type) - 1u][type & 7u].run : type < DVT_COUNT ? type : 0u;
 }
 
 /* the designed parameters of a type (LEVEL 100, no accent); a model kit's lane: 64 each */
-static void dv_default(dv_param_t *p, uint32_t type)
+OFS_FN static void dv_default(dv_param_t *p, uint32_t type)
 {
     uint32_t own = DV_KITOF(type) == 0;
     p->type = (uint8_t)type;

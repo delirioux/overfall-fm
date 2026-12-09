@@ -4,8 +4,10 @@
  * Code + constants execute in place from XIP (app.bin offset 0 = 0x02000120).
  * 0x01C00000..0x01C06000 holds .ram_text (code that must run while the flash
  * is busy: the flash driver), then .c1_text in it (the second core's waiting loop, bsp/chip/fm1_cpu1.h: an idle core 1 never
- * fetches from the flash), and (Overfall FM) the Overfall engine (.ram_text.ofs, sa_ofsynth.c: its float voices,
- * the heaviest audio code, not fetched through the cache); 0x01C06000..0x01C08000 stays for RAM-run debug.
+ * fetches from the flash), and (Overfall FM) the drum and Overfall engines (.ram_text.ofs: eng_drum.c, drum_voice.c,
+ * sa_ofdrum.c, sa_ofsynth.c, the heaviest audio code, not fetched through the cache). (Overfall FM) 48 KiB, up to
+ * 0x01C0C000: RAM and POOL moved up by 16 KiB, RAM still 72 KiB, POOL 16 KiB less (its free part). The update loader's
+ * 0x01C0A800 is no matter: the bootloader runs it, never beside the app.
  * RAM  : .data/.bss (72 KiB): what the audio and key-scan interrupts touch, small variables
  * POOL : big zero-initialised buffers (FX lines, canvases, the parts' engine memory, the main loop's work
  *        buffers), section .pool. The same SRAM: the RAM / POOL boundary only splits the budget (1.5: 96 / 336
@@ -15,9 +17,9 @@
 MEMORY
 {
     XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x8DFBC
-    RAMTEXT (rwx): ORIGIN = 0x01C00000, LENGTH = 0x6000
-    RAM    (rwx) : ORIGIN = 0x01C08000, LENGTH = 72K
-    POOL   (rw)  : ORIGIN = 0x01C1A000, LENGTH = 0x5A000
+    RAMTEXT (rwx): ORIGIN = 0x01C00000, LENGTH = 0xC000
+    RAM    (rwx) : ORIGIN = 0x01C0C000, LENGTH = 72K
+    POOL   (rw)  : ORIGIN = 0x01C1E000, LENGTH = 0x56000
     NOINIT (rw)  : ORIGIN = 0x01C7C000, LENGTH = 0x3D50
 }
 SECTIONS

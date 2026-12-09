@@ -43,7 +43,10 @@ enum { DK_STD, DK_HAND, DK_CYM, DK_HCYM, DK_80, DK_10, DK_66, DK_55, DK_77, DK_D
  * BELL), 77 (claves on RIM, a cymbal on BELL) */
 static const uint8_t DK_PLAYS[DK_COUNT] = {DK_STD, DK_66, DK_10, DK_77, DK_80, DK_10, DK_66, DK_55, DK_77, DK_DEEP,
                                            DK_TIGHT, DK_PERC};
-static uint32_t drum_kit_plays(int32_t v) { return DK_PLAYS[clamp(v, 0, DK_COUNT - 1)]; }
+#ifndef OFS_FN                                     /* (Overfall FM: engines.c's; a host test alone: none) */
+#define OFS_FN
+#endif
+OFS_FN static uint32_t drum_kit_plays(int32_t v) { return DK_PLAYS[clamp(v, 0, DK_COUNT - 1)]; }
 /* the model kits' pieces where a lane plays another than its own (the lane's name): 1 TOM -> CONGA, 2 RIM -> CLAVE,
  * 4 BELL -> CYM */
 static const uint8_t DK_SWAP[DV_NKIT] = {0, 4, 1, 0, 2 | 4, 4, 0, 1 | 2};
@@ -100,7 +103,7 @@ static uint32_t drum_gm_part;                     /* (the part drum_gm is asked 
 #define SA_PERC_LO 82u
 static const int8_t SA_PERC[6][2] = {{DVT_HATO, 9}, {DVT_CONGA, 9}, {DVT_CLAVE, -9}, {DVT_BELL, 0}, {DVT_HATC, 9},
                                      {DVT_TOM, 19}};
-static uint32_t drum_gm(const int16_t *p, uint32_t note, int32_t *st)
+OFS_FN static uint32_t drum_gm(const int16_t *p, uint32_t note, int32_t *st)
 {
     if (note >= SA_PERC_LO && note < SA_PERC_LO + 6u) {
         *st = SA_PERC[note - SA_PERC_LO][1];
@@ -127,20 +130,20 @@ static uint32_t drum_gm(const int16_t *p, uint32_t note, int32_t *st)
 static const uint8_t DRUM_LANE_NOTE[NLANE] = {36, 38, 39, 42, 46, 45, 37, 56};
 
 /* the lane a note strikes (KIT-proof: a kit plays its own piece inside the lane) */
-static uint32_t drum_lane(uint32_t note)
+OFS_FN static uint32_t drum_lane(uint32_t note)
 {
     if (note >= SA_PERC_LO && note < SA_PERC_LO + 6u) return DV_BELL;   /* (Overfall FM's PERC: their own channel) */
     uint32_t n = note >= 35u && note <= 81u ? note : 36u + (note + 120u - 36u) % 12u;
     return DV_TYPE_LANE[DRUM_GM[n - 35u][0]];
 }
 
-static drum_lane_t *drum_kit_of(const track_t *t)
+OFS_FN static drum_lane_t *drum_kit_of(const track_t *t)
 {
     return t >= &trk[0] && t < &trk[NPART] ? (drum_lane_t *)ENG_MEM(t - trk) : 0;
 }
 
 /* the lane voice v plays, 0 when it plays none (any more) */
-static drum_lane_t *drum_lane_of(track_t *t, const voice_t *v)
+OFS_FN static drum_lane_t *drum_lane_of(track_t *t, const voice_t *v)
 {
     drum_lane_t *K = drum_kit_of(t), *L;
     uint32_t i = (uint32_t)(v - t->v);
@@ -151,7 +154,7 @@ static drum_lane_t *drum_lane_of(track_t *t, const voice_t *v)
 }
 
 /* Different GM pitches on a lane still share its one sounding voice. */
-static voice_t *drum_reuse(track_t *t, uint32_t note)
+OFS_FN static voice_t *drum_reuse(track_t *t, uint32_t note)
 {
     drum_lane_t *K = drum_kit_of(t);
     uint32_t lane = drum_lane(note), owner = K ? K[lane].owner : 0;
@@ -162,7 +165,7 @@ static voice_t *drum_reuse(track_t *t, uint32_t note)
     return v->active && (uint32_t)v->s[0] == lane ? v : 0;
 }
 
-static void drum_note_on(track_t *t, voice_t *v)
+OFS_FN static void drum_note_on(track_t *t, voice_t *v)
 {
     drum_lane_t *K = drum_kit_of(t), *L;
     uint32_t i = (uint32_t)(v - t->v), role, lane;
@@ -207,7 +210,7 @@ static void drum_note_on(track_t *t, voice_t *v)
 
 /* the voice's amplitude: the hit, not the ADSR (which still runs, held at full so a release never ends
  * it). A voice that plays no lane any more, or whose drum has rung out, ends here */
-static int32_t drum_amp(track_t *t, voice_t *v, int32_t adsr)
+OFS_FN static int32_t drum_amp(track_t *t, voice_t *v, int32_t adsr)
 {
     const drum_lane_t *L = drum_lane_of(t, v);
     (void)adsr;
@@ -233,7 +236,7 @@ static int32_t drum_amp(track_t *t, voice_t *v, int32_t adsr)
     return 32767;
 }
 
-static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+OFS_FN static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
     drum_lane_t *L = drum_lane_of(t, v);
@@ -292,7 +295,7 @@ ofd_done:
 }
 
 /* the GM drum map, the first C (key 7) is the kick (C2, 36) */
-static int32_t drum_keys(const track_t *t, uint32_t k)
+OFS_FN static int32_t drum_keys(const track_t *t, uint32_t k)
 {
     (void)t;
     return clamp(29 + 12 * song.octave + (int32_t)k, 0, 127);

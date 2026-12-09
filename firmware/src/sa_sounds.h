@@ -828,7 +828,7 @@ static inline void sas_drums(track_t *t, const sa_settings *s)
     t->p[P_E2] = sas_clamp((sas_around(k[2], s->ktone) + s->fl[3][SA_FL_BRIGHT] * 40 / 50) * (40 + s->filter * 60 / 100) / 100, 0, 127);   /* (+ FEEL's BRIGHT) */
     t->p[P_E3] = sas_around(k[3], s->kdecay);
 #ifdef OFD_SR
-    ofd_tilt_set(s->ktone);                         /* (Overfall FM) KIT TONE: warm .. cold (sa_ofdrum.c) */
+    OFS_FAR(ofd_tilt_set)(s->ktone);                         /* (Overfall FM) KIT TONE: warm .. cold (sa_ofdrum.c) */
 #endif
     t->p[P_E4] = k[4];
     t->p[P_E5] = k[5];

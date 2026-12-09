@@ -30,7 +30,44 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #include "../engines/src/eng_wheel.c"
 #include "eng_grain.c"
 #include "eng_phys.c"           /* PHYS: DaisySP physical models (phys_dsp.c, MIT) */
+/* (Overfall FM) OFS_FN: a function run from internal RAM on the FM-1 (.ram_text.ofs, copied there at boot), not from
+ * the flash through the cache: the drum engine (eng_drum.c, drum_voice.c, sa_ofdrum.c) and the Overfall engine
+ * (sa_ofsynth.c), the heaviest audio code. A section attribute, as RAMFN (the JieLi clang ignores #pragma clang
+ * section). They call nothing in the flash (out of a direct call's reach): calls in go through the engine tables or
+ * OFS_FAR */
+#if defined(OFS_RAMCODE) && OFS_RAMCODE
+#define OFS_FN __attribute__((section(".ram_text.ofs")))
+#else
+#define OFS_FN
+#endif
+#include "ram_dsp.h"                                 /* (dsp.c's helpers, always inlined, in RAM) */
+#if defined(OFS_RAMCODE) && OFS_RAMCODE              /* (the drum engine: those, not dsp.c's) */
+#define clamp r_clamp
+#define mulq15 r_mulq15
+#define mulq16 r_mulq16
+#define sine_i r_sine_i
+#define softclip r_softclip
+#define noise32 r_noise32
+#define tsvf_coef_k r_tsvf_coef_k
+#define amp_at r_amp_at
+#define voice_amp r_voice_amp
+#define soft_knee r_soft_knee
+#define pitch_inc r_pitch_inc
+#endif
 #include "eng_drum.c"           /* DRUM: the 8-lane kit (drum_voice.c) */
+#if defined(OFS_RAMCODE) && OFS_RAMCODE
+#undef clamp
+#undef mulq15
+#undef mulq16
+#undef sine_i
+#undef softclip
+#undef noise32
+#undef tsvf_coef_k
+#undef amp_at
+#undef voice_amp
+#undef soft_knee
+#undef pitch_inc
+#endif
 #include "../engines/src/eng_noise.c"
 #include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0) */
 #include "fm4_convert.c"        /* DIGITAL's tables, and its sounds -> FM6 */

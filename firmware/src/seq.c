@@ -532,7 +532,7 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
      * nudge has not come yet): what sounds now must not play again there (rskip) */
     sounds = next ? t->nd_fired != idx + 1u : t->nd_late != ND_NONE;
     if (drum_track(t)) {                            /* DRUM: into the grid, no holds (hits) */
-        uint32_t l = drum_lane(note);
+        uint32_t l = OFS_FAR(drum_lane)(note);   /* (Overfall FM: the drum engine in RAM) */
         if (s->time != ST_NOTE || (!s->n && !s->hit)) {
             s->n = s->hit = s->acc = 0;
             s->flags = 0;

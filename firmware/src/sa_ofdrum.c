@@ -12,9 +12,12 @@
 #define OFD_SR 44100.0f
 #define OFD_KITS 16
 
-static inline float ofd_abs(float x) { return x < 0.0f ? -x : x; }
-static inline float ofd_fr(float x) { return x - (float)(int)x; }   /* (x >= 0) */
-static float ofd_sin(float ph)
+#ifndef OFS_FN                                     /* (Overfall FM: engines.c's; a host test alone: none) */
+#define OFS_FN
+#endif
+OFS_FN static inline float ofd_abs(float x) { return x < 0.0f ? -x : x; }
+OFS_FN static inline float ofd_fr(float x) { return x - (float)(int)x; }   /* (x >= 0) */
+OFS_FN static float ofd_sin(float ph)
 {
     ph -= (float)(int)ph;
     if (ph < 0.0f) ph += 1.0f;
@@ -23,7 +26,7 @@ static float ofd_sin(float ph)
     y = 0.225f * (y * ofd_abs(y) - y) + y;
     return -y;
 }
-static float ofd_exp2(float x)
+OFS_FN static float ofd_exp2(float x)
 {
     if (x < -126.0f) return 0.0f;
     if (x > 126.0f) x = 126.0f;
@@ -35,15 +38,15 @@ static float ofd_exp2(float x)
     b.i = (uint32_t)(i + 127) << 23;
     return p * b.f;
 }
-static inline float ofd_tanh(float x)
+OFS_FN static inline float ofd_tanh(float x)
 {
     if (x > 3.0f) return 1.0f;
     if (x < -3.0f) return -1.0f;
     float x2 = x * x;
     return x * (27.0f + x2) / (27.0f + 9.0f * x2);
 }
-static inline float ofd_coef(float s) { return s <= 0.0f ? 0.0f : ofd_exp2(-1.442695f / (s * OFD_SR)); }
-static inline float ofd_noise(uint32_t *s)
+OFS_FN static inline float ofd_coef(float s) { return s <= 0.0f ? 0.0f : ofd_exp2(-1.442695f / (s * OFD_SR)); }
+OFS_FN static inline float ofd_noise(uint32_t *s)
 {
     uint32_t x = *s ? *s : 0x9E3779B9u;
     x ^= x << 13; x ^= x >> 17; x ^= x << 5;
@@ -52,7 +55,7 @@ static inline float ofd_noise(uint32_t *s)
 }
 typedef struct { float k, a1, a2, a3; } ofd_svf_c;
 typedef struct { float lp, bp, hp; } ofd_svf_out;
-static void ofd_svf_set(ofd_svf_c *c, float fc, float q)
+OFS_FN static void ofd_svf_set(ofd_svf_c *c, float fc, float q)
 {
     if (fc < 10.0f) fc = 10.0f;
     if (fc > OFD_SR * 0.45f) fc = OFD_SR * 0.45f;
@@ -62,7 +65,7 @@ static void ofd_svf_set(ofd_svf_c *c, float fc, float q)
     c->a2 = g * c->a1;
     c->a3 = g * c->a2;
 }
-static inline ofd_svf_out ofd_svf(float *ic, const ofd_svf_c *c, float in)
+OFS_FN static inline ofd_svf_out ofd_svf(float *ic, const ofd_svf_c *c, float in)
 {
     float v3 = in - ic[1], v1 = c->a1 * ic[0] + c->a2 * v3, v2 = ic[1] + c->a2 * ic[0] + c->a3 * v3;
     ic[0] = 2.0f * v1 - ic[0];
@@ -124,7 +127,7 @@ _Static_assert(sizeof(drum_lane_t) % 4u == 0u, "Overfall's hits after the lanes:
 #endif
 
 /* a note's drum: General MIDI's (Overfall's drum_type, perc_type), and the PERC row's own 82..87 */
-static int ofd_type(uint32_t note, int *muted)
+OFS_FN static int ofd_type(uint32_t note, int *muted)
 {
     *muted = 0;
     switch (note) {
@@ -152,7 +155,7 @@ static int ofd_type(uint32_t note, int *muted)
 }
 
 /* a hit: Overfall's drum_on, moved by the knobs. semi: semitones; tone: -0.5..0.5 onto the tones; dm: the lengths' factor */
-static void ofd_on(ofd_voice_t *d, uint32_t note, float vel, float semi, float tone, float dm)
+OFS_FN static void ofd_on(ofd_voice_t *d, uint32_t note, float vel, float semi, float tone, float dm)
 {
     const ofd_kit_t *p = &OFD_KIT[(ofd_kit - 1u) % OFD_KITS];
     int muted = 0, type = ofd_type(note, &muted);
@@ -242,7 +245,7 @@ static void ofd_on(ofd_voice_t *d, uint32_t note, float vel, float semi, float t
 }
 
 /* one sample of a hit: Overfall's drum_tick */
-static float ofd_tick(ofd_voice_t *d)
+OFS_FN static float ofd_tick(ofd_voice_t *d)
 {
     const float dt = 1.0f / OFD_SR;
     float out = 0.0f, n;
@@ -409,8 +412,8 @@ static float ofd_tick(ofd_voice_t *d)
 /* (Overfall FM) KIT TONE: the kit warm or cold, a tilt round ~600 Hz on every hit: -1 warm (the lows up, the highs
  * far down), 0 as made (TONE 55), +1 cold (the lows down, the highs up); sas_drums sets it */
 static float ofd_tilt;
-static inline void ofd_tilt_set(int tone) { ofd_tilt = tone >= 55 ? (float)(tone - 55) * (1.0f / 45.0f) : (float)(tone - 55) * (1.0f / 55.0f); }
-static void ofd_run(ofd_voice_t *d, int32_t *y, uint32_t n)
+OFS_FN static inline void ofd_tilt_set(int tone) { ofd_tilt = tone >= 55 ? (float)(tone - 55) * (1.0f / 45.0f) : (float)(tone - 55) * (1.0f / 55.0f); }
+OFS_FN static void ofd_run(ofd_voice_t *d, int32_t *y, uint32_t n)
 {
     const float gl = 1.0f - 0.3f * ofd_tilt, gh = 1.0f + 0.8f * ofd_tilt, c = 0.075f;
     for (uint32_t i = 0; i < n; i++) {

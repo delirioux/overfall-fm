@@ -22,10 +22,12 @@
  * flash (23 bits): the firmware calls in through the engine's table or OFS_FAR (engines.c), and the engine calls
  * nothing in the flash (its own sqrt below). OFS_FN on each function: the section attribute, as the flash driver's
  * RAMFN (the JieLi clang ignores #pragma clang section, too old for it) */
+#ifndef OFS_FN                                     /* (engines.c defines it; the host tests here) */
 #if defined(OFS_RAMCODE) && OFS_RAMCODE
 #define OFS_FN __attribute__((section(".ram_text.ofs")))
 #else
 #define OFS_FN
+#endif
 #endif
 /* (the JieLi clang left dsp.c's clamp a call into the flash, out of reach: the engine's own, always inlined) */
 OFS_FN static inline __attribute__((always_inline)) int32_t ofs_clamp(int32_t v, int32_t lo, int32_t hi)
