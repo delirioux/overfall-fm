@@ -286,6 +286,15 @@ static int inner(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a,
     return n;
 }
 
+/* (Overfall FM) the composed LEAD moves on: its bar is the motif of a 4-bar phrase counted from PLAY (it carries on over
+ * the CHAIN's patterns): 1 the motif, 2 the motif a step or two away, 3 an answer (upside down, a beat or two later), 4
+ * the cadence (home to the root). Which step and how much later: the phrase's own, so no two phrases alike. Only its
+ * composed steps (chord-relative); edited ones are notes and play as written. 0: not the LEAD's */
+static int lead_ph(const sa_code *c, int layer, int32_t cy)
+{
+    if (layer != SA_L_LEAD || c->type != SA_T_SYNTH || c->chord) return 0;
+    return 1 + (int)(cy & 3);
+}
 static void query(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a, int32_t b)
 {
     QN[k] = 0;
@@ -293,6 +302,15 @@ static void query(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a
     if (k == 0) {                                  /* the pattern itself, a bar long, over and over */
         for (int32_t cy = fdiv(a, SA_TPB); cy <= fdiv(b - 1, SA_TPB); ++cy) {
             if (c->own) {                          /* the layer's own: its sixteenths */
+                int lp = lead_ph(c, layer, cy), rot = 0, sh = 0, k0 = 0, last = -1;
+                if (lp) {                          /* (Overfall FM) the composed LEAD: a 4-bar phrase (lead_ph) */
+                    uint32_t h = (uint32_t)(cy >> 2) * 2654435761u + 0x9E37u;
+                    h ^= h >> 15;
+                    sh = (const int8_t[4]){2, 1, -2, 3}[h & 3u];
+                    rot = 2 + 2 * (int)((h >> 4) & 1u);
+                    for (int i = 0; i < 16; ++i)
+                        if (SA_IS_REL(c->sn[i])) { if (last < 0) k0 = c->sn[i] - SA_REL0; last = i; }
+                }
                 for (int i = 0; i < 16; ++i) {
                     int32_t t = cy * SA_TPB + i * SA_TPS;
                     int v = (c->acc >> i) & 1u ? 124 : 104;
@@ -312,8 +330,20 @@ static void query(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a
                                                     * length set: its note that long, MIDI out) */
                     } else if ((c->chord >> i) & 1u) {
                         qadd(0, t, c->sl[i] * SA_TPS, SA_CH, 0, v, 0);
+                    } else if (lp == 3) {              /* (the answer: the motif upside down, a beat or two later) */
+                        int si = (i - rot) & 15;
+                        if (SA_IS_REL(c->sn[si]) && (si < 12 || i >= si))
+                            qadd(0, t, clampi(c->sl[si], 1, 16 - i) * SA_TPS,
+                                 SA_STEP(clampi(2 * k0 - (c->sn[si] - SA_REL0), -20, 20)), 0,
+                                 (c->acc >> si) & 1u ? 124 : 104, 0);
                     } else if (SA_IS_REL(c->sn[i])) {
-                        qadd(0, t, c->sl[i] * SA_TPS, SA_STEP(c->sn[i] - SA_REL0), 0, v, 0);
+                        int kk = c->sn[i] - SA_REL0, len = c->sl[i];
+                        if (lp == 2) kk += sh;             /* (the motif again, a step or two away) */
+                        else if (lp == 4 && i >= 8) {      /* (the cadence: home to the root, held) */
+                            if (i == last) { kk = kk > 3 ? 7 : kk < -3 ? -7 : 0; len = 16 - i; }
+                            else kk /= 2;
+                        }
+                        qadd(0, t, len * SA_TPS, SA_STEP(clampi(kk, -20, 20)), 0, v, 0);
                     } else if (c->sn[i] != SA_NO_NOTE) {
                         qadd(0, t, c->sl[i] * SA_TPS, SA_NOTE, 0, v, c->sn[i]);
                     }

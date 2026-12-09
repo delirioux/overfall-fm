@@ -89,7 +89,8 @@ kick lowest; the GROOVE: nothing. With a synth track picked, the notes of the ch
 (BASS, CHORDS, PAD, LEAD, PLUCK, ARP, SFX), as often as you like (four ARPs, two leads ...) up to six tracks: DRUMS
 and five more. PRESETS or KNOB 1 picks, SEQ adds it (SEQ enters everywhere): it gets the style's sound of that kind (a
 second one of a role: another sound), the composer writes its part by its role, it plays from the next bar, HOME shows
-it picked. To delete one: FX held on its row, then SEQ within two seconds. A track's INSTR turns through the sounds its
+it picked. A composed LEAD moves on in 4-bar phrases (the motif, the motif moved, an answer, home to the root), on
+over the CHAIN's patterns; steps you edit play as written. To delete one: FX held on its row, then SEQ within two seconds. A track's INSTR turns through the sounds its
 role suits: LEAD the leads, keys and pads; CHORDS and PAD keys and pads; BASS the basses; PLUCK and ARP keys and leads;
 SFX the FX sounds (an FX sound goes nowhere else). The last two slots play Overfall's own sounds only. The **MIXER** is Overfall's: a column for each track in the groove, PRESETS picks a track, the knobs its LEVEL, PUMP, ENERGY and ON / MUTE / SOLO.
 
