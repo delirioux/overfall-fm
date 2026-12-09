@@ -1469,6 +1469,9 @@ int main(int argc, char **argv)
     ui.loadm = 0;
     sv_knob(&ui, SV_K1, 1);
     CHECK(ui.loadm == 1, "DIAG ON");
+    static uint8_t ld[SV_LD_N];
+    for (int i = 0; i < SV_LD_N; ++i) ld[i] = (uint8_t)(55 + (i * 37 % 40) + (i % 50 == 7 ? 70 : 0));
+    ui.ld = ld, ui.ld_w = 0;
     ui.cpu = 64, ui.cpu_high = 81, ui.peak = 92, ui.miss = 3;
     shot("20d_diag");
     sv_knob(&ui, SV_K1, -1);

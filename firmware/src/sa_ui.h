@@ -192,6 +192,8 @@ typedef struct {
     uint16_t instr_chg;                   /* (Overfall FM) a track's instrument changed by hand (a bit a layer; bit 15 the
                                           * KIT): the glue carries it into the CHAIN's patterns, as Overfall's sounds are
                                           * the song's */
+    const uint8_t *ld;                    /* (Overfall FM) DIAG's load scope: SV_LD_N columns, % (audio.c), ld_w the next */
+    uint16_t ld_w;
     int cpu, cpu_peak, shed, peak;        /* (peak: DIAG's PEAK, the worst half of the last second, %) */
                  /* MENU: the audio's load now (its average) and its worst, in %; voices shed */
     int miss;                             /* (Overfall FM) MENU > SYSTEM: halves the audio did not finish in time */
@@ -241,6 +243,7 @@ int sv_page_button(const sa_ui *u);       /* the button whose LED shows the page
 /* the keys' LEDs while editing (bit k: the key SV_KEY_LO + k): DRUMS lights the 16 step keys dim and the steps set
  * full; STEPS lights the scale's keys dim and the step's note full. False: no editing (the glue's own) */
 enum { SV_WZ_STYLE, SV_WZ_TEMPO, SV_WZ_TRACKS, SV_WZ_CHORDS, SV_WZ_DONE, SV_WZ_N };   /* (Overfall FM) STEP BY STEP's steps */
+#define SV_LD_N 192                       /* (audio.c SA_LD_N) */
 bool sv_key_leds(const sa_ui *u, uint32_t *full, uint32_t *dim);
 /* DRUMS: the drum picked's key; else the notes the open synth layer sounds now, on the keys (bit k: SV_KEY_LO + k; an octave out of the keys' reach
  * folded into it). 0: not on a synth layer */

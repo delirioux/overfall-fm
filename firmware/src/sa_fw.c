@@ -2053,6 +2053,9 @@ static void sa_frame(void)
     sa_leds();
     sa_u.batt = (int)batt_shown();
     sa_diag = sa_u.loadm;                                    /* (Overfall FM) DIAG: the parts timed, or not */
+    _Static_assert(SV_LD_N == SA_LD_N, "DIAG's load scope");
+    sa_u.ld = sa_ld_ring;                                    /* (its scope: the ring as the audio writes it) */
+    sa_u.ld_w = sa_ld_w;
     {   /* (Overfall FM) DIAG's PEAK: the worst half (all in) of the last second, as % of a half */
         static uint32_t pk_at;
         if (now - pk_at >= 1000u) {

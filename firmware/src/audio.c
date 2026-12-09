@@ -21,7 +21,11 @@ struct felucca_dbg {
     uint32_t prev_stage, prev_page, prev_home, prev_rst, prev_frames;   /* as found at boot */
 } felucca_dbg __attribute__((section(".noinit")));
 static volatile uint32_t audio_halves, audio_max_us;
-static volatile uint32_t half_pk;                       /* (Overfall FM) the longest half since the glue read it, ticks */
+static volatile uint32_t half_pk;
+#define SA_LD_N 192u                                    /* (Overfall FM) DIAG's load scope: a column each 16 halves (46 ms),
+                                                         * 192 of them (~9 s): the worst half of each, % (255 at most) */
+static uint8_t sa_ld_ring[SA_LD_N];
+static volatile uint16_t sa_ld_w;                       /* (Overfall FM) the longest half since the glue read it, ticks */
 static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 spent nested in this ISR (main.c) */
 static uint32_t audio_cpu_rem;                         /* keep the fractional IIR step: no low-load bias */
 
@@ -153,7 +157,17 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
             if (all > HALF_FRAMES * 1000000u / FS * FM1_TICKS_PER_US)   /* (Overfall FM) MISS: a crack heard */
                 miss_count++;
             if (all > half_pk)
-                half_pk = all;                          /* (Overfall FM) DIAG's PEAK: the worst half, the glue resets it */
+                half_pk = all;
+            if (sa_diag) {                              /* (Overfall FM) DIAG's load scope */
+                static uint32_t ld_max, ld_n;
+                if (all > ld_max) ld_max = all;
+                if (++ld_n >= 16u) {
+                    uint32_t pc = ld_max / FM1_TICKS_PER_US * 100u / (HALF_FRAMES * 1000000u / FS);
+                    sa_ld_ring[sa_ld_w % SA_LD_N] = (uint8_t)(pc > 255u ? 255u : pc);
+                    sa_ld_w = (uint16_t)((sa_ld_w + 1u) % SA_LD_N);
+                    ld_n = ld_max = 0;
+                }
+            }                          /* (Overfall FM) DIAG's PEAK: the worst half, the glue resets it */
             us = shed_check(all);
             if (us > audio_max_us)
                 audio_max_us = us;

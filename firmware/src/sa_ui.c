@@ -1548,12 +1548,22 @@ static void sv_panel_diag(sa_ui *u)
             sv_label(10, 70, "THE MEASURING.", T_DIM);
             return;
         }
+        if (u->ld) {                               /* the load scope: ~9 s, the worst half of each 46 ms, 0 .. 150 %;
+                                                    * a line at 100 % (over it: a crack) and at 70 % (the voices' gate) */
+            const int32_t x0 = 24, y0 = 4, h = 42;
+            cv_rect(x0, y0 + h - h * 100 / 150, SV_LD_N, 1, T_ACCENT);
+            cv_rect(x0, y0 + h - h * 70 / 150, SV_LD_N, 1, T_LINE);
+            cv_text_r(x0 - 3, y0 + h - h * 100 / 150 - 4, &AF_S, "100", T_DIM, T_SURF);
+            for (int i = 0; i < SV_LD_N; ++i) {
+                int v = u->ld[(u->ld_w + i) % SV_LD_N], bh = (v > 150 ? 150 : v) * h / 150;
+                if (bh > 0) cv_rect(x0 + i, y0 + h - bh, 1, bh, v >= 100 ? T_ACCENT : v >= 85 ? T_TEXT : T_THEME);
+            }
+        }
         sv_cpy(t, "PEAK ", sizeof t);          /* (the worst half of the last second, all in: a crack over 100) */
         sv_fmt_int(a, sv_clampi(u->peak, 0, 999));
         sv_cat(t, a, sizeof t);
         sv_cat(t, " %", sizeof t);
-        cv_text_on(30, 50, &AF_M, t, u->peak >= 100 ? T_ACCENT : u->peak >= 85 ? T_TEXT : T_THEME, T_SURF);
-        sv_label(10, 30, "WORST HALF, LAST SECOND", T_DIM);
+        cv_text_on(30, 54, &AF_S, t, u->peak >= 100 ? T_ACCENT : u->peak >= 85 ? T_TEXT : T_THEME, T_SURF);
         cv_rect(30, 72, 180, 1, T_LINE);
         for (int k = 0; k < 2; ++k) {              /* (Overfall FM) each core: now, and the highest so far */
             int now = k ? u->cpu1 : u->cpu, hi = k ? u->cpu1_high : u->cpu_high;
