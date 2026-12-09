@@ -2450,12 +2450,22 @@ static void drum_row(sa_code *dst, const sa_code *was, int row, uint16_t hits, u
 {
     sa_code *c = &dst[SA_L_DRUM0 + row];
     if (c->type != SA_T_DRUM) {
-        uint8_t v[SA_DVS];
-        int n = sa_row_voices(row, v);
         *c = was[SA_L_DRUM0 + row];
         c->type = SA_T_DRUM;
         c->part = SA_PART_DRUMS;
-        if (n) c->sound = v[0];
+        c->sound = ROW_DEF[row];                   /* (Overfall FM: the row's own, as a new row's; the first in its list
+                                                    * made a new PERC row a cowbell) */
+    }
+    if (row == SA_DR_PERC && c->sound == SA_DV_COWBELL) {   /* (Overfall FM) a cowbell once or twice a pattern, never a
+                                                    * shaker's sixteenths: its first hit, and one half a bar on or more */
+        uint16_t keep = 0;
+        int first = -1;
+        for (int st = 0; st < 16; ++st)
+            if (hits >> st & 1u) {
+                if (first < 0) { first = st; keep = (uint16_t)(1u << st); }
+                else if (st - first >= 8) { keep |= (uint16_t)(1u << st); break; }
+            }
+        hits = keep;
     }
     own_clear(c, 0);
     c->hits = hits;
@@ -2802,7 +2812,8 @@ void sa_track_remove(sa_groove *g, int t)
 /* the tracks a fresh groove has: the drums and the bass mostly, the others now and then (three at least) */
 uint8_t sa_tracks_pick(uint32_t seed)
 {
-    static const uint8_t P[SA_TRACKS] = {90, 85, 70, 50, 35, 25};   /* (in %: DRUMS BASS CHORD LEAD ARP SFX) */
+    static const uint8_t P[SA_TRACKS] = {90, 85, 70, 50, 35, 0};   /* (in %: DRUMS BASS CHORD LEAD ARP SFX; Overfall FM:
+                                                    * the composer never takes SFX, ADD TRACK does) */
     uint32_t r = seed * 2654435761u ^ 0x2545F491u;
     if (!r) r = 1;
     for (;;) {
