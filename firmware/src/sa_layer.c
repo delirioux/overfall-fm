@@ -1007,7 +1007,8 @@ void sa_defaults(sa_settings *s)
         static const int8_t AZ[SA_PARTS] = {6, -8, 0, 0, -14, 18};  /* (LEAD CHORD BASS DRUMS ARP SFX: 30, -40, 0, 0, -70,
                                                                     * 90 degrees) */
         static const uint8_t DI[SA_PARTS] = {20, 30, 10, 15, 35, 50};
-        for (int p = 0; p < SA_PARTS; ++p) { s->sp[p].az = AZ[p]; s->sp[p].dist = DI[p]; }
+        for (int p = 0; p < SA_PARTS; ++p) { s->sp[p].az = AZ[p]; s->sp[p].dist = DI[p]; s->sp[p].speed = 2; }   /* (SPEED:
+                                                                    * 4 BARS) */
     }
     s->ktune = 50;
     s->ktone = 55;

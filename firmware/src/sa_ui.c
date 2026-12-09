@@ -2786,6 +2786,7 @@ int sv_page_button(const sa_ui *u)
     case SV_PG_MAIN: return SV_B_HOME;
     case SV_PG_KEY: return SV_B_SCL;
     case SV_PG_SETS: return SV_B_SAVE;
+    case SV_PG_MENU: return u->menu4 && !u->ss_start ? SV_B_SAVE : -1;
     case SV_PG_MIXER: return SV_B_GLO;
     case SV_PG_EDIT: return SV_B_EDIT;
     case SV_PG_LAYER: return u->fx > 0 ? SV_B_FX : -1;
@@ -3767,12 +3768,6 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu3) {   /* (Overfall FM) SYSTEM */
                 u->menu3 = true;
                 u->force = true;
-            } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu4) {   /* (Overfall's) SESSIONS */
-                u->menu4 = true;
-                u->ss_start = false;
-                u->ss_act = 1;                     /* (Overfall FM) MENU's SESSIONS: SAVE only; LOAD is the start page's */
-                if (u->ss_slot < 0) u->ss_slot = 0;
-                u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page != SV_PG_MAIN) {
                 int from = u->page == SV_PG_LAYER || u->page == SV_PG_EDIT ? sv_ord_of(u, u->view) : u->hsel;
                 sv_view(u, SV_V_HOME);
@@ -4016,10 +4011,21 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             sv_goto(u, SV_PG_KEY);
         }
         break;
-    case SV_B_SAVE:                                /* (Overfall FM) SAVE: the band as it sounds into the pattern picked
-                                                    * on PATTERNS (1 at first), from any page, playing or not */
-        u->req_act = SV_SA_STORE;
-        u->req_slot = u->set_slot < SV_LAST ? u->set_slot : 0;
+    case SV_B_SAVE:                                /* (Overfall FM) SAVE: SESSIONS (SEQ saves the whole groove into the
+                                                    * one picked); again: PATTERNS on STORE (SEQ: the groove as it sounds
+                                                    * into the pattern picked); again: SESSIONS */
+        if (u->page == SV_PG_MENU && u->menu4 && !u->ss_start) {
+            u->set_act = SV_SA_STORE;
+            if (u->set_slot >= SV_LAST) u->set_slot = 0;
+            sv_goto(u, SV_PG_SETS);
+        } else {
+            sv_goto(u, SV_PG_MENU);
+            u->menu2 = u->menu3 = u->menu4 = true;
+            u->ss_start = false;
+            u->ss_act = 1;                         /* (SAVE's SESSIONS: SAVE only; LOAD is the start page's) */
+            if (u->ss_slot < 0) u->ss_slot = 0;
+            u->force = true;
+        }
         break;
     case SV_B_OCTDN: case SV_B_OCTUP: {
         char m[16], a[8];
@@ -4381,7 +4387,7 @@ void sv_tick(sa_ui *u, int ms)
         u->home_ms += ms;
         if (u->home_ms >= SV_MENU_HOLD_MS && !(u->page == SV_PG_START && u->start_held)) {
             sv_goto(u, SV_PG_START);               /* (Overfall FM) HOME held: the start page first; HOME then: MENU,
-                                                    * MIDI OUT, SYSTEM, and back */
+                                                    * MIDI OUT, SYSTEM, and back (SESSIONS: SAVE's) */
             u->start_pick = 0;
             u->start_held = true;
             u->menu2 = false;

@@ -1307,10 +1307,20 @@ int main(int argc, char **argv)
     ui.sets[SV_LAST] = (sv_set_info){1, 128, 5, SA_SC_MINOR, SA_KIT_HOUSE, 2, {2, 4, 0}, 0};
     /* (Overfall FM) SAVE: the band into the pattern picked (1 at first), from any page */
     press(SV_B_SAVE);
-    CHECK(ui.req_act == SV_SA_STORE && ui.req_slot == 0 && ui.page == SV_PG_MAIN, "SAVE: into pattern 1, HOME stays");
+    CHECK(ui.page == SV_PG_MENU && ui.menu4 && !ui.ss_start && ui.ss_act == 1 && sv_page_button(&ui) == SV_B_SAVE,
+          "SAVE: SESSIONS (SAVE)");
+    press(SV_B_SAVE);
+    CHECK(ui.page == SV_PG_SETS && ui.set_act == SV_SA_STORE && ui.set_slot == 0, "SAVE again: PATTERNS on STORE, 1");
+    press(SV_B_SEQ);
+    CHECK(ui.req_act == SV_SA_STORE && ui.req_slot == 0, "SEQ: the groove into pattern 1");
     ui.req_act = -1;
+    press(SV_B_SAVE);
+    CHECK(ui.page == SV_PG_MENU && ui.menu4, "SAVE a third time: SESSIONS");
+    press(SV_B_HOME);
+    CHECK(ui.page == SV_PG_MAIN, "HOME: back HOME");
     for (int k = 0; k < 6 && ui.page != SV_PG_SETS; ++k) press(SV_B_GLO);
     CHECK(ui.page == SV_PG_SETS && sv_page_button(&ui) == SV_B_SAVE, "GLO to PATTERNS");
+    sv_knob(&ui, SV_K2, SV_SA_LOAD - ui.set_act);   /* (SAVE's left it on STORE) */
     shot("19_patterns");
     all_palettes("sets");
     sv_knob(&ui, SV_K1, 4);
@@ -1323,14 +1333,11 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K3, 1);
     CHECK(ui.req_act == SV_SA_TEMPO && ui.req_slot == 0, "TEMPO: pattern 1's own asked");
     ui.req_act = -1;
-    sv_knob(&ui, SV_K1, 3);
-    press(SV_B_SAVE);
-    CHECK(ui.req_act == SV_SA_STORE && ui.req_slot == 3, "SAVE on PATTERNS: into the one picked (4)");
-    ui.req_act = -1;
     sv_knob(&ui, SV_K1, 9);
     press(SV_B_SAVE);
-    CHECK(ui.req_act == SV_SA_STORE && ui.req_slot == 0, "LAST picked: SAVE into pattern 1, never LAST");
-    ui.req_act = -1;
+    press(SV_B_SAVE);
+    CHECK(ui.page == SV_PG_SETS && ui.set_act == SV_SA_STORE && ui.set_slot == 0 && ui.req_act == -1,
+          "LAST picked: SAVE's PATTERNS on pattern 1, never LAST");
     /* (Overfall FM) NEW SONG: PATTERNS' ACTION SONG, SEQ: STYLE KEY TEMPO METER, SEQ writes it (STEP BY STEP) */
     sv_knob(&ui, SV_K2, SV_SA_SONGW - ui.set_act);
     CHECK(SV_SA_ACTS == 5, "(Overfall FM) PATTERNS' ACTIONS: LOAD SAVE CLEAR SONG COMPOSE (NEW gone)");
@@ -1458,7 +1465,9 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, -1);
     CHECK(ui.cpu2 == 0, "CORE 1 OFF");
     press(SV_B_HOME);
-    CHECK(ui.page == SV_PG_MENU && ui.menu4, "HOME again: SESSIONS (as Overfall's)");
+    CHECK(ui.page == SV_PG_MAIN, "HOME again: back HOME (SESSIONS: SAVE's)");
+    press(SV_B_SAVE);
+    CHECK(ui.page == SV_PG_MENU && ui.menu4, "SAVE: SESSIONS");
     sv_knob(&ui, SV_K2, -1);
     CHECK(ui.ss_act == 1 && ui.ss_slot >= 0, "MENU's SESSIONS: SAVE only (LOAD is the start page's), KNOB 2 nothing");
     press(SV_B_SEQ);
@@ -1466,7 +1475,7 @@ int main(int argc, char **argv)
     ui.req_act = -1;
     sv_knob(&ui, SV_K2, -1);
     press(SV_B_HOME);
-    CHECK(ui.page == SV_PG_MAIN, "HOME again: back HOME");
+    CHECK(ui.page == SV_PG_MAIN, "HOME: back HOME");
     {   /* (Overfall FM) the start page (where it boots): the keys quiet */
         int was = ui.page, n0 = notes_on;
         bool pl = g.playing;

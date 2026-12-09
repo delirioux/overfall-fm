@@ -36,7 +36,7 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
    after its HOME page: a page a row of its engine's (FM: ALGO, RATIOS, LEVELS, DECAYS, SUSTAINS, AMP, OP 1 to OP 4 on
    the knobs; ANALOG: OSC, CHARACTER, FILTER, FILTER ENV, AMP ENV; PHYSICAL, WAVETABLE and TAPE theirs), at once, the
    edited cards lit; the edits stay with that sound on that track, in the pattern and the session.
-2. **Patterns:** SAVE stores the band exactly as it sounds into one of 8 patterns; nothing is saved until you do.
+2. **Patterns:** SAVE twice (SAVE's second page, PATTERNS on STORE) stores the band exactly as it sounds into one of 8 patterns; nothing is saved until you do.
 3. **CHAIN:** patterns in order, each played as often as you set: that is the song.
 4. **The composer:** GENERATE writes a track's part, or a whole new groove, when you ask for it.
 5. **EVOLVE:** the band keeps varying a little as it plays.
@@ -57,7 +57,7 @@ its tracks written by the composer: on its DONE, KNOB 1 picks A GROOVE, growing 
 to outro as PATTERNS 1-5 in the CHAIN) and LOAD A GROOVE (THE DEMO first: Overfall's tour made again on the FM-1, its parts composed here, round and round, STOP ends it; then a session you saved). PRESETS or KNOB 1
 picks, SEQ starts; HOME skips to the fresh groove.
 
-**SESSIONS** (MENU's fourth page, as Overfall's MENU > SESSIONS): eight sessions in the flash, each the groove playing,
+**SESSIONS** (the SAVE button's page): eight sessions in the flash, each the groove playing,
 its eight PATTERNS and the CHAIN's song. KNOB 1 picks, SEQ saves (LOAD is the start page's LOAD A GROOVE, where KNOB 1 and SEQ load one). A save while playing is written
 once you stop; a load stops the band (PLAY plays it). Two copies of each: a power cut while saving loses nothing.
 
@@ -73,7 +73,7 @@ once you stop; a load stops the band (PLAY plays it). Two copies of each: a powe
 | SELECT | the tempo, from any page | |
 | ALGORITHM | | |
 | SEQ | enter: drops what waits on the next bar; on a page, its own (START, ADD TRACK, DELETE, PATTERNS, EDIT: done) | GENERATE: the track picked or open written new by the composer, from the next bar (the GROOVE: new chords and every track) |
-| SAVE | the band, exactly as it sounds, into the picked pattern, from any page, playing or not | |
+| SAVE | SESSIONS (KNOB 1 or PRESETS picks, SEQ saves the whole groove); again: PATTERNS on STORE (KNOB 1 picks 1–8, SEQ stores the band exactly as it sounds); again: SESSIONS | |
 | EDIT | the step editor: a page per track, per drum (PRESETS through them) | tape stop |
 | REC | records the keys or MIDI into the track picked (HOME) or open: a bar's count-in, then bar after bar until REC again (EDIT writes steps) | wobble |
 | ENV | ADD TRACK: opens it (again: closes it) | fill |
