@@ -7,7 +7,8 @@
  * fetches from the flash), and (Overfall FM) the drum and Overfall engines (.ram_text.ofs: eng_drum.c, drum_voice.c,
  * sa_ofdrum.c, sa_ofsynth.c, the heaviest audio code, not fetched through the cache). (Overfall FM) 48 KiB, up to
  * 0x01C0C000: RAM and POOL moved up by 16 KiB, RAM still 72 KiB, POOL 16 KiB less (its free part). The update loader's
- * 0x01C0A800 is no matter: the bootloader runs it, never beside the app.
+ * 0x01C0A800 is no matter: the bootloader runs it, never beside the app. (Overfall FM) 58 KiB since the effect buses and
+ * Siren Space came in (fx.c): RAM and POOL up by 10 KiB more, RAM still 72 KiB, POOL 10 KiB less (its free part).
  * RAM  : .data/.bss (72 KiB): what the audio and key-scan interrupts touch, small variables
  * POOL : big zero-initialised buffers (FX lines, canvases, the parts' engine memory, the main loop's work
  *        buffers), section .pool. The same SRAM: the RAM / POOL boundary only splits the budget (1.5: 96 / 336
@@ -17,9 +18,9 @@
 MEMORY
 {
     XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x8DFBC
-    RAMTEXT (rwx): ORIGIN = 0x01C00000, LENGTH = 0xC000
-    RAM    (rwx) : ORIGIN = 0x01C0C000, LENGTH = 72K
-    POOL   (rw)  : ORIGIN = 0x01C1E000, LENGTH = 0x56000
+    RAMTEXT (rwx): ORIGIN = 0x01C00000, LENGTH = 0xE800
+    RAM    (rwx) : ORIGIN = 0x01C0E800, LENGTH = 72K
+    POOL   (rw)  : ORIGIN = 0x01C20800, LENGTH = 0x53800
     NOINIT (rw)  : ORIGIN = 0x01C7C000, LENGTH = 0x3D50
 }
 SECTIONS

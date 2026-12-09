@@ -248,8 +248,15 @@ static uint32_t delay_samples(void)
     return s < 16u ? 16u : s >= DLY_LEN ? DLY_LEN - 1u : s;
 }
 
+/* (Overfall FM) from here to rev_side_mix: the effect buses run from RAM (OFS_FN, the engines' window), dsp.c's helpers
+ * as their always-inlined copies (ram_dsp.h): every sample of the reverbs, the delay and the chorus off the flash's
+ * cache, which the screen shares */
+#define clamp r_clamp
+#define mulq15 r_mulq15
+#define mulq16 r_mulq16
+#define osc_sine r_sine_i
 /* ROOM (G_RTYPE 0): 4 damped combs + 2 allpasses (Freeverb-like, mono), added to out */
-static __attribute__((noinline)) void rev_room(const int32_t *rev_in, int32_t *out, uint32_t n)
+OFS_FN static __attribute__((noinline)) void rev_room(const int32_t *rev_in, int32_t *out, uint32_t n)
 {
     uint32_t i, k;
     int32_t size = 25000 + song.g[G_RSIZE] * 50, damp = 32767 - song.g[G_RDAMP] * 200;
@@ -281,7 +288,7 @@ static __attribute__((noinline)) void rev_room(const int32_t *rev_in, int32_t *o
 }
 
 /* SPRING (see the top), added to out */
-static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t *out, uint32_t n)
+OFS_FN static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t *out, uint32_t n)
 {
     uint32_t i, k, s = (uint32_t)song.g[G_RSIZE];
     int32_t g = 19661 + (int32_t)s * 85;                /* the loop's gain: 0.6 .. 0.93 */
@@ -326,9 +333,9 @@ static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t 
 
 /* HALL's helpers: m / 2^sh rounded towards zero (a product that feeds back must not floor: a loop of floors
  * holds an offset and a little noise for ever) */
-static inline int32_t sh_tz(int32_t m, uint32_t sh) { return (m + ((m >> 31) & ((1 << sh) - 1))) >> sh; }
+OFS_FN static inline int32_t sh_tz(int32_t m, uint32_t sh) { return (m + ((m >> 31) & ((1 << sh) - 1))) >> sh; }
 /* 2^-x, x Q16 (0 .. 16): Q15 (32768 at x = 0). 2^-x = 2^u / 2^(i + 1), u = 1 - frac(x); 2^u by a cubic (1e-4) */
-static uint32_t exp2_neg(uint32_t x)
+OFS_FN static uint32_t exp2_neg(uint32_t x)
 {
     uint32_t i = x >> 16, u = 32768u - ((x & 0xFFFFu) >> 1), p = 2579u;
     p = ((p * u) >> 15) + 7409u;
@@ -339,7 +346,7 @@ static uint32_t exp2_neg(uint32_t x)
 /* the lines' gains for SIZE s: RT60 = 0.5 s * 2^(s / 30); a line of D samples (22.05 kHz) loses 60 dB in
  * RT60 * 22050 / D passes: g = 2^(-D * 3 log2(10) / (22050 * RT60)) = 2^(-D * 59.2 / 65536 * 2^(-s / 30)),
  * at most 0.99, over sqrt(7) (the matrix's rows have 7 entries of +-1: / sqrt(7) makes it orthogonal) */
-static __attribute__((noinline)) void hall_gains(int32_t s)
+OFS_FN static __attribute__((noinline)) void hall_gains(int32_t s)
 {
     uint32_t q = exp2_neg((uint32_t)s * 65536u / 30u), k, g;
     for (k = 0; k < HL_NL; k++) {
@@ -350,7 +357,7 @@ static __attribute__((noinline)) void hall_gains(int32_t s)
 }
 
 /* an allpass diffuser over x[0 .. n) from q (its next samples, no wrap): its state rounded towards zero */
-static inline void hall_ap(int16_t *q, int32_t g, int32_t *x, uint32_t n)
+OFS_FN static inline void hall_ap(int16_t *q, int32_t g, int32_t *x, uint32_t n)
 {
     uint32_t i;
     for (i = 0; i < n; i++) {
@@ -364,7 +371,7 @@ static inline void hall_ap(int16_t *q, int32_t g, int32_t *x, uint32_t n)
  * The gain's product: rounded to the nearest while the line is loud (lo 0: the tail decays as it should; a
  * truncation would make it die early, the sooner the quieter), towards zero once it is quiet (lo 1: the last
  * steps of the tail, which then ends in exact silence) */
-static inline void hall_end(const int16_t *b, int32_t f, int16_t *y, uint32_t n, int32_t g, int lo)
+OFS_FN static inline void hall_end(const int16_t *b, int32_t f, int16_t *y, uint32_t n, int32_t g, int lo)
 {
     uint32_t i;
     if (lo)
@@ -376,7 +383,7 @@ static inline void hall_end(const int16_t *b, int32_t f, int16_t *y, uint32_t n,
 }
 /* a line's end over y[0 .. n) from b (no wrap), through the low-pass (kd, Q15; the state *lp and its step's
  * remainder *le), times its gain g (rounded as hall_end's) */
-static inline void hall_end_lp(const int16_t *b, int16_t *y, uint32_t n, int32_t g, int lo, int32_t *lp, int32_t *le,
+OFS_FN static inline void hall_end_lp(const int16_t *b, int16_t *y, uint32_t n, int32_t g, int lo, int32_t *lp, int32_t *le,
                                int32_t kd)
 {
     uint32_t i;
@@ -409,7 +416,7 @@ static inline void hall_end_lp(const int16_t *b, int16_t *y, uint32_t n, int32_t
  * sample, low cut, diffusers (hl.bx); the lines' ends at their drifting taps, low-passed, scaled (hl.y); the
  * outputs and the matrix; back into the lines; the outputs back to 44.1 kHz. */
 #define HL_LFO ((uint32_t)(0.37 * CTL / FS * 4294967296.0))   /* the drift: 0.37 Hz (even lines), 0.74 Hz (odd) */
-static __attribute__((noinline)) void rev_hall(const int32_t *rev_in, int32_t *out, uint32_t n)
+OFS_FN static __attribute__((noinline)) void rev_hall(const int32_t *rev_in, int32_t *out, uint32_t n)
 {
     int16_t *b = rev_comb, *a = rev_ap;
     uint32_t i, k, s, m, d;
@@ -550,11 +557,11 @@ static __attribute__((noinline)) void rev_switch(const int32_t *rev_in, int32_t 
     for (i = 0; i < n; i++)
         t[i] = 0;
     if (fx.rtype == 2u)
-        rev_hall(rev_in, t, n);
+        OFS_FAR(rev_hall)(rev_in, t, n);
     else if (fx.rtype)
-        rev_spring(rev_in, t, n);
+        OFS_FAR(rev_spring)(rev_in, t, n);
     else
-        rev_room(rev_in, t, n);
+        OFS_FAR(rev_room)(rev_in, t, n);
     for (i = 0; i < n; i++, g -= d) {
         wet[i] += mulq16(t[i], (uint32_t)g);
         rev_side[i] = mulq16(rev_side[i], (uint32_t)g);   /* (HALL only: hl.side set) */
@@ -577,7 +584,7 @@ static int fx_hushed(const int32_t *x, uint32_t n)
     return 1;
 }
 static void fx_buses_run(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
-                         uint32_t n);
+                         uint32_t n, uint32_t dl);
 static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
                      uint32_t n)
 {
@@ -588,17 +595,17 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         hl.side = 0;
         return;
     }
-    fx_buses_run(cho_in, dly_in, rev_in, wet, n);
+    OFS_FAR(fx_buses_run)(cho_in, dly_in, rev_in, wet, n, delay_samples());   /* (in RAM; the delay's time from here) */
     if (fx_hushed(wet, n) && (!hl.side || fx_hushed(rev_side, n)) && fx_hushed(rev_in, n) && fx_hushed(dly_in, n) &&
         fx_hushed(cho_in, n))
         fx.quiet = fx.quiet < FX_QUIET ? fx.quiet + n : FX_QUIET;
     else
         fx.quiet = 0;
 }
-static void fx_buses_run(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
-                         uint32_t n)
+OFS_FN static void fx_buses_run(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
+                                uint32_t n, uint32_t dl)
 {
-    uint32_t i, dl = delay_samples();
+    uint32_t i;
     int32_t fb = song.g[G_DFDBK] * 230, col = 2000 + song.g[G_DCOLOR] * 240;
     int32_t dmix = song.g[G_DMIX] * 258;
     int32_t cdepth = song.g[G_CDEPTH] * 6, rt;
@@ -632,7 +639,7 @@ static void fx_buses_run(const int32_t *cho_in, const int32_t *dly_in, const int
     rt = rt == 1 || rt == 2 ? rt : 0;
     hl.side = 0;
     if (rt != fx.rtype)
-        rev_switch(rev_in, wet, n, rt);
+        OFS_FAR(rev_switch)(rev_in, wet, n, rt);      /* (a type change: in the flash, once) */
     else if (rt == 2)
         rev_hall(rev_in, wet, n);
     else if (rt)
@@ -643,7 +650,7 @@ static void fx_buses_run(const int32_t *cho_in, const int32_t *dly_in, const int
 
 /* after the buses: HALL's stereo difference to the left and from the right of the dry mix (the wet bus adds the
  * same to both) */
-static __attribute__((noinline)) void rev_side_mix(int32_t *l, int32_t *r, uint32_t n)
+OFS_FN static __attribute__((noinline)) void rev_side_mix(int32_t *l, int32_t *r, uint32_t n)
 {
     uint32_t i;
     for (i = 0; i < n; i++) {
@@ -651,6 +658,10 @@ static __attribute__((noinline)) void rev_side_mix(int32_t *l, int32_t *r, uint3
         r[i] -= rev_side[i];
     }
 }
+#undef clamp
+#undef mulq15
+#undef mulq16
+#undef osc_sine
 
 /* INSERT (1.5, Discussions #78 and #177): one effect per track, after DIST and before the SLICER, with a dry / wet
  * MIX. TYPE (P_ITYPE, N_ITYPE; stored, append-only) and its three values A B C (P_IA .. P_IC, what they mean: params.c
@@ -943,25 +954,52 @@ static uint32_t side_cost(void)
     for (int i = 0; i < 5; ++i) nr += ofs_side_v[i].active ? 1u : 0u;
     return nr ? nr * ENG_VCOST[ENGI_OVERFALL] + 60u : 0u;
 }
+/* (Overfall FM) ARP's or SFX's block placed (Siren Space) into the mix and the sends: from RAM */
+OFS_FN static void side_place(uint32_t sp, const float *y, float g, float dl, float rv, uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++) {
+        float x = y[i] * g, l, rr;
+        x = x > 8.0e6f ? 8.0e6f : x < -8.0e6f ? -8.0e6f : x;
+        if (dl > 0.0f) send_d[i] += (int32_t)(x * dl);
+        if (rv > 0.0f) send_r[i] += (int32_t)(x * rv);
+        sa_space_tick(sp, x * 1.4142136f, &l, &rr);
+        mix_l[i] += (int32_t)l;
+        mix_r[i] += (int32_t)rr;
+    }
+}
 static void sa_side_mix(uint32_t n, int rendered)
 {
     if (!rendered) side_render(n);
     for (int sd = 0; sd < 2; ++sd) {
         float *y = side_y[sd], g = sa_side_k[sd].gain, rv, dl = sa_side_k[sd].dly;
-        uint32_t i, sp = NTRK + (uint32_t)sd;
+        uint32_t sp = NTRK + (uint32_t)sd;
         if (!side_on[sd] || g <= 0.0f) continue;
         sa_scope_side(sd, y, g, n);                     /* (HOME's VIEW: its scope and EQ) */
         rv = sa_side_k[sd].rev * (1.0f + sp_k[sp].rs);
-        for (i = 0; i < n; i++) {
-            float x = y[i] * g, l, rr;
-            x = x > 8.0e6f ? 8.0e6f : x < -8.0e6f ? -8.0e6f : x;
-            if (dl > 0.0f) send_d[i] += (int32_t)(x * dl);
-            if (rv > 0.0f) send_r[i] += (int32_t)(x * rv);
-            sa_space_tick(sp, x * 1.4142136f, &l, &rr);
-            mix_l[i] += (int32_t)l;
-            mix_r[i] += (int32_t)rr;
-        }
+        OFS_FAR(side_place)(sp, y, g, dl, rv, n);      /* (in RAM) */
     }
+}
+/* (Overfall FM) a part's block placed (Siren Space) into the mix and the sends, from RAM; its peak */
+OFS_FN static int32_t part_place(uint32_t sp, const int32_t *b, uint32_t n, int32_t lvl, int32_t xmax, int32_t pk, int32_t c,
+                                 int32_t d, int32_t rv, int32_t *oc, int32_t *od, int32_t *ov, int32_t *ol, int32_t *orr)
+{
+    for (uint32_t i = 0; i < n; i++) {
+        int32_t x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x;
+        int32_t xs = r_clamp(x, -xmax, xmax);
+        float l, rr;
+        if (a > pk)
+            pk = a;
+        if (c)
+            oc[i] += r_mulq15(xs, c);
+        if (d)
+            od[i] += r_mulq15(xs, d);
+        if (rv)
+            ov[i] += r_mulq15(xs, rv);
+        sa_space_tick(sp, (float)x * 1.4142136f, &l, &rr);   /* (the middle as loud as PAN's) */
+        ol[i] += (int32_t)l;
+        orr[i] += (int32_t)rr;
+    }
+    return pk;
 }
 /* one synth part into the dry mix and the sends of sm (mx[0]; mx[1] on the second core); a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
@@ -1027,22 +1065,8 @@ static void mix_part_i(track_t *t, uint32_t n SM_DECL)
             xmax = 0x7FFFFFFF / ((xmax > rv ? xmax : rv) | 1);
             int silent = sa_space_quiet(sp);            /* (CPU) a silent block, nothing ringing: no ticks */
             for (i = 0; silent && i < n; i++) silent = b[i] == 0;
-            for (i = 0; !silent && i < n; i++) {
-                int32_t x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x;
-                int32_t xs = clamp(x, -xmax, xmax);
-                float l, rr;
-                if (a > pk)
-                    pk = a;
-                if (c)
-                    SM(c)[i] += mulq15(xs, c);
-                if (d)
-                    SM(d)[i] += mulq15(xs, d);
-                if (rv)
-                    SM(v)[i] += mulq15(xs, rv);
-                sa_space_tick(sp, (float)x * 1.4142136f, &l, &rr);   /* (the middle as loud as PAN's) */
-                SM(l)[i] += (int32_t)l;
-                SM(r)[i] += (int32_t)rr;
-            }
+            if (!silent)
+                pk = OFS_FAR(part_place)(sp, b, n, lvl, xmax, pk, c, d, rv, SM(c), SM(d), SM(v), SM(l), SM(r));   /* (in RAM) */
             t->peak = pk;
             goto sa_placed;
         }
@@ -1218,7 +1242,7 @@ static void mix_block(int32_t *out, uint32_t n)
         perf_pre(mix_l, mix_r, send_d, send_r, n);
     fx_buses(send_c, send_d, send_r, wet, n);
     if (hl.side)
-        rev_side_mix(mix_l, mix_r, n);                  /* HALL: stereo */
+        OFS_FAR(rev_side_mix)(mix_l, mix_r, n);         /* HALL: stereo (in RAM) */
     if (scope_mix)
         scope_take_mix(n);
     sa_scope_take(SA_SCOPE_MIX, mix_l, n);              /* (the whole mix, dry: the MIXER's scope) */

@@ -8,6 +8,9 @@
  * equal-power panning. fx.c mix_part places a part with it (in place of PAN); sa_fw.c works out each part's
  * coefficients once a block (sa_space_block). Floats on the FPU; a few dozen operations a sample per sounding part. */
 
+#ifndef OFS_FN
+#define OFS_FN                                 /* (the host tests: no RAM window) */
+#endif
 #define SP_SR 44100.0f
 #define SP_D 16                                /* the low band's delay line: 0.26 ms is 11.5 samples at 44.1 kHz */
 
@@ -45,7 +48,7 @@ static void sp_svf_set(sp_svf_c *c, float fc, float q)
     c->a3 = g * c->a2;
 }
 /* (one call: its band and high pass; ic the state) */
-static inline void sp_svf(float *ic, const sp_svf_c *c, float in, float *bp, float *hp)
+OFS_FN static inline __attribute__((always_inline)) void sp_svf(float *ic, const sp_svf_c *c, float in, float *bp, float *hp)
 {
     float v3 = in - ic[1], v1 = c->a1 * ic[0] + c->a2 * v3, v2 = ic[1] + c->a2 * ic[0] + c->a3 * v3;
     ic[0] = 2.0f * v1 - ic[0];
@@ -147,7 +150,7 @@ static inline int sa_space_quiet(uint32_t i)
 }
 
 /* one sample of part i, placed: x in, l and r out (the same scale) */
-static inline void sa_space_tick(uint32_t i, float x, float *l, float *r)
+OFS_FN static inline __attribute__((always_inline)) void sa_space_tick(uint32_t i, float x, float *l, float *r)
 {
     const sp_coef *k = &sp_k[i];
     sp_state *z = &sp_s[i];
