@@ -27,6 +27,7 @@
 static void sv_bars_txt(char *t, int n);
 
 static int sv_clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static void sv_panel_diag(sa_ui *u);
 static int sv_wrap(int v, int n) { return n > 0 ? ((v % n) + n) % n : 0; }
 static void sv_cpy(char *d, const char *s, unsigned n)
 {
@@ -727,9 +728,16 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_off(&c[3]);
             return;
         }
+        if (u->menu5) {                            /* (Overfall FM) DIAG: on or off */
+            sv_card_txt(&c[0], "DIAG", u->loadm ? "ON" : "OFF", u->loadm ? 1000 : 0, false);
+            sv_card_off(&c[1]);
+            sv_card_off(&c[2]);
+            sv_card_off(&c[3]);
+            return;
+        }
         if (u->menu3) {                            /* (Overfall FM) SYSTEM: CORE 1 (Felucca's, BETA) */
             sv_card_txt(&c[0], "CORE 1", u->cpu2 ? "ON" : "OFF", u->cpu2 ? 1000 : 0, u->cpu2 != u->cpu2_run);
-            sv_card_txt(&c[1], "LOAD", u->loadm ? "ON" : "OFF", u->loadm ? 1000 : 0, false);   /* (each track's, on HOME) */
+            sv_card_off(&c[1]);                    /* (LOAD: DIAG's now) */
             {   /* (Overfall's MESSAGES) how long a message stays on the screen */
                 static const char *const MS[5] = {"1 S", "1.5 S", "2 S", "3 S", "5 S"};
                 int k = u->msg_s < 5 ? u->msg_s : 1;
@@ -1050,7 +1058,7 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
         sv_cpy(t, sv_vname(u, u->view), n);
         sv_cat(t, "  EDIT", n);
         break;
-    case SV_PG_MENU: sv_cpy(t, u->menu4 ? "SESSIONS" : u->menu3 ? "SYSTEM" : u->menu2 ? "MIDI OUT" : "MENU", n); break;
+    case SV_PG_MENU: sv_cpy(t, u->menu4 ? "SESSIONS" : u->menu5 ? "DIAG" : u->menu3 ? "SYSTEM" : u->menu2 ? "MIDI OUT" : "MENU", n); break;
     default:
         sv_cpy(t, sv_vname(u, u->view), n);
         sv_cat(t, "  ", n);
@@ -1086,8 +1094,8 @@ static void sv_draw_head(sa_ui *u)
     sv_fmt_int(b, g->s.bpm);
     cv_text_on(28, CAP_IN(M, SV_HEAD), &AF_M, b, hot ? T_ACCENT : T_TEXT, T_BG);
     int32_t right = 208;
-    {   /* (Overfall FM) the CPU, beside the battery: the audio's load now, in % (85 and up: the accent, voices go); CORE 1
-         * running: both cores, the first's / the second's */
+    if (u->loadm) {   /* (Overfall FM) the CPU, beside the battery (DIAG on): the audio's load now, in % (85 and up: the
+         * accent, voices go); CORE 1 running: both cores, the first's / the second's */
         char c[12], a[6];
         int cp = sv_clampi(u->cpu, 0, 999), c1 = sv_clampi(u->cpu1, 0, 999);
         sv_fmt_int(c, cp);
@@ -1500,6 +1508,7 @@ static void sv_panel_sessions(sa_ui *u)         /* (Overfall FM, as Overfall's M
 static void sv_panel_menu(sa_ui *u)
 {
     if (u->menu4) { sv_panel_sessions(u); return; }
+    if (u->menu5) { sv_panel_diag(u); return; }
     if (u->menu3) {                                /* (Overfall FM) SYSTEM */
         sv_label(10, 8, "CORE 1: FELUCCA'S SECOND", T_TEXT);
         sv_label(10, 24, "PROCESSOR TAKES SOME TRACKS.", T_TEXT);
@@ -1524,9 +1533,27 @@ static void sv_panel_menu(sa_ui *u)
     } else {
         cv_text_on(10, 56, &AF_S, "DSP MATHS: VIBE FM SDK (TROGUS)", T_DIM, T_SURF);
     }
+}
+
+/* (Overfall FM) MENU > DIAG: the cores' load now and the highest, PEAK (the worst half of the last second), BLOCK or
+ * SHED, MISS */
+static void sv_panel_diag(sa_ui *u)
+{
     {   /* the CPU: the audio's load, its average over a tenth of a second, and its worst since the start (0.8.33: the
          * peak on a line of its own, under CPU: beside it, it ran into the percentage) */
         char t[40], a[8];
+        if (!u->loadm) {                           /* (Overfall FM) DIAG off: nothing measured */
+            cv_text_on(10, 30, &AF_M, "DIAG OFF", T_MID, T_SURF);
+            sv_label(10, 56, "KNOB 1: ON. OFF SPARES THE CPU", T_DIM);
+            sv_label(10, 70, "THE MEASURING.", T_DIM);
+            return;
+        }
+        sv_cpy(t, "PEAK ", sizeof t);          /* (the worst half of the last second, all in: a crack over 100) */
+        sv_fmt_int(a, sv_clampi(u->peak, 0, 999));
+        sv_cat(t, a, sizeof t);
+        sv_cat(t, " %", sizeof t);
+        cv_text_on(30, 50, &AF_M, t, u->peak >= 100 ? T_ACCENT : u->peak >= 85 ? T_TEXT : T_THEME, T_SURF);
+        sv_label(10, 30, "WORST HALF, LAST SECOND", T_DIM);
         cv_rect(30, 72, 180, 1, T_LINE);
         for (int k = 0; k < 2; ++k) {              /* (Overfall FM) each core: now, and the highest so far */
             int now = k ? u->cpu1 : u->cpu, hi = k ? u->cpu1_high : u->cpu_high;
@@ -1554,7 +1581,6 @@ static void sv_panel_menu(sa_ui *u)
         cv_text_on(30, 104, &AF_S, t, u->miss ? T_ACCENT : T_DIM, T_SURF);   /* (under the cores, left of SHED) */
     }
 }
-
 /* the copy's bar of a layer, worked out again when it changed */
 static uint16_t sv_code_bits(sa_ui *u, int l, const sa_code *c);
 static uint16_t sv_ed_bits(sa_ui *u, int l) { return sv_code_bits(u, l, &u->g->ed[l]); }
@@ -2663,6 +2689,7 @@ static void sv_start_go(sa_ui *u)
     case 3:                                        /* (Overfall FM) LOAD A GROOVE: MENU > SESSIONS, LOAD */
         sv_goto(u, SV_PG_MENU);
         u->menu2 = u->menu3 = u->menu4 = true;
+        u->menu5 = false;
         u->ss_start = true;
         u->ss_act = 0;
         u->ss_slot = -1;                           /* (THE DEMO, first, as Overfall's; else the first session kept) */
@@ -3479,16 +3506,19 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             u->force = true;
             return;
         }
+        if (u->menu5) {                            /* (Overfall FM) DIAG: KNOB 1 on or off */
+            if (i == 0 && (d > 0) != (u->loadm != 0)) {
+                u->loadm = d > 0;
+                u->changed = true;
+                u->force = true;
+            }
+            return;
+        }
         if (u->menu3) {
             if (i == 2) {                          /* (Overfall's) MESSAGES: how long one stays, shown at once */
                 u->msg_s = (uint8_t)sv_clampi((u->msg_s < 5 ? u->msg_s : 1) + d, 0, 4);
                 u->changed = true;
                 sv_msg(u, "A MESSAGE STAYS THIS LONG");
-            }
-            if (i == 1 && (d > 0) != (u->loadm != 0)) {   /* (Overfall FM) LOAD: each track's on HOME */
-                u->loadm = d > 0;
-                u->changed = true;
-                u->force = true;
             }
             if (i == 0 && (d > 0) != (u->cpu2 != 0)) {
                 u->cpu2 = d > 0;
@@ -3761,12 +3791,16 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_START && u->start_held) {   /* (Overfall FM) then MENU */
                 u->start_held = false;
                 sv_goto(u, SV_PG_MENU);
-                u->menu2 = u->menu3 = u->menu4 = false;
+                u->menu2 = u->menu3 = u->menu4 = u->menu5 = false;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu2) {   /* MENU: HOME its next page */
                 u->menu2 = true;
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu3) {   /* (Overfall FM) SYSTEM */
                 u->menu3 = true;
+                u->force = true;
+            } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu4 && !u->menu5) {   /* (Overfall FM)
+                                                    * DIAG */
+                u->menu5 = true;
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page != SV_PG_MAIN) {
                 int from = u->page == SV_PG_LAYER || u->page == SV_PG_EDIT ? sv_ord_of(u, u->view) : u->hsel;
@@ -4021,6 +4055,8 @@ static void sv_button_i(sa_ui *u, int b, bool down)
         } else {
             sv_goto(u, SV_PG_MENU);
             u->menu2 = u->menu3 = u->menu4 = true;
+            u->menu5 = false;
+        u->menu5 = false;
             u->ss_start = false;
             u->ss_act = 1;                         /* (SAVE's SESSIONS: SAVE only; LOAD is the start page's) */
             if (u->ss_slot < 0) u->ss_slot = 0;
@@ -4402,6 +4438,7 @@ void sv_tick(sa_ui *u, int ms)
             u->menu2 = false;
             u->menu3 = false;
             u->menu4 = false;
+            u->menu5 = false;
             u->rec = false;
             u->home_down = false;
         }

@@ -21,6 +21,7 @@ struct felucca_dbg {
     uint32_t prev_stage, prev_page, prev_home, prev_rst, prev_frames;   /* as found at boot */
 } felucca_dbg __attribute__((section(".noinit")));
 static volatile uint32_t audio_halves, audio_max_us;
+static volatile uint32_t half_pk;                       /* (Overfall FM) the longest half since the glue read it, ticks */
 static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 spent nested in this ISR (main.c) */
 static uint32_t audio_cpu_rem;                         /* keep the fractional IIR step: no low-load bias */
 
@@ -151,6 +152,8 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
             uint32_t all = fm1_ticks() - t0;
             if (all > HALF_FRAMES * 1000000u / FS * FM1_TICKS_PER_US)   /* (Overfall FM) MISS: a crack heard */
                 miss_count++;
+            if (all > half_pk)
+                half_pk = all;                          /* (Overfall FM) DIAG's PEAK: the worst half, the glue resets it */
             us = shed_check(all);
             if (us > audio_max_us)
                 audio_max_us = us;
@@ -165,7 +168,7 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
             song.cpu_q8 = load / CPU_AVG;
             audio_cpu_rem = load % CPU_AVG;
         }
-        for (uint32_t k = 0; k < NTRK + 2u; ++k) {      /* (Overfall FM) each track's share of the half, smoothed */
+        for (uint32_t k = 0; sa_diag && k < NTRK + 2u; ++k) {   /* (Overfall FM) each track's share of the half, smoothed */
             uint32_t tk = sa_part_ticks[k];
             sa_part_ticks[k] = 0;
             sa_part_q8[k] = (uint16_t)((sa_part_q8[k] * (CPU_AVG - 1u) + tk * 256u / (HALF_FRAMES * DAC_TICKS)) / CPU_AVG);

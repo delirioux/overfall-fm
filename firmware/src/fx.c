@@ -915,6 +915,7 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, 67
 /* (Overfall FM) each part's time this audio half (TIMER4 ticks; 4, 5: ARP's and SFX's side): the tracks' load meters
  * (audio.c makes them a share, sa_part_q8) */
 volatile uint32_t sa_part_ticks[NTRK + 2];
+volatile uint8_t sa_diag;                               /* (Overfall FM) MENU > DIAG on: the parts timed (sa_fw.c sets it) */
 volatile uint16_t sa_part_q8[NTRK + 2];               /* (its share: 256 the whole half) */
 #include "sa_space.c"                                   /* (Overfall FM) Siren Space: each part placed round you */
 static void sa_scope_take(uint32_t part, const int32_t *b, uint32_t n);   /* (sa_fw.c: a layer's wave for its screen) */
@@ -929,10 +930,10 @@ static int side_on[2];
 static void side_render(uint32_t n)
 {
     for (int sd = 0; sd < 2; ++sd) {
-        uint32_t i, t0 = SA_TICKS();
+        uint32_t i, t0 = sa_diag ? SA_TICKS() : 0u;
         for (i = 0; i < n; i++) side_y[sd][i] = 0.0f;
         side_on[sd] = OFS_FAR(ofs_side_render)(sd, sa_side_k[sd].fb, sa_side_k[sd].reso, sa_side_k[sd].env, side_y[sd], (int)n);
-        sa_part_ticks[NTRK + (uint32_t)sd] += SA_TICKS() - t0;   /* (its load meter: the voices) */
+        if (sa_diag) sa_part_ticks[NTRK + (uint32_t)sd] += SA_TICKS() - t0;   /* (its load meter: the voices; DIAG) */
     }
 }
 /* their cost for the split (mix_split), as a part's (part_cost): the voices sounding at the engine's cost each */
@@ -967,6 +968,7 @@ static void sa_side_mix(uint32_t n, int rendered)
 static void mix_part_i(track_t *t, uint32_t n SM_DECL);
 static void mix_part(track_t *t, uint32_t n SM_DECL)
 {
+    if (!sa_diag) { mix_part_i(t, n SM_ARG(sm)); return; }   /* (Overfall FM: DIAG off, not timed) */
     uint32_t t0 = SA_TICKS();
     mix_part_i(t, n SM_ARG(sm));
     sa_part_ticks[(uint32_t)(t - trk) % NTRK] += SA_TICKS() - t0;

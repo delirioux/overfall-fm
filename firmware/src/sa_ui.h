@@ -184,14 +184,16 @@ typedef struct {
     uint8_t home_was;                     /* (the layout drawn last time: 0 cards, 1 HOME's tall panel, 2 VIEW) */
     uint32_t sig_view[2];                 /* (VIEW, full screen: its two halves as last sent) */
     uint8_t restart;                      /* (Overfall FM) a new groove: the glue stops, clears, a pause, plays it from the 1 */
-    uint8_t loadm;                        /* (Overfall FM) MENU > SYSTEM > LOAD: each track's load (%) on HOME, not its level */
+    uint8_t loadm;                        /* (Overfall FM) MENU > DIAG on: the loads measured and shown (the header's CPU, DIAG's
+                                           * page, each track's load on HOME, not its level); off: none of it, the CPU spared */
     uint8_t part_load[6];                 /* .. by part (LEAD CHORD BASS DRUMS ARP SFX), the glue's every half second */
     uint16_t mix_chg;                     /* (Overfall FM) a track's mixer (LEVEL, MUTE, CUT ..) changed by hand: a bit a
                                            * layer, bit 15 the DRUMS' volume; carried as instr_chg */
     uint16_t instr_chg;                   /* (Overfall FM) a track's instrument changed by hand (a bit a layer; bit 15 the
                                           * KIT): the glue carries it into the CHAIN's patterns, as Overfall's sounds are
                                           * the song's */
-    int cpu, cpu_peak, shed;              /* MENU: the audio's load now (its average) and its worst, in %; voices shed */
+    int cpu, cpu_peak, shed, peak;        /* (peak: DIAG's PEAK, the worst half of the last second, %) */
+                 /* MENU: the audio's load now (its average) and its worst, in %; voices shed */
     int miss;                             /* (Overfall FM) MENU > SYSTEM: halves the audio did not finish in time */
     int cpu1, cpu1_high;                  /* (Overfall FM) the second core's load now, its highest (CORE 2 running) */
     int cpu_high;
@@ -202,6 +204,7 @@ typedef struct {
     sv_set_info sets[SV_SLOTS];           /* what each set holds, and LAST (the glue fills it) */
     sv_ss_info sess[SV_SESS];             /* (Overfall FM) MENU > SESSIONS: what each holds */
     int ss_slot, ss_act;                  /* .. the one picked, LOAD (0) or SAVE (1) */
+    bool menu5;                           /* (Overfall FM) MENU's DIAG (after SYSTEM) */
     bool menu4, ss_start;                 /* MENU's fourth page: SESSIONS; opened from the start page (LOAD A GROOVE) */
     bool arm_chain;                       /* the groove armed (set_next) is the CHAIN's next, not one picked by hand */
     bool key2;                            /* (Overfall FM) KEY's second page (FX): CHORD, the chords' notes */

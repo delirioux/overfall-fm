@@ -2052,6 +2052,16 @@ static void sa_frame(void)
     song.playing = sa_g.playing;
     sa_leds();
     sa_u.batt = (int)batt_shown();
+    sa_diag = sa_u.loadm;                                    /* (Overfall FM) DIAG: the parts timed, or not */
+    {   /* (Overfall FM) DIAG's PEAK: the worst half (all in) of the last second, as % of a half */
+        static uint32_t pk_at;
+        if (now - pk_at >= 1000u) {
+            pk_at = now;
+            uint32_t pk = half_pk;
+            half_pk = 0;
+            sa_u.peak = (int)(pk / FM1_TICKS_PER_US * 100u / (HALF_FRAMES * 1000000u / FS));
+        }
+    }
     {   /* MENU's CPU: the audio's load (audio.c), read twice a second */
         static uint32_t cpu_at;
         if (now - cpu_at >= 500u) {
@@ -2077,12 +2087,21 @@ static void sa_frame(void)
         float d = sp_dist_now[i] * 100.0f;
         sa_u.sp_d_now[i] = (uint8_t)(d < 0.0f ? 0.0f : d > 100.0f ? 100.0f : d);
     }
-    sa_wave();
+    /* (Overfall FM) audio first: under load (the voices' gate reached) or a MISS in the last second, the screen draws ten
+     * times a second at most and VIEW's scopes and EQ wait: the less the rest runs, the more of the flash's cache the
+     * audio keeps */
+    static uint32_t miss_seen, miss_ms, draw_ms;
+    static bool missed;
+    if (miss_count != miss_seen) { miss_seen = miss_count; miss_ms = now; missed = true; }
+    bool busy = voice_load_q8 >= VOICE_LOAD_CAP || (missed && now - miss_ms < 1000u);
+    if (!busy) sa_wave();
     sv_tick(&sa_u, dt > 100u ? 100 : (int)dt);
     if (first) {
         sv_draw_all(&sa_u);
         first = 0;
-    } else {
+        draw_ms = now;
+    } else if (!busy || now - draw_ms >= 100u || sa_u.force) {
         sv_draw(&sa_u);
+        draw_ms = now;
     }
 }

@@ -1465,6 +1465,15 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, -1);
     CHECK(ui.cpu2 == 0, "CORE 1 OFF");
     press(SV_B_HOME);
+    CHECK(ui.page == SV_PG_MENU && ui.menu5, "HOME again: DIAG");
+    ui.loadm = 0;
+    sv_knob(&ui, SV_K1, 1);
+    CHECK(ui.loadm == 1, "DIAG ON");
+    ui.cpu = 64, ui.cpu_high = 81, ui.peak = 92, ui.miss = 3;
+    shot("20d_diag");
+    sv_knob(&ui, SV_K1, -1);
+    CHECK(ui.loadm == 0, "DIAG OFF");
+    press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MAIN, "HOME again: back HOME (SESSIONS: SAVE's)");
     press(SV_B_SAVE);
     CHECK(ui.page == SV_PG_MENU && ui.menu4, "SAVE: SESSIONS");
