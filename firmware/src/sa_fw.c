@@ -2068,6 +2068,7 @@ static void sa_frame(void)
                 sa_u.part_load[k] = (uint8_t)(q > 99u ? 99u : q);
             }
             sa_u.shed = (int)shed_count;
+            sa_u.miss = (int)miss_count;
         }
     }
     sa_u.sp_live = true;                                     /* (Overfall FM) SPACE: where each part is now (sa_space.c) */

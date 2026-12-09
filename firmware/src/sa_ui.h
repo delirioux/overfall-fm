@@ -192,6 +192,7 @@ typedef struct {
                                           * KIT): the glue carries it into the CHAIN's patterns, as Overfall's sounds are
                                           * the song's */
     int cpu, cpu_peak, shed;              /* MENU: the audio's load now (its average) and its worst, in %; voices shed */
+    int miss;                             /* (Overfall FM) MENU > SYSTEM: halves the audio did not finish in time */
     int cpu1, cpu1_high;                  /* (Overfall FM) the second core's load now, its highest (CORE 2 running) */
     int cpu_high;
     bool sp_live;                         /* (Overfall FM) SPACE: the glue fills where each part is now (moving) */

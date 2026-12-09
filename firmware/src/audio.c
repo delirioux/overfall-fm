@@ -69,6 +69,7 @@ static volatile uint8_t shed_req;
 static uint8_t shed_over;                              /* bit k: the half k halves ago was over 85 % */
 #define SHED_TICKS ((HALF_FRAMES * 1000000u / FS) * 85u / 100u * FM1_TICKS_PER_US)   /* 85 % of a half */
 static uint32_t shed_count;
+static uint32_t miss_count;          /* (Overfall FM) halves not done within a half: the DMA played them unfinished */
 static volatile uint32_t cpu1_q8;                      /* (Overfall FM) the second core's load, 1/256 (0: none running) */
 
 /* end of a half: all = its ticks, TIMER5 nested in it included -> the render alone in us. The deadline sees
@@ -148,6 +149,8 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
         audio_halves++;
         {
             uint32_t all = fm1_ticks() - t0;
+            if (all > HALF_FRAMES * 1000000u / FS * FM1_TICKS_PER_US)   /* (Overfall FM) MISS: a crack heard */
+                miss_count++;
             us = shed_check(all);
             if (us > audio_max_us)
                 audio_max_us = us;

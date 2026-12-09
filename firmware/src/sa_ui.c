@@ -1548,6 +1548,10 @@ static void sv_panel_menu(sa_ui *u)
         sv_cat(t, a, sizeof t);
         if (!u->shed) sv_cat(t, " %", sizeof t);
         cv_text_r(210, 104, &AF_S, t, u->shed ? T_ACCENT : T_DIM, T_SURF);
+        sv_cpy(t, "MISS ", sizeof t);              /* (Overfall FM) halves not finished in time: a crack each */
+        sv_fmt_int(a, u->miss);
+        sv_cat(t, a, sizeof t);
+        cv_text_on(30, 104, &AF_S, t, u->miss ? T_ACCENT : T_DIM, T_SURF);   /* (under the cores, left of SHED) */
     }
 }
 
