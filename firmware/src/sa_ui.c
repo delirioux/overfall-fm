@@ -4245,6 +4245,14 @@ void sv_key(sa_ui *u, int note, bool down)
     }
 }
 
+/* (Overfall FM) the melodic (synth) track picked on HOME or open: its slot; else -1 */
+static int sv_mel_layer(const sa_ui *u)
+{
+    int v = u->page == SV_PG_MAIN ? (sv_htrack(u) ? sv_hview(u) : -1) : sv_on_layer(u) ? u->view : -1;
+    if (v < 0 || v == SV_V_HOME || v == SV_V_DRUMS) return -1;
+    int l = sv_slot_of_view(v);
+    return l >= 0 && l < SA_LAYERS && u->g->s.code[l].type == SA_T_SYNTH ? l : -1;
+}
 bool sv_key_leds(const sa_ui *u, uint32_t *full, uint32_t *dim)
 {
     *full = *dim = 0;
@@ -4281,9 +4289,8 @@ bool sv_key_leds(const sa_ui *u, uint32_t *full, uint32_t *dim)
 uint32_t sv_play_keys(const sa_ui *u)
 {
     const sa_groove *g = u->g;
-    if (!sv_on_layer(u) || u->layer < 0) return 0;
-    if (u->view != SV_V_DRUMS && !g->playing) return 0;
-    if (u->view == SV_V_DRUMS) {                   /* the drum picked: its own note (General MIDI), on the keys */
+    if (!g->playing && !(sv_on_layer(u) && u->view == SV_V_DRUMS)) return 0;
+    if (sv_on_layer(u) && u->view == SV_V_DRUMS && u->layer >= 0) {                   /* the drum picked: its own note (General MIDI), on the keys */
         const sa_code *e = &g->ed[u->layer];
         if (e->type != SA_T_DRUM) return 0;
         int k = sa_dv_gm(e->sound);
@@ -4291,7 +4298,11 @@ uint32_t sv_play_keys(const sa_ui *u)
         while (k > SV_KEY_HI) k -= 12;
         return 1u << (k - SV_KEY_LO);
     }
-    int part = g->s.code[u->layer].part, n = g->nheld;
+    int l = sv_mel_layer(u);                       /* (Overfall FM) the melodic track picked (HOME) or open, as the half
+                                                    * lit chord; muted or out by a SOLO: only the chord, to play along */
+    if (l < 0) return 0;
+    int part = g->s.code[l].part, n = g->nheld;
+    if (g->s.live[l].mute || (g->solo && part < 8 && !(g->solo & (1u << part)))) return 0;
     uint32_t m = 0;
     for (int i = 0; i < n && i < SA_HELD; ++i) {   /* (the audio's list, read as it is: only lights) */
         if (g->held[i].part != part) continue;
@@ -4308,10 +4319,8 @@ uint32_t sv_play_keys(const sa_ui *u)
 uint32_t sv_play_dim(const sa_ui *u)
 {
     const sa_groove *g = u->g;
-    int v = u->page == SV_PG_MAIN ? (sv_htrack(u) ? sv_hview(u) : -1) : u->page == SV_PG_LAYER ? u->view : -1;
-    if (v < 0 || v == SV_V_HOME || v == SV_V_DRUMS) return 0;
-    int l = sv_slot_of_view(v);
-    if (l < 0 || l >= SA_LAYERS || g->s.code[l].type != SA_T_SYNTH) return 0;
+    int l = sv_mel_layer(u);
+    if (l < 0) return 0;
     int p = g->s.code[l].part, tr = p < SA_SYNTHS ? g->s.trans[p] : 0;
     uint32_t m = 0;
     for (int k = 0; k < 27; ++k) {
