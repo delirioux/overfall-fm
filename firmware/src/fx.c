@@ -1125,11 +1125,8 @@ static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k
 }
 
 /* which parts go to the second core: the split of the last block's costs that leaves the busier core the least; none
- * when that saves less than handing them over costs (C1_HAND). (Overfall FM) never part 1 (the CHORD): on some FM-1s
- * CPU1 now and then reads shared RAM wrong (fm1_cpu1.h), and the chords, the heaviest part and so the one it most
- * often had, cracked with it; the rest spread as before */
+ * when that saves less than handing them over costs (C1_HAND) */
 #define C1_HAND 40u
-#define C1_PINNED (1u << 1)
 static uint32_t mix_split(void)
 {
     uint32_t m, i, best = 0, all = 0, lo;
@@ -1138,8 +1135,6 @@ static uint32_t mix_split(void)
     lo = all;
     for (m = 1; m < (1u << NPART) - 1u; m++) {
         uint32_t a = 0, w;
-        if (m & C1_PINNED)
-            continue;
         for (i = 0; i < NPART; i++)
             if (m >> i & 1u)
                 a += part_cost[i];
