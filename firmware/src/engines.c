@@ -79,7 +79,7 @@ static volatile uint16_t voice_load_q8;
 #define OFS_BUSY() (voice_load_q8 >= VOICE_LOAD_CAP)
 /* (Overfall FM) a call from the flash into the Overfall engine (in RAM on the FM-1, sa_ofsynth.c): through a pointer
  * the compiler cannot fold back (as fm1_flash.h FL_FAR); never inlined into the flash */
-static inline void *ofs_far_p(void *p) { void *volatile q = p; return q; }
+static inline __attribute__((always_inline)) void *ofs_far_p(void *p) { void *volatile q = p; return q; }
 #define OFS_FAR(fn) ((__typeof__(&fn))ofs_far_p((void *)&fn))
 #include "sa_ofsynth.c"          /* (Overfall FM) OVERFALL: Overfall's own synths, the last engine */
 

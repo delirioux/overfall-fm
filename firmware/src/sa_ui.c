@@ -1531,7 +1531,7 @@ static void sv_panel_menu(sa_ui *u)
         else sv_cat(t, "NONE YET", sizeof t);
         cv_text_on(10, 56, &AF_S, t, in ? T_THEME : T_DIM, T_SURF);
     } else {
-        cv_text_on(10, 56, &AF_S, "DSP MATHS: VIBE FM SDK (TROGUS)", T_DIM, T_SURF);
+        cv_text_on(10, 56, &AF_S, "DSP MATHS: VIBE FM SDK (TROGUS)", T_MID, T_SURF);
     }
 }
 
