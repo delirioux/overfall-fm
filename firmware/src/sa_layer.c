@@ -1486,7 +1486,10 @@ static float tick_frames(const sa_groove *g)
 /* a note now, its note-off after len frames; the part's note at that pitch still sounding is cut first */
 static void note(sa_groove *g, int part, int n, int vel, uint32_t len)
 {
-    if (part == SA_PART_DRUMS && n == 36) {        /* a kick: the pump starts again */
+    if (part == SA_PART_DRUMS && n == 36 && !g->s.dmute && g->s.dvol &&   /* a kick: the pump starts again; (Overfall FM)
+                                                    * one heard only: the MIXER's DRUMS muted, at 0 or out by a SOLO,
+                                                    * no pump (the chords ducked under a kick no one heard: a "whob") */
+        !(g->solo && !(g->solo & (1u << SA_PART_DRUMS)))) {
         g->kick_clock = g->clock;
         g->kicked = true;
     }
