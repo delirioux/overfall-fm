@@ -207,7 +207,8 @@ typedef struct {
     bool started;                         /* a groove taken up since power-on (CONTINUE LAST GROOVE: back to it) */
     int set_slot, set_act;                /* SETS: the set picked, the action (SV_SA_*) */
     int req_act, req_slot;                /* REC on SETS: what the glue is to do (req_act -1: nothing) */
-    uint8_t trk_req;                      /* (Overfall FM) a track in (0x80 | t + 1) or out (t + 1): the CHAIN's patterns too */
+    uint8_t trk_req;
+    uint8_t resume_chain;                 /* (Overfall FM) CONTINUE LAST GROOVE: the CHAIN as at power-off (the glue) */                      /* (Overfall FM) a track in (0x80 | t + 1) or out (t + 1): the CHAIN's patterns too */
     int sback, sback_layer;               /* the page SAVE goes back to */
     uint32_t sig_head, sig_card[4], sig_foot, sig_panel;
     uint32_t bg_gen;                      /* the look the background was last drawn in (+1; 0: never) */

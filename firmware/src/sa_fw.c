@@ -609,6 +609,7 @@ static uint32_t sa_ss_off(int k, int c) { return SA_SS_BASE + (uint32_t)(k * 2 +
 static uint32_t sa_ss_len_of(uint32_t ssz) { return (uint32_t)(sizeof(sv_song) + SV_SETS + (SV_SETS + 1) * ssz); }
 static uint32_t sa_ss_len(void) { return sa_ss_len_of(sizeof(sa_settings)); }
 #define SA_SS_OLDSZ 1140u                                    /* (0.2 before SOUND's edits: the grooves without them, read) */
+static bool sa_song_resume;                                  /* (Overfall FM) the CHAIN was on at power-off */
 static int8_t sa_ss_copy[SV_SESS];                           /* the newer whole copy (-1: none) */
 static uint32_t sa_ss_seq[SV_SESS];
 static int sa_ss_wait = -1;                                  /* a SAVE while playing: written once stopped */
@@ -906,6 +907,11 @@ static void sa_set_do(int act, int k)
         sa_u.arm_chain = false;
         fm1_irq_on();
         sv_cat(m, sa_g.playing ? ": ON THE 1" : " IN", sizeof m);
+        if (sa_u.resume_chain) {                             /* (Overfall FM) CONTINUE LAST GROOVE: the CHAIN on again
+                                                              * if it was at power-off, from its first step */
+            sa_u.resume_chain = 0;
+            if (sa_song_resume) { sa_u.song.on = 1; sa_song_resume = false; }
+        }
         break;
     case SV_SA_STORE:
     case SV_SA_CLEAR:                                        /* (Overfall FM) into the bank at once; the flash: now
@@ -1344,6 +1350,7 @@ static void sa_fw_init(void)
                 if (sa_u.song.set[k] > SV_SETS) sa_u.song.set[k] = 0;
                 sa_u.song.bars[k] %= SV_SONG_BARS;
             }
+            sa_song_resume = sa_u.song.on != 0;              /* (Overfall FM: CONTINUE LAST GROOVE turns it on again) */
             sa_u.song.on = 0;                                /* (SONG starts OFF: a start plays its own groove) */
         }
     }

@@ -2636,6 +2636,7 @@ static void sv_start_go(sa_ui *u)
             if (!u->sets[SV_LAST].used) { sv_msg(u, "NO LAST GROOVE"); return; }
             u->req_act = SV_SA_LOAD;
             u->req_slot = SV_LAST;
+            u->resume_chain = 1;
         }
         u->started = true;
         sv_view(u, SV_V_HOME);
