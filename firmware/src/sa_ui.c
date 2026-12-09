@@ -3657,7 +3657,8 @@ static void sv_knob_i(sa_ui *u, int k, int d)
     case SVP_SPACE: case SVP_MOVE: {               /* (Overfall FM) Siren Space, at once */
         int p = sv_track_part(u);
         {
-            if (i == 0) s->sp[p].az = (int8_t)sv_clampi(s->sp[p].az + d, -36, 36);
+            if (i == 0) s->sp[p].az = (int8_t)(sv_wrap(s->sp[p].az + 35 + d, 72) - 35);   /* (round and round:
+                                                     * -175 .. +180, past +180 to -175) */
             else if (i == 1) s->sp[p].dist = (uint8_t)sv_clampi(s->sp[p].dist + d * 2, 0, 100);
             else if (i == 2 && s->sp[p].move && p != SA_PART_DRUMS && p != 2)
                 s->sp[p].speed = (uint8_t)sv_clampi(s->sp[p].speed + d, 0, 7);
