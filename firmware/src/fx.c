@@ -922,15 +922,33 @@ static void sa_scope_side(int sd, const float *y, float g, uint32_t n);   /* (sa
 #define SA_SCOPE_MIX 4u                                 /* (its ring for the whole mix; 3: the drums' part, 0.8.47) */
 /* (Overfall FM) ARP and SFX, the side's voices, into the dry mix and the sends: placed by Siren Space (their parts 4 and
  * 5, as a Felucca part's), at the level the glue set (sa_side_k) */
-static void sa_side_mix(uint32_t n)
+/* (Overfall FM) ARP's and SFX's voices: rendered here, or on the second core beside the parts (c1_parts), the heavy
+ * part (some 18 % of a half for an ARP); sa_side_mix then mixes them on this core */
+static float side_y[2][CTL];
+static int side_on[2];
+static void side_render(uint32_t n)
 {
     for (int sd = 0; sd < 2; ++sd) {
-        float y[CTL], g = sa_side_k[sd].gain, rv, dl = sa_side_k[sd].dly;
-        uint32_t i, sp = NTRK + (uint32_t)sd, t0 = SA_TICKS();
-        for (i = 0; i < n; i++) y[i] = 0.0f;
-        int on = OFS_FAR(ofs_side_render)(sd, sa_side_k[sd].fb, sa_side_k[sd].reso, sa_side_k[sd].env, y, (int)n);
-        sa_part_ticks[sp] += SA_TICKS() - t0;          /* (its load meter: the voices) */
-        if (!on || g <= 0.0f) continue;
+        uint32_t i, t0 = SA_TICKS();
+        for (i = 0; i < n; i++) side_y[sd][i] = 0.0f;
+        side_on[sd] = OFS_FAR(ofs_side_render)(sd, sa_side_k[sd].fb, sa_side_k[sd].reso, sa_side_k[sd].env, side_y[sd], (int)n);
+        sa_part_ticks[NTRK + (uint32_t)sd] += SA_TICKS() - t0;   /* (its load meter: the voices) */
+    }
+}
+/* their cost for the split (mix_split), as a part's (part_cost): the voices sounding at the engine's cost each */
+static uint32_t side_cost(void)
+{
+    uint32_t nr = 0;
+    for (int i = 0; i < 5; ++i) nr += ofs_side_v[i].active ? 1u : 0u;
+    return nr ? nr * ENG_VCOST[ENGI_OVERFALL] + 60u : 0u;
+}
+static void sa_side_mix(uint32_t n, int rendered)
+{
+    if (!rendered) side_render(n);
+    for (int sd = 0; sd < 2; ++sd) {
+        float *y = side_y[sd], g = sa_side_k[sd].gain, rv, dl = sa_side_k[sd].dly;
+        uint32_t i, sp = NTRK + (uint32_t)sd;
+        if (!side_on[sd] || g <= 0.0f) continue;
         sa_scope_side(sd, y, g, n);                     /* (HOME's VIEW: its scope and EQ) */
         rv = sa_side_k[sd].rev * (1.0f + sp_k[sp].rs);
         for (i = 0; i < n; i++) {
@@ -1101,13 +1119,15 @@ static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
 #ifndef C1_SPLIT
 #define C1_SPLIT() mix_split()
 #endif
+#define C1_SIDES 0x10u                                  /* (Overfall FM) c1_parts: ARP's and SFX's voices too */
 static uint32_t c1_blocks;                              /* blocks the second core took parts of (console) */
 #ifdef FM1_CPU1
 static volatile uint32_t c1_busy;                       /* (Overfall FM) the second core's ticks at work, all told (only it
                                                          * writes it; audio.c reads its load from it, a wrap harmless) */
 #endif
 
-static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k = part k) | n << 8 */
+static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k = part k), (Overfall FM) bit 4 ARP's and
+                                                         * SFX's voices (side_render) | n << 8 */
 {
     uint32_t i, n = arg >> 8;
     mixsum_t *sm = &mx[1];
@@ -1119,6 +1139,8 @@ static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k
     for (i = 0; i < NPART; i++)
         if (arg >> i & 1u)
             mix_part(&trk[i], n, sm);
+    if (arg & C1_SIDES)
+        side_render(n);
 #ifdef FM1_CPU1
     c1_busy += fm1_ticks() - t0;
 #endif
@@ -1127,14 +1149,15 @@ static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k
 /* which parts go to the second core: the split of the last block's costs that leaves the busier core the least; none
  * when that saves less than handing them over costs (C1_HAND) */
 #define C1_HAND 40u
+static uint32_t c1_side;                                /* (Overfall FM) ARP's and SFX's cost, theirs on the second core */
 static uint32_t mix_split(void)
 {
     uint32_t m, i, best = 0, all = 0, lo;
     for (i = 0; i < NPART; i++)
         all += part_cost[i];
-    lo = all;
+    lo = c1_side ? (all > c1_side ? all : c1_side) + C1_HAND : all;   /* (no part handed over: the sides alone there) */
     for (m = 1; m < (1u << NPART) - 1u; m++) {
-        uint32_t a = 0, w;
+        uint32_t a = c1_side, w;
         for (i = 0; i < NPART; i++)
             if (m >> i & 1u)
                 a += part_cost[i];
@@ -1158,17 +1181,18 @@ static void mix_block(int32_t *out, uint32_t n)
     events_block(n);
     perf = perf_begin(n);                               /* the FX hold layer at work (perform.c) */
 #if FELUCCA_CPU2
-    uint32_t m = C1_ON() ? C1_SPLIT() & ((1u << NPART) - 1u) : 0u;
-    if (m && !C1_RUN(c1_parts, m | n << 8))
-        m = 0;
+    c1_side = C1_ON() ? side_cost() : 0u;               /* (Overfall FM) ARP and SFX there whenever it answers */
+    uint32_t m = C1_ON() ? C1_SPLIT() & ((1u << NPART) - 1u) : 0u, sides = c1_side ? C1_SIDES : 0u;
+    if ((m || sides) && !C1_RUN(c1_parts, m | sides | n << 8))
+        m = sides = 0;
     c1_blocks += m != 0;
     for (i = 0; i < NPART; i++)
         if (!(m >> i & 1u))
             mix_part(&trk[i], n, &mx[0]);
-    if (m) {
+    if (m || sides) {
         const mixsum_t *sm = &mx[1];
         if (C1_WAIT())                                  /* it stopped answering (held from now on): its parts here */
-            c1_parts(m | n << 8);
+            c1_parts(m | sides | n << 8);
         for (i = 0; i < n; i++) {
             mix_l[i] += sm->l[i];
             mix_r[i] += sm->r[i];
@@ -1183,7 +1207,11 @@ static void mix_block(int32_t *out, uint32_t n)
     for (i = 0; i < NPART; i++)                         /* (one core: as 1.6) */
         mix_part(&trk[i], n);
 #endif
-    sa_side_mix(n);                                     /* (Overfall FM) ARP and SFX, outside the parts */
+#if FELUCCA_CPU2
+    sa_side_mix(n, sides != 0);                         /* (Overfall FM) ARP and SFX, outside the parts */
+#else
+    sa_side_mix(n, 0);
+#endif
     if (perf)
         perf_pre(mix_l, mix_r, send_d, send_r, n);
     fx_buses(send_c, send_d, send_r, wet, n);
