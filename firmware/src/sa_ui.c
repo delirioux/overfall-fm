@@ -155,7 +155,7 @@ static void sv_draw_card(sa_ui *u, int i, const sv_card *c)
 
 /* ---- the layers ------------------------------------------------------------------------------------------------ */
 static const char *const SV_VIEW_NAME[SV_VIEWS + 1] = {"HOME", "LEAD", "CHORDS", "BASS", "ARP", "SFX", "DRUMS", "TRACKS"};
-static const char *const SV_WZ_NAME[SV_WZ_N] = {"STYLE", "TEMPO", "TRACKS", "CHORDS", "DONE"};   /* (STEP BY STEP) */
+static const char *const SV_WZ_NAME[SV_WZ_N] = {"STYLE", "KEY+TEMPO", "TRACKS", "CHORDS", "DONE"};   /* (STEP BY STEP) */
 static int sv_wz_ok(const sa_ui *u, int st);
 /* (Overfall FM) HOME's rows, in Overfall's order: GROOVE on top (HOME itself), then the tracks the groove has (DRUMS BASS
  * CHORDS LEAD ARP SFX, none of them always there: a groove is built up track by track, on the GROOVE's ADD TRACK page).
@@ -2515,11 +2515,11 @@ static void sv_panel_wiz(sa_ui *u)
     int k = sv_clampi(u->wz_style, 0, SAS_NSTYLES - 1);
     char t[40], a[8];
     /* the steps, as Overfall's tabs: the one here lit, the ones done in the text colour */
-    for (int st = 0, x = 8; st < SV_WZ_N; ++st) {
+    for (int st = 0, x = 4; st < SV_WZ_N; ++st) {   /* (KEY+TEMPO: closer together) */
         if (!sv_wz_ok(u, st)) continue;
         uint16_t c = st == u->wz_step ? T_ACCENT : st < u->wz_step ? T_TEXT : T_DIM;
         cv_text_on(x, 4, &AF_S, SV_WZ_NAME[st], c, T_SURF);
-        x += (int)text_w(&AF_S, SV_WZ_NAME[st]) + 4;
+        x += (int)text_w(&AF_S, SV_WZ_NAME[st]) + 3;
     }
     cv_rect(10, 20, 220, 1, T_LINE);
     switch (u->wz_step) {

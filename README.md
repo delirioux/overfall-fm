@@ -94,7 +94,7 @@ over the CHAIN's patterns; steps you edit play as written. To delete one: FX hel
 role suits: LEAD the leads, keys and pads; CHORDS and PAD keys and pads; BASS the basses; PLUCK and ARP keys and leads;
 SFX the FX sounds (an FX sound goes nowhere else). The last two slots play Overfall's own sounds only. The **MIXER** is Overfall's: a column for each track in the groove, PRESETS picks a track, the knobs its LEVEL, PUMP, ENERGY and ON / MUTE / SOLO.
 
-**COMPOSE A GROOVE**, step by step as Overfall's: STYLE, TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead sounds and
+**COMPOSE A GROOVE**, step by step as Overfall's: STYLE, KEY+TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead sounds and
 the kit), CHORDS (the progression, and Overfall's BEAT and BASS LINE on KNOBs 3 and 4), DONE; each step starts filled in from the
 style. On a track, KNOB 4 is Overfall's BEAT on DRUMS, BASS LINE on BASS and DENSITY on the others (fewer or more notes); each
 writes the part anew from the next bar. SEQ held: a new take, random each time. PRESETS goes through the steps, SEQ writes it (DONE: KNOB 1, A GROOVE or A SONG)
