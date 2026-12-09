@@ -27,6 +27,12 @@
 #else
 #define OFS_FN
 #endif
+/* (the JieLi clang left dsp.c's clamp a call into the flash, out of reach: the engine's own, always inlined) */
+OFS_FN static inline __attribute__((always_inline)) int32_t ofs_clamp(int32_t v, int32_t lo, int32_t hi)
+{
+    return v < lo ? lo : v > hi ? hi : v;
+}
+#define clamp(v, lo, hi) ofs_clamp(v, lo, hi)
 
 #define OFS_SR 44100.0f
 #define OFS_SUB 16
@@ -1195,4 +1201,4 @@ static const engine_t ENG_OVERFALL = {
     .done = ofs_done,
     .mem = sizeof(ofs_voice_t) * OFS_POLY,
 };
-
+#undef clamp                                       /* (the rest of the firmware: dsp.c's) */
