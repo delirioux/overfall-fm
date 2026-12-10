@@ -1879,9 +1879,13 @@ static void sa_leds(void)
         led_clear(nd, panel.btn[B_PLAY]);
     for (c = 0; c < FM1_NCOL; c++)
         nd[c] = settings_leds == LEDS_DIM || settings_leds == LEDS_DIM_LO ? (uint8_t)(nd[c] & ~nl[c]) : 0u;
-    for (k = 0; k < 27u; k++)
+    for (k = 0; k < 27u; k++) {
+        if (lit && !((lit >> k) & 1u))
+            led_clear(nd, 14u + k);                          /* (Overfall FM) a chord shown: only its keys half lit, not
+                                                              * every key (the LEDS DIM look's glow) */
         if ((lit >> k) & 1u && !((fm1_in.notes >> k) & 1u))
             led_put(nd, 14u + k, 1);
+    }
     if (editing)                                             /* the step keys dim, the steps set full (always: they
                                                               * are the editor, not decoration) */
         for (k = 0; k < 27u; k++) {
