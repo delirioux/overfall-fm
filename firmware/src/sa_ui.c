@@ -418,12 +418,57 @@ static bool sv_steps_on(const sa_ui *u)
 
 /* the sounds of a type (SAS_R_*) a part takes (sas_fits), in the table's order */
 static const sa_settings *sv_roles_s;              /* (Overfall FM) the groove whose tracks' ROLEs pick the sounds (sv_init) */
+/* (Overfall FM) the sounds in an order by how they sound: by engine (ANALOG, WAVETABLE, FM, PHYSICAL, TAPE, the
+ * rest), within it from dark and soft to bright and hard (the filter or the brightness 70 %, the attack 30 %), from the
+ * patches themselves; worked out once */
+static float sv_log2f(float x);
+static float sv_snd_key(int k)
+{
+    int e = sas_of_engine(k), fam = e == 0 ? 0 : e == 3 ? 1 : e == 1 ? 2 : e == 2 ? 3 : e == 4 ? 4 : 5;
+    float br = 0.5f, att = -1.0f, hard;
+    if (e == 0 || e == 3) {
+        float fc = sv_px_preset(k, 7);
+        br = sv_log2f((fc < 40.0f ? 40.0f : fc) / 40.0f) / 8.81f;   /* (40 Hz .. 18 kHz) */
+        if (e == 0) br += 0.2f * sv_px_preset(k, 9);                 /* (DRIVE) */
+        att = sv_px_preset(k, e == 0 ? 15 : 10);
+    } else if (e == 1) {
+        br = 0.8f * (sv_px_preset(k, 8) + sv_px_preset(k, 9) + sv_px_preset(k, 10)) / 3.0f + 0.2f * sv_px_preset(k, 1);
+        att = sv_px_preset(k, 19);
+    } else if (e == 2) br = sv_px_preset(k, 1);
+    else if (e == 4) { br = sv_px_preset(k, 1); att = sv_px_preset(k, 4); }
+    if (e == 2) hard = sv_px_preset(k, 3);
+    else if (att >= 0.0f) hard = 1.0f - sv_log2f((att < 0.001f ? 0.001f : att) / 0.001f) / 11.97f;   /* (1 ms .. 4 s) */
+    else hard = 0.5f;
+    br = br < 0.0f ? 0.0f : br > 1.0f ? 1.0f : br;
+    hard = hard < 0.0f ? 0.0f : hard > 1.0f ? 1.0f : hard;
+    return (float)fam * 10.0f + br * 0.7f + hard * 0.3f;
+}
+static const uint16_t *sv_snd_order(void)
+{
+    static uint16_t ord[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
+    static bool ok;
+    if (!ok) {
+        float key[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
+        for (int i = 0; i < SAS_NSOUNDS; ++i) {   /* (insertion: the same key keeps the table's order) */
+            float k = sv_snd_key(i);
+            int j = i;
+            while (j > 0 && key[j - 1] > k) { key[j] = key[j - 1]; ord[j] = ord[j - 1]; --j; }
+            key[j] = k;
+            ord[j] = (uint16_t)i;
+        }
+        ok = true;
+    }
+    return ord;
+}
 static int sv_sounds_of(int role, uint16_t *out, int part)
 {
     int n = 0;
-    for (int i = 0; i < SAS_NSOUNDS; ++i)
+    const uint16_t *ord = sv_snd_order();
+    for (int o = 0; o < SAS_NSOUNDS; ++o) {
+        int i = ord[o];
         if (sas_of(i)->role == role && sas_fits_r(part, sv_roles_s ? sa_role(sv_roles_s, part) : sa_role_def(part), i))
             out[n++] = (uint16_t)i;
+    }
     return n;
 }
 /* (Overfall FM) every sound a part takes, type by type (LEAD: the leads, then the keys, then the pads) */
