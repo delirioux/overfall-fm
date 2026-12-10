@@ -666,8 +666,16 @@ int main(int argc, char **argv)
     bars(1);
     {
         const sa_code *c = &g.s.code[SA_L_CHORD];
-        CHECK(c->amode == SA_AR_PINKY && c->arate == SA_RATE_8 && c->arange == 1 && c->agate == 70,
-              "ARP on: PINKY, 1/8, one octave, gate 70, dropped");
+        CHECK(c->amode == SA_AR_UP && c->arate == SA_RATE_8 && c->arange == 1 && c->agate == 70,
+              "ARP on: UP (the first mode), 1/8, one octave, gate 70, dropped");
+        int m0 = g.ed[SA_L_CHORD].amode;
+        sv_knob(&ui, SV_K1, -2);
+        CHECK(g.ed[SA_L_CHORD].amode == SA_AR_MODES - 1, "(Overfall FM) MODE goes round: back past OFF, the last (%d)",
+              g.ed[SA_L_CHORD].amode);
+        sv_knob(&ui, SV_K1, 2);
+        CHECK(g.ed[SA_L_CHORD].amode == m0, "...and on round to UP again");
+        press(SV_B_SEQ);
+        bars(1);
     }
     fx_to(SVP_GATE);
     press(SV_B_REC);

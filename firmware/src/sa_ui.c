@@ -4017,13 +4017,14 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         }
         break;
     case SVP_ARP:
-        if (i == 0 && e->amode == SA_AR_OFF && d > 0) {   /* ARP on: PINKY, 1/8, one octave, gate 70 */
-            e->amode = SA_AR_PINKY;
-            e->arate = SA_RATE_8;
-            e->arange = 1;
-            e->agate = 70;
-        } else if (i == 0) {
-            e->amode = (uint8_t)sv_clampi(e->amode + d, 0, SA_AR_MODES - 1);
+        if (i == 0) {                              /* (Overfall FM) MODE goes round: past 3+1 OFF, then UP again */
+            bool was_off = e->amode == SA_AR_OFF;
+            e->amode = (uint8_t)sv_wrap(e->amode + d, SA_AR_MODES);
+            if (was_off && e->amode != SA_AR_OFF) {   /* ARP on: the mode turned to, 1/8, one octave, gate 70 */
+                e->arate = SA_RATE_8;
+                e->arange = 1;
+                e->agate = 70;
+            }
         }
         else if (i == 1) e->arate = (uint8_t)sv_clampi(e->arate + d, 0, SA_RATES - 1);
         else if (i == 2) e->arange = (uint8_t)sv_clampi(e->arange + d, 1, 4);
