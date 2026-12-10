@@ -2164,6 +2164,7 @@ static void sa_frame(void)
     sa_leds();
     sa_u.batt = (int)batt_shown();
     sa_diag = sa_u.loadm;                                    /* (Overfall FM) DIAG: the parts timed, or not */
+    if (!sa_u.loadm) sa_u.wk_peak = sa_u.wk_seq = sa_u.wk_ev = 0;
     _Static_assert(SV_LD_N == SA_LD_N, "DIAG's load scope");
     sa_u.ld = sa_ld_ring;                                    /* (its scope: the ring as the audio writes it) */
     sa_u.ld_w = sa_ld_w;
@@ -2176,6 +2177,11 @@ static void sa_frame(void)
             sa_u.peak = (int)(pk / FM1_TICKS_PER_US * 100u / hu);
             sa_u.pk_seq = (int)(sq / FM1_TICKS_PER_US * 100u / hu);   /* (what the worst half spent it on) */
             sa_u.pk_ev = (int)(ev / FM1_TICKS_PER_US * 100u / hu);
+            if (sa_u.loadm && sa_u.peak > sa_u.wk_peak) {     /* (WORST: held till DIAG goes off) */
+                sa_u.wk_peak = sa_u.peak;
+                sa_u.wk_seq = sa_u.pk_seq;
+                sa_u.wk_ev = sa_u.pk_ev;
+            }
         }
     }
     {   /* MENU's CPU: the audio's load (audio.c), read twice a second */

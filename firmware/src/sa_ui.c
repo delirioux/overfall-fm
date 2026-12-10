@@ -1528,26 +1528,31 @@ static void sv_panel_diag(sa_ui *u)
                 if (bh > 0) cv_rect(x0 + i, y0 + h - bh, 1, bh, v >= 100 ? T_ACCENT : v >= 85 ? T_TEXT : T_THEME);
             }
         }
-        sv_cpy(t, "PEAK ", sizeof t);          /* (the worst half of the last second, all in: a crack over 100) */
-        sv_fmt_int(a, sv_clampi(u->peak, 0, 999));
-        sv_cat(t, a, sizeof t);
-        sv_cat(t, " %", sizeof t);
-        cv_text_on(6, 54, &AF_S, t, u->peak >= 100 ? T_ACCENT : u->peak >= 85 ? T_TEXT : T_THEME, T_SURF);
-        sv_cpy(t, "SEQ ", sizeof t);           /* (Overfall FM) of it: the sequencer, the notes started, the rest the voices */
-        sv_fmt_int(a, sv_clampi(u->pk_seq, 0, 999));
-        sv_cat(t, a, sizeof t);
-        sv_cat(t, " NOTE ", sizeof t);
-        sv_fmt_int(a, sv_clampi(u->pk_ev, 0, 999));
-        sv_cat(t, a, sizeof t);
-        sv_cat(t, " VOICE ", sizeof t);
-        sv_fmt_int(a, sv_clampi(u->peak - u->pk_seq - u->pk_ev, 0, 999));
-        sv_cat(t, a, sizeof t);
-        cv_text_on(84, 54, &AF_S, t, T_MID, T_SURF);
-        cv_rect(30, 72, 180, 1, T_LINE);
+        for (int w = 0; w < 2; ++w) {              /* PEAK (the worst half of the last second, all in: a crack over 100)
+                                                    * and WORST (the highest since DIAG went on, held to be read) */
+            int pk = w ? u->wk_peak : u->peak, sq = w ? u->wk_seq : u->pk_seq, ev = w ? u->wk_ev : u->pk_ev;
+            int32_t y = 52 + w * 12;
+            sv_cpy(t, w ? "WORST " : "PEAK ", sizeof t);
+            sv_fmt_int(a, sv_clampi(pk, 0, 999));
+            sv_cat(t, a, sizeof t);
+            sv_cat(t, " %", sizeof t);
+            cv_text_on(6, y, &AF_S, t, pk >= 100 ? T_ACCENT : pk >= 85 ? T_TEXT : T_THEME, T_SURF);
+            sv_cpy(t, "SEQ ", sizeof t);       /* (Overfall FM) of it: the sequencer, the notes started, the rest the voices */
+            sv_fmt_int(a, sv_clampi(sq, 0, 999));
+            sv_cat(t, a, sizeof t);
+            sv_cat(t, " NOTE ", sizeof t);
+            sv_fmt_int(a, sv_clampi(ev, 0, 999));
+            sv_cat(t, a, sizeof t);
+            sv_cat(t, " VOICE ", sizeof t);
+            sv_fmt_int(a, sv_clampi(pk - sq - ev, 0, 999));
+            sv_cat(t, a, sizeof t);
+            cv_text_on(90, y, &AF_S, t, T_MID, T_SURF);
+        }
+        cv_rect(30, 77, 180, 1, T_LINE);
         for (int k = 0; k < 2; ++k) {              /* (Overfall FM) each core: now, and the highest so far */
             int now = k ? u->cpu1 : u->cpu, hi = k ? u->cpu1_high : u->cpu_high;
             bool off = k && !u->cpu2_run;
-            int32_t y = 77 + k * 13;
+            int32_t y = 81 + k * 13;
             cv_text_on(30, y, &AF_S, k ? "CORE 1" : "CORE 0", off ? T_DIM : T_TEXT, T_SURF);
             if (off) { cv_text_on(80, y, &AF_S, "OFF (SYSTEM: CORE 1)", T_DIM, T_SURF); continue; }
             sv_fmt_int(t, sv_clampi(now, 0, 100));
@@ -1563,11 +1568,11 @@ static void sv_panel_diag(sa_ui *u)
         else { sv_cpy(t, "BLOCK ", sizeof t); sv_fmt_int(a, sv_clampi(u->cpu_peak, 0, 999)); }
         sv_cat(t, a, sizeof t);
         if (!u->shed) sv_cat(t, " %", sizeof t);
-        cv_text_r(210, 104, &AF_S, t, u->shed ? T_ACCENT : T_DIM, T_SURF);
+        cv_text_r(210, 107, &AF_S, t, u->shed ? T_ACCENT : T_DIM, T_SURF);
         sv_cpy(t, "MISS ", sizeof t);              /* (Overfall FM) halves not finished in time: a crack each */
         sv_fmt_int(a, u->miss);
         sv_cat(t, a, sizeof t);
-        cv_text_on(30, 104, &AF_S, t, u->miss ? T_ACCENT : T_DIM, T_SURF);   /* (under the cores, left of SHED) */
+        cv_text_on(30, 107, &AF_S, t, u->miss ? T_ACCENT : T_DIM, T_SURF);   /* (under the cores, left of SHED) */
     }
 }
 /* the copy's bar of a layer, worked out again when it changed */

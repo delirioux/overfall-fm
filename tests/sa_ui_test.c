@@ -1506,7 +1506,7 @@ int main(int argc, char **argv)
     static uint8_t ld[SV_LD_N];
     for (int i = 0; i < SV_LD_N; ++i) ld[i] = (uint8_t)(55 + (i * 37 % 40) + (i % 50 == 7 ? 70 : 0));
     ui.ld = ld, ui.ld_w = 0;
-    ui.cpu = 64, ui.cpu_high = 81, ui.peak = 92, ui.miss = 3, ui.pk_seq = 12, ui.pk_ev = 31;
+    ui.cpu = 64, ui.cpu_high = 81, ui.peak = 92, ui.miss = 3, ui.pk_seq = 12, ui.pk_ev = 31, ui.wk_peak = 138, ui.wk_seq = 14, ui.wk_ev = 47;
     shot("20d_diag");
     sv_knob(&ui, SV_K1, -1);
     CHECK(ui.loadm == 0, "DIAG OFF");
