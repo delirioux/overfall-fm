@@ -14,13 +14,13 @@
 #include <valgrind/callgrind.h>
 #include "../web/emu/sa_web.c"
 
-static int half_style = -2, half_bar = -1, cur = -2;
+static int half_style = -2, half_bar = -1, cur = -2, bar0;   /* bar0: the style's first bar (bars counted from it) */
 static uint32_t nh;
 static double r1, r2;
 static void dump(const char *what, int bar)
 {
     char t[80];
-    snprintf(t, sizeof t, "%s S%d B%d H%u R%u", what, cur, bar, nh, r1 > 0 ? (unsigned)(r2 / r1 * 1000.0) : 1000u);
+    snprintf(t, sizeof t, "%s S%d B%d H%u R%u", what, cur, bar - bar0, nh, r1 > 0 ? (unsigned)(r2 / r1 * 1000.0) : 1000u);
     CALLGRIND_DUMP_STATS_AT(t);
     nh = 0;
     r1 = r2 = 0;
@@ -38,7 +38,7 @@ static void play(double secs)
         nh++;
         r1 += lm_load2(-1, 0);
         r2 += lm_load2(-1, 1);
-        bool halfmode = cur == half_style && sa_g.bar == half_bar;
+        bool halfmode = cur == half_style && sa_g.bar - bar0 == half_bar;
         if (halfmode) dump("half", sa_g.bar);
         else if (sa_g.bar != bar) {
             if (cur != half_style) dump("bar", bar);
@@ -73,6 +73,7 @@ int main(int argc, char **argv)
         for (int i = 0; i < 10; ++i) web_render(441);
         if (!sa_g.playing) sa_play(&sa_g, true);
         cur = k;
+        bar0 = sa_g.bar;
         CALLGRIND_ZERO_STATS;
         play(30);
     }
