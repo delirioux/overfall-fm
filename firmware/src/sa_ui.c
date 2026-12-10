@@ -147,7 +147,7 @@ static void sv_draw_card(sa_ui *u, int i, const sv_card *c)
     if (c->pend)                                   /* waiting for REC: an outline in the second colour */
         cv_rrect(2, 2, SV_CARD_W - 4, SV_CARD_H - 4, 3, T_SURF, T_ACCENT);
     if (c->off) {
-        cv_rect(SV_CARD_W / 2 - 6, SV_CARD_H / 2, 12, 1, T_DIM);
+        cv_rect(0, 0, SV_CARD_W, SV_CARD_H, T_BG);  /* (Overfall FM) a setting that does nothing here: hidden */
     } else {
         cv_text_fit(5, 3, &AF_S, c->label, lc, T_SURF, SV_CARD_W - 8);
         const aafont_t *vf = text_w(&AF_M, c->val) <= SV_CARD_W - 8 ? &AF_M : &AF_S;
@@ -368,12 +368,14 @@ static int sv_pages(const sa_ui *u, int *p)
         p[n++] = SVP_HAND;
         return n;
     }
-    p[n++] = SVP_TRACK;
-    p[n++] = SVP_HOME;
-    {   int nr = 0;                                 /* (Overfall FM) SOUND's rows, the engine's (Overfall's pages) */
+    if (u->sedit) {                                /* (Overfall FM) SOUND EDIT: the engine's own pages only */
+        int nr = 0;
         sa_px_rows(sv_px_eng(u), &nr);
         for (int r = 0; r < nr && r < 6; ++r) p[n++] = SVP_PX0 + r;
+        if (n) return n;
     }
+    p[n++] = SVP_TRACK;
+    p[n++] = SVP_HOME;                             /* (SOUND; its engine's pages: SEQ, SOUND EDIT) */
     p[n++] = SVP_ARP;
     p[n++] = SVP_GATE;
     p[n++] = SVP_SPACE;                            /* (Overfall FM: Siren Space, in place of PAN and PAN 3D; one page:
@@ -2059,30 +2061,158 @@ static void sv_panel_3d(sa_ui *u)
 
 /* PUMP: the layer's gain over a beat, down on the kick (or the beat) and back over RELEASE */
 /* (Overfall FM) SOUND, a row of the engine's (Overfall's SOUND pages): the sound, its engine, how much is edited */
+static bool sv_streq(const char *a, const char *b)   /* (no libc on the FM-1) */
+{
+    while (*a && *a == *b) { ++a; ++b; }
+    return *a == *b;
+}
+/* (Overfall FM) SOUND EDIT's graphs: parameter i's place over its range, 0..1 (as its card's bar) */
+static float sv_px_pos(const sa_ui *u, int i)
+{
+    int nd = 0;
+    const sa_pxd *d = sa_px_list(sv_px_eng(u), &nd);
+    if (!d || i < 0 || i >= nd) return 0.0f;
+    int snd = u->g->s.code[sv_clampi(u->layer, 0, SA_LAYERS - 1)].sound, b = sv_px_b(u, i), top = sa_px_top(&d[i]);
+    int at = b ? b : sa_px_byte(&d[i], sv_px_preset(snd, i));
+    return top > 1 ? (float)(at - 1) / (float)(top - 1) : 0.0f;
+}
+/* an envelope's shape: attack, decay (or RING, TAPE END) to the sustain level, held, release; each time's width by its
+ * knob (its range's curve), the stage hi (0..3, -1 none) in the accent, the area under it filled */
+static void sv_env_draw(int32_t x0, int32_t y0, int32_t w, int32_t h, float a, float dc, float su, float rl, int hi,
+                        bool has_d, bool has_s, bool has_r)
+{
+    int32_t seg = w * 22 / 100;
+    int32_t wa = 3 + (int32_t)(a * (float)seg), wd = has_d ? 3 + (int32_t)(dc * (float)seg) : 0;
+    int32_t wr = has_r ? 3 + (int32_t)(rl * (float)seg) : 0, ws = w - wa - wd - wr;
+    float sl = has_s ? su : has_d ? 0.0f : 1.0f;    /* (no SUSTAIN: a decay dies away; neither: held full) */
+    int32_t base = y0 + h, py = -1;
+    uint16_t fill = ux_mix(T_SURF, T_THEME, 22);
+    for (int32_t x = 0; x < w; ++x) {
+        float lv;
+        int st;
+        if (x < wa) { lv = (float)x / (float)wa; st = 0; }
+        else if (x < wa + wd) { float k = (float)(x - wa) / (float)wd; lv = sl + (1.0f - sl) * (1.0f - k) * (1.0f - k); st = 1; }
+        else if (x < wa + wd + ws) { lv = sl; st = 2; }
+        else { float k = (float)(x - wa - wd - ws) / (float)(wr > 0 ? wr : 1); lv = sl * (1.0f - k) * (1.0f - k); st = 3; }
+        int32_t y = base - (int32_t)(lv * (float)h);
+        if (y < base) cv_rect(x0 + x, y, 1, base - y, st == hi ? ux_mix(T_SURF, T_ACCENT, 30) : fill);
+        if (py >= 0) cv_line_t(x0 + x - 1, py, x0 + x, y, st == hi ? T_ACCENT : T_THEME, 2);
+        py = y;
+    }
+    static const char *const L[4] = {"A", "D", "S", "R"};
+    const int32_t at[4] = {wa / 2, wa + wd / 2, wa + wd + ws / 2, wa + wd + ws + wr / 2};
+    const bool on[4] = {true, has_d, true, has_r};
+    for (int k = 0; w >= 100 && k < 4; ++k)   /* (the small ones: no letters) */
+        if (on[k]) cv_text_on(x0 + at[k] - 3, base + 4, &AF_S, L[k], k == hi ? T_ACCENT : T_DIM, T_SURF);
+}
+/* FM's ALGO: the operators as boxes, who modulates whom, the ones heard filled, OP 4's FEEDBACK a loop */
+static void sv_fm_algo(int algo, float fb)
+{
+    /* (each algo: the boxes' places, then its arrows: from, to; 0 the out) */
+    static const int16_t PX[4][4][2] = {{{176, 50}, {124, 50}, {72, 50}, {20, 50}},
+                                        {{60, 76}, {60, 30}, {150, 76}, {150, 30}},
+                                        {{105, 76}, {45, 30}, {105, 30}, {165, 30}},
+                                        {{45, 76}, {105, 76}, {165, 76}, {105, 30}}};
+    static const int8_t AR[4][3][2] = {{{4, 3}, {3, 2}, {2, 1}}, {{2, 1}, {4, 3}, {0, 0}}, {{2, 1}, {3, 1}, {4, 1}},
+                                       {{4, 1}, {4, 2}, {4, 3}}};
+    static const uint8_t CAR[4] = {0x1, 0x5, 0x1, 0x7};   /* (the ones heard: bit 0 OP 1) */
+    const int32_t bw = 30, bh = 18;
+    algo = sv_clampi(algo, 0, 3);
+    for (int k = 0; k < 3; ++k) {
+        int f = AR[algo][k][0], t = AR[algo][k][1];
+        if (!f) continue;
+        int32_t fx = PX[algo][f - 1][0], fy = PX[algo][f - 1][1], tx = PX[algo][t - 1][0], ty = PX[algo][t - 1][1];
+        if (fy == ty) cv_line_t(fx, fy + bh / 2, tx + bw, ty + bh / 2, T_MID, 2);   /* (side by side: right to left) */
+        else cv_line_t(fx + bw / 2, fy + bh, tx + bw / 2, ty, T_MID, 2);
+    }
+    for (int o = 0; o < 4; ++o) {
+        int32_t x = PX[algo][o][0], y = PX[algo][o][1];
+        bool car = (CAR[algo] >> o) & 1u;
+        if (car) cv_line_t(x + bw / 2, y + bh, x + bw / 2, 104, T_THEME, 2);
+        cv_rrect(x, y, bw, bh, 3, car ? T_THEME : ux_mix(T_SURF, T_TEXT, 18), T_SURF);
+        char t[3] = {'0' + (char)(o + 1), 0, 0};
+        cv_text_on(x + bw / 2 - 3, y + 4, &AF_S, t, car ? T_SURF : T_TEXT, car ? T_THEME : ux_mix(T_SURF, T_TEXT, 18));
+    }
+    cv_rect(14, 104, 178, 2, T_THEME);
+    cv_text_on(198, 99, &AF_S, "OUT", T_THEME, T_SURF);
+    {   /* OP 4's FEEDBACK: a loop over its box, as bright as it is strong */
+        int32_t x = PX[algo][3][0], y = PX[algo][3][1];
+        uint16_t c = fb > 0.02f ? ux_mix(T_SURF, T_ACCENT, 30 + (int)(fb * 70.0f)) : T_LINE;
+        cv_rect(x + bw, y + bh / 2, 6, 2, c);
+        cv_rect(x + bw + 4, y - 6, 2, bh / 2 + 8, c);
+        cv_rect(x + bw / 2, y - 6, bw / 2 + 6, 2, c);
+        cv_rect(x + bw / 2, y - 6, 2, 6, c);
+    }
+}
 static void sv_panel_px(sa_ui *u, int row)
 {
     static const char *const EN[5] = {"ANALOG", "FM", "PHYSICAL", "WAVETABLE", "TAPE"};
     int e = sv_px_eng(u), nd = 0, nr = 0, ne = 0;
-    sa_px_list(e, &nd);
+    const sa_pxd *d = sa_px_list(e, &nd);
     const sa_pxrow *r = sa_px_rows(e, &nr);
     const sa_code *c = &u->g->s.code[sv_clampi(u->layer, 0, SA_LAYERS - 1)];
     char t[40], a[8];
     for (int i = 0; i < nd; ++i) ne += sv_px_b(u, i) != 0;
-    sv_cpy(t, sas_of(c->sound)->name, sizeof t);
-    cv_text_on(10, 26, &AF_M, t, ne ? T_ACCENT : T_THEME, T_SURF);
-    sv_cpy(t, e >= 0 && e < 5 ? EN[e] : "", sizeof t);
+    const char *title = r && row < nr ? r[row].title : "";
+    sv_cpy(t, e >= 0 && e < 5 ? EN[e] : "", sizeof t);   /* (Overfall FM) SOUND EDIT: the engine, the page, the sound */
     sv_cat(t, ": ", sizeof t);
-    sv_cat(t, r && row < nr ? r[row].title : "", sizeof t);
-    sv_label(10, 52, t, T_TEXT);
-    if (ne) {
-        sv_fmt_int(t, ne);
-        sv_cat(t, " OF ", sizeof t);
-        sv_fmt_int(a, nd);
-        sv_cat(t, a, sizeof t);
-        sv_cat(t, " EDITED (THE LIT CARDS)", sizeof t);
-    } else sv_cpy(t, "AS MADE", sizeof t);
-    sv_label(10, 72, t, T_MID);
-    sv_label(10, 92, "AT ONCE; KEPT WITH THIS SOUND", T_DIM);
+    sv_cat(t, title, sizeof t);
+    cv_text_on(10, 4, &AF_S, t, T_TEXT, T_SURF);
+    cv_free_text(120, 4, &AF_S, sas_of(c->sound)->name, ne ? T_ACCENT : T_MID, T_SURF, 112);
+    int hot = u->hot_ms > 0 && u->hot >= 0 && u->hot < 4 ? u->hot : -1;
+    /* an envelope's row: its parameters by name (ATTACK, DECAY / RING / TAPE END, SUSTAIN, RELEASE) */
+    int ia = -1, idc = -1, isu = -1, irl = -1, hs = -1;
+    for (int j = 0; r && row < nr && j < 4; ++j) {
+        int i = r[row].p[j];
+        if (i < 0 || i >= nd) continue;
+        const char *n = d[i].name;
+        int st = sv_streq(n, "ATTACK") ? 0 : sv_streq(n, "DECAY") || sv_streq(n, "RING") || sv_streq(n, "TAPE END") ? 1 :
+                 sv_streq(n, "SUSTAIN") ? 2 : sv_streq(n, "RELEASE") ? 3 : -1;
+        if (st == 0) ia = i; else if (st == 1) idc = i; else if (st == 2) isu = i; else if (st == 3) irl = i;
+        if (j == hot) hs = st;
+    }
+    bool envrow = (ia >= 0 || idc >= 0) && irl >= 0;
+    if (e == 1 && row == 0) {                      /* FM: ALGO */
+        int nd2 = 0;
+        const sa_pxd *dd = sa_px_list(e, &nd2);
+        int b = sv_px_b(u, 0);
+        float al = b ? sa_px_val(&dd[0], b) : sv_px_preset(c->sound, 0);
+        sv_fm_algo((int)(al + 0.5f), sv_px_pos(u, 1));
+    } else if (e == 1 && row >= 1 && row <= 2) {   /* FM: RATIOS, LEVELS: a bar each, OP 1 .. 4 */
+        for (int k = 0; k < 4; ++k) {
+            int i = r[row].p[k];
+            float f = sv_px_pos(u, i);
+            int32_t x = 24 + k * 52, hh = 10 + (int32_t)(f * 60.0f);
+            cv_rect(x, 26, 28, 70, ux_mix(T_SURF, T_LINE, 60));
+            cv_rect(x, 96 - hh, 28, hh, k == hot ? T_ACCENT : T_THEME);
+            sv_cpy(t, "OP ", sizeof t);
+            sv_fmt_int(a, k + 1);
+            sv_cat(t, a, sizeof t);
+            cv_text_on(x + 1, 102, &AF_S, t, k == hot ? T_ACCENT : T_DIM, T_SURF);
+        }
+    } else if (e == 1 && (row == 3 || row == 4)) { /* FM: DECAYS, SUSTAINS: each operator's own envelope */
+        for (int k = 0; k < 4; ++k) {
+            float dc = sv_px_pos(u, 11 + k), su = sv_px_pos(u, 15 + k);
+            sv_env_draw(10 + k * 56, 30, 48, 56, 0.0f, dc, su, 0.15f, k == hot ? (row == 3 ? 1 : 2) : -1, true, true, true);
+            sv_cpy(t, "OP ", sizeof t);
+            sv_fmt_int(a, k + 1);
+            sv_cat(t, a, sizeof t);
+            cv_text_on(16 + k * 56, 20, &AF_S, t, k == hot ? T_ACCENT : T_MID, T_SURF);
+        }
+    } else if (envrow) {                           /* an envelope: its shape */
+        sv_env_draw(14, 26, 212, 64, ia >= 0 ? sv_px_pos(u, ia) : 0.0f, idc >= 0 ? sv_px_pos(u, idc) : 0.0f,
+                    isu >= 0 ? sv_px_pos(u, isu) : 0.0f, sv_px_pos(u, irl), hs, idc >= 0, isu >= 0, true);
+    } else {
+        if (ne) {
+            sv_fmt_int(t, ne);
+            sv_cat(t, " OF ", sizeof t);
+            sv_fmt_int(a, nd);
+            sv_cat(t, a, sizeof t);
+            sv_cat(t, " EDITED (THE LIT CARDS)", sizeof t);
+        } else sv_cpy(t, "AS MADE", sizeof t);
+        sv_label(10, 40, t, T_MID);
+        sv_label(10, 60, "AT ONCE; KEPT WITH THIS SOUND", T_DIM);
+    }
 }
 static void sv_panel_pump(sa_ui *u)
 {
@@ -2131,6 +2261,7 @@ static void sv_panel_synth_home(sa_ui *u)
     const sa_code *lc = sv_live(u);
     bool mute = u->g->s.live[u->layer].mute, off = lc->pat == SA_PAT_OFF && !lc->own;
     cv_free_text(10, 40, &AF_M, sas_of(lc->sound)->name, mute || off ? T_DIM : T_THEME, T_SURF, 220);
+    if (sv_px_eng(u) >= 0) sv_label(10, 66, "SEQ: SOUND EDIT", T_DIM);   /* (Overfall FM) its engine's pages */
     sv_scope(u, 8, 92, 224, 26, mute || off ? T_DIM : T_THEME);   /* (the bottom, the whole width) */
 }
 
@@ -2249,8 +2380,8 @@ static void sv_panel_layer(sa_ui *u)
         sv_panel_feel(u);
         return;
     }
+    if (pg >= SVP_PX0) { sv_panel_px(u, pg - SVP_PX0); return; }   /* (Overfall FM) SOUND EDIT: the whole panel */
     sv_layer_top(u, u->layer);
-    if (pg >= SVP_PX0) { sv_panel_px(u, pg - SVP_PX0); return; }   /* (Overfall FM) SOUND */
     switch (pg) {
     case SVP_HOME: sv_panel_synth_home(u); break;
     case SVP_TRACK: sv_panel_synth_home(u); break;   /* (Overfall FM) its pattern and its scope */
@@ -2901,6 +3032,7 @@ static void sv_view(sa_ui *u, int v)
     v = sv_clampi(v, 0, SV_VIEWS - 1);
     u->view = v;
     u->fx = 0;
+    u->sedit = false;
     u->rec = false;
     u->force = true;
     u->home2 = 0;
@@ -3820,6 +3952,11 @@ static void sv_button_i(sa_ui *u, int b, bool down)
                                                     * DIAG */
                 u->menu5 = true;
                 u->force = true;
+            } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_LAYER && u->sedit) {   /* (Overfall FM) SOUND
+                                                    * EDIT: back to SOUND */
+                u->sedit = false;
+                u->fx = 1;                         /* (SOUND: TRACK's next) */
+                u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page != SV_PG_MAIN) {
                 int from = u->page == SV_PG_LAYER || u->page == SV_PG_EDIT ? sv_ord_of(u, u->view) : u->hsel;
                 sv_view(u, SV_V_HOME);
@@ -3975,6 +4112,12 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             u->req_slot = sv_clampi(u->style_pick, 0, SAS_NSTYLES - 1);
             u->hot = 0, u->hot_ms = 700;
             break;
+        }
+        if (u->page == SV_PG_LAYER && u->layer >= 0 && !u->sedit && sv_page_now(u) == SVP_HOME && !sa_pending(g)) {
+            int nr = 0;                            /* (Overfall FM) SOUND: SEQ opens SOUND EDIT, its engine's pages (what
+                                                    * waits to drop: SEQ drops it first, as anywhere) */
+            sa_px_rows(sv_px_eng(u), &nr);
+            if (nr) { u->sedit = true; u->fx = 0; u->force = true; break; }
         }
         sa_drop(g);
         u->changed = true;

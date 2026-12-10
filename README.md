@@ -32,10 +32,13 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
 
 1. **Tracks:** a GROOVE track on top, then up to six tracks, built up one by one: DRUMS, BASS, CHORDS, LEAD, ARP (a
    chord arpeggiated) and SFX (risers, impacts, textures now and then). An empty groove has none; a generated one
-   only some. Each has its own sound, pages, volume, mute and solo. A synth track's sound is edited as on Overfall,
-   after its HOME page: a page a row of its engine's (FM: ALGO, RATIOS, LEVELS, DECAYS, SUSTAINS, AMP, OP 1 to OP 4 on
-   the knobs; ANALOG: OSC, CHARACTER, FILTER, FILTER ENV, AMP ENV; PHYSICAL, WAVETABLE and TAPE theirs), at once, the
-   edited cards lit; the edits stay with that sound on that track, in the pattern and the session.
+   only some. Each has its own sound, pages, volume, mute and solo. A synth track's FX pages: TRACK, SOUND (CUTOFF,
+   RESO, DRIVE, ENV), ARP, GATE, SPACE, PUMP, FEEL, FEEL 2, MANUAL. Its sound's fine-tuning is SOUND EDIT: SEQ on SOUND,
+   then FX turns the engine's pages, as Overfall's (FM: ALGO, RATIOS, LEVELS, DECAYS, SUSTAINS, AMP, OP 1 to OP 4 on the
+   knobs; ANALOG: OSC, CHARACTER, FILTER, FILTER ENV, AMP ENV; PHYSICAL, WAVETABLE and TAPE theirs), HOME back to SOUND.
+   Drawn: the envelopes' shapes (the stage turned lit), FM's operators and who modulates whom, a bar or an envelope
+   each. At once, the edited cards lit; the edits stay with that sound on that track, in the pattern and the session. A
+   setting that does nothing on a track is hidden.
 2. **Patterns:** SAVE twice (SAVE's second page, PATTERNS on STORE) stores the band exactly as it sounds into one of 8 patterns; nothing is saved until you do.
 3. **CHAIN:** patterns in order, each played as often as you set: that is the song.
 4. **The composer:** GENERATE writes a track's part, or a whole new groove, when you ask for it.

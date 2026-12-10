@@ -19,7 +19,7 @@ typedef struct { const char *title; int8_t p[4]; } sa_pxrow;   /* (p: the parame
 #define SA_PX_N 22                                  /* the most parameters an engine has (FM 21) */
 
 static const char *const PX_WAVE[4] = {"SAW", "SQUARE", "TRIANGLE", "SINE"};
-static const char *const PX_ALGO[4] = {"4>3>2>1", "2>1 + 4>3", "2+3+4>1", "4>1,2,3"};
+static const char *const PX_ALGO[4] = {"CHAIN", "2 PAIRS", "3 TO 1", "1 TO 3"};   /* (SOUND EDIT draws them) */
 static const char *const PX_PMT[17] = {"STRING", "BLOWN", "MARIMBA", "VIBES", "BELL", "KALIMBA", "RAIN", "DROPS",
                                        "WATERFALL", "THUNDER", "SLEIGH", "HANDBELL", "CHURCH", "CELESTA", "E-GUITAR",
                                        "AMP GUITAR", "SCRATCH"};
@@ -41,7 +41,7 @@ static const sa_pxrow PXR_AN[] = {{"OSC", {0, 1, 2, 3}}, {"CHARACTER", {4, 5, 6,
                                   {"FILTER ENV", {11, 12, 13, 14}}, {"AMP ENV", {15, 16, 17, 18}}};
 /* FM */
 static const sa_pxd PXD_FM[] = {
-    {"ALGO", PXU_ENUM, 0, 3, PX_ALGO}, {"FEEDBACK", PXU_PCT, 0, 1, 0}, {"VEL>BRIGHT", PXU_PCT, 0, 1, 0},
+    {"ALGO", PXU_ENUM, 0, 3, PX_ALGO}, {"FEEDBK", PXU_PCT, 0, 1, 0}, {"VEL>BRT", PXU_PCT, 0, 1, 0},
     {"OP 1", PXU_X, 0.25f, 16, 0}, {"OP 2", PXU_X, 0.25f, 16, 0}, {"OP 3", PXU_X, 0.25f, 16, 0}, {"OP 4", PXU_X, 0.25f, 16, 0},
     {"OP 1", PXU_PCT, 0, 1, 0}, {"OP 2", PXU_PCT, 0, 1, 0}, {"OP 3", PXU_PCT, 0, 1, 0}, {"OP 4", PXU_PCT, 0, 1, 0},
     {"OP 1", PXU_S, 0.01f, 8, 0}, {"OP 2", PXU_S, 0.01f, 8, 0}, {"OP 3", PXU_S, 0.01f, 8, 0}, {"OP 4", PXU_S, 0.01f, 8, 0},

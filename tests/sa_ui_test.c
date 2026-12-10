@@ -185,6 +185,12 @@ static void open_track(int v)                     /* (Overfall FM) HOME, PRESETS
     if (at) press(SV_B_FX);
 }
 static void to_view(int v) { open_track(v); }     /* (a layer, from HOME) */
+static bool sv_pages_has(int pg)                   /* (Overfall FM) pg in the FX loop of the track open */
+{
+    int p[SV_MAXPAGES], n = sv_pages(&ui, p);
+    for (int k = 0; k < n; ++k) if (p[k] == pg) return true;
+    return false;
+}
 static void fx_to(int pg)                         /* FX until the page */
 {
     for (int k = 0; k < SV_MAXPAGES && sv_page_now(&ui) != pg; ++k) press(SV_B_FX);
@@ -453,7 +459,12 @@ int main(int argc, char **argv)
         CHECK(fm >= 0, "an FM bass sound");
         g.s.code[SA_L_BASS].sound = g.ed[SA_L_BASS].sound = (uint16_t)fm;
         sa_px_rows(1, &nr);
-        fx_to(SVP_PX0 + 1);
+        fx_to(SVP_HOME);
+        CHECK(!sv_pages_has(SVP_PX0), "(Overfall FM) FX: the engine's pages not in its loop");
+        press(SV_B_SEQ);
+        CHECK(ui.sedit && sv_page_now(&ui) == SVP_PX0, "SOUND, SEQ: SOUND EDIT, ALGO first");
+        shot("07b_fm_algo");
+        press(SV_B_FX);
         sv_cards_of(&ui, c);
         CHECK(sv_page_now(&ui) == SVP_PX0 + 1 && nr == 6 && !strcmp(c[0].label, "OP 1") && !c[0].pend,
               "FM: six rows, RATIOS: OP 1 .. OP 4, as made (%s)", c[0].label);
@@ -462,6 +473,12 @@ int main(int argc, char **argv)
         CHECK(g.s.px[2].snd == fm && g.s.px[2].v[4] && !g.s.px[2].v[3] && c[1].pend && !c[0].pend && !sa_pending(&g),
               "OP 2 turned: kept for this sound, at once, its card lit (%s)", c[1].val);
         shot("07a_bass_sound_fm");
+        press(SV_B_FX); press(SV_B_FX); press(SV_B_FX);
+        shot("07c_fm_sustains");
+        press(SV_B_FX);
+        shot("07d_fm_amp");
+        press(SV_B_HOME);
+        CHECK(!ui.sedit && sv_page_now(&ui) == SVP_HOME && ui.page == SV_PG_LAYER, "SOUND EDIT, HOME: back to SOUND");
         g.s.code[SA_L_BASS].sound = g.ed[SA_L_BASS].sound = (uint16_t)was;
         sv_cards_of(&ui, c);
         CHECK(g.s.px[2].snd == fm && (sv_px_eng(&ui) != 1 || !c[1].pend), "another sound: the edits not on it (kept for the FM one)");

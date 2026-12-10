@@ -1,5 +1,5 @@
-boot: start page                   screen 40058868 sound 030a5dc5 page 8 bpm 175
-start: NEW EMPTY GROOVE picked     screen 40058868 sound 5423ddc5 page 8 bpm 175
+boot: start page                   screen 146f9864 sound 030a5dc5 page 8 bpm 175
+start: NEW EMPTY GROOVE picked     screen 146f9864 sound 5423ddc5 page 8 bpm 175
 empty groove: HOME                 screen f80d72a3 sound 3a0addc5 page 0 bpm 120
 GENERATE                           screen e339a254 sound d9569dc5 page 0 bpm 120
 playing                            screen 98889051 sound daf55698 page 0 bpm 120
@@ -24,28 +24,28 @@ track 6                            screen 2ce300a0 sound 6349d3ed page 0 bpm 120
 track 6 FX                         screen 44d59005 sound 401e0941 page 0 bpm 120
 track 6 knobs                      screen 1ced048d sound 290cb46a page 0 bpm 120
 HOME: PARTS                        screen 8869c77e sound f851407b page 0 bpm 120
-HOME: GROOVE                       screen 90db51c2 sound 871858a5 page 0 bpm 120
-HOME: ADD TRACK                    screen dff3dc08 sound b439b933 page 0 bpm 120
-HOME: back                         screen 320f7e7d sound e231adb2 page 0 bpm 120
+HOME: GROOVE                       screen 20fc07b6 sound 871858a5 page 0 bpm 120
+HOME: ADD TRACK                    screen 0a6de904 sound b439b933 page 0 bpm 120
+HOME: back                         screen 0051526d sound e231adb2 page 0 bpm 120
 KEY                                screen b4fb91ef sound fe56817d page 2 bpm 120
 KEY turned                         screen 0521f5c2 sound 0f47fd55 page 2 bpm 120
-MIXER                              screen 66bc090c sound 6bf1eeb0 page 5 bpm 120
+MIXER                              screen 77716c64 sound 6bf1eeb0 page 5 bpm 120
 MIXER level                        screen 3098ec17 sound d09330a3 page 5 bpm 120
-STYLE                              screen 45cc084a sound d625d0bf page 5 bpm 120
-LIVE                               screen 131e4df5 sound b761ab34 page 5 bpm 120
-PATTERNS                           screen 08c3084b sound 3eaacf6e page 4 bpm 120
-SAVE                               screen 8037868d sound f738c433 page 3 bpm 120
+STYLE                              screen 6f30ea42 sound d625d0bf page 5 bpm 120
+LIVE                               screen cf039839 sound b761ab34 page 5 bpm 120
+PATTERNS                           screen 4b9af1f3 sound 3eaacf6e page 4 bpm 120
+SAVE                               screen 7e643ed1 sound f738c433 page 3 bpm 120
 CHAIN                              screen 6dbf55a8 sound f5352739 page 5 bpm 120
-back                               screen fed41097 sound dbbbf9b5 page 5 bpm 120
-EDIT                               screen 48cfdb8f sound 85998967 page 5 bpm 120
-a key                              screen 73313da7 sound c3e31f91 page 5 bpm 120
-MIDI note                          screen 7f02a587 sound 7de72e28 page 5 bpm 120
+back                               screen e0b5f2e3 sound dbbbf9b5 page 5 bpm 120
+EDIT                               screen 10415c7b sound 85998967 page 5 bpm 120
+a key                              screen 841a2d93 sound c3e31f91 page 5 bpm 120
+MIDI note                          screen 428e6eb3 sound 7de72e28 page 5 bpm 120
 stopped, tails                     screen 76548cb2 sound 91e03afe page 0 bpm 120
-HOME held: start page              screen 106af539 sound 6abc9dc5 page 8 bpm 120
+HOME held: start page              screen 3a658005 sound 6abc9dc5 page 8 bpm 120
 MENU                               screen 17cb2a67 sound 3a0addc5 page 3 bpm 120
-MIDI OUT                           screen c177303c sound 3a0addc5 page 3 bpm 120
-SYSTEM                             screen 931274a0 sound 3a0addc5 page 3 bpm 120
-SESSIONS                           screen 1bde2bf1 sound 3a0addc5 page 3 bpm 120
+MIDI OUT                           screen a36e2e84 sound 3a0addc5 page 3 bpm 120
+SYSTEM                             screen 8c005fbc sound 3a0addc5 page 3 bpm 120
+SESSIONS                           screen 9d0d5af5 sound 3a0addc5 page 3 bpm 120
 HOME                               screen 76548cb2 sound 3a0addc5 page 0 bpm 120
 session save 1 load 0
 flash after the walk               flash af1534f7
