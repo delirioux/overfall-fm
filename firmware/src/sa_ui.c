@@ -1532,7 +1532,17 @@ static void sv_panel_diag(sa_ui *u)
         sv_fmt_int(a, sv_clampi(u->peak, 0, 999));
         sv_cat(t, a, sizeof t);
         sv_cat(t, " %", sizeof t);
-        cv_text_on(30, 54, &AF_S, t, u->peak >= 100 ? T_ACCENT : u->peak >= 85 ? T_TEXT : T_THEME, T_SURF);
+        cv_text_on(6, 54, &AF_S, t, u->peak >= 100 ? T_ACCENT : u->peak >= 85 ? T_TEXT : T_THEME, T_SURF);
+        sv_cpy(t, "SEQ ", sizeof t);           /* (Overfall FM) of it: the sequencer, the notes started, the rest the voices */
+        sv_fmt_int(a, sv_clampi(u->pk_seq, 0, 999));
+        sv_cat(t, a, sizeof t);
+        sv_cat(t, " NOTE ", sizeof t);
+        sv_fmt_int(a, sv_clampi(u->pk_ev, 0, 999));
+        sv_cat(t, a, sizeof t);
+        sv_cat(t, " VOICE ", sizeof t);
+        sv_fmt_int(a, sv_clampi(u->peak - u->pk_seq - u->pk_ev, 0, 999));
+        sv_cat(t, a, sizeof t);
+        cv_text_on(84, 54, &AF_S, t, T_MID, T_SURF);
         cv_rect(30, 72, 180, 1, T_LINE);
         for (int k = 0; k < 2; ++k) {              /* (Overfall FM) each core: now, and the highest so far */
             int now = k ? u->cpu1 : u->cpu, hi = k ? u->cpu1_high : u->cpu_high;

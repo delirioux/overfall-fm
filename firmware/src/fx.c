@@ -932,7 +932,8 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, 67
 /* (Overfall FM) each part's time this audio half (TIMER4 ticks; 4, 5: ARP's and SFX's side): the tracks' load meters
  * (audio.c makes them a share, sa_part_q8) */
 volatile uint32_t sa_part_ticks[NTRK + 2];
-volatile uint8_t sa_diag;                               /* (Overfall FM) MENU > DIAG on: the parts timed (sa_fw.c sets it) */
+volatile uint8_t sa_diag;
+static uint32_t dg_ev;                                  /* (Overfall FM) DIAG: this half's ticks in the note events */                               /* (Overfall FM) MENU > DIAG on: the parts timed (sa_fw.c sets it) */
 volatile uint16_t sa_part_q8[NTRK + 2];               /* (its share: 256 the whole half) */
 #include "sa_space.c"                                   /* (Overfall FM) Siren Space: each part placed round you */
 static void sa_scope_take(uint32_t part, const int32_t *b, uint32_t n);   /* (sa_fw.c: a layer's wave for its screen) */
@@ -1214,7 +1215,11 @@ static void mix_block(int32_t *out, uint32_t n)
     int32_t mg = fx_usb_fixed ? MASTER_FULL : (int32_t)song.master_q12;   /* (USB LEVEL FIXED: MASTER after) */
     for (i = 0; i < n; i++)
         send_c[i] = send_d[i] = send_r[i] = mix_l[i] = mix_r[i] = 0;
-    events_block(n);
+    {   /* (Overfall FM) DIAG: the note events' share (notes on and off: the voices started) */
+        uint32_t t0 = sa_diag ? SA_TICKS() : 0u;
+        events_block(n);
+        if (sa_diag) dg_ev += SA_TICKS() - t0;
+    }
     perf = perf_begin(n);                               /* the FX hold layer at work (perform.c) */
 #if FELUCCA_CPU2
     c1_side = C1_ON() ? side_cost() : 0u;               /* (Overfall FM) ARP and SFX there whenever it answers */

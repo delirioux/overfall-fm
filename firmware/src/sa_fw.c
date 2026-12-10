@@ -2070,9 +2070,11 @@ static void sa_frame(void)
         static uint32_t pk_at;
         if (now - pk_at >= 1000u) {
             pk_at = now;
-            uint32_t pk = half_pk;
+            uint32_t pk = half_pk, sq = dg_pk_seq, ev = dg_pk_ev, hu = HALF_FRAMES * 1000000u / FS;
             half_pk = 0;
-            sa_u.peak = (int)(pk / FM1_TICKS_PER_US * 100u / (HALF_FRAMES * 1000000u / FS));
+            sa_u.peak = (int)(pk / FM1_TICKS_PER_US * 100u / hu);
+            sa_u.pk_seq = (int)(sq / FM1_TICKS_PER_US * 100u / hu);   /* (what the worst half spent it on) */
+            sa_u.pk_ev = (int)(ev / FM1_TICKS_PER_US * 100u / hu);
         }
     }
     {   /* MENU's CPU: the audio's load (audio.c), read twice a second */

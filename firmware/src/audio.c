@@ -22,6 +22,8 @@ struct felucca_dbg {
 } felucca_dbg __attribute__((section(".noinit")));
 static volatile uint32_t audio_halves, audio_max_us;
 static volatile uint32_t half_pk;
+static uint32_t dg_seq;                                 /* (Overfall FM) DIAG: this half's ticks in the sequencer */
+static volatile uint32_t dg_pk_seq, dg_pk_ev;           /* (the worst half's: its sequencer's and note events' ticks) */
 #define SA_LD_N 192u                                    /* (Overfall FM) DIAG's load scope: a column each 16 halves (46 ms),
                                                          * 192 of them (~9 s): the worst half of each, % (255 at most) */
 static uint8_t sa_ld_ring[SA_LD_N];
@@ -47,8 +49,9 @@ static void sa_audio_pre(uint32_t n);                   /* Overfall FM (sa_fw.c)
 static void sa_audio_post(int32_t *out, uint32_t n);    /* (nothing after the mix yet) */
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
-    uint32_t i;
+    uint32_t i, t0 = sa_diag ? SA_TICKS() : 0u;
     sa_audio_pre(n);
+    if (sa_diag) dg_seq += SA_TICKS() - t0;          /* (Overfall FM) DIAG: the sequencer's share */
     mix_block(out, n);
     sa_audio_post(out, n);
 #if FELUCCA_UAC
@@ -156,8 +159,11 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
             uint32_t all = fm1_ticks() - t0;
             if (all > HALF_FRAMES * 1000000u / FS * FM1_TICKS_PER_US)   /* (Overfall FM) MISS: a crack heard */
                 miss_count++;
-            if (all > half_pk)
+            if (all > half_pk) {
                 half_pk = all;
+                dg_pk_seq = dg_seq, dg_pk_ev = dg_ev;   /* (Overfall FM) DIAG: what the worst half spent on what */
+            }
+            dg_seq = dg_ev = 0;
             if (sa_diag) {                              /* (Overfall FM) DIAG's load scope */
                 static uint32_t ld_max, ld_n;
                 if (all > ld_max) ld_max = all;
