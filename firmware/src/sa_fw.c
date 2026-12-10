@@ -66,56 +66,6 @@ static void sa_scope_side(int sd, const float *y, float g, uint32_t n)
     sa_scope_w[r] = (uint16_t)w;
     sa_scope_ms[r] = fm1_ms;
 }
-/* (Overfall FM) VIEW's EQ: a ring's bands (Goertzel, log spaced 60 Hz .. 4.5 kHz at the ring's 11 kHz), each a level
- * 0..100 over 60 dB; they rise at once and fall back slowly. Eye candy: a log2 by the float's bits */
-static float sa_log2(float x)
-{
-    union { float f; uint32_t u; } v = {x};
-    float e = (float)(int)((v.u >> 23) & 255u) - 127.0f;
-    v.u = (v.u & 0x007FFFFFu) | 0x3F800000u;
-    return e + (v.f - 1.0f) * (1.3466f - 0.3466f * v.f);   /* (the mantissa's, near enough) */
-}
-static void sa_eq(uint32_t p, const int16_t *s, bool on)
-{
-    static const float CO[SV_EQ] = {   /* 2 cos(2 pi f / 11025), f = 60 .. 4500 Hz log spaced */
-        1.99883f, 1.99744f, 1.99438f, 1.98769f, 1.97305f, 1.94107f, 1.87155f, 1.72202f,
-        1.40767f, 0.78076f, -0.32106f, -1.67618f};
-    for (int b = 0; b < SV_EQ; ++b) {
-        int lv = 0;
-        if (on) {
-            float s1 = 0.0f, s2 = 0.0f, c = CO[b];
-            for (uint32_t i = 0; i < SA_SCOPE; ++i) { float s0 = (float)s[i] + c * s1 - s2; s2 = s1; s1 = s0; }
-            float pw = s1 * s1 + s2 * s2 - c * s1 * s2;   /* (amplitude a: about (a N / 2)^2) */
-            if (pw > 1.0f) lv = (int)((sa_log2(pw) * 3.0103f - 72.5f) * (100.0f / 60.0f));   /* (dB: 3.01 log2; full
-                                                              * scale, 32767 * 128 squared, about 132.5 dB: 60 dB under it 0) */
-            lv = lv < 0 ? 0 : lv > 100 ? 100 : lv;
-        }
-        int was = sa_u.eq[p][b];
-        sa_u.eq[p][b] = (uint8_t)(lv >= was ? lv : was > 4 ? was - 4 : 0);
-    }
-}
-/* the open synth layer's wave for its screen: from a rising zero crossing, scaled to its own peak */
-/* (0.8.47) HOME's VIEW: each part's scope (LEAD CHORD BASS, the drums together), from a rising zero crossing, the
- * longer the lower (BASS, DRUMS); quiet small (scaled against a floor, not its own peak) */
-static void sa_scopes(void)
-{
-    static const uint8_t ST[6] = {2, 2, 3, 4, 2, 2};
-    for (uint32_t p = 0; p < 6u; ++p) {          /* (by part: LEAD CHORD BASS DRUMS ARP SFX, rings 0..5) */
-        sa_u.scope_on[p] = 0;
-        int16_t s[SA_SCOPE];
-        uint32_t w = sa_scope_w[p], st = ST[p], at = 0;
-        bool on = fm1_ms - sa_scope_ms[p] <= 120u;
-        for (uint32_t i = 0; i < SA_SCOPE; ++i) s[i] = sa_scope[p][(w + i) & (SA_SCOPE - 1u)];
-        sa_eq(p, s, on);
-        if (!on) continue;
-        for (uint32_t i = 1; i + 54u * st < SA_SCOPE; ++i)
-            if (s[i - 1] < 0 && s[i] >= 0) { at = i; break; }
-        int pk = 3000;
-        for (uint32_t i = 0; i < 54u; ++i) { int a = s[at + i * st] < 0 ? -s[at + i * st] : s[at + i * st]; if (a > pk) pk = a; }
-        for (uint32_t i = 0; i < 54u; ++i) sa_u.scopes[p][i] = (int8_t)(s[at + i * st] * 18 / pk);
-        sa_u.scope_on[p] = 1;
-    }
-}
 static void sa_wave(void)
 {
     sa_u.wave_n = 0;
@@ -2110,7 +2060,6 @@ static void sa_frame(void)
             sv_msg(&sa_u, "THE FLASH FAILED");
         }
     }
-    static bool was_playing;
 #if FELUCCA_CPU2
     {   /* (Overfall FM) MENU > SYSTEM > 2ND CORE: Felucca's own bit (main.c starts core 1 from it at power-on) */
         static uint8_t cpu2_seen = 0xFFu;
@@ -2141,7 +2090,6 @@ static void sa_frame(void)
         sa_u.sess[k].wait = 0;
         sv_msg(&sa_u, sa_ss_save(k) ? "SESSION SAVED" : "THE FLASH FAILED");
     }
-    was_playing = sa_g.playing;
     {   static uint8_t lm_seen;                                /* (a turn restarts the wait: one write, not one a step) */
         uint8_t lm = (uint8_t)(sa_u.loadm | sa_u.msg_s << 1);
         if (lm != lm_seen) { lm_seen = lm; sa_save_ms = now; }
