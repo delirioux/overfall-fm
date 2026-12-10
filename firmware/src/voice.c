@@ -151,7 +151,9 @@ static uint32_t lm_load2(int add, int c1)               /* the load, with one vo
             for (int i = 0; i < OFS_SIDE_N[p - NPART]; ++i) n += v[i].active && !v[i].kill;
             e = lm_eng[p] % LM_N;
         }
-        pc[p] = n ? LM_PART[e] + n * LM_VOICE[e] : 0u;
+        uint32_t vc = LM_VOICE[e];
+        if (p < 3 && ofs_half[p] && (e == LM_AN || e == LM_WT)) vc = vc * 55u / 100u;   /* (half rate: BASS, PAD) */
+        pc[p] = n ? LM_PART[e] + n * vc : 0u;
         np += n != 0;
     }
     for (int p = 0; p < NPART + 2; ++p) {
