@@ -1146,8 +1146,8 @@ int main(int argc, char **argv)
         int acid = 0;
         while (acid < SAS_NSTYLES - 1 && strcmp(SAS_STYLE[acid].name, "ACID")) acid++;
         sas_style_apply(&t, acid, 3, &pool, 0x3F);       /* ACID */
-        CHECK(!strcmp(sas_of(t.code[SA_L_BASS].sound)->name, "ACID") && t.bpm >= 128 && t.bpm <= 134 && t.style == acid,
-              "ACID: the ACID bass, its tempo (%s %d)", sas_of(t.code[SA_L_BASS].sound)->name, t.bpm);
+        CHECK((!strcmp(sas_of(t.code[SA_L_BASS].sound)->name, "ACID LINE") || !strcmp(sas_of(t.code[SA_L_BASS].sound)->name, "SQUARE PUNCH")) && t.bpm >= 128 && t.bpm <= 134 && t.style == acid,
+              "ACID: an acid bass (Overfall's), its tempo (%s %d)", sas_of(t.code[SA_L_BASS].sound)->name, t.bpm);
         int longs = 0, tries = 0, mel = 0;         /* (0.8.43) a fresh groove's LEAD: mostly one that holds its notes;
                                                     * its line mostly a melody over bars */
         for (int k = 0; k < SAS_NSTYLES; ++k)

@@ -84,20 +84,27 @@ static inline __attribute__((always_inline)) void *ofs_far_p(void *p) { void *vo
 #include "sa_ofsynth.c"          /* (Overfall FM) OVERFALL: Overfall's own synths, the last engine */
 
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
+#if FELUCCA_SARDINE
+/* (Overfall FM) Felucca's synth engines retired: Overfall's (OVERFALL, from RAM) and the drums (DRUM, from RAM) play
+ * every sound; the numbers stay (the stores hold them), the others a silent stub (no sound has them) */
+#define ENG_SA_GONE(e) (&ENG_FM4_GONE)
+#else
+#define ENG_SA_GONE(e) (&(e))
+#endif
 static const engine_t *const ENGINES[NENGINES] = {
-    &ENG_ANALOG,                 /* 0 */
+    ENG_SA_GONE(ENG_ANALOG),     /* 0 */
     &ENG_FM4_GONE,               /* 1: reserved (DIGITAL, retired: its sounds convert to FM6, fm4_convert.c) */
-    &ENG_PHASE,                  /* 2 */
-    &ENG_LOFI,                   /* 3 */
-    &ENG_SAMPLE,                 /* 4 */
-    &ENG_FORMANT,                /* 5 VOICE (eng_formant.c: "voice" is a sounding note in voice.c) */
-    &ENG_TRIO,                   /* 6 */
-    &ENG_WHEEL,                  /* 7 */
-    &ENG_GRAIN,                  /* 8 */
-    &ENG_PHYS,                   /* 9 (ENGI_PHYS) */
+    ENG_SA_GONE(ENG_PHASE),                  /* 2 */
+    ENG_SA_GONE(ENG_LOFI),                   /* 3 */
+    ENG_SA_GONE(ENG_SAMPLE),                 /* 4 */
+    ENG_SA_GONE(ENG_FORMANT),                /* 5 VOICE (eng_formant.c: "voice" is a sounding note in voice.c) */
+    ENG_SA_GONE(ENG_TRIO),                   /* 6 */
+    ENG_SA_GONE(ENG_WHEEL),                  /* 7 */
+    ENG_SA_GONE(ENG_GRAIN),                  /* 8 */
+    ENG_SA_GONE(ENG_PHYS),                   /* 9 (ENGI_PHYS) */
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
-    &ENG_NOISE,                  /* 11 */
-    &ENG_FM6,                    /* 12 (ENGI_FM6) */
+    ENG_SA_GONE(ENG_NOISE),                  /* 11 */
+    ENG_SA_GONE(ENG_FM6),                    /* 12 (ENGI_FM6) */
     &ENG_OVERFALL,               /* (Overfall FM: ENGI_OVERFALL, the last) */
 };
 
