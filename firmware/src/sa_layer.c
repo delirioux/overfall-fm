@@ -521,6 +521,25 @@ static void chord_of_bar(sa_groove *g, int bar)
     int bars = h->bars >= 4 ? 4 : h->bars >= 2 ? 2 : 1;
     int i = (bar < 0 ? 0 : bar / bars) % PROG[p].n;
     int d = PROG[p].deg[i], sc = clampi(h->scale, 0, SA_SCALES - 1);
+    {   /* (Overfall FM) ARC's cadence: the build's last bar the dominant, major with its seventh (in minor too: the
+         * leading tone), V7; the drop after it home to i, or, every other cycle, the deceptive cadence (Trugschluss):
+         * VI, then i the bar after; the progression on from there */
+        int n = sa_intro_bars(g->s.intro), len = sa_arc_bars(g->s.arc), b = bar < 0 ? 0 : bar;
+        if (len >= 4 && b >= n) {
+            int q = (b - n) % len, c = (b - n) / len;
+            if (q == len - 1) {
+                int r = (h->key + SCALE[sc][4]) % 12;
+                static const uint8_t V7[4] = {0, 4, 7, 10};
+                for (int t = 0; t < 4; ++t) g->chord_pc[t] = (uint8_t)((r + V7[t]) % 12);
+                g->chord_deg = 4;
+                cpy(g->chord_name, sa_note_name(g->chord_pc[0]), sizeof g->chord_name);
+                cat(g->chord_name, "7", sizeof g->chord_name);
+                return;
+            }
+            if (c >= 1 && q == 0) d = c % 2 ? 0 : 5;   /* (the drop: home, or, every other cycle, VI) */
+            else if (c >= 1 && c % 2 == 0 && q == 1) d = 0;   /* (then home, the bar after) */
+        }
+    }
     if ((SCALE[sc][(d + 4) % 7] - SCALE[sc][d] + 12) % 12 == 6)
         d = (d + 5) % 7;                           /* (a diminished chord in this scale: the chord a third below it,
                                                     * two of its notes the same: dorian's VI the IV, major's VII the

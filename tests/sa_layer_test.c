@@ -586,6 +586,31 @@ int main(void)
         CHECK(c.code[SA_L_ARP].amode != SA_AR_OFF && c.code[SA_L_ARP].chord, "the composed ARP: a chord, arpeggiated");
     }
 
+    {   /* (Overfall FM) ARC's cadence: the build's last bar V7, the drop i, the next cycle's drop VI (Trugschluss), then i */
+        static sa_groove a;
+        sa_init(&a, SR);
+        sa_set_sound(&a, snd, 0);
+        a.s.intro = 0;
+        a.s.arc = 1;                                /* (16 bars) */
+        a.s.harm.prog = 1;                          /* (i VI) */
+        a.s.harm.scale = 0;
+        sa_play(&a, true);
+        int deg[50];
+        char nm[50][8];
+        for (int b = 0; b < 50; ++b) {
+            run_bars(&a, 1);
+            deg[b] = a.chord_deg;
+            snprintf(nm[b], sizeof nm[b], "%s", a.chord_name);
+        }
+        int b0 = a.bar - 49;                        /* (the bar the first one was) */
+        #define AT(x) ((x) - b0)
+        CHECK(AT(15) >= 0 && deg[AT(15)] == 4 && strchr(nm[AT(15)], '7'), "ARC: the build's last bar V7 (%d %s)", deg[AT(15)], nm[AT(15)]);
+        CHECK(deg[AT(16)] == 0, "ARC: the first drop home, i (%d)", deg[AT(16)]);
+        CHECK(deg[AT(31)] == 4 && deg[AT(32)] == 5 && deg[AT(33)] == 0, "ARC: the next V7, VI (Trugschluss), then i (%d %d %d)",
+              deg[AT(31)], deg[AT(32)], deg[AT(33)]);
+        #undef AT
+    }
+
     if (fails) { printf("sa_layer_test: %d failed\n", fails); return 1; }
     printf("sa_layer_test: all passed\n");
     return 0;
