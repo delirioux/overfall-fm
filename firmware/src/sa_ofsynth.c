@@ -161,6 +161,30 @@ OFS_FN static inline float vd_env_next(vd_env *e)
     }
     return e->level;
 }
+/* (Overfall FM, CPU) m samples of an envelope at once, as m calls of vd_env_next (the decay's and the release's
+ * coefficient to the m-th power, the attack's line to its top and the decay on from there): for one read once a
+ * sub-block only (ANALOG's filter envelope), not a sample */
+OFS_FN static inline float vd_pow_n(float c, int m)
+{
+    float r = 1.0f;
+    while (m) { if (m & 1) r *= c; c *= c; m >>= 1; }
+    return r;
+}
+OFS_FN static inline void vd_env_skip(vd_env *e, int m)
+{
+    if (e->stage == 1) {
+        int k = e->a_inc > 0.0f ? (int)((1.0f - e->level) / e->a_inc) + 1 : m + 1;   /* (the steps to the top) */
+        if (k > m) { e->level += e->a_inc * (float)m; return; }
+        e->level = 1.0f;
+        e->stage = 2;
+        m -= k;
+    }
+    if (e->stage == 2) e->level = e->sustain + (e->level - e->sustain) * vd_pow_n(e->d_coef, m);
+    else if (e->stage == 3) {
+        e->level *= vd_pow_n(e->r_coef, m);
+        if (e->level < 0.0001f) { e->level = 0; e->stage = 0; }
+    } else if (e->stage == 0) e->level = 0;
+}
 OFS_FN static inline float of_lerp(float a, float b, float t) { return a + (b - a) * t; }
 OFS_FN static inline float of_pole(float x)
 {
@@ -400,14 +424,16 @@ OFS_FN static void oan_render(ofs_voice_t *v, const ofs_an *p, float fb, float *
         cut = vd_clamp(cut, 30.0f, OFS_SR * 0.45f);
         vd_svf_set(&v->fc, cut, 0.5f + res * 6.0f, OFS_SR);
         float dt1 = v->freq / OFS_SR, dt2 = v->freq * d2 / OFS_SR;
+        vd_env_skip(&v->fenv, m);                  /* ((Overfall FM, CPU) the filter's envelope: read once a sub-block,
+                                                    * stepped so: m samples at once, not each) */
         for (int i = 0; i < m; i++) {
-            float x = oan_wave(p->wave1, v->ph1, dt1) * m1 + oan_wave(p->wave2, v->ph2, dt2) * m2;
+            float x = oan_wave(p->wave1, v->ph1, dt1) * m1;
+            if (m2 != 0.0f) x += oan_wave(p->wave2, v->ph2, dt2) * m2;   /* ((CPU) BLEND at 0: no second oscillator) */
             if (p->noise > 0.0f) x += vd_noise_next(&v->nz) * p->noise;
             v->ph1 += dt1; if (v->ph1 >= 1.0f) v->ph1 -= 1.0f;
             v->ph2 += dt2; if (v->ph2 >= 1.0f) v->ph2 -= 1.0f;
             vd_svf_out o = vd_svf_tick(&v->flt, &v->fc, x);
             float a = vd_env_next(&v->amp);
-            vd_env_next(&v->fenv);
             float y = o.lp;
             if (p->drive > 0.0f) y = vd_tanh(y * drive) / drive * 1.4f;
             out[s0 + i] += y * a * v->vel * 0.42f;
@@ -861,6 +887,7 @@ OFS_FN static void owt_render(ofs_voice_t *v, const ofs_wt *p, float fb, float *
         float dt1 = pf / OFS_SR, dt2 = pf * vd_exp2(p->detune / 1200.0f) / OFS_SR;
         float cut = vd_clamp(p->cutoff * bright * vd_exp2(ofs_env_of(p->env_amt) * v->fenv.level), 40.0f, OFS_SR * 0.45f);
         vd_svf_set(&v->fc, cut, 0.5f + ofs_res_of(p->res) * 6.0f, OFS_SR);
+        vd_env_skip(&v->fenv, m);                  /* ((Overfall FM, CPU) read once a sub-block: stepped so) */
         for (int i = 0; i < m; i++) {
             float x = of_lerp(owt_read(wa, v->ph1), owt_read(wb, v->ph1), ff);
             if (p->detune > 0.0f) x = 0.6f * (x + of_lerp(owt_read(wa, v->ph2), owt_read(wb, v->ph2), ff));
@@ -868,7 +895,6 @@ OFS_FN static void owt_render(ofs_voice_t *v, const ofs_wt *p, float fb, float *
             v->ph2 += dt2; if (v->ph2 >= 1.0f) v->ph2 -= 1.0f;
             vd_svf_out o = vd_svf_tick(&v->flt, &v->fc, x);
             float a = vd_env_next(&v->amp);
-            vd_env_next(&v->fenv);
             out[s0 + i] += o.lp * a * v->vel * 0.42f;
         }
     }
