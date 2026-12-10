@@ -1336,8 +1336,11 @@ static void sa_bench_run(void)
             if (sa_g.playing) sa_play(&sa_g, false);
             sa_bench = 1;
         }
-        fm1_irq_off();
-        for (int p = 0; p < NPART; ++p) trk_all_off(&trk[p]);
+        fm1_irq_off();                                       /* (the case before's voices cut, not let ring: in
+                                                              * the settling, gone before the measuring) */
+        for (int p = 0; p < NPART; ++p)
+            for (int i = 0; i < NVOICE; ++i)
+                if (trk[p].v[i].active && trk[p].v[i].stage != 4u) voice_kill(&trk[p].v[i]);
         fm1_irq_on();
         sa_bn_load();
         sa_bn.t0 = sa_bn.hit = sa_bn.dr = h;
