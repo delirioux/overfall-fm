@@ -460,13 +460,12 @@ static void query(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a
     }
 }
 
-static int bar_query_len = SA_TPB;             /* (Overfall FM) the bar's ticks: layer_bar sets the time signature's */
-/* a layer's notes in bar `bar` into QB[depth] (sorted by tick); the count */
-static int bar_query(const sa_code *c, int layer, int bar, qev **out)
+/* a layer's notes in bar `bar`, ticks [a, b) of it, into QB[depth] (sorted by tick); the count */
+static int bar_query(const sa_code *c, int layer, int bar, int a, int b, qev **out)
 {
     sa_mod m[SA_MODS];
     int k = active_mods(c, m);
-    query(c, m, k, layer, (int32_t)bar * SA_TPB, (int32_t)bar * SA_TPB + bar_query_len);
+    query(c, m, k, layer, (int32_t)bar * SA_TPB + a, (int32_t)bar * SA_TPB + b);
     qev *e = QB[k];
     int n = QN[k];
     for (int i = 1; i < n; ++i) {                  /* insertion sort by tick */
@@ -484,7 +483,7 @@ uint16_t sa_preview(const sa_groove *g, const sa_code *c, int layer, int bar)
     (void)g;
     if (c->type == SA_T_NONE || (c->pat == SA_PAT_OFF && !c->own)) return 0;
     qev *e;
-    int n = bar_query(c, layer, bar < 0 ? 0 : bar, &e);
+    int n = bar_query(c, layer, bar < 0 ? 0 : bar, 0, SA_TPB, &e);
     uint16_t bits = 0;
     for (int i = 0; i < n; ++i) {
         int32_t t = e[i].t - (int32_t)(bar < 0 ? 0 : bar) * SA_TPB;
@@ -583,14 +582,12 @@ static int arp_pick(int mode, uint32_t i, int n, int layer)
 /* a layer's code as it plays */
 static const sa_code *code_now(const sa_groove *g, int l) { return &g->s.code[l]; }
 
-static void layer_bar(sa_groove *g, int l, int bar)
+static void layer_bar(sa_groove *g, int l, int bar, int ta, int tb)   /* (Overfall FM) its ticks [ta, tb) */
 {
     const sa_code *c = code_now(g, l);
     if (c->type == SA_T_NONE || (c->pat == SA_PAT_OFF && !c->own)) return;
     qev *e;
-    bar_query_len = bar_ticks(g);                  /* (Overfall FM) the time signature's bar */
-    int n = bar_query(c, l, bar, &e);
-    bar_query_len = SA_TPB;
+    int n = bar_query(c, l, bar, ta, tb, &e);
     int32_t b0 = (int32_t)bar * SA_TPB;
     if (c->type == SA_T_DRUM) {                    /* LEVEL; ACCENT (env, 50: as written); CHANCE (cut) */
         const sa_live *v = &g->s.live[l];
@@ -668,13 +665,27 @@ static void layer_bar(sa_groove *g, int l, int bar)
     }
 }
 
+/* (Overfall FM) the bar's notes worked out a slice at a time as it plays, not all of it on the 1: an eighth's ticks of
+ * every layer, half an eighth before they play (a NUDGE early still in time); the 1 only works out its first eighth.
+ * (All of it at once on the 1: the work of a whole bar in one audio half, its code cold from the flash, the crack there.)
+ * An edit in the bar reaches its slices not yet worked out */
+#define BN_SLICE (2 * SA_TPS)
+static void bar_slice(sa_groove *g)
+{
+    int a = g->bn_next, b = a + BN_SLICE, end = bar_ticks(g);
+    if (b > end) b = end;
+    for (int l = 0; l < SA_LAYERS; ++l)
+        layer_bar(g, l, g->bar, a, b);
+    g->bn_next = b;
+}
+
 static void bar_build(sa_groove *g)
 {
     chord_of_bar(g, g->bar);
     g->nbn = 0;
     g->bn_at = 0;
-    for (int l = 0; l < SA_LAYERS; ++l)
-        layer_bar(g, l, g->bar);
+    g->bn_next = 0;
+    bar_slice(g);
 }
 
 /* ---- the own patterns ------------------------------------------------------------------------------------------ */
@@ -2066,6 +2077,7 @@ static void do_tick(sa_groove *g)
         rec_bar_line(g);
     }
     int t = g->tick;
+    while (g->bn_next < bar_ticks(g) && t + BN_SLICE / 2 >= g->bn_next) bar_slice(g);   /* (the next slice, ahead) */
     if (g->rec_state == SA_REC_COUNT && t % SA_TPS == 0 && ((sa_meter_beats(g->s.meter) >> (t / SA_TPS)) & 1u))
         emit(g, 1, SA_PART_DRUMS, sa_dv_gm(t ? SA_DV_RIM : SA_DV_CLAVE), t ? 90 : 120);   /* (the count-in: a click a
                                                                                           * beat, the 1 higher) */

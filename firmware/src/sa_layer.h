@@ -279,6 +279,7 @@ typedef struct {
     int bar;                                        /* bars since PLAY */
     sa_bar_note bn[SA_BAR_EVENTS];
     int nbn, bn_at;                                 /* the bar's notes, sorted by tick; the next to play */
+    int bn_next;                                    /* (Overfall FM) the bar's notes worked out up to this tick */
     uint32_t arp_i[SA_LAYERS];                      /* each layer's arpeggiator, where it is */
     uint16_t hits[SA_LAYERS], hits_last[SA_LAYERS]; /* what each layer played, a bit per sixteenth (the screen) */
     uint8_t chord_pc[4];                            /* the bar's chord as pitch classes (root third fifth seventh) */
