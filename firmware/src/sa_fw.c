@@ -1200,6 +1200,9 @@ static void sa_apply(void)
                 const sa_code *c = &s->code[SA_L_DRUM0 + r];
                 int vv = c->type == SA_T_DRUM ? c->amode % SA_DVARS : 0;
                 drum_lane_ov_t ov = r == SA_DR_CLAP ? CLAP[vv] : r == SA_DR_PERC ? PERC[vv] : VAR[vv];
+                ov.semi = (int8_t)sv_clampi(ov.semi + sa_dk(s, r, 0), -24, 24);   /* (Overfall FM) DRUM EDIT's KIT: the drum's own */
+                ov.tone = (int8_t)sv_clampi(ov.tone + sa_dk(s, r, 1) * 6, -64, 64);
+                ov.decay = (int8_t)sv_clampi(ov.decay + sa_dk(s, r, 2) * 6, -64, 64);
                 if (r == SA_DR_KICK && SA_KIT_INKEY(s->kit)) {   /* the kick on the chord's root (sa_sound, each
                                                                   * kick); till the first, the key's */
                     sa_kick_semi0 = ov.semi;

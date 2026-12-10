@@ -808,6 +808,44 @@ int main(int argc, char **argv)
     press(SV_B_SEQ);
     CHECK(ui.page == SV_PG_LAYER && !ui.rec, "SEQ: EDIT done, back, REC off");
     to_view(SV_V_DRUMS);
+    {   /* (Overfall FM) DRUM EDIT, after fm1-loom's: SEQ on DRUMS' SOUND; white keys the steps, black the drums */
+        fx_to(SVP_KIT);
+        press(SV_B_SEQ);
+        CHECK(ui.sedit && sv_page_now(&ui) == SVP_DSTEPS, "DRUMS' SOUND, SEQ: DRUM EDIT, STEPS");
+        int l = ui.layer, d0 = ui.drow;
+        bool was = (g.ed[l].hits >> 1) & 1u;
+        sv_key(&ui, SV_KEY_LO + 2, true);          /* (G3: the second white key, step 2) */
+        sv_tick(&ui, 50);
+        sv_key(&ui, SV_KEY_LO + 2, false);
+        CHECK(((g.ed[l].hits >> 1) & 1u) != was && !memcmp(&g.ed[l], &g.s.code[l], sizeof g.ed[0]),
+              "a white key tapped: its step's hit on or off, in the loop at once");
+        if (!((g.ed[l].hits >> 1) & 1u)) { sv_key(&ui, SV_KEY_LO + 2, true); sv_key(&ui, SV_KEY_LO + 2, false); }
+        sv_key(&ui, SV_KEY_LO + 2, true);
+        sv_knob(&ui, SV_K2, 2);
+        sv_knob(&ui, SV_K1, 1);
+        shot("18a_drum_edit_held");
+        sv_key(&ui, SV_KEY_LO + 2, false);
+        CHECK(sa_chance(&g.ed[l], 1) == 2 && ((g.ed[l].acc >> 1) & 1u) && ((g.ed[l].hits >> 1) & 1u),
+              "a step held: CHANCE 50 %%, ACCENT, the hit kept (%d)", sa_chance(&g.ed[l], 1));
+        sv_key(&ui, SV_KEY_LO + 1, true);          /* (F#3: the first black key, KICK) */
+        sv_key(&ui, SV_KEY_LO + 1, false);
+        CHECK(ui.layer == SA_L_DRUM0 + SA_DR_KICK, "a black key: its drum picked");
+        sv_key(&ui, SV_KEY_LO + 3, true);          /* (G#3: SNARE) */
+        sv_key(&ui, SV_KEY_LO + 3, false);
+        CHECK(ui.layer == SA_L_DRUM0 + SA_DR_SNARE, "the next black key: the next drum");
+        shot("18b_drum_edit_steps");
+        press(SV_B_FX);
+        CHECK(sv_page_now(&ui) == SVP_DKIT, "FX: KIT");
+        sv_knob(&ui, SV_K1, 3);
+        CHECK(sa_dk(&g.s, SA_DR_SNARE, 0) == 3, "KIT: the snare's own TUNE");
+        shot("18c_drum_edit_kit");
+        sv_knob(&ui, SV_K1, -3);
+        sa_step_chance(&g, l, 1, -9);
+        sa_step_acc(&g, l, 1, -1);
+        press(SV_B_HOME);
+        CHECK(!ui.sedit && sv_page_now(&ui) == SVP_KIT, "HOME: back to DRUMS' SOUND");
+        ui.drow = d0, ui.layer = l;
+    }
     press(SV_B_EDIT);
     sv_knob(&ui, SV_K1, 2);
     if ((sv_ed_bits(&ui, ui.layer) >> 2) & 1u) sa_step_press(&g, ui.layer, 2, 0, true);

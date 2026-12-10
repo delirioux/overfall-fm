@@ -276,6 +276,7 @@ static int active_mods(const sa_code *c, sa_mod *out)
 }
 
 static void query(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a, int32_t b);
+static uint32_t drum_rnd = 0x2545F491u;              /* (Overfall FM) DRUM EDIT's CHANCE */
 
 /* the inner (depth k - 1) result over [a, b), copied to QT; its count */
 static int inner(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a, int32_t b)
@@ -314,6 +315,15 @@ static void query(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a
                 for (int i = 0; i < 16; ++i) {
                     int32_t t = cy * SA_TPB + i * SA_TPS;
                     int v = (c->acc >> i) & 1u ? 124 : 104;
+                    if (c->type == SA_T_DRUM && ((c->hits >> i) & 1u)) {   /* (Overfall FM) DRUM EDIT's CHANCE and NUDGE */
+                        int nd = SA_NUDGE_T[sa_nudge(c, i)];
+                        if (sa_chance(c, i)) {
+                            if (t < a || t >= b) continue;   /* (drawn once, in the step's own window) */
+                            drum_rnd = drum_rnd * 1664525u + 1013904223u;
+                            if ((drum_rnd >> 24) % 100u >= SA_CHANCE_PCT[sa_chance(c, i)]) continue;
+                        }
+                        if (nd > 0 || i > 0) t += nd;   /* (the bar's first never before the bar) */
+                    }
                     if (c->type == SA_T_DRUM && ((c->hits >> i) & 1u) && sa_roll(c, i)) {   /* a ROLL: its hits in the
                                                     * step (X4: 0 2 3 5 ticks of its 6), rising 72 % .. 100 % (Overfall's) */
                         int nr = SA_ROLL_N[sa_roll(c, i)];
@@ -768,7 +778,29 @@ static bool sa_step_roll_i(sa_groove *g, int l, int st, int d)
     if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15) return false;
     sa_code *c = &g->ed[l];
     if (c->type != SA_T_DRUM || !c->own || !((c->hits >> st) & 1u)) return false;
-    c->sn[st] = (int8_t)clampi(sa_roll(c, st) + d, 0, SA_ROLLS - 1);
+    c->sn[st] = (int8_t)(((uint8_t)c->sn[st] & ~7u) | (uint8_t)clampi(sa_roll(c, st) + d, 0, SA_ROLLS - 1));
+    return true;
+}
+/* (Overfall FM) DRUM EDIT: a hit's ACCENT (d > 0 on), CHANCE and NUDGE (sa_layer.h), as fm1-loom's step tricks */
+static sa_code *drum_hit(sa_groove *g, int l, int st)
+{
+    if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15) return 0;
+    sa_code *c = &g->ed[l];
+    return c->type == SA_T_DRUM && c->own && ((c->hits >> st) & 1u) ? c : 0;
+}
+static bool sa_step_acc_i(sa_groove *g, int l, int st, int d)
+{
+    sa_code *c = drum_hit(g, l, st);
+    if (!c) return false;
+    if (d > 0) c->acc |= (uint16_t)(1u << st); else c->acc &= (uint16_t)~(1u << st);
+    return true;
+}
+static bool sa_step_bits_i(sa_groove *g, int l, int st, int d, int sh, int n)
+{
+    sa_code *c = drum_hit(g, l, st);
+    if (!c) return false;
+    int v = clampi((((uint8_t)c->sn[st] >> sh) & 3) + d, 0, n - 1);
+    c->sn[st] = (int8_t)(((uint8_t)c->sn[st] & ~(3u << sh)) | (uint8_t)(v << sh));
     return true;
 }
 
@@ -1122,6 +1154,7 @@ static uint8_t pattern_tracks(const sa_settings *s);
 static void compose_tracks(sa_settings *s, uint8_t m, uint32_t seed);
 void sa_settings_fix(sa_settings *s)
 {
+
     for (int p = 0; p < SA_PARTS; ++p) if (s->sp[p].pad[0] >= SA_ROS) s->sp[p].pad[0] = 0;   /* (a ROLE past the list) */
     for (int l = 0; l < SA_LAYERS; ++l)            /* no ride, no crash: a set that had one plays the tambourine
                                                     * (before canon: the tambourine's row is another, a second fix
@@ -2979,9 +3012,24 @@ static void user_merge(sa_code *n, const sa_code *o, uint16_t keep, uint16_t gon
     }
 }
 void sa_step_drum(sa_groove *g, int l, int st) { sa_step_drum_i(g, l, st); user_touch(g, l, st); }
+/* (Overfall FM) DRUM EDIT: a drum row not in the groove, in it, its steps empty (its usual drum) */
+void sa_drum_row_add(sa_groove *g, int row)
+{
+    if (row < 0 || row >= SA_DROWS) return;
+    sa_code *c = &g->ed[SA_L_DRUM0 + row];
+    if (c->type == SA_T_DRUM) return;
+    uint8_t dv[SA_DVS];
+    int n = sa_row_voices(row, dv);
+    code_drum(c, n ? dv[0] : SA_DV_KICK, 0);
+    own_clear(c, 0);
+    c->pat = 0;
+}
 void sa_step_note(sa_groove *g, int l, int st, int note) { sa_step_note_i(g, l, st, note); user_touch(g, l, st); }
 void sa_step_press(sa_groove *g, int l, int st, int note, bool off) { sa_step_press_i(g, l, st, note, off); user_touch(g, l, st); }
 bool sa_step_roll(sa_groove *g, int l, int st, int d) { bool r = sa_step_roll_i(g, l, st, d); if (r) user_touch(g, l, st); return r; }
+bool sa_step_acc(sa_groove *g, int l, int st, int d) { bool r = sa_step_acc_i(g, l, st, d); if (r) user_touch(g, l, st); return r; }
+bool sa_step_chance(sa_groove *g, int l, int st, int d) { bool r = sa_step_bits_i(g, l, st, d, 3, SA_CHANCES); if (r) user_touch(g, l, st); return r; }
+bool sa_step_nudge(sa_groove *g, int l, int st, int d) { bool r = sa_step_bits_i(g, l, st, d, 5, SA_NUDGES); if (r) user_touch(g, l, st); return r; }
 void sa_step_len(sa_groove *g, int l, int st, int d) { sa_step_len_i(g, l, st, d); user_touch(g, l, st); }
 void sa_step_turn(sa_groove *g, int l, int st, int d) { sa_step_turn_i(g, l, st, d); user_touch(g, l, st); }
 

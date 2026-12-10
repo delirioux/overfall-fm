@@ -359,9 +359,14 @@ static int sv_px_eng(const sa_ui *u)
 static int sv_pages(const sa_ui *u, int *p)
 {
     int n = 0;
+    if (u->view == SV_V_DRUMS && u->sedit) {       /* (Overfall FM) DRUM EDIT, as fm1-loom's: STEPS, KIT */
+        p[n++] = SVP_DSTEPS;
+        p[n++] = SVP_DKIT;
+        return n;
+    }
     if (u->view == SV_V_DRUMS) {
         p[n++] = SVP_HOME;
-        p[n++] = SVP_KIT;
+        p[n++] = SVP_KIT;                          /* (its SOUND; SEQ: DRUM EDIT) */
         p[n++] = SVP_SPACE;                        /* (no MOVE: a kit's movement hardly heard, -21..-23 dB) */
         p[n++] = SVP_FEEL;
         p[n++] = SVP_FEEL2;
@@ -401,9 +406,9 @@ static const char *sv_page_name(int pg)
         return r && pg - SVP_PX0 < nr ? r[pg - SVP_PX0].title : "SOUND";
     }
     static const char *const N[] = {"SOUND", "SOUND", "ARP", "PAN", "GATE", "MOD", "MIX", "SOUND", "PAN 3D", "PUMP",
-                                    "MANUAL", "TRACK", "FEEL", "FEEL 2", "SPACE", "MOVE"};
+                                    "MANUAL", "TRACK", "FEEL", "FEEL 2", "SPACE", "MOVE", "STEPS", "KIT"};
     if (sv_name_view == SV_V_DRUMS && pg == SVP_HOME) return "TRACK";
-    return N[sv_clampi(pg, 0, 15)];
+    return N[sv_clampi(pg, 0, 17)];
 }
 /* REC on a synth layer, off GATE: the steps take the cards and the panel */
 static bool sv_steps_on(const sa_ui *u)
@@ -788,6 +793,41 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     }
     sa_live *v = &s->live[l];
     const sa_code *e = &g->ed[l], *lc = &g->s.code[l];
+    if (u->page == SV_PG_LAYER && u->sedit && u->view == SV_V_DRUMS) {   /* (Overfall FM) DRUM EDIT */
+        int r = sv_clampi(l - SA_L_DRUM0, 0, SA_DROWS - 1);
+        if (sv_page_now(u) == SVP_DKIT) {          /* KIT: the drum's own TUNE, TONE, DECAY, and its LEVEL */
+            int tu = sa_dk(s, r, 0), to = sa_dk(s, r, 1), de = sa_dk(s, r, 2);
+            sv_fmt_int(t, tu);
+            sv_card_txt(&c[0], "TUNE", t, (tu + 8) * 1000 / 15, tu != 0);
+            sv_fmt_int(t, 50 + to * 6);
+            sv_card_txt(&c[1], "TONE", t, (to + 8) * 1000 / 15, to != 0);
+            sv_fmt_int(t, 50 + de * 6);
+            sv_card_txt(&c[2], "DECAY", t, (de + 8) * 1000 / 15, de != 0);
+            sv_fmt_int(t, v->level);
+            sv_card_txt(&c[3], "LEVEL", t, v->level * 10, false);
+            return;
+        }
+        int st = u->dhold;
+        bool hit = st >= 0 && e->type == SA_T_DRUM && e->own && ((e->hits >> st) & 1u);
+        if (st >= 0) {                             /* a step held: its tricks, as fm1-loom's */
+            static const char *const RN[SA_ROLLS] = {"OFF", "X2", "X3", "X4", "X6"};
+            static const char *const NN[SA_NUDGES] = {"0", "LATE", "LATER", "EARLY"};
+            bool ac = hit && ((e->acc >> st) & 1u);
+            int ch = hit ? sa_chance(e, st) : 0, rl = hit ? sa_roll(e, st) : 0, nd = hit ? sa_nudge(e, st) : 0;
+            sv_card_txt(&c[0], "ACCENT", hit ? ac ? "ON" : "OFF" : "-", hit ? ac * 1000 : -1, ac);
+            sv_fmt_int(t, SA_CHANCE_PCT[ch]);
+            sv_cat(t, " %", sizeof t);
+            sv_card_txt(&c[1], "CHANCE", hit ? t : "-", hit ? SA_CHANCE_PCT[ch] * 10 : -1, ch > 0);
+            sv_card_txt(&c[2], "ROLL", hit ? RN[rl] : "-", hit ? rl * 1000 / (SA_ROLLS - 1) : -1, rl > 0);
+            sv_card_txt(&c[3], "NUDGE", hit ? NN[nd] : "-", hit ? nd * 1000 / (SA_NUDGES - 1) : -1, nd > 0);
+            return;
+        }
+        sv_card_txt(&c[0], "DRUM", sa_row_name(r), r * 1000 / (SA_DROWS - 1), false);
+        sv_card_txt(&c[1], "SOLO", g->ed_solo == l + 1 ? "ON" : "OFF", g->ed_solo == l + 1 ? 1000 : 0, g->ed_solo == l + 1);
+        sv_card_off(&c[2]);
+        sv_card_off(&c[3]);
+        return;
+    }
     if (u->page == SV_PG_EDIT && u->view == SV_V_DRUMS) {
         int st = sv_clampi(u->scur, 0, 15);
         bool on = e->type == SA_T_DRUM && ((sv_ed_bits(u, l) >> st) & 1u);
@@ -1985,6 +2025,121 @@ static bool sv_streq(const char *a, const char *b)   /* (no libc on the FM-1) */
     while (*a && *a == *b) { ++a; ++b; }
     return *a == *b;
 }
+static void sv_env_draw(int32_t x0, int32_t y0, int32_t w, int32_t h, float a, float dc, float su, float rl, int hi,
+                        bool has_d, bool has_s, bool has_r);
+/* (Overfall FM) DRUM EDIT's keys: the white keys from F3 the steps 1..16, the black ones the drums (KICK first) */
+static int sv_white_of(int k)                      /* key k's place among the white keys, -1 a black one */
+{
+    static const int8_t BL[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
+    int w = -1;
+    for (int i = 0; i <= k; ++i) if (!BL[(SV_KEY_LO + i) % 12]) ++w;
+    return BL[(SV_KEY_LO + k) % 12] ? -1 : w;
+}
+static int sv_black_of(int k)
+{
+    static const int8_t BL[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
+    int b = -1;
+    for (int i = 0; i <= k; ++i) if (BL[(SV_KEY_LO + i) % 12]) ++b;
+    return BL[(SV_KEY_LO + k) % 12] ? b : -1;
+}
+static int sv_drum_dv(const sa_groove *g, int row)  /* the drum a row plays (not in the groove: its usual one) */
+{
+    const sa_code *c = &g->ed[SA_L_DRUM0 + row];
+    if (c->type == SA_T_DRUM) return c->sound;
+    uint8_t dv[SA_DVS];
+    return sa_row_voices(row, dv) ? dv[0] : SA_DV_KICK;
+}
+static void sv_dedit_key(sa_ui *u, int k, int note, bool down)
+{
+    sa_groove *g = u->g;
+    (void)note;
+    int w = sv_white_of(k), b = sv_black_of(k), row = u->layer - SA_L_DRUM0;
+    if (b >= 0) {                                  /* a drum: picked, heard */
+        if (b >= SA_DROWS) return;
+        if (down) { u->layer = SA_L_DRUM0 + b; u->force = true; }
+        sa_key_drum(g, k, sv_drum_dv(g, b), down);
+        return;
+    }
+    if (w < 0 || w > 15) return;
+    if (down) {                                    /* a step: held, its tricks on the knobs; heard */
+        u->dhold = (int8_t)w, u->dhold_used = false, u->dhold_ms = 0;
+        if (g->ed[u->layer].type == SA_T_DRUM && !g->ed[u->layer].own) {   /* (a ready pattern: its own steps now,
+                                                    * as it plays) */
+            SV_LOCK();
+            sa_own_make(g, &g->ed[u->layer]);
+            SV_UNLOCK();
+        }
+        sa_key_drum(g, k, sv_drum_dv(g, row), true);
+        u->force = true;
+        return;
+    }
+    sa_key_drum(g, k, sv_drum_dv(g, row), false);
+    if (u->dhold != w) return;
+    if (!u->dhold_used && u->dhold_ms < 400) {     /* a tap: the hit on or off */
+        if (g->ed[u->layer].type != SA_T_DRUM) sa_drum_row_add(g, row);
+        const sa_code *c = &g->ed[u->layer];
+        SV_LOCK();
+        sa_step_press(g, u->layer, w, 60, c->own && ((c->hits >> w) & 1u));
+        SV_UNLOCK();
+        u->changed = true;
+        sv_edit_live(u);
+    }
+    u->dhold = -1;
+    u->force = true;
+}
+/* (Overfall FM) DRUM EDIT's panel, after fm1-loom's: STEPS 16 cells in two rows, the picked drum's hits filled (an
+ * accent bright, a ROLL split, a CHANCE lower, a NUDGE a notch), the other drums' a tick each, the playhead lit; KIT the
+ * seven drums, the picked one framed, its decay drawn */
+static void sv_panel_dedit(sa_ui *u, int pg)
+{
+    sa_groove *g = u->g;
+    int l = u->layer, r = sv_clampi(l - SA_L_DRUM0, 0, SA_DROWS - 1), now = sv_now(g);
+    const sa_code *e = &g->ed[l];
+    char t[40];
+    sv_cpy(t, sa_row_name(r), sizeof t);
+    cv_text_on(8, 4, &AF_S, t, T_THEME, T_SURF);
+    cv_free_text(80, 4, &AF_S, e->type == SA_T_DRUM ? sa_dv_name(e->sound) : "NOT IN: A STEP ADDS IT", T_MID, T_SURF, 150);
+    if (pg == SVP_DSTEPS) {
+        for (int k = 0; k < 16; ++k) {
+            int32_t x = 4 + (k % 8) * 29, y = 20 + (k / 8) * 44, w = 27, h = 40;
+            bool on = e->type == SA_T_DRUM && ((sv_ed_bits(u, l) >> k) & 1u), ac = on && e->own && ((e->acc >> k) & 1u);
+            uint16_t bg = on ? (ac ? T_ACCENT : T_THEME) : ux_mix(T_SURF, T_TEXT, k == now ? 30 : 10);
+            if (on && k == now) bg = T_TEXT;
+            int ch = on && e->own ? sa_chance(e, k) : 0;
+            int32_t fh = on ? h * SA_CHANCE_PCT[ch] / 100 : h;
+            if (on && ch) cv_rrect(x, y, w, h, 3, ux_mix(T_SURF, T_TEXT, 10), T_SURF);
+            cv_rrect(x, y + h - fh, w, fh, 3, bg, T_SURF);
+            if (k == u->dhold) cv_rect(x, y + h + 1, w, 2, T_TEXT);
+            char n[4];
+            sv_fmt_int(n, k + 1);
+            cv_text_on(x + 3, y + 2, &AF_S, n, on ? T_SURF : T_DIM, on && fh >= h - 2 ? bg : ux_mix(T_SURF, T_TEXT, 10));
+            if (on && e->own && sa_roll(e, k)) {
+                int nr = SA_ROLL_N[sa_roll(e, k)];
+                for (int q = 1; q < nr; ++q) cv_rect(x + q * w / nr, y + h - fh + 2, 1, fh - 4, T_SURF);
+            }
+            if (on && e->own && sa_nudge(e, k)) {
+                int nd = SA_NUDGE_T[sa_nudge(e, k)];
+                cv_rect(x + w / 2 + nd * 4 - 1, y + h - 5, 3, 3, T_SURF);
+            }
+            for (int o = 0; o < SA_DROWS; ++o) {   /* the other drums' hits: a tick each */
+                const sa_code *c = &g->ed[SA_L_DRUM0 + o];
+                if (o == r || c->type != SA_T_DRUM || !((sv_ed_bits(u, SA_L_DRUM0 + o) >> k) & 1u)) continue;
+                cv_rect(x + 3 + o * 3, y + h - 8, 2, 2, on ? T_SURF : T_MID);
+            }
+        }
+        sv_label(8, 108, u->dhold >= 0 ? "KNOBS: ITS TRICKS" : "WHITE STEPS, BLACK DRUMS", T_DIM);
+        return;
+    }
+    for (int o = 0; o < SA_DROWS; ++o) {           /* KIT: the drums */
+        int32_t x = 4 + (o % 4) * 58, y = 20 + (o / 4) * 26;
+        bool in = g->ed[SA_L_DRUM0 + o].type == SA_T_DRUM;
+        cv_rrect(x, y, 54, 22, 3, o == r ? T_THEME : ux_mix(T_SURF, T_TEXT, in ? 14 : 6), T_SURF);
+        cv_free_text(x + 4, y + 5, &AF_S, sa_row_name(o), o == r ? T_SURF : in ? T_TEXT : T_DIM,
+                     o == r ? T_THEME : ux_mix(T_SURF, T_TEXT, in ? 14 : 6), 48);
+    }
+    const sa_settings *s = &g->s;                  /* its decay: an envelope's shape, longer as DECAY goes up */
+    sv_env_draw(10, 72, 220, 26, 0.0f, 0.5f + 0.06f * (float)sa_dk(s, r, 2), 0.0f, 0.0f, 1, true, false, false);
+}
 /* (Overfall FM) SOUND EDIT's graphs: parameter i's place over its range, 0..1 (as its card's bar) */
 static float sv_px_pos(const sa_ui *u, int i)
 {
@@ -2020,7 +2175,7 @@ static void sv_env_draw(int32_t x0, int32_t y0, int32_t w, int32_t h, float a, f
     }
     static const char *const L[4] = {"A", "D", "S", "R"};
     const int32_t at[4] = {wa / 2, wa + wd / 2, wa + wd + ws / 2, wa + wd + ws + wr / 2};
-    const bool on[4] = {true, has_d, true, has_r};
+    const bool on[4] = {true, has_d, has_s || !has_d, has_r};   /* (a drum: A and D only) */
     for (int k = 0; w >= 100 && k < 4; ++k)   /* (the small ones: no letters) */
         if (on[k]) cv_text_on(x0 + at[k] - 3, base + 4, &AF_S, L[k], k == hi ? T_ACCENT : T_DIM, T_SURF);
 }
@@ -2300,6 +2455,7 @@ static void sv_panel_layer(sa_ui *u)
         return;
     }
     if (pg >= SVP_PX0) { sv_panel_px(u, pg - SVP_PX0); return; }   /* (Overfall FM) SOUND EDIT: the whole panel */
+    if (pg == SVP_DSTEPS || pg == SVP_DKIT) { sv_panel_dedit(u, pg); return; }   /* (Overfall FM) DRUM EDIT */
     sv_layer_top(u, u->layer);
     switch (pg) {
     case SVP_HOME: sv_panel_synth_home(u); break;
@@ -2823,7 +2979,7 @@ static void sv_background(void)
 static void sv_draw_toast(sa_ui *u);
 void sv_draw(sa_ui *u)
 {
-    if (u->page == SV_PG_LAYER && u->view == SV_V_DRUMS) sv_drum_sync(u);
+    if (u->page == SV_PG_LAYER && u->view == SV_V_DRUMS && !u->sedit) sv_drum_sync(u);   /* (DRUM EDIT: its own pick) */
     {   /* (a layout of its own in or out: HOME's tall panel, VIEW's full screen; the background, all of it again) */
         uint8_t lay = sv_home_plain(u) ? 1 : u->page == SV_PG_MAIN && u->home2 == 3 ? 2 : 0;
         if (lay != u->home_was) {
@@ -2998,6 +3154,7 @@ void sv_init(sa_ui *u, sa_groove *g)
     sv_roles_s = &g->s;
     u->page = SV_PG_START;                         /* (Overfall FM) power-on: the start page, as Overfall's */
     u->layer = -1;
+    u->dhold = -1;                                 /* (DRUM EDIT: no step held) */
     u->hot = -1;
     u->batt = 3;
     u->pv_layer = -1;
@@ -3630,6 +3787,31 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         sv_edit_live(u);
         return;
     }
+    if (u->page == SV_PG_LAYER && u->sedit && u->view == SV_V_DRUMS) {   /* (Overfall FM) DRUM EDIT */
+        int r = sv_clampi(l - SA_L_DRUM0, 0, SA_DROWS - 1);
+        if (sv_page_now(u) == SVP_DKIT) {
+            if (i < 3) sa_dk_set(s, r, i, sa_dk(s, r, i) + d);
+            else SV_ADJ(v->level, 2, 0, 100);
+            u->mix_chg |= (uint16_t)(1u << l);
+            return;
+        }
+        if (u->dhold >= 0) {                       /* a step held: its tricks */
+            int st = u->dhold;
+            bool ok = i == 0 ? sa_step_acc(g, l, st, d) : i == 1 ? sa_step_chance(g, l, st, d) :
+                      i == 2 ? sa_step_roll(g, l, st, d) : sa_step_nudge(g, l, st, d);
+            u->dhold_used = true;
+            if (!ok) sv_msg(u, "A STEP WITH A HIT");
+            sv_edit_live(u);
+            return;
+        }
+        if (i == 0) { u->layer = SA_L_DRUM0 + sv_clampi(r + d, 0, SA_DROWS - 1); u->force = true; }
+        else if (i == 1) {
+            g->ed_solo = d > 0 ? (uint8_t)(l + 1) : 0;
+            sv_msg(u, g->ed_solo ? "SOLO: THIS DRUM ALONE" : "SOLO OFF");
+            sv_edit_live(u);
+        }
+        return;
+    }
     if (u->page == SV_PG_EDIT && u->view == SV_V_DRUMS) {   /* EDIT, a drum: KNOB 1 the step, KNOB 2 its ROLL (Overfall's,
                                                     * a hit's: OFF X2 X3 X4 X6; its length: the keys), KNOB 3 SOLO */
         if (i == 0) u->scur = sv_wrap(u->scur + d, 16);
@@ -3816,7 +3998,14 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_LAYER && u->sedit) {   /* (Overfall FM) SOUND
                                                     * EDIT: back to SOUND */
                 u->sedit = false;
-                u->fx = 1;                         /* (SOUND: TRACK's next) */
+                u->fx = 1;                         /* (SOUND: TRACK's next; DRUMS' too) */
+                u->dhold = -1;
+                u->g->ed_solo = 0;                 /* (DRUM EDIT's SOLO: off on leaving it) */
+                if (u->view == SV_V_DRUMS) {       /* (the drum DRUM EDIT left on: DRUMS' pick) */
+                    int rows[SA_LAYERS], n = sv_drum_rows(u, rows);
+                    for (int q = 0; q < n; ++q) if (rows[q] == u->layer) u->drow = q;
+                    sv_drum_sync(u);
+                }
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page != SV_PG_MAIN) {
                 int from = u->page == SV_PG_LAYER || u->page == SV_PG_EDIT ? sv_ord_of(u, u->view) : u->hsel;
@@ -3975,6 +4164,16 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             u->hot = 0, u->hot_ms = 700;
             break;
         }
+        if (u->page == SV_PG_LAYER && u->view == SV_V_DRUMS && !u->sedit && sv_page_now(u) == SVP_KIT &&
+            !sa_pending(g)) {                      /* (Overfall FM) DRUMS' SOUND: SEQ opens DRUM EDIT */
+            if (u->layer < 0) {
+                u->layer = SA_L_DRUM0;
+                for (int r = 0; r < SA_DROWS; ++r)
+                    if (g->s.code[SA_L_DRUM0 + r].type == SA_T_DRUM) { u->layer = SA_L_DRUM0 + r; break; }
+            }
+            u->sedit = true; u->fx = 0; u->dhold = -1; u->force = true;
+            break;
+        }
         if (u->page == SV_PG_LAYER && u->layer >= 0 && !u->sedit && sv_page_now(u) == SVP_HOME && !sa_pending(g)) {
             int nr = 0;                            /* (Overfall FM) SOUND: SEQ opens SOUND EDIT, its engine's pages (what
                                                     * waits to drop: SEQ drops it first, as anywhere) */
@@ -4109,7 +4308,8 @@ static void sv_edit_live(sa_ui *u)
 {
     sa_groove *g = u->g;
     int l = u->layer;
-    if (u->page != SV_PG_EDIT || l < 0 || l >= SA_LAYERS) return;
+    bool de = u->page == SV_PG_LAYER && u->sedit && u->view == SV_V_DRUMS;   /* (Overfall FM) DRUM EDIT: live too */
+    if ((u->page != SV_PG_EDIT && !de) || l < 0 || l >= SA_LAYERS) return;
     if (!memcmp(&g->ed[l], &g->s.code[l], sizeof g->ed[l])) return;
     SV_LOCK();
     g->s.code[l] = g->ed[l];
@@ -4250,6 +4450,10 @@ void sv_key(sa_ui *u, int note, bool down)
         SV_UNLOCK();
         return;
     }
+    if (u->page == SV_PG_LAYER && u->sedit && u->view == SV_V_DRUMS && u->layer >= 0) {
+        sv_dedit_key(u, k, note, down);           /* (Overfall FM) DRUM EDIT: black keys the drums, white the steps */
+        return;
+    }
     bool lay = sv_on_layer(u) && u->layer >= 0;
     if (lay && u->page == SV_PG_EDIT && u->view == SV_V_DRUMS) {   /* EDIT, a drum: the 16 lowest keys are the steps
                                                                     * (lit), the rest nothing */
@@ -4315,6 +4519,21 @@ static int sv_mel_layer(const sa_ui *u)
 bool sv_key_leds(const sa_ui *u, uint32_t *full, uint32_t *dim)
 {
     *full = *dim = 0;
+    if (u->page == SV_PG_LAYER && u->sedit && u->view == SV_V_DRUMS && u->layer >= 0) {   /* (Overfall FM) DRUM EDIT: the
+                                                    * picked drum's steps and key full, the other drums' keys dim */
+        const sa_groove *g = u->g;
+        for (int k = 0; k < 27; ++k) {
+            int w = sv_white_of(k), b = sv_black_of(k);
+            if (w >= 0 && w < 16) {
+                if (g->ed[u->layer].type == SA_T_DRUM && ((sv_ed_bits(u, u->layer) >> w) & 1u)) *full |= 1u << k;
+                else *dim |= w % 4 == 0 ? 1u << k : 0u;
+            } else if (b >= 0 && b < SA_DROWS) {
+                if (SA_L_DRUM0 + b == u->layer) *full |= 1u << k;
+                else if (g->ed[SA_L_DRUM0 + b].type == SA_T_DRUM) *dim |= 1u << k;
+            }
+        }
+        return true;
+    }
     if (!sv_on_layer(u) || u->layer < 0) return false;
     if (u->page != SV_PG_EDIT && !(u->rec && sv_page_now(u) == SVP_GATE)) return false;   /* (EDIT; GATE's REC) */
     const sa_groove *g = u->g;
@@ -4392,6 +4611,7 @@ uint32_t sv_play_dim(const sa_ui *u)
 void sv_tick(sa_ui *u, int ms)
 {
     sa_groove *g = u->g;
+    if (u->dhold >= 0 && u->dhold_ms < 10000) u->dhold_ms = (int16_t)(u->dhold_ms + ms);   /* (DRUM EDIT's held step) */
     if (g->playing || (u->page != SV_PG_START && u->page != SV_PG_MENU))
         u->started = true;                         /* (Overfall FM) a groove played, or worked on (any page past the
                                                     * start page but MENU: GENERATE, a track, an edit): it is the one

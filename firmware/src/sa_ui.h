@@ -54,6 +54,7 @@ enum { SV_V_HOME, SV_V_LEAD, SV_V_CHORD, SV_V_BASS, SV_V_ARP, SV_V_SFX, SV_V_DRU
 #define SV_V_TRACKS SV_VIEWS                  /* (Overfall FM) HOME's last row, TRACKS: a track in or out (not a view) */
 enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KIT, SVP_3D, SVP_PUMP, SVP_HAND,
        SVP_TRACK, SVP_FEEL, SVP_FEEL2, SVP_SPACE, SVP_MOVE,
+       SVP_DSTEPS, SVP_DKIT,                        /* (Overfall FM) DRUM EDIT's (SEQ on DRUMS' SOUND) */
        SVP_PX0 };                                   /* (Overfall FM) SVP_PX0 + r: SOUND's row r (sa_px.h), the sound's engine's */  /* (Overfall FM) TRACK: INSTR VOLUME TRANSPOSE VARIATION; FEEL's two pages */  /* a layer's pages (FX) */
 #define SV_KEY_LO 53                      /* F3: the FM-1's lowest key */
 #define SV_KEY_HI 79                      /* G5 */
@@ -104,7 +105,11 @@ typedef struct {
     int page;
     int view;                             /* SV_V_*: the layer open (HOME: none) */
     int fx;                               /* the page of it FX turned to (0: its home) */
-    bool sedit;                           /* (Overfall FM) SOUND EDIT: the engine's own pages (FX turns them, HOME back) */
+    bool sedit;                           /* (Overfall FM) SOUND EDIT: the engine's own pages (FX turns them, HOME back);
+                                           * on DRUMS: DRUM EDIT (STEPS, KIT) */
+    int8_t dhold;                         /* (Overfall FM) DRUM EDIT: the step a white key holds (-1 none) */
+    bool dhold_used;                      /* (a knob turned while it was held: no toggle on letting go) */
+    int16_t dhold_ms;
     bool rec;                             /* REC: step recording */
     int layer;                            /* the layer's slot (DRUMS: the drum picked; -1: + ADD) */
     int drow;                             /* DRUMS: the row picked (the last one: + ADD) */

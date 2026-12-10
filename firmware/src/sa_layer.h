@@ -91,7 +91,15 @@ typedef struct {
  * the step's sn (a drum has no notes there): 0 (or SA_NO_NOTE) one hit, 1..4 X2 X3 X4 X6 */
 #define SA_ROLLS 5
 static const uint8_t SA_ROLL_N[SA_ROLLS] = {1, 2, 3, 4, 6};
-static inline int sa_roll(const sa_code *c, int st) { int v = c->sn[st & 15]; return v >= 1 && v < SA_ROLLS ? v : 0; }
+static inline int sa_roll(const sa_code *c, int st) { int v = (uint8_t)c->sn[st & 15] & 7u; return v >= 1 && v < SA_ROLLS ? v : 0; }
+/* (Overfall FM) DRUM EDIT, as fm1-loom's (LOOM-8) step tricks: a drum step's CHANCE (sn bits 3..4: 100 75 50 25 %) and
+ * NUDGE (bits 5..6: 0, a tick late, two, a tick early); its ROLL bits 0..2 */
+#define SA_CHANCES 4
+static const uint8_t SA_CHANCE_PCT[SA_CHANCES] = {100, 75, 50, 25};
+static inline int sa_chance(const sa_code *c, int st) { return ((uint8_t)c->sn[st & 15] >> 3) & 3u; }
+#define SA_NUDGES 4
+static const int8_t SA_NUDGE_T[SA_NUDGES] = {0, 1, 2, -1};
+static inline int sa_nudge(const sa_code *c, int st) { return ((uint8_t)c->sn[st & 15] >> 5) & 3u; }
 /* the fixed layers (0.7): LEAD, CHORD and BASS on the synth parts of the same number; the drums in the slots after */
 enum { SA_L_LEAD, SA_L_CHORD, SA_L_BASS, SA_L_DRUM0, SA_L_ARP = 10, SA_L_SFX = 11 };
 /* a synth part's layer (0..2 its own number, ARP and SFX the last two slots), -1 none */
@@ -207,7 +215,17 @@ typedef struct {
      * sound on the track: not played, kept for it); v: a byte a parameter, 0 the sound's own */
     uint8_t px_pad;
     struct { uint16_t snd; uint8_t v[22]; } px[5];
+    /* (Overfall FM) DRUM EDIT's KIT: each drum row's own TUNE (semitones), TONE and DECAY over the kit's, a signed nibble
+     * each (-8..7; TONE and DECAY six steps a unit): row r's at nibbles 3r, 3r+1, 3r+2 (the room the sets have left) */
+    uint8_t dk[11];
 } sa_settings;
+static inline int sa_dk(const sa_settings *s, int r, int w) { int n = r * 3 + w; return (((s->dk[n >> 1] >> ((n & 1) * 4)) & 15) ^ 8) - 8; }
+static inline void sa_dk_set(sa_settings *s, int r, int w, int v)
+{
+    int n = r * 3 + w, sh = (n & 1) * 4;
+    v = v < -8 ? -8 : v > 7 ? 7 : v;
+    s->dk[n >> 1] = (uint8_t)((s->dk[n >> 1] & ~(15 << sh)) | (((v + 8) ^ 8) & 15) << sh);
+}
 #define SA_PX_SLOT(part) ((part) < 3 ? (part) : (part) == SA_PART_ARP ? 3 : (part) == SA_PART_SFX ? 4 : -1)
 /* (Overfall FM, as Overfall's) a synth track's ROLE, the user's choice (ADD TRACK): what the composer writes on it, the
  * sounds it takes, its name. Kept in sp[part].pad[0]; 0 (an old save): the slot's own (LEAD CHORDS BASS - ARP SFX) */
@@ -449,6 +467,10 @@ void sa_step_note(sa_groove *g, int layer, int step, int note); /* a note (snapp
                                                                  * layer: the chord on or off */
 void sa_step_len(sa_groove *g, int layer, int step, int d);   /* (a note's length; below 1: the note goes) */
 bool sa_step_roll(sa_groove *g, int layer, int step, int d);  /* a drum hit's ROLL d up or down; false: no hit there */
+void sa_drum_row_add(sa_groove *g, int row);           /* (Overfall FM) DRUM EDIT: a row into the groove */
+bool sa_step_acc(sa_groove *g, int l, int st, int d);      /* (Overfall FM) DRUM EDIT: a hit's ACCENT, CHANCE, NUDGE */
+bool sa_step_chance(sa_groove *g, int l, int st, int d);
+bool sa_step_nudge(sa_groove *g, int l, int st, int d);
 void sa_step_turn(sa_groove *g, int layer, int step, int d);  /* EDIT's NOTE knob: a rest gets a note (the one before,
                                                                * else the layer's root), a note moves d steps of the
                                                                * scale; a chord layer's step: the chord on or off */
