@@ -1127,6 +1127,7 @@ static void sa_sweep_into(sa_settings *x, int sw)        /* SWEEP held: the filt
 
 static void sa_apply(void)
 {
+    if (sa_bench) return;                                    /* (Overfall FM) DIAG's BENCH: its own sounds on */
     const sa_settings *s = &sa_g.s;
     int sw = (int)(sa_g.sweep * 50.0f);                      /* (in 2 % steps: the parts set again as it moves) */
     if (sw > 0) {
@@ -1284,6 +1285,103 @@ static void sa_nx_swap(void *ctx)                        /* the audio, at the ba
         song.g[G_RDAMP] = sa_nx.rdamp;
     }
     sa_nx.ready = 0;
+}
+
+/* ---- (Overfall FM) DIAG's BENCH: fixed cases, each measured on its own, the same on every FM-1 (and the emulator):
+ * nothing; one and four notes of each engine (ANALOG FM PHYSICAL WAVETABLE TAPE) on CHORDS; the drums hitting; twelve
+ * ANALOG notes over the three synth tracks; those and the drums. Each: 32 halves to settle, 128 measured (the notes
+ * struck again every 64: a ringing one not ended); the time a half, average and worst. The groove stopped, the output
+ * silent, no gate, no SHED; after it the tracks' sounds loaded again ---- */
+#define SA_BN_N 14
+static const char *const SA_BN_NAME[SA_BN_N] = {"IDLE", "AN 1", "AN 4", "FM 1", "FM 4", "PHYS 1", "PHYS 4", "WAVE 1",
+                                                 "WAVE 4", "TAPE 1", "TAPE 4", "DRUMS", "AN 12", "ALL"};
+static struct { uint8_t ph; uint32_t t0, hit, dr; } sa_bn;
+static void sa_bn_notes(bool on)                         /* the case's notes, struck (or let go) */
+{
+    static const uint8_t N[4] = {48, 55, 60, 64};
+    int c = sa_u.bn_step, nv = c >= 1 && c <= 10 ? ((c - 1) % 2 ? 4 : 1) : c >= 12 ? 4 : 0;
+    fm1_irq_off();
+    for (int p = 0; p < 3; ++p) {
+        if (!(p == 1 || c >= 12)) continue;
+        for (int k = 0; k < nv; ++k) {
+            if (on) trk_note_on(&trk[p], N[k] + (uint32_t)p * 2u, 100);
+            else trk_note_off(&trk[p], N[k] + (uint32_t)p * 2u);
+        }
+    }
+    fm1_irq_on();
+}
+static void sa_bn_load(void)                             /* the case's sound on the tracks it plays */
+{
+    int c = sa_u.bn_step, e = c >= 1 && c <= 10 ? (c - 1) / 2 : 0;
+    if (c < 1 || (c > 10 && c < 12)) return;
+    int k = 0;
+    for (int i = 0; i < SAS_NSOUNDS; ++i)
+        if (sas_of_engine(i) == e) { k = i; break; }
+    for (int p = 0; p < 3; ++p)
+        if (p == 1 || c >= 12) {
+            sa_load_synth((uint32_t)p, k);
+            sa_loaded[p] = -1;                               /* (after: the tracks' own again) */
+        }
+}
+static void sa_bench_run(void)
+{
+    int c = sa_u.bn_step;
+    if (c < 0 || c >= SA_BN_N) {
+        if (sa_bench && c < 0) sa_bench = 0;
+        return;
+    }
+    uint32_t h = audio_halves;
+    if (sa_bn.ph == 0) {                                     /* a case: set up */
+        if (c == 0) {
+            if (sa_g.playing) sa_play(&sa_g, false);
+            sa_bench = 1;
+        }
+        fm1_irq_off();
+        for (int p = 0; p < NPART; ++p) trk_all_off(&trk[p]);
+        fm1_irq_on();
+        sa_bn_load();
+        sa_bn.t0 = sa_bn.hit = sa_bn.dr = h;
+        sa_bn_notes(true);
+        sa_bn.ph = 1;
+        return;
+    }
+    if ((c == 11 || c == 13) && (uint32_t)(h - sa_bn.dr) >= 16u) {   /* the drums: hit every 16 halves (~46 ms) */
+        sa_bn.dr = h;
+        fm1_irq_off();
+        trk_note_on(&trk[SA_PART_DRUMS], 36, 110);
+        trk_note_on(&trk[SA_PART_DRUMS], 42, 90);
+        if ((h / 32u) & 1u) trk_note_on(&trk[SA_PART_DRUMS], 38, 100);
+        fm1_irq_on();
+    }
+    if ((uint32_t)(h - sa_bn.hit) >= 64u) {                  /* struck again */
+        sa_bn_notes(false);
+        sa_bn.hit = h;
+        sa_bn_notes(true);
+    }
+    if (sa_bn.ph == 1 && (uint32_t)(h - sa_bn.t0) >= 32u) {
+        fm1_irq_off();
+        bn_sum = bn_max = bn_n = 0;
+        fm1_irq_on();
+        sa_bn.t0 = h;
+        sa_bn.ph = 2;
+    } else if (sa_bn.ph == 2 && (uint32_t)(h - sa_bn.t0) >= 128u) {
+        fm1_irq_off();
+        uint32_t sum = bn_sum, mx = bn_max, n = bn_n ? bn_n : 1u;
+        fm1_irq_on();
+        uint32_t hu = HALF_FRAMES * 1000000u / FS;
+        sa_u.bn_avg[c] = (int16_t)(sum / n / FM1_TICKS_PER_US * 1000u / hu);
+        sa_u.bn_max[c] = (int16_t)(mx / FM1_TICKS_PER_US * 1000u / hu);
+        sa_bn_notes(false);
+        sa_bn.ph = 0;
+        if (++sa_u.bn_step >= SA_BN_N) {                     /* done: the tracks' sounds back, heard again */
+            fm1_irq_off();
+            for (int p = 0; p < NPART; ++p) trk_all_off(&trk[p]);
+            fm1_irq_on();
+            sa_applied_sig = 0;
+            sa_bench = 0;
+        }
+        sa_u.force = true;
+    }
 }
 
 /* ---- the power-on screen: Overfall FM's logo (tools/sa_logo.py), the round logo and its name, nothing else (no version:
@@ -2115,6 +2213,7 @@ static void sa_frame(void)
     sa_leds();
     sa_u.batt = (int)batt_shown();
     sa_diag = sa_u.loadm;                                    /* (Overfall FM) DIAG: the parts timed, or not */
+    sa_bench_run();
     {   /* (Overfall FM) SOUND EDIT's dot: the track's newest note, where it is on its envelopes (a read: the audio's) */
         int8_t st[2] = {0, 0};
         float lv[2] = {0.0f, 0.0f};

@@ -122,7 +122,7 @@ static uint32_t voices_busy(void)                       /* sounding voices of al
 static int voice_full(void)
 {
     uint32_t n = voices_busy();
-    return n >= NVOICE_BUDGET || (n >= 4u && voice_load_q8 >= VOICE_LOAD_CAP);
+    return n >= NVOICE_BUDGET || (n >= 4u && voice_load_q8 >= VOICE_LOAD_CAP && !sa_bench);
 }
 
 static uint32_t lowest_held(const track_t *t)           /* index of the lowest held note (the bass), NVOICE = none */

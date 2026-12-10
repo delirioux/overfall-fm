@@ -75,6 +75,8 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
  * a new note takes a voice over instead of adding one (voice.c voice_full, sa_ofsynth.c ARP and SFX). The voice count alone
  * cannot see how heavy a voice is (Overfall's synths in float); this sees the time. SHED (85 %) stays the last resort */
 static volatile uint16_t voice_load_q8;
+static volatile uint8_t sa_bench;                  /* (Overfall FM) DIAG's BENCH running: no gate, no SHED, the output silent
+                                                   * (sa_fw.c), each half's time summed (audio.c) */
 #define VOICE_LOAD_CAP 179u                       /* 70 % */
 #define OFS_BUSY() (voice_load_q8 >= VOICE_LOAD_CAP)
 /* (Overfall FM) a call from the flash into the Overfall engine (in RAM on the FM-1, sa_ofsynth.c): through a pointer

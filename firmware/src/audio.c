@@ -77,6 +77,7 @@ static volatile uint8_t shed_req;
 static uint8_t shed_over;                              /* bit k: the half k halves ago was over 85 % */
 #define SHED_TICKS ((HALF_FRAMES * 1000000u / FS) * 85u / 100u * FM1_TICKS_PER_US)   /* 85 % of a half */
 static uint32_t shed_count;
+static volatile uint32_t bn_sum, bn_max, bn_n;   /* (Overfall FM) DIAG's BENCH: the halves' time, summed, the worst */
 static uint32_t miss_count;          /* (Overfall FM) halves not done within a half: the DMA played them unfinished */
 static volatile uint32_t cpu1_q8;                      /* (Overfall FM) the second core's load, 1/256 (0: none running) */
 
@@ -85,7 +86,7 @@ static volatile uint32_t cpu1_q8;                      /* (Overfall FM) the seco
 static __attribute__((noinline)) uint32_t shed_check(uint32_t all)
 {
     shed_over = (uint8_t)(shed_over << 1 | (all > SHED_TICKS));
-    if (shed_over & 1u)                                /* (Overfall FM) at once: one half over (DIAG's WORST: one
+    if ((shed_over & 1u) && !sa_bench)                 /* (Overfall FM) at once: one half over (DIAG's WORST: one
                                                         * half's peak, the voices alone over 100 %, cracked) */
         shed_req = 1;
     return (all - t5_nested_ticks) / FM1_TICKS_PER_US;
@@ -175,6 +176,12 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
                     ld_n = ld_max = 0;
                 }
             }                          /* (Overfall FM) DIAG's PEAK: the worst half, the glue resets it */
+            if (sa_bench) {                             /* (Overfall FM) BENCH: measured, and not heard */
+                bn_sum += all;
+                if (all > bn_max) bn_max = all;
+                bn_n++;
+                for (b = 0; b < HALF_WORDS; ++b) o[b] = 0;
+            }
             us = shed_check(all);
             if (us > audio_max_us)
                 audio_max_us = us;
