@@ -15,8 +15,6 @@
   chord's notes half lit on the keys. MIDI in edits too. A drum's length goes out as its MIDI note's length.
   EDIT is live, as every step sequencer's: a change is in the loop at once, nothing waits for SEQ. SEQ is done; FILL's
   CURR (KNOB 4 on every EDIT page) is the cancel. A drum's KNOB 2 is its LENGTH (a rest turned up: a hit), KNOB 3 SOLO.
-- **HOME's VIEW full screen:** a row per track in the groove (ARP and SFX too), each its scope over an EQ of its own
-  bands; HOME again: HOME with the GROOVE's knobs.
 - **An instrument changed while the CHAIN plays** (a track's INSTR or TYPE, a drum's, the KIT) is the same in every
   pattern of the CHAIN, as Overfall's sounds are the song's.
 - **Plucked sounds quieter:** as loud at their strike as a held sound, they stood out: down by how fast they die
@@ -25,12 +23,30 @@
   and main's release is named by its own version on the site.
 - **HOME without cards:** the tracks get the room (every track at once); a knob turned shows its name and value in the
   header. The GROOVE gone into (FX on its row) is a page of its own.
-- **The chord on the keys:** a synth track selected (picked on HOME or open): the notes that fit the chord playing are
-  half lit, its TRANSPOSE counted. The drums and the other pages leave the keys dark.
+- **The chord on the keys:** a melodic track picked on HOME or open: the notes that fit the chord playing half lit, its
+  TRANSPOSE counted, the notes it plays full lit; muted or out by a SOLO: only the chord, to play along. The drums and
+  the other pages leave the keys dark.
 - **The start page:** NEW EMPTY GROOVE, COMPOSE A GROOVE, STEP BY STEP (LOAD A PATTERN gone: PATTERNS is on GLO).
   PATTERNS' ACTION NEW (a generated groove) gone too: COMPOSE writes one.
 - **SEQ is ENTER everywhere:** on PATTERNS too, SEQ does the ACTION picked (it was REC); REC only records.
 - ARC no longer throws everything into the reverb on a build's last bar.
+- **PLAY pauses:** a tap pauses and goes on from there; held: fades out and stops, the next PLAY from the 1 (paused:
+  stops at once). THE DEMO starts over from its opening after a stop.
+- **SAVE:** SESSIONS (the whole groove); again: PATTERNS on STORE (the band into a pattern); again: SESSIONS. MENU is
+  MENU, MIDI OUT, SYSTEM, DIAG.
+- **SOUND EDIT:** a synth track's FX pages are the same nine for every engine (TRACK SOUND ARP GATE SPACE PUMP FEEL
+  FEEL 2 MANUAL); SEQ on SOUND opens the engine's own pages, drawn: envelopes, FM's operators, bars. A setting that
+  does nothing on a track is hidden.
+- **The composer:** a LEAD moves on in 4-bar phrases over the CHAIN's patterns; never an SFX track; a cowbell twice a
+  pattern at most. A track added or deleted is in or out of the CHAIN's patterns to come too. CONTINUE LAST GROOVE
+  goes on with the CHAIN where it was on. STEP BY STEP: KEY+TEMPO; the scales MINOR, MAJOR, then the modes.
+- **ARP:** 2+1 and 3+1, two or three notes at once then one.
+- **Siren Space:** one SPACE page; ANGLE goes round; SPEED on KNOB 3, 4 BARS at first.
+- **The audio first:** every synth voice, the effects, Siren Space and each part's voice loop and modulation run from
+  RAM, off the flash's cache; a voice given up fades out instead of clicking; under load the screen draws less. DIAG
+  (MENU): the load measured on demand, a scope of it, PEAK, MISS.
+- **Leaner:** Felucca's own synth engines and Sardine's 75 sounds retired (the club styles play Overfall's sounds),
+  HOME's VIEW and the key pressure gone: some 125 KB of flash back.
 - Patterns saved by 0.1 are not read (the pattern format changed).
 
 ## 0.1

@@ -31,13 +31,14 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
 ## What it does
 
 1. **Tracks:** a GROOVE track on top, then up to six tracks, built up one by one: DRUMS, BASS, CHORDS, LEAD, ARP (a
-   chord arpeggiated) and SFX (risers, impacts, textures now and then). An empty groove has none; a generated one
-   only some. Each has its own sound, pages, volume, mute and solo. A synth track's FX pages: TRACK, SOUND (CUTOFF,
+   chord arpeggiated: UP, DOWN, UP-DN, DN-UP, CONVRG, DIVRG, RANDOM, THUMB, PINKY, STRUM, 2+1 and 3+1, two or three
+   notes at once then one) and SFX (risers, impacts, textures, by hand only: the composer never adds it). An empty
+   groove has none; a generated one only some. Each has its own sound, pages, volume, mute and solo. A synth track's FX pages: TRACK, SOUND (CUTOFF,
    RESO, DRIVE, ENV), ARP, GATE, SPACE, PUMP, FEEL, FEEL 2, MANUAL. Its sound's fine-tuning is SOUND EDIT: SEQ on SOUND,
    then FX turns the engine's pages, as Overfall's (FM: ALGO, RATIOS, LEVELS, DECAYS, SUSTAINS, AMP, OP 1 to OP 4 on the
    knobs; ANALOG: OSC, CHARACTER, FILTER, FILTER ENV, AMP ENV; PHYSICAL, WAVETABLE and TAPE theirs), HOME back to SOUND.
-   Drawn: the envelopes' shapes (the stage turned lit), FM's operators and who modulates whom, a bar or an envelope
-   each. At once, the edited cards lit; the edits stay with that sound on that track, in the pattern and the session. A
+   Drawn: the envelopes' shapes (the stage turned lit), FM's operators and who modulates whom (ALGO: CHAIN, 2 PAIRS,
+   3 TO 1, 1 TO 3), a bar or an envelope each. At once, the edited cards lit; the edits stay with that sound on that track, in the pattern and the session. A
    setting that does nothing on a track is hidden.
 2. **Patterns:** SAVE twice (SAVE's second page, PATTERNS on STORE) stores the band exactly as it sounds into one of 8 patterns; nothing is saved until you do.
 3. **CHAIN:** patterns in order, each played as often as you set: that is the song.
@@ -50,7 +51,9 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
    EDIT is live: every change is in the loop at once. KNOB 1 STEP, KNOB 2 LENGTH (drums: ROLL, a hit split in X2 X3 X4 X6), KNOB 4 FILL on every EDIT page;
    FILL's CURR takes the track back to how EDIT found it (the cancel), SEQ is done.
 8. **Overfall's sounds and styles:** Overfall's own synths (analog, FM, physical models, wavetables, the tape keyboard) with its 389 sounds and its 16 drum kits; its 27 styles, from house to nu-metal, melodic EDM and trap, plus 14 more club styles, on Overfall's sounds too. Every synth voice runs from RAM (Felucca's own synth engines retired; a groove saved with one of their sounds gets its role's first sound).
-9. **Siren Space:** every track has its own place in the stereo field.
+9. **Siren Space:** every track has its own place around you, on its SPACE page: ANGLE (round and round, past +180 to
+   -175), DIST, SPEED (16 BARS to 1/8 BAR, 4 BARS at first) and MOVE (STILL, ORBIT, SWAY, FLY-BY); the GROOVE's SPACE
+   page: CUES, how strong the cues are (at 0 plain panning).
 10. **Live moves:** fills, breaks, sweeps and fades on held buttons.
 
 ## At power-on
@@ -72,7 +75,7 @@ once you stop; a load stops the band (PLAY plays it). Two copies of each: a powe
 | PRESETS | the next track | |
 | FX | the track's next page; on HOME: opens the track picked (the GROOVE: its pages, ADD TRACK the last) | on HOME, a track's row: arms DELETE (SEQ deletes it) |
 | GLO | the MIXER (a column per track, PRESETS picks a track: KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO), STYLE, LIVE, then PATTERNS (KNOB 1 picks a pattern, KNOB 2 the ACTION: PLAY, SAVE, CLEAR, SONG, COMPOSE; SEQ does it) and CHAIN (the patterns in order, each for its bars) | |
-| SCL | the key, the scale (MINOR, DORIAN, PHRYGIAN, MAJOR, LYDIAN) and the chords; SCL again: CHORD (TRIADS, 7THS, 9THS), at once | |
+| SCL | the key, the scale (MINOR, MAJOR, DORIAN, PHRYGIAN, LYDIAN) and the chords; SCL again: CHORD (TRIADS, 7THS, 9THS), at once | |
 | SELECT | the tempo, from any page | |
 | ALGORITHM | | |
 | SEQ | enter: drops what waits on the next bar; on a page, its own (START, ADD TRACK, DELETE, PATTERNS, EDIT: done) | GENERATE: the track picked or open written new by the composer, from the next bar (the GROOVE: new chords and every track) |
@@ -86,7 +89,8 @@ once you stop; a load stops the band (PLAY plays it). Two copies of each: a powe
 
 The keys only play music or enter steps; they never change settings. On HOME they play the track picked (its row
 opens wide, as Overfall's): along with the band, or to try its sound when stopped; the DRUMS: the kit across the keys,
-kick lowest; the GROOVE: nothing. With a synth track picked, the notes of the chord playing are half lit on the keys.
+kick lowest; the GROOVE: nothing. With a melodic track picked or open, the notes of the chord playing are half lit on the
+keys and the notes it plays full lit; muted (or out by a SOLO): only the chord, to play along.
 
 **ADD TRACK**, the GROOVE's last page (ENV opens it from anywhere), as Overfall's: DRUMS, or a role of your choosing
 (BASS, CHORDS, PAD, LEAD, PLUCK, ARP, SFX), as often as you like (four ARPs, two leads ...) up to six tracks: DRUMS
@@ -95,16 +99,17 @@ second one of a role: another sound), the composer writes its part by its role, 
 it picked. A composed LEAD moves on in 4-bar phrases (the motif, the motif moved, an answer, home to the root), on
 over the CHAIN's patterns; steps you edit play as written. To delete one: FX held on its row, then SEQ within two seconds. A track's INSTR turns through the sounds its
 role suits: LEAD the leads, keys and pads; CHORDS and PAD keys and pads; BASS the basses; PLUCK and ARP keys and leads;
-SFX the FX sounds (an FX sound goes nowhere else). The last two slots play Overfall's own sounds only. The **MIXER** is Overfall's: a column for each track in the groove, PRESETS picks a track, the knobs its LEVEL, PUMP, ENERGY and ON / MUTE / SOLO.
+SFX the FX sounds (an FX sound goes nowhere else). The **MIXER** is Overfall's: a column for each track in the groove, PRESETS picks a track, the knobs its LEVEL, PUMP, ENERGY and ON / MUTE / SOLO.
 
 **COMPOSE A GROOVE**, step by step as Overfall's: STYLE, KEY+TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead sounds and
-the kit), CHORDS (the progression, and Overfall's BEAT and BASS LINE on KNOBs 3 and 4), DONE; each step starts filled in from the
-style. On a track, KNOB 4 is Overfall's BEAT on DRUMS, BASS LINE on BASS and DENSITY on the others (fewer or more notes); each
+the kit; the composer may add more tracks, an ARP now and then), CHORDS (the progression, and Overfall's BEAT and BASS LINE on
+KNOBs 3 and 4), DONE; each step starts filled in from the style. The scales turn MINOR, MAJOR, DORIAN, PHRYGIAN, LYDIAN. A
+PERC row's cowbell plays twice a pattern at most. On a track, KNOB 4 is Overfall's BEAT on DRUMS, BASS LINE on BASS and DENSITY on the others (fewer or more notes); each
 writes the part anew from the next bar. SEQ held: a new take, random each time. PRESETS goes through the steps, SEQ writes it (DONE: KNOB 1, A GROOVE or A SONG)
 from any of them and opens HOME on it, playing from PLAY. COMPOSE has the same steps.
 
-**MENU** (HOME held: the start page, HOME again: MENU): COLOR, LOOK, SNAP, CLOCK and the CPU (now, the highest since power-on, the worst audio block);
-HOME again: MIDI OUT (every track with its channel: PRESETS picks, KNOB 1 the channel; ARP 4 and SFX 5 out of the box. MIDI in, on any channel, plays the track picked on HOME or open, as the keys do; over USB the notes on these channels are left alone, a DAW sending them back; by the TRS input every note is taken); again: SYSTEM (CORE 1: the second core, core 0 runs the rest; ON out of the box, a change from the next power-on; MSG: how long a message stays on the screen, 1 to 5 s); again: DIAG (KNOB 1 ON or OFF, OFF out of the box: the measuring costs CPU. ON: the CPU in the header, each track's share of it on HOME in place of its level, and this page: PEAK, the worst half of the last second, a crack over 100 %; each core's load now and its highest; BLOCK or SHED; MISS, the halves not done in time). Under load (the voices' gate, 70 %, or a MISS in the last second) the screen draws ten times a second at most: the audio first.
+**MENU** (HOME held: the start page, HOME again: MENU): COLOR, LOOK, SNAP, CLOCK, the version and the build;
+HOME again: MIDI OUT (every track with its channel: PRESETS picks, KNOB 1 the channel; ARP 4 and SFX 5 out of the box. MIDI in, on any channel, plays the track picked on HOME or open, as the keys do; over USB the notes on these channels are left alone, a DAW sending them back; by the TRS input every note is taken); again: SYSTEM (CORE 1: the second core, core 0 runs the rest; ON out of the box, a change from the next power-on; MSG: how long a message stays on the screen, 1 to 5 s); again: DIAG (KNOB 1 ON or OFF, OFF out of the box: the measuring costs CPU. ON: the CPU in the header, each track's share of it on HOME in place of its level, and this page: a load scope (about 9 s: each column the worst half of 46 ms, lines at 70 % and 100 %), PEAK, the worst half of the last second, a crack over 100 %; each core's load now and its highest; BLOCK or SHED; MISS, the halves not done in time). Under load (the voices' gate, 70 %, or a MISS in the last second) the screen draws ten times a second at most: the audio first.
 
 ## Licence
 
