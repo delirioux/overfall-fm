@@ -196,6 +196,16 @@ static void fx_to(int pg)                         /* FX until the page */
     for (int k = 0; k < SV_MAXPAGES && sv_page_now(&ui) != pg; ++k) press(SV_B_FX);
 }
 
+static const int16_t *test_wtab(int t, int f)    /* (SOUND EDIT's wavetable drawing: saw to sine over the frames) */
+{
+    static int16_t w[8][256];
+    (void)t;
+    for (int i = 0; i < 256; ++i) {
+        float x = (float)i / 256.0f, saw = 2.0f * x - 1.0f, tri = x < 0.5f ? 4.0f * x - 1.0f : 3.0f - 4.0f * x;
+        w[f & 7][i] = (int16_t)((saw * (float)(7 - (f & 7)) + tri * (float)(f & 7)) / 7.0f * 30000.0f);
+    }
+    return w[f & 7];
+}
 int main(int argc, char **argv)
 {
     outdir = argc > 1 ? argv[1] : 0;
@@ -462,6 +472,54 @@ int main(int argc, char **argv)
         sv_cards_of(&ui, c);
         CHECK(g.s.px[2].snd == fm && (sv_px_eng(&ui) != 1 || !c[1].pend), "another sound: the edits not on it (kept for the FM one)");
         memset(&g.s.px[2], 0, sizeof g.s.px[2]);
+        fx_to(SVP_TRACK);
+    }
+    {   /* (Overfall FM) SOUND EDIT drawn as Overfall's: ANALOG's pages (and another engine's knobs, where a bass has one) */
+        int was = g.s.code[SA_L_BASS].sound, an = -1, kn = -1;
+        for (int k = 0; k < SAS_NSOUNDS; ++k) {
+            if (an < 0 && sas_of_engine(k) == 0 && sas_fits(SA_L_BASS, k)) an = k;
+            if (kn < 0 && (sas_of_engine(k) == 2 || sas_of_engine(k) == 4) && sas_fits(SA_L_BASS, k)) kn = k;
+        }
+        CHECK(an >= 0, "an ANALOG bass sound");
+        g.s.code[SA_L_BASS].sound = g.ed[SA_L_BASS].sound = (uint16_t)an;
+        fx_to(SVP_HOME);
+        press(SV_B_SEQ);
+        CHECK(ui.sedit && sv_page_now(&ui) == SVP_PX0, "ANALOG: OSC first");
+        shot("07e_an_osc");
+        press(SV_B_FX);
+        shot("07f_an_char");
+        press(SV_B_FX);
+        sv_knob(&ui, SV_K2, 30);                   /* (RES up: the peak) */
+        shot("07g_an_filter");
+        press(SV_B_FX);
+        shot("07h_an_fenv");
+        press(SV_B_FX);
+        ui.edst[0] = 2, ui.edlv[0] = 0.8f;         /* (a note in its decay: the dot) */
+        shot("07i_an_amp_dot");
+        ui.edst[0] = 0;
+        press(SV_B_HOME);
+        memset(&g.s.px[2], 0, sizeof g.s.px[2]);
+        int wt = -1;
+        for (int k = 0; k < SAS_NSOUNDS && wt < 0; ++k) if (sas_of_engine(k) == 3 && sas_fits(SA_L_BASS, k)) wt = k;
+        if (wt >= 0) {                             /* (WAVETABLE: the wave drawn, from a table made up here) */
+            ui.wtab = test_wtab;
+            g.s.code[SA_L_BASS].sound = g.ed[SA_L_BASS].sound = (uint16_t)wt;
+            fx_to(SVP_HOME);
+            press(SV_B_SEQ);
+            shot("07k_wt_tone");
+            press(SV_B_FX);
+            shot("07l_wt_motion");
+            press(SV_B_HOME);
+            ui.wtab = 0;
+        }
+        if (kn >= 0) {
+            g.s.code[SA_L_BASS].sound = g.ed[SA_L_BASS].sound = (uint16_t)kn;
+            fx_to(SVP_HOME);
+            press(SV_B_SEQ);
+            shot("07j_knobs");
+            press(SV_B_HOME);
+        }
+        g.s.code[SA_L_BASS].sound = g.ed[SA_L_BASS].sound = (uint16_t)was;
         fx_to(SVP_TRACK);
     }
     {   /* (Overfall FM) a setting that needs another on: not shown (and its knob does nothing) till it is */

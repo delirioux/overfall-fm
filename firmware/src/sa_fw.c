@@ -1319,6 +1319,8 @@ static void sa_nx_make(void)
     sa_nx.ready = 1;
 }
 
+static const int16_t *sa_wt_frame(int t, int f) { return OFS_WT[t & 7][f & 7][0]; }   /* (SOUND EDIT's drawing) */
+
 static void sa_nx_swap(void *ctx)                        /* the audio, at the bar line (set_now) */
 {
     (void)ctx;
@@ -1434,6 +1436,7 @@ static void sa_fw_init(void)
     sa_edit_reset(&sa_g);
     sa_set_sound(&sa_g, sa_sound, 0);
     sa_g.on_set = sa_nx_swap;
+    sa_u.wtab = sa_wt_frame;
     sv_init(&sa_u, &sa_g);
     sa_g.snap = sa_pref.snap == 1;                           /* SNAP as kept, OFF by default */
     sa_u.loadm = sa_pref.pad[0] == 1;                        /* (Overfall FM) the LOAD meters as kept, OFF by default */
@@ -2164,6 +2167,24 @@ static void sa_frame(void)
     sa_leds();
     sa_u.batt = (int)batt_shown();
     sa_diag = sa_u.loadm;                                    /* (Overfall FM) DIAG: the parts timed, or not */
+    {   /* (Overfall FM) SOUND EDIT's dot: the track's newest note, where it is on its envelopes (a read: the audio's) */
+        int8_t st[2] = {0, 0};
+        float lv[2] = {0.0f, 0.0f};
+        int l = sa_u.layer, p = l >= 0 && l < SA_LAYERS ? sa_g.s.code[l].part : -1;
+        const ofs_voice_t *v = 0;
+        int nv = 0;
+        if (sa_u.sedit && p >= 0 && p < SA_SYNTHS && trk[p].engine == ENGI_OVERFALL) { v = (const ofs_voice_t *)ENG_MEM(p); nv = OFS_POLY; }
+        else if (sa_u.sedit && p == SA_PART_ARP) { v = &ofs_side_v[0]; nv = OFS_SIDE_N[0]; }
+        else if (sa_u.sedit && p == SA_PART_SFX) { v = &ofs_side_v[OFS_SIDE_N[0]]; nv = OFS_SIDE_N[1]; }
+        const ofs_voice_t *nw = 0;
+        for (int i = 0; i < nv; ++i)
+            if (v[i].active && v[i].amp.stage && (!nw || (int32_t)(v[i].age - nw->age) > 0)) nw = &v[i];
+        if (nw) {
+            const vd_env *ev[2] = {&nw->amp, &nw->fenv};
+            for (int k = 0; k < 2; ++k) { st[k] = (int8_t)(ev[k]->stage > 3 ? 0 : ev[k]->stage); lv[k] = ev[k]->level; }
+        }
+        for (int k = 0; k < 2; ++k) { sa_u.edst[k] = st[k]; sa_u.edlv[k] = lv[k]; }
+    }
     if (!sa_u.loadm) sa_u.wk_peak = sa_u.wk_seq = sa_u.wk_ev = 0;
     _Static_assert(SV_LD_N == SA_LD_N, "DIAG's load scope");
     sa_u.ld = sa_ld_ring;                                    /* (its scope: the ring as the audio writes it) */

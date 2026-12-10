@@ -2040,6 +2040,39 @@ static bool sv_streq(const char *a, const char *b)   /* (no libc on the FM-1) */
     while (*a && *a == *b) { ++a; ++b; }
     return *a == *b;
 }
+static int sv_dot_st;                              /* (Overfall FM) sv_env_draw's dot, for its next drawing (1..3; 0 none) */
+static float sv_dot_lv;
+static float sv_sqrtf(float x)                     /* (no libc: Newton from the exponent's half) */
+{
+    if (x <= 0.0f) return 0.0f;
+    union { float f; uint32_t i; } v = {x};
+    v.i = (v.i >> 1) + 0x1FC00000u;
+    float r = v.f;
+    for (int k = 0; k < 3; ++k) r = 0.5f * (r + x / r);
+    return r;
+}
+static float sv_log2f(float x)                     /* (~0.01: for drawing) */
+{
+    union { float f; uint32_t i; } v = {x > 1e-20f ? x : 1e-20f};
+    float e = (float)((int)((v.i >> 23) & 255u) - 128);
+    v.i = (v.i & 0x7FFFFFu) | 0x3F800000u;
+    return e + (-0.34484843f * v.f + 2.02466578f) * v.f - 0.67487759f;
+}
+static float sv_exp2f(float x)
+{
+    x = x < -30.0f ? -30.0f : x > 30.0f ? 30.0f : x;
+    int i = (int)(x + 31.0f) - 31;                 /* (floor) */
+    float f = x - (float)i;
+    union { float f; uint32_t i; } v = {1.0f + f * (0.6565f + f * 0.3435f)};
+    v.i += (uint32_t)i << 23;
+    return v.f;
+}
+static float sv_sin1(float ph)                     /* a sine, ph in turns (a parabola each half: for drawing) */
+{
+    float x = ph - (float)(int)ph;
+    if (x < 0.0f) x += 1.0f;
+    return x < 0.5f ? 16.0f * x * (0.5f - x) : -16.0f * (x - 0.5f) * (1.0f - x);
+}
 static void sv_env_draw(int32_t x0, int32_t y0, int32_t w, int32_t h, float a, float dc, float su, float rl, int hi,
                         bool has_d, bool has_s, bool has_r);
 /* (Overfall FM) DRUM EDIT's keys: the white keys from F3 the steps 1..16, the black ones the drums (KICK first) */
@@ -2188,6 +2221,23 @@ static void sv_env_draw(int32_t x0, int32_t y0, int32_t w, int32_t h, float a, f
         if (py >= 0) cv_line_t(x0 + x - 1, py, x0 + x, y, st == hi ? T_ACCENT : T_THEME, 2);
         py = y;
     }
+    if (sv_dot_st > 0) {                           /* (Overfall FM) the note playing now: where it is on the shape */
+        float lv = sv_dot_lv < 0.0f ? 0.0f : sv_dot_lv > 1.0f ? 1.0f : sv_dot_lv, k;
+        int32_t x;
+        if (sv_dot_st == 1) x = (int32_t)(lv * (float)wa);
+        else if (sv_dot_st == 2 && lv > sl + 0.01f && sl < 0.99f) {
+            k = 1.0f - sv_sqrtf((lv - sl) / (1.0f - sl));
+            x = wa + (int32_t)(k * (float)wd);
+        } else if (sv_dot_st == 2) x = wa + wd + ws / 2;
+        else {
+            k = 1.0f - sv_sqrtf(sl > 0.01f ? lv / sl : lv);
+            x = wa + wd + ws + (int32_t)((k < 0.0f ? 0.0f : k) * (float)wr);
+        }
+        int32_t y = base - (int32_t)(lv * (float)h);
+        cv_rrect(x0 + x - 5, y - 5, 11, 11, 5, ux_mix(T_SURF, T_TEXT, 35), T_SURF);
+        cv_rrect(x0 + x - 3, y - 3, 7, 7, 3, T_TEXT, ux_mix(T_SURF, T_TEXT, 35));
+        sv_dot_st = 0;
+    }
     static const char *const L[4] = {"A", "D", "S", "R"};
     const int32_t at[4] = {wa / 2, wa + wd / 2, wa + wd + ws / 2, wa + wd + ws + wr / 2};
     const bool on[4] = {true, has_d, has_s || !has_d, has_r};   /* (a drum: A and D only) */
@@ -2195,7 +2245,8 @@ static void sv_env_draw(int32_t x0, int32_t y0, int32_t w, int32_t h, float a, f
         if (on[k]) cv_text_on(x0 + at[k] - 3, base + 4, &AF_S, L[k], k == hi ? T_ACCENT : T_DIM, T_SURF);
 }
 /* FM's ALGO: the operators as boxes, who modulates whom, the ones heard filled, OP 4's FEEDBACK a loop */
-static void sv_fm_algo(int algo, float fb)
+static void sv_fm_algo(int algo, float fb, const float *lv, const float *ra, int hot)   /* (Overfall FM) lv, ra: the
+                                                    * operators' levels (filling their boxes) and ratios (in them) */
 {
     /* (each algo: the boxes' places, then its arrows: from, to; 0 the out) */
     static const int16_t PX[4][4][2] = {{{176, 50}, {124, 50}, {72, 50}, {20, 50}},
@@ -2217,13 +2268,30 @@ static void sv_fm_algo(int algo, float fb)
     for (int o = 0; o < 4; ++o) {
         int32_t x = PX[algo][o][0], y = PX[algo][o][1];
         bool car = (CAR[algo] >> o) & 1u;
-        if (car) cv_line_t(x + bw / 2, y + bh, x + bw / 2, 104, T_THEME, 2);
+        if (car) cv_line_t(x + bw / 2, y + bh, x + bw / 2, 100, T_THEME, 2);
+        if (lv) {                                  /* (its level: the box filled that far; its ratio in it; lit: turned) */
+            uint16_t on = o == hot ? T_ACCENT : car ? T_THEME : ux_mix(T_SURF, T_TEXT, 45), off = ux_mix(T_SURF, T_TEXT, 12);
+            float f = lv[o] < 0.0f ? 0.0f : lv[o] > 1.0f ? 1.0f : lv[o];
+            int32_t fw = 4 + (int32_t)(f * (float)(bw - 4));
+            cv_rrect(x, y, bw, bh, 3, off, T_SURF);
+            cv_rrect(x, y, fw, bh, 3, on, T_SURF);
+            char t[8], b2[4];
+            int h = (int)(ra[o] * 100.0f + 0.5f);
+            sv_fmt_int(t, h / 100);
+            if (h < 1000) { b2[0] = '.'; b2[1] = (char)('0' + h / 10 % 10); b2[2] = (char)('0' + h % 10); b2[3] = 0; }
+            else { b2[0] = '.'; b2[1] = (char)('0' + h / 10 % 10); b2[2] = 0; }
+            sv_cat(t, b2, sizeof t);
+            cv_text_in(x, y + 4, bw, &AF_S, t, T_TEXT, fw > bw / 2 ? on : off);
+            char n1[2] = {(char)('1' + o), 0};
+            cv_text_on(x - 8, y + 4, &AF_S, n1, o == hot ? T_ACCENT : T_DIM, T_SURF);
+            continue;
+        }
         cv_rrect(x, y, bw, bh, 3, car ? T_THEME : ux_mix(T_SURF, T_TEXT, 18), T_SURF);
         char t[3] = {'0' + (char)(o + 1), 0, 0};
         cv_text_on(x + bw / 2 - 3, y + 4, &AF_S, t, car ? T_SURF : T_TEXT, car ? T_THEME : ux_mix(T_SURF, T_TEXT, 18));
     }
-    cv_rect(14, 104, 178, 2, T_THEME);
-    cv_text_on(198, 99, &AF_S, "OUT", T_THEME, T_SURF);
+    cv_rect(14, 100, 178, 2, T_THEME);
+    cv_text_on(198, 95, &AF_S, "OUT", T_THEME, T_SURF);
     {   /* OP 4's FEEDBACK: a loop over its box, as bright as it is strong */
         int32_t x = PX[algo][3][0], y = PX[algo][3][1];
         uint16_t c = fb > 0.02f ? ux_mix(T_SURF, T_ACCENT, 30 + (int)(fb * 70.0f)) : T_LINE;
@@ -2231,6 +2299,290 @@ static void sv_fm_algo(int algo, float fb)
         cv_rect(x + bw + 4, y - 6, 2, bh / 2 + 8, c);
         cv_rect(x + bw / 2, y - 6, bw / 2 + 6, 2, c);
         cv_rect(x + bw / 2, y - 6, 2, 6, c);
+    }
+}
+/* ---- (Overfall FM) SOUND EDIT drawn as Overfall's SOUND pages (of_layerui.h): the pages as a chain, each one's
+ * drawing: the oscillators' waves, the filter's curve, the character, the FM operators, the envelopes with the playing
+ * note's dot, knobs for the rest ---- */
+static float sv_px_v(const sa_ui *u, int i)        /* a parameter's value (its unit's), edited or the sound's */
+{
+    int nd = 0;
+    const sa_pxd *d = sa_px_list(sv_px_eng(u), &nd);
+    if (!d || i < 0 || i >= nd) return 0.0f;
+    int b = sv_px_b(u, i);
+    return b ? sa_px_val(&d[i], b) : sv_px_preset(u->g->s.code[sv_clampi(u->layer, 0, SA_LAYERS - 1)].sound, i);
+}
+static int sv_px_named(const sa_pxd *d, int nd, const sa_pxrow *r, const char *nm)   /* the row's parameter so named */
+{
+    for (int j = 0; j < 4; ++j)
+        if (r->p[j] >= 0 && r->p[j] < nd && sv_streq(d[r->p[j]].name, nm)) return r->p[j];
+    return -1;
+}
+static float sv_wv(int w, float ph)                /* SAW SQUARE TRIANGLE SINE, ph in turns; 4: nothing */
+{
+    float x = ph - (float)(int)ph;
+    switch (w) {
+    case 0: return 2.0f * x - 1.0f;
+    case 1: return x < 0.5f ? 0.8f : -0.8f;
+    case 2: return x < 0.5f ? 4.0f * x - 1.0f : 3.0f - 4.0f * x;
+    case 3: return sv_sin1(x);
+    default: return 0.0f;
+    }
+}
+static void sv_card_px(int32_t x, int32_t y, int32_t w, int32_t h, bool lit)
+{
+    cv_rrect(x, y, w, h, 4, lit ? T_ACCENT : T_LINE, T_SURF);
+    cv_rrect(x + 1, y + 1, w - 2, h - 2, 3, T_SURF, lit ? T_ACCENT : T_LINE);
+}
+/* a wave's box: w1 (and w2 at ratio, mixed in), noise over it, through a low pass (cut 0..1); filled to its middle */
+static void sv_wave_box(int32_t x, int32_t y, int32_t w, int32_t h, int w1, int w2, float mix2, float ratio, float off,
+                        float noise, float cut, uint16_t col)
+{
+    static float ys[240];
+    int n = w < 240 ? (int)w : 240;
+    float lp = 0.0f, a = cut < 0.02f ? 0.02f : cut > 1.0f ? 1.0f : cut, mx = 0.25f;
+    uint32_t q = 2463534242u;
+    for (int pass = 0; pass < 2; ++pass)           /* (twice: the low pass settled) */
+        for (int i = 0; i < n; ++i) {
+            float ph = 2.0f * (float)i / (float)n;
+            float v = sv_wv(w1, ph) * (1.0f - mix2 * 0.5f) + sv_wv(w2, ph * ratio + off) * mix2 * 0.75f;
+            if (noise > 0.0f) {
+                q ^= q << 13; q ^= q >> 17; q ^= q << 5;
+                v += noise * ((float)(q >> 22) / 512.0f - 1.0f) * 0.6f;
+            }
+            lp += (v - lp) * a;
+            ys[i] = lp;
+        }
+    for (int i = 0; i < n; ++i) { float m = ys[i] < 0.0f ? -ys[i] : ys[i]; if (m > mx) mx = m; }
+    float k = (float)h * 0.42f / mx;
+    int32_t cy = y + h / 2, py = cy;
+    uint16_t fill = ux_mix(T_SURF, col, 22);
+    for (int i = 0; i < n; ++i) {
+        int32_t yy = cy - (int32_t)(ys[i] * k);
+        if (yy < cy) cv_rect(x + i, yy, 1, cy - yy, fill); else if (yy > cy) cv_rect(x + i, cy, 1, yy - cy, fill);
+        if (i) cv_line_t(x + i - 1, py, x + i, yy, col, 1);
+        py = yy;
+    }
+    cv_rect(x, cy, w, 1, T_LINE);
+}
+/* OSC: a card each, its wave; TOGETHER: the two as the sound makes them (TUNE 2's ratio, BLEND, NOISE, the cutoff) */
+static void sv_px_osc(const sa_ui *u, int hot)
+{
+    int w1 = sv_clampi((int)(sv_px_v(u, 0) + 0.5f), 0, 3), w2 = sv_clampi((int)(sv_px_v(u, 1) + 0.5f), 0, 3);
+    float mix = sv_px_v(u, 2), ratio = sv_exp2f(sv_px_v(u, 3) / 12.0f), cut = sv_px_v(u, 7) / 6000.0f;
+    for (int o = 0; o < 2; ++o) {
+        bool lit = hot == o || (o == 1 && hot == 3);
+        int32_t x = 4 + o * 72;
+        sv_card_px(x, 20, 68, 84, lit);
+        cv_text_on(x + 5, 23, &AF_S, o ? "OSC 2" : "OSC 1", lit ? T_ACCENT : T_DIM, T_SURF);
+        cv_text_on(x + 5, 90, &AF_S, PX_WAVE[o ? w2 : w1], lit ? T_TEXT : T_MID, T_SURF);
+        sv_wave_box(x + 5, 38, 58, 48, o ? w2 : w1, 4, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, lit ? T_ACCENT : T_THEME);
+    }
+    sv_card_px(148, 20, 88, 84, hot == 2 || hot == 3);
+    cv_text_on(153, 23, &AF_S, "TOGETHER", T_DIM, T_SURF);
+    sv_wave_box(153, 38, 78, 60, w1, w2, mix < 0.5f ? 0.5f : mix, ratio, sv_px_v(u, 4) * 0.004f, sv_px_v(u, 5), cut, T_TEXT);
+}
+/* CHARACTER: DETUNE two waves apart, NOISE, GLIDE one note to the next */
+static void sv_px_char(const sa_ui *u, int hot)
+{
+    static const char *const N[3] = {"DETUNE", "NOISE", "GLIDE"};
+    int w1 = sv_clampi((int)(sv_px_v(u, 0) + 0.5f), 0, 3);
+    for (int k = 0; k < 3; ++k) {
+        int32_t x = 4 + k * 78;
+        bool lit = hot == k;
+        uint16_t c = lit ? T_ACCENT : T_THEME;
+        sv_card_px(x, 20, 74, 84, lit);
+        cv_text_on(x + 5, 23, &AF_S, N[k], lit ? T_ACCENT : T_DIM, T_SURF);
+        if (k == 0) {
+            float dt = sv_px_v(u, 4);
+            sv_wave_box(x + 5, 40, 64, 56, w1, 4, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, ux_mix(T_SURF, c, 55));
+            if (dt > 0.5f) sv_wave_box(x + 5 + (int32_t)(dt * 0.16f), 40, 64 - (int32_t)(dt * 0.16f), 56, w1, 4, 0.0f,
+                                       1.0f, 0.0f, 0.0f, 1.0f, c);
+        } else if (k == 1) sv_wave_box(x + 5, 40, 64, 56, 4, 4, 0.0f, 1.0f, 0.0f, sv_px_v(u, 5) * 2.0f, 1.0f, c);
+        else {
+            float g = sv_px_v(u, 6);
+            int32_t xa = x + 10, xb = x + 64, ya = 92, yb = 44, py = ya;
+            for (int i = 1; i <= 40; ++i) {
+                float t = (float)i / 40.0f, uu = t < 0.2f ? 0.0f : (t - 0.2f) / 0.8f;
+                float k2 = g < 0.01f ? 1.0f : 1.0f - sv_exp2f(-uu * 5.0f / (g * 3.0f + 0.05f));
+                int32_t yy = ya + (int32_t)((float)(yb - ya) * (t < 0.2f ? 0.0f : k2));
+                cv_line_t(xa + (xb - xa) * (i - 1) / 40, py, xa + (xb - xa) * i / 40, yy, c, 2);
+                py = yy;
+            }
+            cv_rrect(xa - 3, ya - 3, 7, 7, 3, c, T_SURF);
+            cv_rrect(xb - 3, yb - 3, 7, 7, 3, c, T_SURF);
+        }
+    }
+}
+/* FILTER: its curve over the frequencies (30 Hz .. 19 kHz), the cutoff a dot on the peak, DRIVE warming it, ENV > CUT
+ * an arrow as far as a note lifts it */
+static void sv_px_filter(const sa_ui *u, const sa_pxd *d, int nd, const sa_pxrow *r, int hot)
+{
+    int ic = sv_px_named(d, nd, r, "CUTOFF"), ir = sv_px_named(d, nd, r, "RES"), idr = sv_px_named(d, nd, r, "DRIVE"),
+        ie = sv_px_named(d, nd, r, "ENV>F");
+    float fc = ic >= 0 ? sv_px_v(u, ic) : 1000.0f, res = ir >= 0 ? sv_px_v(u, ir) : 0.0f,
+          drive = idr >= 0 ? sv_px_v(u, idr) : 0.0f, env = ie >= 0 ? sv_px_v(u, ie) : 0.0f;
+    const int32_t X0 = 6, Y0 = 20, W = 228, H = 84;
+    sv_card_px(X0 - 2, Y0, W + 4, H, false);
+    static const int FQ[3] = {100, 1000, 10000};
+    static const char *const FQN[3] = {"100", "1K", "10K"};
+    for (int i = 0; i < 3; ++i) {
+        int32_t xx = X0 + (int32_t)(sv_log2f((float)FQ[i] / 30.0f) / 9.3f * (float)W);
+        for (int32_t y = Y0 + 4; y < Y0 + H - 2; y += 6) cv_rect(xx, y, 1, 2, T_LINE);
+    }
+    float Q = 0.6f + res * 9.0f;
+    uint16_t c = ux_mix(T_THEME, T_ACCENT, (int)(drive * 80.0f));
+    uint16_t fill = ux_mix(T_SURF, c, 18);
+    int32_t py = -1;
+    for (int32_t i = 0; i <= W; ++i) {
+        float f = 30.0f * sv_exp2f(9.3f * (float)i / (float)W), rr = f / fc, a = 1.0f - rr * rr, bq = rr / Q;
+        float db = -10.0f * sv_log2f(a * a + bq * bq + 1e-9f) * 0.30103f;
+        db = db < -48.0f ? -48.0f : db > 24.0f ? 24.0f : db;
+        int32_t y = Y0 + 14 + (int32_t)((24.0f - db) / 72.0f * (float)(H - 18));
+        if (y < Y0 + H - 2) cv_rect(X0 + i, y, 1, Y0 + H - 2 - y, fill);
+        if (py >= 0) cv_line_t(X0 + i - 1, py, X0 + i, y, c, 2 + (drive > 0.5f));
+        py = y;
+    }
+    for (int i = 0; i < 3; ++i)                    /* (the frequencies' names over the curve's fill) */
+        cv_text_on(X0 + (int32_t)(sv_log2f((float)FQ[i] / 30.0f) / 9.3f * (float)W) + 3, Y0 + H - 13, &AF_S, FQN[i], T_DIM,
+                   fill);
+    float pk = Q > 1.0f ? 20.0f * sv_log2f(Q) * 0.30103f : 0.0f;
+    int32_t dx = X0 + (int32_t)(sv_log2f(fc / 30.0f) / 9.3f * (float)W);
+    int32_t dy = Y0 + 14 + (int32_t)((24.0f - pk) / 72.0f * (float)(H - 18));
+    bool lit = hot == 0 || hot == 1;
+    if (dx >= X0 && dx <= X0 + W) {
+        cv_rrect(dx - 5, dy - 5, 11, 11, 5, lit ? T_ACCENT : T_TEXT, T_SURF);
+        char t[12];
+        if (fc >= 1000.0f) {
+            int k = (int)(fc / 100.0f + 0.5f);
+            sv_fmt_int(t, k / 10);
+            char a2[4] = {'.', (char)('0' + k % 10), 'K', 0};
+            sv_cat(t, a2, sizeof t);
+        } else sv_fmt_int(t, (int)fc);
+        int32_t tx = dx > X0 + W - 50 ? dx - 44 : dx + 9;
+        cv_text_on(tx, dy - 14 < Y0 + 2 ? Y0 + 2 : dy - 14, &AF_S, t, T_TEXT, T_SURF);
+    }
+    if (env > 0.01f) {                             /* ENV > CUT: how far a note lifts it */
+        float top = fc * sv_exp2f(env);
+        int32_t x1 = X0 + (int32_t)(sv_log2f((top < 19000.0f ? top : 19000.0f) / 30.0f) / 9.3f * (float)W), y = Y0 + 8;
+        uint16_t ec = hot == 3 ? T_ACCENT : T_MID;
+        for (int32_t xx = dx; xx < x1 - 6; xx += 7) cv_rect(xx, y, 4, 2, ec);
+        cv_line_t(x1 - 6, y - 4, x1, y + 1, ec, 2);
+        cv_line_t(x1 - 6, y + 5, x1, y + 1, ec, 2);
+    }
+}
+/* WAVETABLE: TONE the wave as the table makes it at POSITION (DETUNE its second copy over it), the table's eight
+ * frames under it, the place lit; MOTION the frames, the stretch ENV > POS and LFO > POS move it over */
+static float sv_wt_at(const sa_ui *u, int t, float pos, float ph)   /* the table at pos (0..1), ph in turns */
+{
+    float fp = (pos < 0.0f ? 0.0f : pos > 1.0f ? 1.0f : pos) * 7.0f;
+    int f0 = (int)fp > 6 ? 6 : (int)fp;
+    float ff = fp - (float)f0, x = ph - (float)(int)ph;
+    const int16_t *a = u->wtab(t, f0), *b = u->wtab(t, f0 + 1);
+    int i = (int)(x * 256.0f) & 255;
+    return ((float)a[i] * (1.0f - ff) + (float)b[i] * ff) / 32768.0f;
+}
+static void sv_px_wt(const sa_ui *u, int row, int hot)
+{
+    if (!u->wtab) return;
+    int t = sv_clampi((int)(sv_px_v(u, 0) + 0.5f), 0, 7);
+    float pos = sv_px_v(u, 1);
+    if (row == 0) {                                /* TONE: the wave */
+        float dt = sv_px_v(u, 2);
+        const int32_t X0 = 6, W = 228, cy = 50, A = 26;
+        sv_card_px(X0 - 2, 20, W + 4, 62, hot >= 0 && hot <= 2);
+        cv_rect(X0, cy, W, 1, T_LINE);
+        uint16_t c = hot == 1 || hot == 0 ? T_ACCENT : T_THEME, fill = ux_mix(T_SURF, c, 22);
+        int32_t py = cy, qy = cy;
+        for (int32_t i = 0; i <= W; ++i) {
+            float ph = 2.0f * (float)i / (float)W;
+            int32_t y = cy - (int32_t)(sv_wt_at(u, t, pos, ph) * (float)A);
+            if (dt > 0.5f) {                       /* (DETUNE: the second one, slipping) */
+                int32_t q = cy - (int32_t)(sv_wt_at(u, t, pos, ph + dt * 0.003f) * (float)A);
+                if (i) cv_line(X0 + i - 1, qy, X0 + i, q, hot == 2 ? T_ACCENT : T_MID);
+                qy = q;
+            }
+            if (y < cy) cv_rect(X0 + i, y, 1, cy - y, fill); else if (y > cy) cv_rect(X0 + i, cy, 1, y - cy, fill);
+            if (i) cv_line_t(X0 + i - 1, py, X0 + i, y, c, 2);
+            py = y;
+        }
+    }
+    {   /* the eight frames, the place (and on MOTION what moves it) */
+        float lo = pos, hi = pos;
+        if (row == 1) {
+            float ep = sv_px_v(u, 3), lp = sv_px_v(u, 6);
+            lo = pos + (ep < 0.0f ? ep : 0.0f) - lp;
+            hi = pos + (ep > 0.0f ? ep : 0.0f) + lp;
+        }
+        int32_t y0 = row == 1 ? 34 : 86, fh = row == 1 ? 50 : 16, fw = 26;
+        for (int f = 0; f < 8; ++f) {
+            int32_t x = 6 + f * 29;
+            float fp = (float)f / 7.0f;
+            bool in = fp >= lo - 0.07f && fp <= hi + 0.07f;
+            cv_rrect(x, y0, fw, fh, 3, in ? ux_mix(T_SURF, T_THEME, 30) : ux_mix(T_SURF, T_TEXT, 10), T_SURF);
+            const int16_t *w = u->wtab(t, f);
+            int32_t cy = y0 + fh / 2, py = cy;
+            for (int32_t i = 0; i < fw - 4; ++i) {
+                int32_t y = cy - (int32_t)((float)w[i * 256 / (fw - 4)] / 32768.0f * (float)(fh / 2 - 2));
+                if (i) cv_line(x + 2 + i - 1, py, x + 2 + i, y, in ? T_TEXT : T_DIM);
+                py = y;
+            }
+        }
+        int32_t px = 6 + (int32_t)((pos < 0.0f ? 0.0f : pos > 1.0f ? 1.0f : pos) * 7.0f * 29.0f) + 12;
+        cv_rect(px, y0 - 4, 2, fh + 8, hot == 1 || row == 1 ? T_ACCENT : T_TEXT);
+        if (row == 1) {                            /* (the stretch it moves over, an arrow each way) */
+            float a = lo < 0.0f ? 0.0f : lo, b = hi > 1.0f ? 1.0f : hi;
+            int32_t xa = 6 + (int32_t)(a * 7.0f * 29.0f) + 12, xb = 6 + (int32_t)(b * 7.0f * 29.0f) + 12;
+            if (xb > xa + 2) {
+                cv_rect(xa, y0 + fh + 8, xb - xa, 2, T_ACCENT);
+                cv_rect(xa, y0 + fh + 5, 2, 8, T_ACCENT);
+                cv_rect(xb - 2, y0 + fh + 5, 2, 8, T_ACCENT);
+            }
+            cv_text_on(6, 20, &AF_S, PX_WT[t], T_MID, T_SURF);
+        }
+    }
+}
+/* the rest: a knob each, as far round as its value */
+static void sv_px_knobs(const sa_ui *u, const sa_pxd *d, int nd, const sa_pxrow *r, int hot)
+{
+    for (int j = 0; j < 4; ++j) {
+        int i = r->p[j];
+        if (i < 0 || i >= nd) continue;
+        int32_t cx = 30 + j * 60, cy = 60;
+        float f = sv_px_pos(u, i);
+        bool lit = hot == j;
+        for (int s = 0; s <= 36; ++s) {            /* (from 7 to 5 o'clock, the value's part lit) */
+            float a = 0.375f + 0.75f * (float)s / 36.0f, a2 = 0.375f + 0.75f * (float)(s + 1) / 36.0f;
+            if (s == 36) break;
+            uint16_t c = (float)s / 36.0f < f ? (lit ? T_ACCENT : T_THEME) : T_LINE;
+            cv_line_t(cx + (int32_t)(22.0f * sv_sin1(a + 0.25f)), cy + (int32_t)(22.0f * sv_sin1(a)),
+                      cx + (int32_t)(22.0f * sv_sin1(a2 + 0.25f)), cy + (int32_t)(22.0f * sv_sin1(a2)), c, 4);
+        }
+        float a = 0.375f + 0.75f * f;
+        cv_line_t(cx, cy, cx + (int32_t)(13.0f * sv_sin1(a + 0.25f)), cy + (int32_t)(13.0f * sv_sin1(a)), lit ? T_ACCENT : T_TEXT, 3);
+        cv_text_in(cx - 30, 90, 60, &AF_S, d[i].name, lit ? T_ACCENT : T_MID, T_SURF);
+    }
+}
+/* the pages as a chain, the one shown lit (short names: they always fit) */
+static void sv_px_map(const sa_pxrow *r, int nr, int row)
+{
+    if (nr < 1) return;
+    int32_t gap = 7, w = (236 - gap * (nr - 1)) / nr, x = 2;
+    for (int k = 0; k < nr; ++k) {
+        const char *t = r[k].title;
+        const char *sh = sv_streq(t, "CHARACTER") ? "CHAR" : sv_streq(t, "FILTER ENV") ? "F ENV" :
+                         sv_streq(t, "AMP ENV") ? "AMP" : sv_streq(t, "SUSTAINS") ? "SUST" : sv_streq(t, "ENVELOPE") ? "ENV" :
+                         sv_streq(t, "RATIOS") ? "RATIO" : sv_streq(t, "LEVELS") ? "LEVEL" : sv_streq(t, "DECAYS") ? "DECAY" :
+                         sv_streq(t, "POSITION") ? "POS" : t;
+        bool sel = k == row;
+        if (k) {
+            uint16_t ac = sel || k - 1 == row ? T_THEME : T_LINE;
+            cv_line(x - 5, 4, x - 2, 8, ac);
+            cv_line(x - 5, 12, x - 2, 8, ac);
+        }
+        cv_rrect(x, 2, w, 13, 6, sel ? T_THEME : ux_mix(T_SURF, T_TEXT, 14), T_SURF);
+        cv_text_in(x, 3, w, &AF_S, sh, sel ? T_SURF : T_DIM, sel ? T_THEME : ux_mix(T_SURF, T_TEXT, 14));
+        x += w + gap;
     }
 }
 static void sv_panel_px(sa_ui *u, int row)
@@ -2242,16 +2594,15 @@ static void sv_panel_px(sa_ui *u, int row)
     const sa_code *c = &u->g->s.code[sv_clampi(u->layer, 0, SA_LAYERS - 1)];
     char t[40], a[8];
     for (int i = 0; i < nd; ++i) ne += sv_px_b(u, i) != 0;
-    const char *title = r && row < nr ? r[row].title : "";
-    sv_cpy(t, e >= 0 && e < 5 ? EN[e] : "", sizeof t);   /* (Overfall FM) SOUND EDIT: the engine, the page, the sound */
-    sv_cat(t, ": ", sizeof t);
-    sv_cat(t, title, sizeof t);
-    cv_text_on(10, 4, &AF_S, t, T_TEXT, T_SURF);
-    cv_free_text(120, 4, &AF_S, sas_of(c->sound)->name, ne ? T_ACCENT : T_MID, T_SURF, 112);
+    sv_px_map(r, nr, row);
+    sv_cpy(t, e >= 0 && e < 5 ? EN[e] : "", sizeof t);   /* (under it: the engine, the sound; lit: edited) */
+    cv_text_on(6, 108, &AF_S, t, T_DIM, T_SURF);
+    cv_free_text(84, 108, &AF_S, sas_of(c->sound)->name, ne ? T_ACCENT : T_MID, T_SURF, 150);
+    if (!r || row >= nr) return;
     int hot = u->hot_ms > 0 && u->hot >= 0 && u->hot < 4 ? u->hot : -1;
     /* an envelope's row: its parameters by name (ATTACK, DECAY / RING / TAPE END, SUSTAIN, RELEASE) */
     int ia = -1, idc = -1, isu = -1, irl = -1, hs = -1;
-    for (int j = 0; r && row < nr && j < 4; ++j) {
+    for (int j = 0; j < 4; ++j) {
         int i = r[row].p[j];
         if (i < 0 || i >= nd) continue;
         const char *n = d[i].name;
@@ -2262,46 +2613,32 @@ static void sv_panel_px(sa_ui *u, int row)
     }
     bool envrow = (ia >= 0 || idc >= 0) && irl >= 0;
     if (e == 1 && row == 0) {                      /* FM: ALGO */
-        int nd2 = 0;
-        const sa_pxd *dd = sa_px_list(e, &nd2);
-        int b = sv_px_b(u, 0);
-        float al = b ? sa_px_val(&dd[0], b) : sv_px_preset(c->sound, 0);
-        sv_fm_algo((int)(al + 0.5f), sv_px_pos(u, 1));
-    } else if (e == 1 && row >= 1 && row <= 2) {   /* FM: RATIOS, LEVELS: a bar each, OP 1 .. 4 */
-        for (int k = 0; k < 4; ++k) {
-            int i = r[row].p[k];
-            float f = sv_px_pos(u, i);
-            int32_t x = 24 + k * 52, hh = 10 + (int32_t)(f * 60.0f);
-            cv_rect(x, 26, 28, 70, ux_mix(T_SURF, T_LINE, 60));
-            cv_rect(x, 96 - hh, 28, hh, k == hot ? T_ACCENT : T_THEME);
-            sv_cpy(t, "OP ", sizeof t);
-            sv_fmt_int(a, k + 1);
-            sv_cat(t, a, sizeof t);
-            cv_text_on(x + 1, 102, &AF_S, t, k == hot ? T_ACCENT : T_DIM, T_SURF);
-        }
+        sv_fm_algo((int)(sv_px_v(u, 0) + 0.5f), sv_px_pos(u, 1), 0, 0, -1);
+    } else if (e == 1 && row >= 1 && row <= 2) {   /* FM: RATIOS, LEVELS: the operators in their algo, each as loud
+                                                    * as its level, its ratio under it; the one turned lit */
+        float lv[4], ra[4];
+        for (int k = 0; k < 4; ++k) { ra[k] = sv_px_v(u, 3 + k); lv[k] = sv_px_v(u, 7 + k); }
+        sv_fm_algo((int)(sv_px_v(u, 0) + 0.5f), sv_px_pos(u, 1), lv, ra, hot);
     } else if (e == 1 && (row == 3 || row == 4)) { /* FM: DECAYS, SUSTAINS: each operator's own envelope */
         for (int k = 0; k < 4; ++k) {
             float dc = sv_px_pos(u, 11 + k), su = sv_px_pos(u, 15 + k);
-            sv_env_draw(10 + k * 56, 30, 48, 56, 0.0f, dc, su, 0.15f, k == hot ? (row == 3 ? 1 : 2) : -1, true, true, true);
+            sv_env_draw(10 + k * 56, 32, 48, 56, 0.0f, dc, su, 0.15f, k == hot ? (row == 3 ? 1 : 2) : -1, true, true, true);
             sv_cpy(t, "OP ", sizeof t);
             sv_fmt_int(a, k + 1);
             sv_cat(t, a, sizeof t);
             cv_text_on(16 + k * 56, 20, &AF_S, t, k == hot ? T_ACCENT : T_MID, T_SURF);
         }
-    } else if (envrow) {                           /* an envelope: its shape */
-        sv_env_draw(14, 26, 212, 64, ia >= 0 ? sv_px_pos(u, ia) : 0.0f, idc >= 0 ? sv_px_pos(u, idc) : 0.0f,
+    } else if (envrow) {                           /* an envelope: its shape, the playing note a dot on it */
+        int k = sv_streq(r[row].title, "FILTER ENV") ? 1 : 0;
+        sv_dot_st = u->edst[k];
+        sv_dot_lv = u->edlv[k];
+        sv_env_draw(14, 24, 212, 64, ia >= 0 ? sv_px_pos(u, ia) : 0.0f, idc >= 0 ? sv_px_pos(u, idc) : 0.0f,
                     isu >= 0 ? sv_px_pos(u, isu) : 0.0f, sv_px_pos(u, irl), hs, idc >= 0, isu >= 0, true);
-    } else {
-        if (ne) {
-            sv_fmt_int(t, ne);
-            sv_cat(t, " OF ", sizeof t);
-            sv_fmt_int(a, nd);
-            sv_cat(t, a, sizeof t);
-            sv_cat(t, " EDITED (THE LIT CARDS)", sizeof t);
-        } else sv_cpy(t, "AS MADE", sizeof t);
-        sv_label(10, 40, t, T_MID);
-        sv_label(10, 60, "AT ONCE; KEPT WITH THIS SOUND", T_DIM);
-    }
+    } else if (e == 0 && row == 0) sv_px_osc(u, hot);
+    else if (e == 0 && row == 1) sv_px_char(u, hot);
+    else if (e == 3 && row <= 1) sv_px_wt(u, row, hot);
+    else if (sv_px_named(d, nd, &r[row], "CUTOFF") >= 0) sv_px_filter(u, d, nd, &r[row], hot);
+    else sv_px_knobs(u, d, nd, &r[row], hot);
 }
 static void sv_panel_pump(sa_ui *u)
 {

@@ -18,10 +18,10 @@ typedef struct { const char *name; uint8_t unit; float lo, hi; const char *const
 typedef struct { const char *title; int8_t p[4]; } sa_pxrow;   /* (p: the parameters' numbers, -1 none) */
 #define SA_PX_N 22                                  /* the most parameters an engine has (FM 21) */
 
-static const char *const PX_WAVE[4] = {"SAW", "SQUARE", "TRIANGLE", "SINE"};
+static const char *const PX_WAVE[4] = {"SAW", "SQUARE", "TRI", "SINE"};   /* (TRI: a card's width) */
 static const char *const PX_ALGO[4] = {"CHAIN", "2 PAIRS", "3 TO 1", "1 TO 3"};   /* (SOUND EDIT draws them) */
 static const char *const PX_PMT[17] = {"STRING", "BLOWN", "MARIMBA", "VIBES", "BELL", "KALIMBA", "RAIN", "DROPS",
-                                       "WATERFALL", "THUNDER", "SLEIGH", "HANDBELL", "CHURCH", "CELESTA", "E-GUITAR",
+                                       "FALLS", "THUNDER", "SLEIGH", "HANDBELL", "CHURCH", "CELESTA", "E-GUITAR",
                                        "AMP GUITAR", "SCRATCH"};
 static const char *const PX_WT[8] = {"BASIC", "PULSE", "VOWEL", "DIGITAL", "ORGAN", "GLASS", "SYNC", "GROWL"};
 static const char *const PX_ME[4] = {"STRINGS", "FLUTE", "CHOIR", "BRASS"};
@@ -32,7 +32,7 @@ static const sa_pxd PXD_AN[] = {
     {"WAVE 1", PXU_ENUM, 0, 3, PX_WAVE}, {"WAVE 2", PXU_ENUM, 0, 3, PX_WAVE}, {"BLEND", PXU_PCT, 0, 1, 0},
     {"TUNE 2", PXU_ST, -24, 24, 0}, {"DETUNE", PXU_CT, 0, 50, 0}, {"NOISE", PXU_PCT, 0, 1, 0},
     {"GLIDE", PXU_S, 0, 1, 0}, {"CUTOFF", PXU_HZ, 40, 18000, 0}, {"RES", PXU_PCT, 0, 1, 0},
-    {"DRIVE", PXU_PCT, 0, 1, 0}, {"ENV > CUT", PXU_OCT, 0, 6, 0},
+    {"DRIVE", PXU_PCT, 0, 1, 0}, {"ENV>F", PXU_OCT, 0, 6, 0},
     {"ATTACK", PXU_S, 0.001f, 4, 0}, {"DECAY", PXU_S, 0.01f, 4, 0}, {"SUSTAIN", PXU_PCT, 0, 1, 0},
     {"RELEASE", PXU_S, 0.01f, 6, 0},
     {"ATTACK", PXU_S, 0.001f, 4, 0}, {"DECAY", PXU_S, 0.01f, 4, 0}, {"SUSTAIN", PXU_PCT, 0, 1, 0},
@@ -57,10 +57,10 @@ static const sa_pxd PXD_PM[] = {
 static const sa_pxrow PXR_PM[] = {{"TONE", {0, 1, 2, -1}}, {"TOUCH", {3, 4, 5, -1}}, {"ENVELOPE", {6, 7, -1, -1}}};
 /* WAVETABLE */
 static const sa_pxd PXD_WT[] = {
-    {"TABLE", PXU_ENUM, 0, 7, PX_WT}, {"POSITION", PXU_PCT, 0, 1, 0}, {"DETUNE", PXU_CT, 0, 50, 0},
-    {"ENV > POS", PXU_BI, -1, 1, 0}, {"ITS TIME", PXU_S, 0.01f, 8, 0}, {"LFO RATE", PXU_HZ, 0.05f, 12, 0},
-    {"LFO > POS", PXU_PCT, 0, 1, 0}, {"CUTOFF", PXU_HZ, 40, 18000, 0}, {"RES", PXU_PCT, 0, 1, 0},
-    {"ENV > CUT", PXU_OCT, 0, 6, 0},
+    {"TABLE", PXU_ENUM, 0, 7, PX_WT}, {"POS", PXU_PCT, 0, 1, 0}, {"DETUNE", PXU_CT, 0, 50, 0},
+    {"SWEEP", PXU_BI, -1, 1, 0}, {"TIME", PXU_S, 0.01f, 8, 0}, {"LFO", PXU_HZ, 0.05f, 12, 0},
+    {"DEPTH", PXU_PCT, 0, 1, 0}, {"CUTOFF", PXU_HZ, 40, 18000, 0}, {"RES", PXU_PCT, 0, 1, 0},
+    {"ENV>F", PXU_OCT, 0, 6, 0},
     {"ATTACK", PXU_S, 0.001f, 4, 0}, {"DECAY", PXU_S, 0.01f, 4, 0}, {"SUSTAIN", PXU_PCT, 0, 1, 0},
     {"RELEASE", PXU_S, 0.01f, 6, 0}};
 static const sa_pxrow PXR_WT[] = {{"TONE", {0, 1, 2, -1}}, {"MOTION", {3, 4, 5, 6}}, {"FILTER", {7, 8, 9, -1}},
