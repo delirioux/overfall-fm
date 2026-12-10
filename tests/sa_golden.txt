@@ -27,8 +27,8 @@ HOME: PARTS                        screen 8869c77e sound f851407b page 0 bpm 120
 HOME: GROOVE                       screen 90db51c2 sound 871858a5 page 0 bpm 120
 HOME: ADD TRACK                    screen dff3dc08 sound b439b933 page 0 bpm 120
 HOME: back                         screen 320f7e7d sound e231adb2 page 0 bpm 120
-KEY                                screen 9fe291bf sound fe56817d page 2 bpm 120
-KEY turned                         screen a70a9592 sound 0f47fd55 page 2 bpm 120
+KEY                                screen b4fb91ef sound fe56817d page 2 bpm 120
+KEY turned                         screen 0521f5c2 sound 0f47fd55 page 2 bpm 120
 MIXER                              screen 66bc090c sound 6bf1eeb0 page 5 bpm 120
 MIXER level                        screen 3098ec17 sound d09330a3 page 5 bpm 120
 STYLE                              screen 45cc084a sound d625d0bf page 5 bpm 120

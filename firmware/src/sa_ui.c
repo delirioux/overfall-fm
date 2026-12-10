@@ -28,6 +28,14 @@ static void sv_bars_txt(char *t, int n);
 
 static int sv_clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 static void sv_panel_diag(sa_ui *u);
+/* (Overfall FM) the scales in the order the knobs turn them: MINOR, MAJOR, then the minor modes, darker, and LYDIAN */
+static const uint8_t SV_SC_ORD[SA_SCALES] = {SA_SC_MINOR, SA_SC_MAJOR, SA_SC_DORIAN, SA_SC_PHRYGIAN, SA_SC_LYDIAN};
+static int sv_sc_pos(int sc) { for (int i = 0; i < SA_SCALES; ++i) if (SV_SC_ORD[i] == sc) return i; return 0; }
+static int sv_sc_turn(int sc, int d)
+{
+    int p = sv_sc_pos(sc) + d;
+    return SV_SC_ORD[p < 0 ? 0 : p > SA_SCALES - 1 ? SA_SCALES - 1 : p];
+}
 static int sv_wrap(int v, int n) { return n > 0 ? ((v % n) + n) % n : 0; }
 static void sv_cpy(char *d, const char *s, unsigned n)
 {
@@ -596,7 +604,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             return;
         }
         sv_card_txt(&c[0], "KEY", sa_note_name(e->key), e->key * 1000 / 11, e->key != l->key);
-        sv_card_txt(&c[1], "SCALE", sa_scale_name(e->scale), e->scale * 1000 / (SA_SCALES - 1), e->scale != l->scale);
+        sv_card_txt(&c[1], "SCALE", sa_scale_name(e->scale), sv_sc_pos(e->scale) * 1000 / (SA_SCALES - 1), e->scale != l->scale);
         sa_prog_name(e->prog, t, sizeof t);
         sv_card_txt(&c[2], "CHORDS", t, e->prog * 1000 / (SA_PROGS - 1), e->prog != l->prog);
         sv_fmt_int(t, e->bars);
@@ -622,7 +630,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             break; }
         case SV_WZ_TEMPO:
             sv_card_txt(&c[0], "KEY", sa_note_name(u->wz_key), u->wz_key * 1000 / 11, false);
-            sv_card_txt(&c[1], "SCALE", sa_scale_name(u->wz_scale), u->wz_scale * 1000 / (SA_SCALES - 1), false);
+            sv_card_txt(&c[1], "SCALE", sa_scale_name(u->wz_scale), sv_sc_pos(u->wz_scale) * 1000 / (SA_SCALES - 1), false);
             c[1].name = true;
             sv_fmt_int(t, u->wz_bpm);
             sv_card_txt(&c[2], "TEMPO", t, (u->wz_bpm - 60) * 1000 / 140, false);
@@ -3413,7 +3421,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         }
         u->changed = true;
         if (i == 0) h->key = (uint8_t)sv_wrap(h->key + d, 12);
-        else if (i == 1) h->scale = (uint8_t)sv_clampi(h->scale + d, 0, SA_SCALES - 1);
+        else if (i == 1) h->scale = (uint8_t)sv_sc_turn(h->scale, d);
         else if (i == 2) h->prog = (uint8_t)sv_wrap(h->prog + d, SA_PROGS);
         else { static const uint8_t BARS[3] = {1, 2, 4}; int b = h->bars >= 4 ? 2 : h->bars >= 2 ? 1 : 0;
                h->bars = BARS[sv_clampi(b + d, 0, 2)]; }
@@ -3434,7 +3442,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             break;
         case SV_WZ_TEMPO:
             if (i == 0) u->wz_key = (u->wz_key + d % 12 + 12) % 12;
-            else if (i == 1) u->wz_scale = sv_clampi(u->wz_scale + d, 0, SA_SCALES - 1);
+            else if (i == 1) u->wz_scale = sv_sc_turn(u->wz_scale, d);
             else if (i == 2) u->wz_bpm = sv_clampi(u->wz_bpm + d, 60, 200);
             else u->wz_meter = sv_clampi(u->wz_meter + d, 0, SA_METERS - 1);
             break;
