@@ -67,7 +67,7 @@
  * dv_run per block (n <= CTL) into y: the voice at its level, Q15, linear up to -6 dBFS and never at full
  * scale (a soft knee above).
  * Voices whose type uses the metal source take its block (dv_metal_run) in metal. A voice that has rung out
- * (-84 dB) stops computing (live 0) and writes zeros. */
+ * (-60 dB; Felucca's -84) stops computing (live 0) and writes zeros. */
 
 enum { DV_KICK, DV_SNARE, DV_CLAP, DV_HATC, DV_HATO, DV_TOM, DV_RIM, DV_BELL, DV_NLANE };
 enum {
@@ -736,7 +736,8 @@ OFS_FN static inline void dv_slow(int32_t *q, uint32_t kb, int32_t *a, int32_t *
     *d = ((*q >> 10) - *a) >> CTL_LOG2;
 }
 #define DV_NOISE(v) ((int32_t)noise32(&(v)->rng) >> 16)  /* white, Q15 */
-#define DV_QUIET (1 << 16)                               /* Q30: -84 dB */
+#define DV_QUIET (1 << 20)                               /* Q30: -60 dB ((Overfall FM) was -84: a drum's last
+                                                         * 24 dB, under everything else, cost as much as its hit) */
 
 OFS_FN static __attribute__((noinline)) void dv_kick_run(const dv_coef_t *c, dv_voice_t *v, int32_t *y, uint32_t n)
 {

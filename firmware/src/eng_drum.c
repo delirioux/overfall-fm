@@ -64,6 +64,7 @@ typedef struct {
     uint8_t role;                /* the drum struck (DVT_*) */
     int8_t st;                   /* its semitones from the designed pitch (the GM map) */
     uint8_t pad;
+    uint16_t fade;               /* (Overfall FM) choked for a fifth drum: its gain going (Q15), 0: none */
 } drum_lane_t;
 #include "sa_ofdrum.c"            /* (Overfall FM) Overfall's drum kits: ofd_kit */
 
@@ -73,6 +74,7 @@ ENG_MEM_FITS("DRUM", sizeof(drum_lane_t) * DV_NLANE);
  * so unmuted it sounds as if it never was. Performance state: not saved, not recorded, no undo; a sound load into the
  * track (ui.c load_begin) and a project load (project_restore_runtime) clear it, power-off too */
 static uint8_t drum_mute[NPART];
+#define DRUM_RING_MAX 4u                                 /* (Overfall FM) drums ringing at once, at most */
 
 /* 1..3 named as the kit they play: aliases, never shown or offered (EDITOR_PROTOCOL.md: retired values) */
 static const char *const N_DRUM_KIT[] = {"STD", "66", "10", "77", "80", "10", "66", "55", "77", "DEEP", "TIGHT", "PERC"};
@@ -191,6 +193,24 @@ OFS_FN static void drum_note_on(track_t *t, voice_t *v)
     v->env = 1 << 24;                                    /* the ADSR held at full from here, not from drum_amp:
                                                           * a key-off before the first block (zero-length MIDI
                                                           * notes) would end a fresh voice at env 0 in env_tick */
+    {   /* (Overfall FM) four drums ringing at most: a fifth hit chokes the quietest of the others, never the kick (each
+         * ringing costs the FM-1 near two synth voices: DIAG's BENCH) */
+        int of = ofd_kit && drum_gm_part == OFD_PART;
+        uint32_t ring = 0, vic = DV_NLANE;
+        float lo = 1e9f;
+        for (uint32_t k = 0; k < DV_NLANE; ++k) {
+            if (k == lane) continue;
+            int on = of ? ofd_v[k].active != 0 : K[k].v.live != 0;
+            if (!on) continue;
+            ring++;
+            float lv = of ? ofd_v[k].e1 : (float)K[k].v.q[0];
+            if (k != DV_KICK && lv < lo) { lo = lv; vic = k; }
+        }
+        if (ring >= DRUM_RING_MAX && vic < DV_NLANE) {
+            if (of) ofd_v[vic].c1 = ofd_v[vic].c2 = ofd_coef(0.01f);
+            else if (!K[vic].fade) K[vic].fade = 32767u;   /* (out over some 12 ms: drum_render) */
+        }
+    }
     if (ofd_kit && drum_gm_part == OFD_PART) {           /* (Overfall FM) one of Overfall's kits: its drum, moved by
                                                           * the knobs and the row's variation as a Felucca kit is */
         const int16_t *p = t->p;
@@ -203,6 +223,7 @@ OFS_FN static void drum_note_on(track_t *t, voice_t *v)
             ofd_v[DV_HATO].c1 = ofd_coef(0.01f);
         return;
     }
+    L->fade = 0;
     dv_trigger(&L->v);
     if (lane == DV_HATC && K[DV_HATO].v.live)            /* a closed hat chokes the open one */
         dv_choke(&K[DV_HATO].v);
@@ -256,6 +277,14 @@ OFS_FN static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n,
     }
     if (n > CTL)
         n = CTL;
+    if ((drum_mute[(uint32_t)(t - trk) % NPART] >> ((uint32_t)v->s[0] & (DV_NLANE - 1u))) & 1u) {   /* (Overfall FM) a
+                                                          * muted lane: not computed, its drum stopped (was rung on
+                                                          * unheard, at full cost) */
+        L->v.live = 0;
+        L->v.trig = 0;
+        ofd_v[(uint32_t)v->s[0] & (DV_NLANE - 1u)].active = 0;
+        return;
+    }
     if (ofd_kit && (uint32_t)(t - trk) % NPART == OFD_PART) {   /* (Overfall FM) Overfall's hit, then as any lane */
         ofd_run(&ofd_v[(uint32_t)v->s[0] & (DV_NLANE - 1u)], y, n);
         (void)k; (void)mb; (void)r;
@@ -279,9 +308,14 @@ OFS_FN static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n,
     if (dv_uses_metal(L->c.type) && (L->v.live || L->v.trig))
         dv_metal_run(&L->mb, mb, n);
     dv_run(&L->c, &L->v, mb, y, n);
+    if (L->fade) {                                       /* (Overfall FM) choked: -2.5 dB a block, a ramp, then off */
+        int32_t f0 = L->fade, f1 = f0 - (f0 >> 2);
+        int32_t st = (f1 - f0) >> CTL_LOG2, f = f0;      /* (32 bits, no division) */
+        for (i = 0; i < n; i++, f += st) y[i] = (y[i] >> 2) * (f >> 1) >> 12;
+        L->fade = (uint16_t)f1;
+        if (f1 < 330) { L->fade = 0; L->v.live = 0; }
+    }
 ofd_done:
-    if ((drum_mute[(uint32_t)(t - trk) % NPART] >> ((uint32_t)v->s[0] & (DV_NLANE - 1u))) & 1u)
-        return;                                          /* (a muted lane rings on unheard) */
     if (drv > 0) {                                       /* DRV: x1..x4 into the soft clip, the level kept (Q12) */
         g = 4096 + drv * 3 * 4096 / 127;
         mk = (int32_t)((19661u << 15) / (uint32_t)softclip((19661 * g) >> 12));

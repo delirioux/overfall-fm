@@ -404,7 +404,7 @@ OFS_FN static float ofd_tick(ofd_voice_t *d)
         break; }
     }
     d->t += dt;
-    if (d->e1 < 0.0005f && d->t > 0.03f) d->active = 0;
+    if (d->e1 < 0.001f && d->t > 0.03f) d->active = 0;   /* ((Overfall FM) -60 dB, was -66) */
     return out * d->gain * d->vel;
 }
 
