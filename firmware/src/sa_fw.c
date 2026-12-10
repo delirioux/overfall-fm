@@ -319,6 +319,7 @@ static void sa_audio_pre(uint32_t n)
             sa_space_prepare(p, (float)ss->sp[p].az * 5.0f, (float)ss->sp[p].dist * 0.01f, 0.0f /* (HEIGHT gone) */,
                              ss->sp[p].move, ss->sp[p].speed, (float)ss->sp[p].depth * 0.01f,
                              (float)(80 + ss->sp_amt) * 0.01f, bars);
+        sa_space_speakers_set();                             /* (the virtual speakers: their places, set once) */
     }
     if (!ext && sa_g.playing)
         for (; sent != sa_g.tick_n; ++sent) sa_clock_out(0xF8u);

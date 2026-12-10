@@ -44,15 +44,25 @@ typedef struct {
     float fl, fr;                              /* (Overfall FM) the delays' fractions, and (ol, or) their whole
                                                 * samples back as places ahead mod SP_D: once a block, not a sample */
     uint8_t on, ol, orr;
+    uint8_t va, vb;                            /* (Overfall FM) a part: the two virtual speakers it sits between, */
+    float ga, gb, pl, pr;                      /* their gains, and (AMOUNT under 100 %) its plain pan's */
 } sp_coef;
 typedef struct {
     float db[SP_D], lo, sl, sr, air;
     int w;                                     /* (its delay line's write place) */
 } sp_state;
-/* (in the pool, not RAM: the build keeps 4 KB of RAM free; main.c clears the pool at power-on) */
 #define SPC_N (NTRK + 2)                        /* (Felucca's parts, then ARP and SFX: the side's, fx.c sa_side_mix) */
-static sp_coef sp_k[SPC_N] __attribute__((section(".pool")));
-static sp_state sp_s[SPC_N] __attribute__((section(".pool")));
+/* (Overfall FM, CPU) the head model on four virtual speakers only, round you at 45 degrees (FRONT LEFT, FRONT RIGHT,
+ * BACK RIGHT, BACK LEFT: after the parts, their slots), each part panned between the two it sits between: four
+ * models a sample however many parts sound (was one a part). fx.c gathers the speakers' inputs (sp_in, a core
+ * each) and plays them (sa_space_speakers) */
+#define SPV 4
+#ifndef CTL
+#define CTL 32                                  /* (the host's own test: a block's samples) */
+#endif
+static sp_coef sp_k[SPC_N + SPV];                /* ((Overfall FM) in RAM now: the pool's spare kept, RAM's 16 KB free) */
+static sp_state sp_s[SPC_N + SPV];
+static __attribute__((unused)) float sp_in[2][SPV][CTL];
 static float sp_c700;
 static float sp_az_now[SPC_N], sp_dist_now[SPC_N], sp_h_now[SPC_N];   /* where each part is now (moved): the screen's */
 
@@ -61,9 +71,9 @@ static float sp_az_now[SPC_N], sp_dist_now[SPC_N], sp_h_now[SPC_N];   /* where e
 static void sa_space_prepare(uint32_t i, float az, float dist, float h, int move, int speed, float depth, float amt,
                              float bars)
 {
-    static struct { float az, dist, h, depth, amt, bars; int move, speed; } was[SPC_N] __attribute__((section(".pool")));
+    static struct { float az, dist, h, depth, amt, bars; int move, speed; } was[SPC_N + SPV] __attribute__((section(".pool")));
     /* (CPU) the last block's place (in the pool: no RAM) */
-    if (i >= SPC_N) return;
+    if (i >= SPC_N + SPV) return;
     if (move == SP_STILL) bars = 0.0f;           /* (still: the bars change nothing) */
     if (sp_k[i].on && was[i].az == az && was[i].dist == dist && was[i].h == h && was[i].depth == depth &&
         was[i].amt == amt && was[i].bars == bars && was[i].move == move && was[i].speed == speed)
@@ -115,7 +125,28 @@ static void sa_space_prepare(uint32_t i, float az, float dist, float h, int move
     k->rs = 0.5f * dist;
     k->gld = k->gl * k->dg;                        /* (CPU: the gains, once a block) */
     k->grd = k->gr * k->dg;
+    {   /* (Overfall FM) the virtual speakers it sits between (az -45 FRONT LEFT, 45 FRONT RIGHT, 135, -135), at equal
+         * power; its distance's level (the back's darkening the back speakers'); AMOUNT's rest as a plain pan */
+        float a = az + 45.0f;
+        while (a < 0.0f) a += 360.0f;
+        while (a >= 360.0f) a -= 360.0f;
+        int sec = (int)(a / 90.0f) & 3;
+        float t = (a - 90.0f * (float)sec) / 90.0f, dg = 1.0f / (1.0f + 1.2f * dist * (0.4f + 0.6f * amt));
+        k->va = (uint8_t)sec;
+        k->vb = (uint8_t)((sec + 1) & 3);
+        k->ga = sp_sin(t * 0.25f + 0.25f) * dg * amt;
+        k->gb = sp_sin(t * 0.25f) * dg * amt;
+        k->pl = k->gl * dg * (1.0f - amt);
+        k->pr = k->gr * dg * (1.0f - amt);
+    }
     k->on = 1;
+}
+
+/* (Overfall FM) the virtual speakers' own places, once (still, near, the full cues) */
+static __attribute__((unused)) void sa_space_speakers_set(void)
+{
+    static const float AZ[SPV] = {-45.0f, 45.0f, 135.0f, -135.0f};
+    for (int v = 0; v < SPV; ++v) sa_space_prepare(SPC_N + v, AZ[v], 0.0f, 0.0f, SP_STILL, 0, 0.0f, 1.0f, 0.0f);
 }
 
 /* (Overfall FM, CPU) part i's placing quiet: nothing left ringing in it (below a sample's step); a silent block then
@@ -128,6 +159,20 @@ static inline __attribute__((always_inline)) int sa_space_quiet(uint32_t i)
     return m < 1.0f;
 }
 
+/* (Overfall FM) one sample of part i into the virtual speakers' inputs q (its core's), j the sample; its plain pan's
+ * share (AMOUNT under 100 %) into l and r: added to */
+OFS_FN static inline __attribute__((always_inline)) void sa_space_feed(uint32_t i, float x, float (*q)[CTL], uint32_t j,
+                                                                      float *l, float *r)
+{
+    const sp_coef *k = &sp_k[i];
+    sp_state *z = &sp_s[i];
+    z->air += (x - z->air) * k->air;
+    x = z->air;
+    q[k->va][j] += x * k->ga;
+    q[k->vb][j] += x * k->gb;
+    *l = x * k->pl;
+    *r = x * k->pr;
+}
 /* one sample of part i, placed: x in, l and r out (the same scale) */
 OFS_FN static inline __attribute__((always_inline)) void sa_space_tick(uint32_t i, float x, float *l, float *r)
 {

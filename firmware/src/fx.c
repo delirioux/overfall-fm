@@ -540,12 +540,14 @@ static mixsum_t mx[2];
 #define SM_DECL , mixsum_t *sm                          /* mix_part / mix_spread: the sums they add into */
 #define SM_ARG(x) , (x)
 #define SM(f) (sm->f)
+#define SP_CORE (sm == &mx[1])                         /* (Overfall FM) the virtual speakers' inputs: this core's */
 #else
 /* one core: the arrays of 1.6, the same code (SM(l) = mix_l, ...; send_c .. mix_r are declared below) */
 static int32_t part_buf[CTL];                            /* a part's block (mix_part); the fade of a model change */
 #define SM_DECL
 #define SM_ARG(x)
 #define SM(f) SM1_##f
+#define SP_CORE 0
 #define SM1_l mix_l
 #define SM1_r mix_r
 #define SM1_c send_c
@@ -969,7 +971,7 @@ OFS_FN static void side_place(uint32_t sp, const float *y, float g, float dl, fl
         x = x > 8.0e6f ? 8.0e6f : x < -8.0e6f ? -8.0e6f : x;
         if (dl > 0.0f) send_d[i] += (int32_t)(x * dl);
         if (rv > 0.0f) send_r[i] += (int32_t)(x * rv);
-        sa_space_tick(sp, x * 1.4142136f, &l, &rr);
+        sa_space_feed(sp, x * 1.4142136f, sp_in[0], i, &l, &rr);   /* (Overfall FM: the virtual speakers) */
         mix_l[i] += (int32_t)l;
         mix_r[i] += (int32_t)rr;
     }
@@ -990,7 +992,8 @@ static void sa_side_mix(uint32_t n, int rendered)
 #define mulq15 r_mulq15
 /* (Overfall FM) a part's block placed (Siren Space) into the mix and the sends, from RAM; its peak */
 OFS_FN static int32_t part_place(uint32_t sp, const int32_t *b, uint32_t n, int32_t lvl, int32_t xmax, int32_t pk, int32_t c,
-                                 int32_t d, int32_t rv, int32_t *oc, int32_t *od, int32_t *ov, int32_t *ol, int32_t *orr)
+                                 int32_t d, int32_t rv, int32_t *oc, int32_t *od, int32_t *ov, int32_t *ol, int32_t *orr,
+                                 float (*q)[CTL])   /* (Overfall FM) q: its core's virtual speakers' inputs */
 {
     for (uint32_t i = 0; i < n; i++) {
         int32_t x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x;
@@ -1004,11 +1007,29 @@ OFS_FN static int32_t part_place(uint32_t sp, const int32_t *b, uint32_t n, int3
             od[i] += r_mulq15(xs, d);
         if (rv)
             ov[i] += r_mulq15(xs, rv);
-        sa_space_tick(sp, (float)x * 1.4142136f, &l, &rr);   /* (the middle as loud as PAN's) */
+        sa_space_feed(sp, (float)x * 1.4142136f, q, i, &l, &rr);   /* (the middle as loud as PAN's; (Overfall FM)
+                                                     * into the virtual speakers) */
         ol[i] += (int32_t)l;
         orr[i] += (int32_t)rr;
     }
     return pk;
+}
+/* (Overfall FM) the four virtual speakers, each its head model on what the parts and the side put in (cores: the second's
+ * too), into the dry mix; a speaker silent and nothing ringing in it: no ticks */
+OFS_FN static void sa_space_speakers(uint32_t n, uint32_t cores)
+{
+    for (uint32_t v = 0; v < SPV; ++v) {
+        uint32_t sp = SPC_N + v, i;
+        int silent = sa_space_quiet(sp);
+        for (i = 0; silent && i < n; i++) silent = sp_in[0][v][i] == 0.0f && (cores < 2u || sp_in[1][v][i] == 0.0f);
+        if (silent) continue;
+        for (i = 0; i < n; i++) {
+            float x = sp_in[0][v][i] + (cores > 1u ? sp_in[1][v][i] : 0.0f), l, r;
+            sa_space_tick(sp, x, &l, &r);
+            mix_l[i] += (int32_t)l;
+            mix_r[i] += (int32_t)r;
+        }
+    }
 }
 /* one synth part into the dry mix and the sends of sm (mx[0]; mx[1] on the second core); a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
@@ -1075,7 +1096,7 @@ OFS_FN static void mix_part_i(track_t *t, uint32_t n SM_DECL)
             int silent = sa_space_quiet(sp);            /* (CPU) a silent block, nothing ringing: no ticks */
             for (i = 0; silent && i < n; i++) silent = b[i] == 0;
             if (!silent)
-                pk = OFS_FAR(part_place)(sp, b, n, lvl, xmax, pk, c, d, rv, SM(c), SM(d), SM(v), SM(l), SM(r));   /* (in RAM) */
+                pk = OFS_FAR(part_place)(sp, b, n, lvl, xmax, pk, c, d, rv, SM(c), SM(d), SM(v), SM(l), SM(r), sp_in[SP_CORE]);   /* (in RAM) */
             t->peak = pk;
             goto sa_placed;
         }
@@ -1173,6 +1194,8 @@ static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k
 #endif
     for (i = 0; i < n; i++)
         sm->l[i] = sm->r[i] = sm->c[i] = sm->d[i] = sm->v[i] = 0;
+    for (uint32_t v = 0; v < SPV; ++v)                 /* (Overfall FM) its virtual speakers' inputs */
+        for (i = 0; i < n; i++) sp_in[1][v][i] = 0.0f;
     for (i = 0; i < NPART; i++)
         if (arg >> i & 1u)
             OFS_FAR(mix_part)(&trk[i], n, sm);
@@ -1221,6 +1244,8 @@ static void mix_block(int32_t *out, uint32_t n)
         if (sa_diag) dg_ev += SA_TICKS() - t0;
     }
     perf = perf_begin(n);                               /* the FX hold layer at work (perform.c) */
+    for (uint32_t v = 0; v < SPV; ++v)                  /* (Overfall FM) the virtual speakers' inputs, this core's */
+        for (i = 0; i < n; i++) sp_in[0][v][i] = 0.0f;
 #if FELUCCA_CPU2
     c1_side = C1_ON() ? side_cost() : 0u;               /* (Overfall FM) ARP and SFX there whenever it answers */
     uint32_t m = C1_ON() ? C1_SPLIT() & ((1u << NPART) - 1u) : 0u, sides = c1_side ? C1_SIDES : 0u;
@@ -1252,6 +1277,11 @@ static void mix_block(int32_t *out, uint32_t n)
     sa_side_mix(n, sides != 0);                         /* (Overfall FM) ARP and SFX, outside the parts */
 #else
     sa_side_mix(n, 0);
+#endif
+#if FELUCCA_CPU2
+    OFS_FAR(sa_space_speakers)(n, (m || sides) ? 2u : 1u);   /* (Overfall FM) the virtual speakers into the mix */
+#else
+    OFS_FAR(sa_space_speakers)(n, 1u);
 #endif
     if (perf)
         perf_pre(mix_l, mix_r, send_d, send_r, n);
