@@ -310,6 +310,10 @@ static void sa_audio_pre(uint32_t n)
     /* (Overfall FM) ARC's WASH (0.8.49: a reverb throw on the build's last bar) gone: it sent every track far away for a
      * bar, the fill drowned in it. A WASH held by hand (OCT-) as ever */
     sas_block(&sa_g);                                        /* the pump */
+    static uint32_t blk;                                     /* (Overfall FM, CPU) the rest once a half, not a block:
+                                                              * DIAG on THE DEMO: SEQ 21-26 % of a half, its code from
+                                                              * the flash cold each block; nothing in it moves faster */
+    if ((blk++ & (HALF_FRAMES / CTL - 1u)) != 0u) goto clocks;
     sa_side_set();                                           /* (Overfall FM) ARP and SFX: their level, tone, sends */
     for (int p = 0; p < 3; ++p) {                            /* (Overfall FM, CPU) BASS's and PAD's voices at half rate */
         int ro = sa_role(&sa_g.s, p);
@@ -325,6 +329,7 @@ static void sa_audio_pre(uint32_t n)
                              (float)(80 + ss->sp_amt) * 0.01f, bars);
         sa_space_speakers_set();                             /* (the virtual speakers: their places, set once) */
     }
+clocks:
     if (!ext && sa_g.playing)
         for (; sent != sa_g.tick_n; ++sent) sa_clock_out(0xF8u);
     if (!ext && !sa_g.playing && was) sa_clock_out(0xFCu);
