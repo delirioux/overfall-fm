@@ -1702,7 +1702,13 @@ static void set_now(sa_groove *g)
     uint8_t ph = g->s.phrase, ev = g->s.evolve, arc = g->s.arc, hand[SA_LAYERS];
     for (int l = 0; l < SA_LAYERS; ++l) hand[l] = g->s.live[l].hand;
     g->set_next = 0;
-    sa_all_off(g);
+    if (g->playing) g->npend = 0;                  /* (Overfall FM) playing: one sequence, not patterns cut off at their
+                                                    * end: the notes sounding end at their own lengths, a note the new
+                                                    * pattern plays again takes its own voice over; only the old
+                                                    * pattern's notes still to come go. (All off at every change put
+                                                    * every voice into its release while the new ones started: twice
+                                                    * the voices at a pattern's 1, the cracks there) */
+    else sa_all_off(g);
     if (!g->set_keep) {                            /* (another groove: your changes were the last one's) */
         memset(g->u_keep, 0, sizeof g->u_keep);
         memset(g->u_gone, 0, sizeof g->u_gone);
