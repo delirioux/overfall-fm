@@ -311,6 +311,10 @@ static void sa_audio_pre(uint32_t n)
      * bar, the fill drowned in it. A WASH held by hand (OCT-) as ever */
     sas_block(&sa_g);                                        /* the pump */
     sa_side_set();                                           /* (Overfall FM) ARP and SFX: their level, tone, sends */
+    for (int p = 0; p < 3; ++p) {                            /* (Overfall FM, CPU) BASS's and PAD's voices at half rate */
+        int ro = sa_role(&sa_g.s, p);
+        ofs_half[p] = (uint8_t)(ro == SA_RO_BASS || ro == SA_RO_PAD);
+    }
     sa_px_apply();                                           /* (Overfall FM) SOUND's edits into the voices' patches */
     {   /* (Overfall FM) Siren Space: each part's place for this block (sa_space.c), moving with the bars */
         const sa_settings *ss = &sa_g.s;

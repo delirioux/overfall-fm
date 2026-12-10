@@ -634,10 +634,12 @@ static void layer_bar(sa_groove *g, int l, int bar, int ta, int tb)   /* (Overfa
             if (own_note >= 0) {
                 bn_add(g, tick, e[i].d, own_note, e[i].v, l);
             } else if (e[i].tone == SA_CH) {
-                int nt = g->s.chx >= SA_CX_7THS ? 4 : 3;  /* (Overfall FM) 7THS: the seventh too; 9THS: and the ninth */
+                bool pad = c->part < SA_PARTS && sa_role(&g->s, c->part) == SA_RO_PAD;   /* (Overfall FM) a PAD: its
+                                                    * chord three voices (the FM-1's time: DIAG's BENCH), 7THS 9THS not */
+                int nt = g->s.chx >= SA_CX_7THS && !pad ? 4 : 3;  /* (Overfall FM) 7THS: the seventh too; 9THS: and the ninth */
                 for (int t = 0; t < nt; ++t)
                     bn_add(g, tick, e[i].d, tone_note(g, t, oct), e[i].v - t * 4, l);
-                if (g->s.chx >= SA_CX_9THS) {
+                if (g->s.chx >= SA_CX_9THS && !pad) {
                     const uint8_t *sc = SCALE[clampi(g->s.harm.scale, 0, SA_SCALES - 1)];
                     int nine = (sc[(g->chord_deg + 1) % 7] - sc[g->chord_deg % 7] + 12) % 12;
                     if (nine == 2)                 /* (a flat ninth, phrygian's: left out, it clashes) */
@@ -2496,7 +2498,8 @@ static void comp_lead(sa_code *c, const sa_settings *s, uint32_t *r)
 static void comp_pad(sa_code *c, const sa_settings *s, uint32_t *r)
 {
     float dn = fl01(s, c->part, SA_FL_DENSITY);
-    own_clear(c, 4);
+    own_clear(c, 3);                               /* ((Overfall FM) an octave lower: under the chords, warm, and
+                                                    * computed at half rate (sa_ofsynth.c) with nothing lost) */
     if (dn > 0.65f && rnd(r, 2)) { c->chord = 1u | 1u << 8; c->sl[0] = c->sl[8] = 8; }
     else { c->chord = 1u; c->sl[0] = 16; }
     c->acc = 1u;

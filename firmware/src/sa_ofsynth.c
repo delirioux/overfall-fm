@@ -260,6 +260,7 @@ typedef struct {
     int16_t pid;                                  /* the patch it plays (another one: it ends) */
     uint8_t kill;                                 /* (the side's, dropped under load: the blocks left of its fade, OFS_KILL) */
     float gain;                                   /* its trim */
+    float hy;                                     /* (Overfall FM) at half rate: the last sample computed (between) */
     union { int16_t s[OFS_PN]; float f[OFS_PN / 2]; } b;   /* the string's or the pipe's line; nature's state */
 } ofs_voice_t;
 ENG_MEM_FITS("OVERFALL", sizeof(ofs_voice_t) * OFS_POLY);
@@ -409,7 +410,12 @@ OFS_FN static float ofs_env_of(float amt)                /* a filter envelope's 
     float a = amt * (1.0f + ofs_menv) + (ofs_menv > 0.0f ? ofs_menv * 2.0f : 0.0f);
     return a < 0.0f ? 0.0f : a;
 }
-OFS_FN static void oan_render(ofs_voice_t *v, const ofs_an *p, float fb, float *out, int n)
+/* (Overfall FM, CPU) half rate: BASS's and PAD's tracks (the glue sets it a block, by ROLE): their ANALOG and
+ * WAVETABLE voices computed every other sample (the oscillators twice the step, the filter set for 22 kHz, its top
+ * 9.9 kHz), the samples between the halfway of the two either side; the envelopes still a sample each. Half the work, a
+ * bass's or a pad's sound under 10 kHz as it was */
+static volatile uint8_t ofs_half[6];
+OFS_FN static void oan_render(ofs_voice_t *v, const ofs_an *p, float fb, float *out, int n, int half)
 {
     const float env_amt = ofs_env_of(p->env_amt), res = ofs_res_of(p->res);
     float bright = vd_exp2((fb - 0.5f) * 2.5f);
@@ -421,12 +427,13 @@ OFS_FN static void oan_render(ofs_voice_t *v, const ofs_an *p, float fb, float *
         int m = n - s0 < OFS_SUB ? n - s0 : OFS_SUB;
         float fe = v->fenv.level;
         float cut = p->cutoff * keytrk * bright * vd_exp2(env_amt * fe * (0.6f + 0.4f * v->vel));
-        cut = vd_clamp(cut, 30.0f, OFS_SR * 0.45f);
-        vd_svf_set(&v->fc, cut, 0.5f + res * 6.0f, OFS_SR);
-        float dt1 = v->freq / OFS_SR, dt2 = v->freq * d2 / OFS_SR;
+        float sr = half ? OFS_SR * 0.5f : OFS_SR;
+        cut = vd_clamp(cut, 30.0f, sr * 0.45f);
+        vd_svf_set(&v->fc, cut, 0.5f + res * 6.0f, sr);
+        float dt1 = v->freq / sr, dt2 = v->freq * d2 / sr;
         vd_env_skip(&v->fenv, m);                  /* ((Overfall FM, CPU) the filter's envelope: read once a sub-block,
                                                     * stepped so: m samples at once, not each) */
-        for (int i = 0; i < m; i++) {
+        for (int i = 0; i < m; i += 1 + half) {
             float x = oan_wave(p->wave1, v->ph1, dt1) * m1;
             if (m2 != 0.0f) x += oan_wave(p->wave2, v->ph2, dt2) * m2;   /* ((CPU) BLEND at 0: no second oscillator) */
             if (p->noise > 0.0f) x += vd_noise_next(&v->nz) * p->noise;
@@ -436,7 +443,13 @@ OFS_FN static void oan_render(ofs_voice_t *v, const ofs_an *p, float fb, float *
             float a = vd_env_next(&v->amp);
             float y = o.lp;
             if (p->drive > 0.0f) y = vd_tanh(y * drive) / drive * 1.4f;
-            out[s0 + i] += y * a * v->vel * 0.42f;
+            y *= v->vel * 0.42f;
+            if (half) {                            /* (the one between, then this one) */
+                out[s0 + i] += (v->hy + y) * 0.5f * a;
+                float a2 = vd_env_next(&v->amp);
+                if (i + 1 < m) out[s0 + i + 1] += y * a2;
+                v->hy = y;
+            } else out[s0 + i] += y * a;
         }
     }
     if (!v->amp.stage) v->active = 0;
@@ -861,13 +874,13 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
 /* ---- WAVETABLE (of_engines.h) ---- */
 OFS_FN static void owt_on(ofs_voice_t *v, const ofs_wt *p, int sounding)
 {
-    if (!sounding) { v->ph1 = 0.0f; v->ph2 = 0.5f; v->flt.ic1 = v->flt.ic2 = 0.0f; }
+    if (!sounding) { v->ph1 = 0.0f; v->ph2 = 0.5f; v->flt.ic1 = v->flt.ic2 = 0.0f; v->hy = 0.0f; }
     vd_env_set(&v->amp, p->aa, p->ad, p->as, p->ar, OFS_SR);
     vd_env_set(&v->fenv, 0.002f, p->pos_decay, 0.0f, p->pos_decay, OFS_SR);
     vd_env_gate(&v->amp, 1); vd_env_gate(&v->fenv, 1);
     v->pm_t = 0.0f;
 }
-OFS_FN static void owt_render(ofs_voice_t *v, const ofs_wt *p, float fb, float *out, int n)
+OFS_FN static void owt_render(ofs_voice_t *v, const ofs_wt *p, float fb, float *out, int n, int half)
 {
     float bright = vd_exp2((fb - 0.5f) * 2.5f);
     for (int s0 = 0; s0 < n; s0 += OFS_SUB) {
@@ -884,18 +897,24 @@ OFS_FN static void owt_render(ofs_voice_t *v, const ofs_wt *p, float fb, float *
         if (f0 > OWT_F - 2) f0 = OWT_F - 2;
         float ff = pos - f0;
         const int16_t *wa = owt_tab(p->table, f0, lvl), *wb = owt_tab(p->table, f0 + 1, lvl);
-        float dt1 = pf / OFS_SR, dt2 = pf * vd_exp2(p->detune / 1200.0f) / OFS_SR;
-        float cut = vd_clamp(p->cutoff * bright * vd_exp2(ofs_env_of(p->env_amt) * v->fenv.level), 40.0f, OFS_SR * 0.45f);
-        vd_svf_set(&v->fc, cut, 0.5f + ofs_res_of(p->res) * 6.0f, OFS_SR);
+        float sr = half ? OFS_SR * 0.5f : OFS_SR;   /* ((Overfall FM) half rate: ofs_half) */
+        float dt1 = pf / sr, dt2 = pf * vd_exp2(p->detune / 1200.0f) / sr;
+        float cut = vd_clamp(p->cutoff * bright * vd_exp2(ofs_env_of(p->env_amt) * v->fenv.level), 40.0f, sr * 0.45f);
+        vd_svf_set(&v->fc, cut, 0.5f + ofs_res_of(p->res) * 6.0f, sr);
         vd_env_skip(&v->fenv, m);                  /* ((Overfall FM, CPU) read once a sub-block: stepped so) */
-        for (int i = 0; i < m; i++) {
+        for (int i = 0; i < m; i += 1 + half) {
             float x = of_lerp(owt_read(wa, v->ph1), owt_read(wb, v->ph1), ff);
             if (p->detune > 0.0f) x = 0.6f * (x + of_lerp(owt_read(wa, v->ph2), owt_read(wb, v->ph2), ff));
             v->ph1 += dt1; if (v->ph1 >= 1.0f) v->ph1 -= 1.0f;
             v->ph2 += dt2; if (v->ph2 >= 1.0f) v->ph2 -= 1.0f;
             vd_svf_out o = vd_svf_tick(&v->flt, &v->fc, x);
-            float a = vd_env_next(&v->amp);
-            out[s0 + i] += o.lp * a * v->vel * 0.42f;
+            float a = vd_env_next(&v->amp), y = o.lp * v->vel * 0.42f;
+            if (half) {
+                out[s0 + i] += (v->hy + y) * 0.5f * a;
+                float a2 = vd_env_next(&v->amp);
+                if (i + 1 < m) out[s0 + i + 1] += y * a2;
+                v->hy = y;
+            } else out[s0 + i] += y * a;
         }
     }
     if (!v->amp.stage) v->active = 0;
@@ -1027,7 +1046,7 @@ OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int par
     switch (pp->engine) {
     case OFE_AN: {
         const ofs_an *p = &pp->p.an;
-        if (!sounding) { o->ph1 = 0.0f; o->ph2 = 0.37f; o->flt.ic1 = o->flt.ic2 = 0.0f; }
+        if (!sounding) { o->ph1 = 0.0f; o->ph2 = 0.37f; o->flt.ic1 = o->flt.ic2 = 0.0f; o->hy = 0.0f; }
         o->nz.s = 0x1234567u + o->age * 7919u;
         vd_env_set(&o->amp, p->aa, p->ad, p->as, p->ar, OFS_SR);
         vd_env_set(&o->fenv, p->fa, p->fd, p->fs, p->fr, OFS_SR);
@@ -1061,11 +1080,12 @@ OFS_FN static int ofs_done(track_t *t, voice_t *v)
 
 OFS_FN static void ofs_run(ofs_voice_t *o, const ofs_patch *pp, int part, float fb, float *y, int n)
 {
+    int half = part >= 0 && part < 6 && ofs_half[part];
     switch (pp->engine) {
-    case OFE_AN: oan_render(o, &pp->p.an, fb, y, n); break;
+    case OFE_AN: oan_render(o, &pp->p.an, fb, y, n, half); break;
     case OFE_FM: ofm_render(o, &pp->p.fm, fb, y, n); break;
     case OFE_PM: opm_render(o, &pp->p.pm, fb, y, n); break;
-    case OFE_WT: owt_render(o, &pp->p.wt, fb, y, n); break;
+    case OFE_WT: owt_render(o, &pp->p.wt, fb, y, n, half); break;
     default: ome_render(o, &pp->p.me, part, fb, y, n); break;
     }
 }

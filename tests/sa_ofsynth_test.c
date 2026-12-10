@@ -226,6 +226,24 @@ int main(int argc, char **argv)
         ok &= n0 == 3 && n1 == 2 && !ofs_side_render(0, 0.5f, 30, 50, y, CTL);
         if (!ok) { printf("sa_ofsynth: side shed: %d %d\n", n0, n1); fails++; }
     }
+    {   /* (Overfall FM) half rate (BASS's and PAD's tracks): each ANALOG and WAVETABLE sound finite, its level within 2 dB */
+        int worst = -1;
+        double wr = 1.0;
+        for (int k = 0; k < OFS_NPATCH; ++k) {
+            if (OFS_PATCH[k].engine != OFE_AN && OFS_PATCH[k].engine != OFE_WT) continue;
+            int fin = 1;
+            ofs_half[0] = 0;
+            double a = px_rms(k, 50, 300, &fin);
+            ofs_half[0] = 1;
+            double b = px_rms(k, 50, 300, &fin);
+            ofs_half[0] = 0;
+            double r = a > 1.0 ? b / a : 1.0;
+            if (!fin) { printf("FAIL half rate: %s not finite\n", NAME[k]); fails++; }
+            if (r < 0.79 || r > 1.26) { printf("FAIL half rate: %s level x%.2f\n", NAME[k], r); fails++; }
+            if ((r < 1.0 ? 1.0 / r : r) > (wr < 1.0 ? 1.0 / wr : wr)) { wr = r; worst = k; }
+        }
+        printf("sa_ofsynth: half rate, the furthest level x%.2f (%s)\n", wr, worst >= 0 ? NAME[worst] : "-");
+    }
     printf("sa_ofsynth: %d sounds, held rms %.0f (%s) .. %.0f (%s), %s\n", OFS_NPATCH, lo, NAME[ilo], hi, NAME[ihi],
            fails ? "FAILED" : "all passed");
     return fails ? 1 : 0;
