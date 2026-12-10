@@ -1168,7 +1168,8 @@ static void sa_apply(void)
     sig = sv_hashb(sig, sa_g.el_now, sizeof sa_g.el_now);
     for (int p = 0; p < SA_SYNTHS; ++p) sig = sv_hashb(sig, &sa_loaded[p], sizeof sa_loaded[p]);
     if (sig != sa_applied_sig || !sig) {
-        fm1_irq_off();
+        /* (Overfall FM) each part with the interrupts off on its own, not all at once: a new pattern's whole apply held
+         * the audio's interrupt off long enough, its flash code cold, to make a half late (a crack at the pattern's 1) */
         for (int l = 0; l < SA_LAYERS; ++l) {
             const sa_code *c = &s->code[l];
             if (c->type == SA_T_SYNTH && c->part < 3 && sa_loaded[c->part] == c->sound)
@@ -1177,9 +1178,12 @@ static void sa_apply(void)
                 now.az = sa_g.az_now[c->part];
                 now.el = sa_g.el_now[c->part];
                 now.on = SA_3D_OFF;                          /* (Overfall FM: Siren Space places it, not PAN 3D) */
+                fm1_irq_off();
                 sas_synth(&trk[c->part], sas_of(c->sound), &sa_base[c->part], &s->live[l], s, &now, c->part);
+                fm1_irq_on();
             }
         }
+        fm1_irq_off();
         {   /* each drum row's variation onto its channel(s) of the drum engine (eng_drum.c drum_lane_ov) */
             static const drum_lane_ov_t VAR[SA_DVARS] = {{0, 0, 0, 0}, {0, 0, 10, -28}, {0, 0, -8, 30}, {0, 3, 6, -6},
                                                           {0, -3, -6, 6}, {2, 0, 0, 0}, {3, 0, 0, 0}, {7, 0, 0, 0}};
