@@ -195,6 +195,9 @@ typedef struct {
     uint8_t part_load[6];                 /* .. by part (LEAD CHORD BASS DRUMS ARP SFX), the glue's every half second */
     uint16_t mix_chg;                     /* (Overfall FM) a track's mixer (LEVEL, MUTE, CUT ..) changed by hand: a bit a
                                            * layer, bit 15 the DRUMS' volume; carried as instr_chg */
+    uint16_t tmemo[SA_LAYERS][5];         /* (Overfall FM) TYPE: each track's last sound of each type (+1; 0 none), back
+                                           * to it when TYPE comes back (5: SAS_ROLES); tmemo_style: the style it is of */
+    uint8_t tmemo_style;
     uint16_t instr_chg;                   /* (Overfall FM) a track's instrument changed by hand (a bit a layer; bit 15 the
                                           * KIT): the glue carries it into the CHAIN's patterns, as Overfall's sounds are
                                           * the song's */

@@ -506,6 +506,23 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, -1);
     CHECK(!g.s.live[SA_L_BASS].hand, "MANUAL OFF");
     shot("06c_bass_manual_off");
+    {   /* (Overfall FM) TYPE away and back: the track's sound of that type again, both ways (CHORDS: a bass takes only BASS) */
+        int ly = ui.layer;
+        ui.layer = SA_L_CHORD;
+        int s0 = g.s.code[SA_L_CHORD].sound, dd = 1;
+        sv_sound_turn(&ui, 0, dd);
+        if (g.s.code[SA_L_CHORD].sound == s0) sv_sound_turn(&ui, 0, dd = -1);   /* (the last type: the other way) */
+        int s1 = g.s.code[SA_L_CHORD].sound;
+        CHECK(sas_of(s1)->role != sas_of(s0)->role, "TYPE: another type (%d %d)", s0, s1);
+        sv_sound_turn(&ui, 1, 1);                  /* (another sound of that type) */
+        int s2 = g.s.code[SA_L_CHORD].sound;
+        sv_sound_turn(&ui, 0, -dd);
+        CHECK(g.s.code[SA_L_CHORD].sound == s0, "TYPE back: the sound it had (%d %d)", g.s.code[SA_L_CHORD].sound, s0);
+        sv_sound_turn(&ui, 0, dd);
+        CHECK(g.s.code[SA_L_CHORD].sound == s2, "TYPE again: that type's sound it had (%d %d %d)", g.s.code[SA_L_CHORD].sound, s1, s2);
+        sv_sound_turn(&ui, 0, -dd);
+        ui.layer = ly;
+    }
     fx_to(SVP_ARP);
     CHECK(sv_page_now(&ui) == SVP_ARP && g.ed[SA_L_BASS].amode == SA_AR_OFF, "FX: ARP on BASS too, OFF");
     /* (Overfall FM) SPACE: Siren Space in place of PAN and PAN 3D; at once */

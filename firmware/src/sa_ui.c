@@ -3382,17 +3382,27 @@ static void sv_generate(sa_ui *u, int v, bool again)
     u->force = true;
 }
 
+_Static_assert(SAS_ROLES == 5, "sa_ui.h tmemo: a row a type");
 /* SOUND's TYPE and SOUND: at once */
 static void sv_sound_turn(sa_ui *u, int knob, int d)
 {
     sa_groove *g = u->g;
     int l = u->layer, cur = g->s.code[l].sound, role = sas_of(cur)->role % SAS_ROLES, part = g->s.code[l].part;
     uint16_t list[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
-    if (knob == 0) {                               /* TYPE: the next type the track takes */
+    if (u->tmemo_style != g->s.style) {            /* (another style: its sounds, none remembered) */
+        for (int k = 0; k < SA_LAYERS; ++k) for (int r = 0; r < SAS_ROLES; ++r) u->tmemo[k][r] = 0;
+        u->tmemo_style = g->s.style;
+    }
+    if (knob == 0) {                               /* TYPE: the next type the track takes; (Overfall FM) its sound
+                                                    * of that type the last time, if it had one (else the type's first) */
         int n = 0;
         for (int r = role + (d > 0 ? 1 : -1); r >= 0 && r < SAS_ROLES && !n; r += d > 0 ? 1 : -1)
             if ((n = sv_sounds_of(r, list, part)) > 0) role = r;
-        if (n) sa_sound_now(g, l, list[0]);
+        if (n) {
+            int k = list[0], m = u->tmemo[l][role] - 1;
+            for (int i = 0; i < n; ++i) if (list[i] == m) k = m;
+            sa_sound_now(g, l, (uint16_t)k);
+        }
         u->instr_chg |= (uint16_t)(1u << l);
     } else {                                       /* INSTR: within its type (2: through every sound the track takes) */
         int n = knob == 2 ? sv_sounds_for(part, list) : sv_sounds_of(role, list, part), at = 0;
@@ -3400,6 +3410,8 @@ static void sv_sound_turn(sa_ui *u, int knob, int d)
         at = sv_clampi(at + d, 0, n - 1);
         if (n && list[at] != cur) { sa_sound_now(g, l, list[at]); u->instr_chg |= (uint16_t)(1u << l); }
     }
+    if (g->s.code[l].sound != cur)                 /* (Overfall FM) the one left: its type's, for TYPE back */
+        u->tmemo[l][sas_of(cur)->role % SAS_ROLES] = (uint16_t)(cur + 1);
     if (g->s.code[l].sound != cur && g->s.code[l].part < SA_SYNTHS) {   /* another sound: its type's pump */
         g->s.pl[g->s.code[l].part].depth = sas_pump_of(g->s.code[l].sound);
         g->s.pl[g->s.code[l].part].on = 1;
