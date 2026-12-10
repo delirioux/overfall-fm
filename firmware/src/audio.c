@@ -70,8 +70,8 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
     }
 }
 
-/* Overload: two halves in a row above 85 % (the render plus TIMER5 nested in it), fade one voice over the
- * next block, and one more each half while it lasts. Keep each part's
+/* Overload: a half above 85 % (the render plus TIMER5 nested in it; (Overfall FM) was two in a row), fade one voice
+ * over the next blocks, and one more each half while it lasts. Keep each part's
  * lowest POLY note and MONO / LEGATO / UNISON lead, as the shared budget does. */
 static volatile uint8_t shed_req;
 static uint8_t shed_over;                              /* bit k: the half k halves ago was over 85 % */
@@ -81,11 +81,12 @@ static uint32_t miss_count;          /* (Overfall FM) halves not done within a h
 static volatile uint32_t cpu1_q8;                      /* (Overfall FM) the second core's load, 1/256 (0: none running) */
 
 /* end of a half: all = its ticks, TIMER5 nested in it included -> the render alone in us. The deadline sees
- * both; shed after 2 overloaded halves in a row (out of line: keeps the ISR's render loops as they were) */
+ * both; shed after an overloaded half (out of line: keeps the ISR's render loops as they were) */
 static __attribute__((noinline)) uint32_t shed_check(uint32_t all)
 {
     shed_over = (uint8_t)(shed_over << 1 | (all > SHED_TICKS));
-    if ((shed_over & 3u) == 3u)
+    if (shed_over & 1u)                                /* (Overfall FM) at once: one half over (DIAG's WORST: one
+                                                        * half's peak, the voices alone over 100 %, cracked) */
         shed_req = 1;
     return (all - t5_nested_ticks) / FM1_TICKS_PER_US;
 }

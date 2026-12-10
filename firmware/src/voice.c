@@ -599,8 +599,11 @@ OFS_FN static int32_t env_tick(track_t *t, voice_t *v)
         }
         break;
     case 4:                                             /* given up (another part, the load, SHED): out over ~14 ms
-                                                         * (-2.5 dB a block; one block's drop clicked on a loud voice) */
-        v->env -= v->env >> 2;
+                                                         * (-2.5 dB a block; one block's drop clicked on a loud voice);
+                                                         * (Overfall FM) the audio loaded: over ~6 ms (-6 dB a block, as
+                                                         * a side voice's): the voice given up and the one for it
+                                                         * otherwise both sound, and cost, for 14 ms */
+        v->env -= voice_load_q8 >= VOICE_LOAD_CAP ? v->env >> 1 : v->env >> 2;
         if (v->env < (1 << 16)) {
             v->env = 0;
             v->stage = 0;
