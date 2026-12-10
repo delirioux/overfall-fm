@@ -209,6 +209,9 @@ typedef struct {
     {OFE_ME, .p.me = {(uint8_t)(b0), f0, f1, f2, f3, f4, f5, (uint8_t)(b1)}}
 static const ofs_patch OFS_PATCH[] = {
 #include "sa_ofsounds.inc"
+#define OFSX(n, r, v, gl, vb, w, rv, dl, ...) OFS(n, r, __VA_ARGS__)
+#include "sa_ofsounds_port.inc"   /* (Sardine's sounds as OVERFALL patches) */
+#undef OFSX
 };
 #undef OFS
 #define OFS_NPATCH ((int)(sizeof OFS_PATCH / sizeof OFS_PATCH[0]))

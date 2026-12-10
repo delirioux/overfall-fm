@@ -215,8 +215,13 @@ enum { SAS_OFS_BASE = __COUNTER__ };
                         0, 0, 0, 0, 0, (uint16_t)(__COUNTER__ - SAS_OFS_BASE - 1)},
 static const sas_sound SAS_SOUND[] = {
 #include "sa_ofsounds.inc"
+/* (Overfall FM) Sardine's sounds, as OVERFALL patches (tools/gen_sardine_ports.py): their voice, glide, vibrato, spread,
+ * reverb and delay as they had them */
+#define OFSX(n, r, v, gl, vb, w, rv, dl, ...) {(n), (r), (uint8_t)SAS_OF, 0, 0, (int8_t)(gl), (int8_t)(v), 0, 0, 1, -1, 0, \
+                                               (w), (rv), (dl), (vb), 0, (uint16_t)(__COUNTER__ - SAS_OFS_BASE - 1)},
+#include "sa_ofsounds_port.inc"
+#undef OFSX
 #undef OFS
-    /* (Overfall FM) Sardine's sounds on Felucca's engines gone: Overfall's only, every voice from RAM */
 };
 #undef S
 #undef SG
@@ -313,6 +318,9 @@ static inline uint8_t sas_roles_of(int part)
 static const uint8_t SAS_OF_PHYS[] = {
 #define OFS(n, r, e, ...) SAS_PHYS_##e,
 #include "sa_ofsounds.inc"
+#define OFSX(n, r, v, gl, vb, w, rv, dl, ...) OFS(n, r, __VA_ARGS__)
+#include "sa_ofsounds_port.inc"   /* (Sardine's sounds as OVERFALL patches) */
+#undef OFSX
 #undef OFS
 };
 /* (Overfall FM) the engine each of Overfall's sounds plays on (0 ANALOG, 1 FM, 2 PHYSICAL, 3 WAVETABLE, 4 the tape
@@ -325,6 +333,9 @@ static const uint8_t SAS_OF_PHYS[] = {
 static const uint8_t SAS_OF_ENG[] = {
 #define OFS(n, r, e, ...) SAS_ENG_##e,
 #include "sa_ofsounds.inc"
+#define OFSX(n, r, v, gl, vb, w, rv, dl, ...) OFS(n, r, __VA_ARGS__)
+#include "sa_ofsounds_port.inc"   /* (Sardine's sounds as OVERFALL patches) */
+#undef OFSX
 #undef OFS
 };
 static inline int sas_of_engine(int sound)          /* -1: not one of Overfall's */
@@ -428,7 +439,7 @@ static const sas_style SAS_STYLE[] = {
     {"AMBIENT TECHNO", "DEEP, GLASSY, SPACIOUS", 116, 120, {SA_KIT_OF0 + 1, SA_KIT_OF0 + 3}, SA_SC_DORIAN, 0, 40, 100, 80, 10,
      {"DARK BASS SOFT", "SUB BASS"}, {"DREAMY PAD GLASS", "DREAMY PAD TAPE"}, {"COLD PLUCK DIGI", "COLD DRONE VOWEL"}, "HAT"},
     {"OLDSKOOL", "RAVE, BREAKS, HOOVERS", 124, 126, {SA_KIT_OF0 + 6, SA_KIT_OF0 + 0}, SA_SC_MINOR, 0, 50, 60, 100, 30,
-     {"ACID LINE", "SQUARE PUNCH"}, {"RAVE STAB", "BRIGHT PAD VOWEL"}, {"HOOVER", "HARD PLUCK SQUARE"}, "HAT"},
+     {"ACID LINE", "ACID"}, {"RAVE STAB", "BRIGHT PAD VOWEL"}, {"HOOVER", "HARD PLUCK SQUARE"}, "HAT"},
     {"80S POP", "BRIGHT, GATED, DX KEYS", 106, 110, {SA_KIT_OF0 + 9, SA_KIT_OF0 + 1}, SA_SC_MAJOR, 0, 20, 70, 100, 0,
      {"BRIGHT BASS FM", "FM BASS"}, {"DX ELECTRIC", "WARM PAD SAW"}, {"WARM MELODY SQUARE", "BRIGHT PLUCK MALLET"}, "HAT"},
     {"SYNTHWAVE", "NIGHT DRIVE, NEON", 98, 102, {SA_KIT_OF0 + 1, SA_KIT_OF0 + 9}, SA_SC_MINOR, 0, 25, 80, 90, 10,
@@ -464,33 +475,33 @@ static const sas_style SAS_STYLE[] = {
      {"PICK BASS", "DIRTY BASS"}, {"GRAND PIANO", "CLEAN GUITAR"}, {"REEL STRINGS", "CLEAN GUITAR"}, "HAT"},
     /* Sardine's club styles Overfall has none like */
     {"NIGHT", "SLOW, DARK, FILTERED", 98, 104, {SA_KIT_HYPNO, SA_KIT_SOFT}, SA_SC_MINOR, 12, 20, 90, 62, 30,
-     {"DREAMY BASS SOFT", "PURE SUB"}, {"MORNING MIST", "DARK PAD SAW"}, {"DREAMY MELODY SOFT", "DARK MELODY TAPE"}, "HAT"},
+     {"VELVET SUB", "DEEP SUB"}, {"MIST PAD", "DARK PAD"}, {"AIR LEAD", "DUB LEAD"}, "HAT"},
     {"FILTER", "FRENCH TOUCH, FILTERED DISCO", 122, 126, {SA_KIT_DISCO, SA_KIT_HOUSE}, SA_SC_DORIAN, 18, 50, 60, 55, 45,
-     {"WARM BASS SQUARE", "WARM BASS SAW"}, {"BRIGHT KEYS SAW", "E PIANO"}, {"FUNK LEAD", "VOWEL LEAD"}, "OPEN"},
+     {"DISCO BASS", "FAT BASS"}, {"FILTER STAB", "E-PIANO"}, {"FILTER LEAD", "VOX CHOP"}, "OPEN"},
     {"MINIMAL", "SPARSE, CLICKY", 124, 126, {SA_KIT_MINIMAL, SA_KIT_PUNCH}, SA_SC_PHRYGIAN, 10, 30, 50, 90, 20,
-     {"PLUCKY BASS", "SUB BASS"}, {"COLD PLUCK DIGI", "PLUCK"}, {"COLD MELODY SQUARE", "CHIPTUNE"}, "HAT"},
+     {"CLICK BASS", "SUB"}, {"BLIP CHORD", "PLUCK"}, {"PULSE", "BLIP"}, "HAT"},
     {"TECHNO", "DARK, DRIVING", 128, 132, {SA_KIT_RUMBLE, SA_KIT_HYPNO}, SA_SC_MINOR, 0, 45, 70, 100, 30,
-     {"TECHNO RUMBLE", "REESE"}, {"COLD KEYS FM", "DARK KEYS TAPE"}, {"DARK MELODY SAW", "SAW SYNC LEAD"}, "HAT"},
+     {"DARK ROLL", "REESE"}, {"HYPNO STAB", "DUB STAB"}, {"DARK SAW", "ACID LEAD"}, "HAT"},
     {"HARD", "HARD TECHNO, PUNISHING", 140, 148, {SA_KIT_RUMBLE, SA_KIT_HARD}, SA_SC_PHRYGIAN, 0, 55, 50, 100, 40,
-     {"HARD BASS SAW", "HARD BASS GROWL"}, {"HARD KEYS SAW", "HARD KEYS FM"}, {"SCREAMER", "HOOVER"}, "HAT"},
+     {"HARD BASS", "GROWL"}, {"HARD STAB", "TECH STAB"}, {"SCREECH", "HOOVER"}, "HAT"},
     {"GABBER", "HARDCORE, DISTORTED", 170, 180, {SA_KIT_IRON, SA_KIT_HARD}, SA_SC_MINOR, 0, 30, 40, 100, 20,
-     {"DIRTY SAW BASS", "PURE SUB"}, {"HARD KEYS SQUARE", "HARDCORE SAW"}, {"HOOVER", "SCREAMER"}, "HAT"},
+     {"BUZZ BASS", "DEEP SUB"}, {"ALARM", "RAVE"}, {"HOOVER", "SCREECH"}, "HAT"},
     {"ACID", "A 303 LINE, SQUELCHING", 128, 134, {SA_KIT_ACID, SA_KIT_TECH}, SA_SC_MINOR, 14, 40, 60, 80, 70,
-     {"ACID LINE", "SQUARE PUNCH"}, {"HARD KEYS DIGI", "DARK KEYS TAPE"}, {"SAW SYNC LEAD", "MONO SAW GLIDE"}, "HAT"},
+     {"ACID SQUARE", "ACID"}, {"ACID CHORD", "DUB STAB"}, {"ACID LEAD", "RUBBER"}, "HAT"},
     {"PROG", "PROGRESSIVE, BUILDING", 122, 124, {SA_KIT_HYPNO, SA_KIT_SOFT}, SA_SC_MINOR, 10, 40, 80, 90, 20,
-     {"COLD BASS SAW", "DARK BASS FM"}, {"COLD PAD SAW", "SWEEP PAD"}, {"FESTIVAL PLUCK", "SOFT LEAD"}, "HAT"},
+     {"PROG BASS", "TECH BASS"}, {"PROG PAD", "SWELL"}, {"PLUCK LEAD", "SOFT LEAD"}, "HAT"},
     {"AFRO", "AFRO HOUSE, PERCUSSIVE", 120, 124, {SA_KIT_AFRO, SA_KIT_DEEP}, SA_SC_DORIAN, 24, 30, 70, 95, 0,
-     {"DEEP FM", "SUB BASS"}, {"WARM KEYS", "MARIMBA"}, {"PAN FLUTE", "WHISTLE"}, "SHAKER"},
+     {"LOG DRUM", "SUB"}, {"SOFT KEYS", "MARIMBA"}, {"PAN FLUTE", "WHISTLE"}, "SHAKER"},
     {"GARAGE", "2-STEP, SWUNG", 130, 134, {SA_KIT_GARAGE, SA_KIT_TIGHT}, SA_SC_MINOR, 36, 35, 60, 100, 0,
-     {"WOBBLE BASS", "DUB WOBBLE"}, {"ORGAN BARS", "ORGAN"}, {"VOWEL LEAD", "SOFT LEAD"}, "HAT"},
+     {"WARP BASS", "WOW BASS"}, {"STAB ORGAN", "ORGAN"}, {"VOX CHOP", "SOFT LEAD"}, "HAT"},
     {"BREAKS", "BROKEN BEATS, RAVE", 128, 132, {SA_KIT_BREAKS, SA_KIT_DUSTY}, SA_SC_MINOR, 14, 30, 60, 100, 20,
-     {"DARK BASS GROWL", "REESE"}, {"RAVE STAB", "HARDCORE SAW"}, {"HOOVER", "SUPERSAW LEAD"}, "HAT"},
+     {"NEURO", "REESE"}, {"BREAK STAB", "RAVE"}, {"RAVE LEAD", "HYPERSAW"}, "HAT"},
     {"DUB", "DUB TECHNO, ECHOES", 118, 122, {SA_KIT_SOFT, SA_KIT_RUMBLE}, SA_SC_MINOR, 12, 30, 100, 80, 20,
-     {"SUB BASS", "TECHNO RUMBLE"}, {"DARK PLUCK FM", "DARK KEYS TAPE"}, {"DARK MELODY VOWEL", "DARK MELODY TAPE"}, "HAT"},
+     {"DUB SUB", "RUMBLE"}, {"DUB SKANK", "DUB STAB"}, {"DUB WOB", "DUB LEAD"}, "HAT"},
     {"ELECTRO", "ROBOTIC, BROKEN", 126, 130, {SA_KIT_VOLT, SA_KIT_BOOM}, SA_SC_MINOR, 10, 30, 50, 100, 30,
-     {"NEON BASS", "FM BASS"}, {"COLD PAD VOWEL", "FM PLUCK"}, {"DARK MELODY VOWEL", "RING MOD"}, "HAT"},
+     {"ZAP BASS", "FM BASS"}, {"ROBOT CHOIR", "FM PLUCK"}, {"VOX LEAD", "ROBOT"}, "HAT"},
     {"HAPPY", "BRIGHT, EURO, HANDS UP", 138, 142, {SA_KIT_VINTAGE, SA_KIT_CLASSIC}, SA_SC_MAJOR, 0, 50, 70, 100, 0,
-     {"BRIGHT BASS PLUCKED", "BRIGHT BASS SQUARE"}, {"BRIGHT KEYS SQUARE", "GRAND PIANO"}, {"HOOVER", "BRIGHT SYNC"}, "OPEN"},
+     {"DONK", "OCTAVE"}, {"HAPPY STAB", "PIANO"}, {"RAVE LEAD", "STORM"}, "OPEN"},
     /* (Overfall's, 4 Dec: at the end, so a save's style keeps its number) slow and heavy at 90, minor and wistful: a
      * pan flute's melody, a grand piano, a supersaw pad that pumps hard, a sub, a big room */
     {"MELODIC EDM", "SLOW, HEAVY, PAN FLUTE", 88, 92, {SA_KIT_OF0 + 2, SA_KIT_OF0 + 2}, SA_SC_MINOR, 0, 65, 85, 90, 0,

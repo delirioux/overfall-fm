@@ -59,6 +59,9 @@ int main(int argc, char **argv)
     static const char *const NAME[] = {
 #define OFS(n, ...) n,
 #include "../firmware/src/sa_ofsounds.inc"
+#define OFSX(n, ...) n,
+#include "../firmware/src/sa_ofsounds_port.inc"
+#undef OFSX
 #undef OFS
     };
     _Static_assert(sizeof NAME / sizeof NAME[0] == OFS_NPATCH, "the names and the patches");
