@@ -125,26 +125,51 @@ static uint32_t voices_busy(void)                       /* sounding voices of al
  * out alike: the tests see what the FM-1 could not play ---- */
 enum { LM_AN, LM_FM, LM_PM, LM_WT, LM_TP, LM_DR, LM_N };
 static uint8_t lm_eng[NPART + 2];                       /* each part's engine (LM_*): the glue sets it as it loads */
-static const uint8_t LM_VOICE[LM_N] = {46, 53, 40, 36, 49, 40};
-static const uint8_t LM_PART[LM_N] = {44, 54, 74, 74, 75, 0};
-#define LM_BASE 87u
+/* (DIAG's BENCH on one core, the cases clean: a voice of each engine, the first one's track; a drum ringing) */
+static const uint8_t LM_VOICE[LM_N] = {49, 54, 40, 37, 50, 80};
+static const uint8_t LM_PART[LM_N] = {45, 58, 79, 78, 83, 0};
+#define LM_BASE 88u                                     /* nothing sounding: the mix, the reverb, Siren Space empty */
+#define LM_MULTI 54u                                    /* each track more with two or more at once (AN 12: 97 %, not
+                                                         * three times AN 4's) */
 #define LM_CAP 850u
+#ifdef C1_ON
+#define LM_C1() C1_ON()                                 /* the second core answering */
+#else
+#define LM_C1() 1                                       /* (the host: as the FM-1 out of the box, CORE 1 on) */
+#endif
 static uint32_t lm_load(int add)                        /* the load, with one voice more on part add (-1: none) */
 {
-    uint32_t sum = LM_BASE;
-    for (int p = 0; p < NPART; ++p) {
-        uint32_t n = p == add;
-        for (int i = 0; i < NVOICE; ++i) n += trk[p].v[i].active && trk[p].v[i].stage != 4u;
-        uint32_t e = trk[p].engine == ENGI_DRUM ? LM_DR : lm_eng[p] % LM_N;
-        if (n) sum += LM_PART[e] + n * LM_VOICE[e];
+    uint32_t pc[NPART + 2], np = 0, sum = 0;
+    for (int p = 0; p < NPART + 2; ++p) {
+        uint32_t n = p == add, e;
+        if (p < NPART) {
+            for (int i = 0; i < NVOICE; ++i) n += trk[p].v[i].active && trk[p].v[i].stage != 4u;
+            e = trk[p].engine == ENGI_DRUM ? LM_DR : lm_eng[p] % LM_N;
+        } else {                                        /* ARP, SFX: Overfall's voices of their own */
+            const ofs_voice_t *v = &ofs_side_v[p > NPART ? OFS_SIDE_N[0] : 0];
+            for (int i = 0; i < OFS_SIDE_N[p - NPART]; ++i) n += v[i].active && !v[i].kill;
+            e = lm_eng[p] % LM_N;
+        }
+        pc[p] = n ? LM_PART[e] + n * LM_VOICE[e] : 0u;
+        np += n != 0;
     }
-    for (int sd = 0; sd < OFS_SIDES; ++sd) {            /* ARP, SFX: Overfall's voices of their own */
-        const ofs_voice_t *v = &ofs_side_v[sd ? OFS_SIDE_N[0] : 0];
-        uint32_t n = NPART + sd == add, e = lm_eng[NPART + sd] % LM_N;
-        for (int i = 0; i < OFS_SIDE_N[sd]; ++i) n += v[i].active && !v[i].kill;
-        if (n) sum += LM_PART[e] + n * LM_VOICE[e];
+    for (int p = 0; p < NPART + 2; ++p) {
+        if (pc[p] && np >= 2u) pc[p] += LM_MULTI;
+        sum += pc[p];
     }
-    return sum;
+    if (LM_C1() && np >= 2u) {                          /* the second core: the parts split as evenly as they go; the
+                                                         * busier core's, and some of the other's (the handing over, the
+                                                         * waiting: BENCH, CORE 1 on, AN 12 and ALL) */
+        uint32_t best = sum;
+        for (uint32_t m = 1; m < (1u << (NPART + 2)) - 1u; ++m) {
+            uint32_t a = 0;
+            for (int p = 0; p < NPART + 2; ++p) if (m >> p & 1u) a += pc[p];
+            uint32_t hi = a > sum - a ? a : sum - a;
+            if (hi < best) best = hi;
+        }
+        return LM_BASE + best + (sum - best) * 45u / 100u;
+    }
+    return LM_BASE + sum;
 }
 
 /* (Overfall FM) no voice more for part t: the budget's count reached, (four sounding at least) the audio loaded, or

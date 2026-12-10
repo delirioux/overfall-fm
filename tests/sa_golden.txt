@@ -49,44 +49,44 @@ SESSIONS                           screen 711ea029 sound 3a0addc5 page 3 bpm 120
 HOME                               screen 9a5e4df6 sound 3a0addc5 page 0 bpm 120
 session save 1 load 0
 flash after the walk               flash f2716c03
-style HOUSE                        screen 7aace7d3 sound 3d761042 page 0 bpm 124
-style TECH HOUSE                   screen 62fec168 sound 7b08fdac page 0 bpm 125
-style DEEP HOUSE                   screen b97eeddc sound 5d4a981a page 0 bpm 121
-style FRENCH DISCO                 screen 4f8fd8e7 sound 9db77026 page 0 bpm 119
-style EURODANCE                    screen cc4ebfc6 sound 1bf4b56c page 0 bpm 136
-style TRANCE                       screen 511c0008 sound 38de7f83 page 0 bpm 137
-style AMBIENT TECHNO               screen 04e3f981 sound 9c851f81 page 0 bpm 120
-style OLDSKOOL                     screen 10eccd0e sound 3bb1a98e page 0 bpm 126
-style 80S POP                      screen 1a4a3624 sound aa89afd2 page 0 bpm 110
-style SYNTHWAVE                    screen 67c41455 sound 1527c03b page 0 bpm 98
-style LO-FI                        screen 72a70889 sound 3af0a7cc page 0 bpm 82
-style LATIN                        screen b1e05d85 sound 4faf5cd6 page 0 bpm 98
-style JAZZ                         screen 05744ac1 sound c2a9c368 page 0 bpm 119
-style CHAMBER                      screen 1159bde9 sound b9155f3d page 0 bpm 74
-style DRUM & BASS                  screen e2c5b2a8 sound 21991aaa page 0 bpm 170
-style SURPRISE ME                  screen 0ee1fde8 sound 46402585 page 0 bpm 117
-style BIG BAND                     screen bf4814c4 sound f3ca40e6 page 0 bpm 149
-style FANFARE                      screen 113ed15a sound 2a6310cd page 0 bpm 111
-style LOUNGE                       screen 2a5ad1aa sound 4ba13e5c page 0 bpm 122
-style AMBIENT                      screen 3a4a60d5 sound 39ecfbb7 page 0 bpm 70
-style COSMIC SYNTH                 screen 2b3cea07 sound 447d39b5 page 0 bpm 104
-style BOSSA NOVA                   screen d7eab260 sound 9fcde957 page 0 bpm 95
-style DOWNTEMPO                    screen aa5ddd36 sound 79cddd86 page 0 bpm 88
-style NU-METAL                     screen 0c9f1aad sound 3f1aa7d3 page 0 bpm 100
-style NU-METAL BALLAD              screen c2b0abab sound a9864364 page 0 bpm 70
-style NIGHT                        screen 030e03e4 sound 4950a011 page 0 bpm 99
-style FILTER                       screen 7f1ca4f5 sound d8170ef4 page 0 bpm 125
-style MINIMAL                      screen e8424574 sound 58c9835d page 0 bpm 124
-style TECHNO                       screen dbc9cd16 sound a0d717a4 page 0 bpm 131
-style HARD                         screen ace45bf4 sound 05f1be40 page 0 bpm 141
-style GABBER                       screen 96c54c14 sound d8ed9077 page 0 bpm 177
-style ACID                         screen 24e2845a sound 2f650828 page 0 bpm 130
-style PROG                         screen b7e7e1ed sound e219379e page 0 bpm 124
-style AFRO                         screen 59891b12 sound bc7c2659 page 0 bpm 124
-style GARAGE                       screen e494637c sound 658e613a page 0 bpm 134
-style BREAKS                       screen fe2bb269 sound 66a4168c page 0 bpm 132
-style DUB                          screen 0e040324 sound 41df70f3 page 0 bpm 122
-style ELECTRO                      screen 3918c129 sound ced392eb page 0 bpm 130
-style HAPPY                        screen 71755726 sound 2ff4da8e page 0 bpm 142
-style MELODIC EDM                  screen be8fecd8 sound 3456bf0e page 0 bpm 88
-style TRAP                         screen ce0f46a4 sound a200f3c0 page 0 bpm 138
+style HOUSE                        screen 7aace7d3 sound 215fd841 page 0 bpm 124
+style TECH HOUSE                   screen cfe5e03c sound be508ef6 page 0 bpm 125
+style DEEP HOUSE                   screen 8c59a9aa sound e9e3e2c3 page 0 bpm 121
+style FRENCH DISCO                 screen b2664b55 sound 458f027f page 0 bpm 119
+style EURODANCE                    screen 521972ac sound de2a4dd5 page 0 bpm 136
+style TRANCE                       screen 083d2812 sound 5bac1154 page 0 bpm 137
+style AMBIENT TECHNO               screen 46d0598d sound 70b7882e page 0 bpm 120
+style OLDSKOOL                     screen 141bb3d1 sound 8fa09e57 page 0 bpm 126
+style 80S POP                      screen fa92760a sound 06a83578 page 0 bpm 110
+style SYNTHWAVE                    screen eb782385 sound 74652f3f page 0 bpm 98
+style LO-FI                        screen 2827ec15 sound ad04f139 page 0 bpm 82
+style LATIN                        screen b1e05d85 sound c5c4390a page 0 bpm 98
+style JAZZ                         screen 05744ac1 sound 1224aa49 page 0 bpm 119
+style CHAMBER                      screen 02d66e8c sound d02ffe7d page 0 bpm 74
+style DRUM & BASS                  screen e2c5b2a8 sound 80f077aa page 0 bpm 170
+style SURPRISE ME                  screen 501dcdae sound 7b8616d3 page 0 bpm 117
+style BIG BAND                     screen bf4814c4 sound d5ff32e2 page 0 bpm 149
+style FANFARE                      screen 113ed15a sound af544838 page 0 bpm 111
+style LOUNGE                       screen 2a5ad1aa sound fac06284 page 0 bpm 122
+style AMBIENT                      screen 3a4a60d5 sound 7d758d95 page 0 bpm 70
+style COSMIC SYNTH                 screen 2b3cea07 sound a59138ce page 0 bpm 104
+style BOSSA NOVA                   screen d7eab260 sound 7cb36724 page 0 bpm 95
+style DOWNTEMPO                    screen aa5ddd36 sound f3f249a4 page 0 bpm 88
+style NU-METAL                     screen 7b8f7368 sound ea831cad page 0 bpm 100
+style NU-METAL BALLAD              screen c2b0abab sound b46e610e page 0 bpm 70
+style NIGHT                        screen 030e03e4 sound 8bc74365 page 0 bpm 99
+style FILTER                       screen 7f1ca4f5 sound 8a2d5fbd page 0 bpm 125
+style MINIMAL                      screen e8424574 sound aff8c338 page 0 bpm 124
+style TECHNO                       screen dbc9cd16 sound 9327e308 page 0 bpm 131
+style HARD                         screen dc650078 sound 0a6c7014 page 0 bpm 141
+style GABBER                       screen 1746e419 sound 1808b00c page 0 bpm 177
+style ACID                         screen d9cd09c0 sound e7e20a20 page 0 bpm 130
+style PROG                         screen 36186c87 sound 71e61c55 page 0 bpm 124
+style AFRO                         screen 6c3d4599 sound ca73dc88 page 0 bpm 124
+style GARAGE                       screen 77d56959 sound 45ff1d5d page 0 bpm 134
+style BREAKS                       screen 6f03095c sound a4afd026 page 0 bpm 132
+style DUB                          screen abc426f3 sound a355d25f page 0 bpm 122
+style ELECTRO                      screen d8a30120 sound aabb9595 page 0 bpm 130
+style HAPPY                        screen d7c09816 sound 61ceefe7 page 0 bpm 142
+style MELODIC EDM                  screen 726fb3ed sound 060532a3 page 0 bpm 88
+style TRAP                         screen dd7ef044 sound 48b68450 page 0 bpm 138
