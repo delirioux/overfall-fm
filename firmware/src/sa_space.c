@@ -3,8 +3,7 @@
  * around the listener, an angle (0 in front, +90 right, 180 behind), a distance and a height, and may move: still, an
  * orbit, a sway, a fly-by, in time with the bars. Safe on speakers as on headphones: the time difference between the
  * ears is given to the low band only (below about 700 Hz, so a mono sum stays clean), the head's shadow and the back's
- * darkness are gentle filters, height is the outer ear's dip, a shelf of the highs and from below a little of the
- * floor; distance is level, air (the top end going) and more of the room. AMOUNT scales the cues; at 0 it is plain
+ * darkness are gentle filters (height: (Overfall FM) out, the engine's too); distance is level, air (the top end going) and more of the room. AMOUNT scales the cues; at 0 it is plain
  * equal-power panning. fx.c mix_part places a part with it (in place of PAN); sa_fw.c works out each part's
  * coefficients once a block (sa_space_block). Floats on the FPU; a few dozen operations a sample per sounding part. */
 
@@ -37,37 +36,17 @@ static float sp_exp2(float x)                  /* 2^x (vd_exp2) */
     return p * b.f;
 }
 static inline float sp_pole(float hz) { return 1.0f - sp_exp2(-6.2831853f * sp_clamp(hz, 500.0f, SP_SR * 0.45f) / SP_SR * 1.4427f); }
-typedef struct { float k, a1, a2, a3; } sp_svf_c;
-static void sp_svf_set(sp_svf_c *c, float fc, float q)
-{
-    fc = sp_clamp(fc, 10.0f, SP_SR * 0.45f);
-    float ph = fc / SP_SR * 0.5f, g = sp_sin(ph) / sp_sin(ph + 0.25f);
-    c->k = 1.0f / (q > 0.3f ? q : 0.3f);
-    c->a1 = 1.0f / (1.0f + g * (g + c->k));
-    c->a2 = g * c->a1;
-    c->a3 = g * c->a2;
-}
-/* (one call: its band and high pass; ic the state) */
-OFS_FN static inline __attribute__((always_inline)) void sp_svf(float *ic, const sp_svf_c *c, float in, float *bp, float *hp)
-{
-    float v3 = in - ic[1], v1 = c->a1 * ic[0] + c->a2 * v3, v2 = ic[1] + c->a2 * ic[0] + c->a3 * v3;
-    ic[0] = 2.0f * v1 - ic[0];
-    ic[1] = 2.0f * v2 - ic[1];
-    *bp = v1;
-    *hp = in - c->k * v1 - v2;
-}
-
 enum { SP_STILL, SP_ORBIT, SP_SWAY, SP_FLYBY, SP_MOVES };
 static const float SP_BARS[8] = {16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f};   /* SPEED: a turn in .. bars */
 
 typedef struct {
     float gl, gr, dl, dr, shl, shr, air, dg, rs, gld, grd;
-    sp_svf_c hn, hs, hf;
-    float hnG, hsG, hfG;
-    uint8_t hon, on;
+    float fl, fr;                              /* (Overfall FM) the delays' fractions, and (ol, or) their whole
+                                                * samples back as places ahead mod SP_D: once a block, not a sample */
+    uint8_t on, ol, orr;
 } sp_coef;
 typedef struct {
-    float db[SP_D], lo, sl, sr, air, hz[3][2];
+    float db[SP_D], lo, sl, sr, air;
     int w;                                     /* (its delay line's write place) */
 } sp_state;
 /* (in the pool, not RAM: the build keeps 4 KB of RAM free; main.c clears the pool at power-on) */
@@ -116,23 +95,24 @@ static void sa_space_prepare(uint32_t i, float az, float dist, float h, int move
     float itd = 0.00026f * SP_SR * amt;
     k->dl = s > 0.0f ? s * itd : 0.0f;
     k->dr = s < 0.0f ? -s * itd : 0.0f;
+    {   /* (the read places: w - d, as w + o (mod SP_D) and the fraction to the next one) */
+        int il = (int)k->dl, ir = (int)k->dr;
+        float fl = k->dl - (float)il, fr = k->dr - (float)ir;
+        if (fl > 0.0f) { il++; fl = 1.0f - fl; }
+        if (fr > 0.0f) { ir++; fr = 1.0f - fr; }
+        k->ol = (uint8_t)((SP_D - il) & (SP_D - 1));
+        k->orr = (uint8_t)((SP_D - ir) & (SP_D - 1));
+        k->fl = fl;
+        k->fr = fr;
+    }
     float back = c < 0.0f ? -c : 0.0f, shadow = sp_abs(s) * amt, fb = 1.0f - 0.45f * back * amt;
     float cf = sp_pole((18000.0f - 12000.0f * shadow) * fb), cn = sp_pole(18000.0f * fb);
     k->shl = s > 0.0f ? cf : cn;
     k->shr = s < 0.0f ? cf : cn;
     k->air = sp_pole(18000.0f - 13000.0f * dist * amt);
-    float hh = sp_clamp(h, -1.0f, 1.0f) * amt, ah = sp_abs(hh);
-    k->hon = ah > 0.01f;
-    if (k->hon) {
-        sp_svf_set(&k->hn, 6000.0f * sp_exp2((sp_clamp(h, -1.0f, 1.0f) + 1.0f) * 0.5f * 0.737f), 4.0f);   /* 6 .. 10 kHz */
-        k->hnG = -0.75f * ah * k->hn.k;
-        sp_svf_set(&k->hs, 4000.0f, 0.707f);
-        k->hsG = sp_exp2(hh) - 1.0f;
-        sp_svf_set(&k->hf, 250.0f, 1.0f);
-        k->hfG = hh < 0.0f ? 0.45f * ah * k->hf.k : 0.0f;
-    }
+    (void)h;                                       /* (Overfall FM: HEIGHT out, the engine's too) */
     k->dg = 1.0f / (1.0f + 1.2f * dist * (0.4f + 0.6f * amt)) * (1.0f - 0.12f * back * amt);
-    k->rs = 0.5f * dist + (h > 0.0f ? 0.3f * sp_clamp(h, 0.0f, 1.0f) * amt : 0.0f);   /* (above: more of the room) */
+    k->rs = 0.5f * dist;
     k->gld = k->gl * k->dg;                        /* (CPU: the gains, once a block) */
     k->grd = k->gr * k->dg;
     k->on = 1;
@@ -144,7 +124,6 @@ static inline __attribute__((always_inline)) int sa_space_quiet(uint32_t i)
 {
     const sp_state *z = &sp_s[i];
     float m = sp_abs(z->air) + sp_abs(z->lo) + sp_abs(z->sl) + sp_abs(z->sr);
-    for (int k = 0; k < 3; ++k) m += sp_abs(z->hz[k][0]) + sp_abs(z->hz[k][1]);
     for (int k = 0; k < SP_D; ++k) m += sp_abs(z->db[k]);
     return m < 1.0f;
 }
@@ -156,28 +135,18 @@ OFS_FN static inline __attribute__((always_inline)) void sa_space_tick(uint32_t 
     sp_state *z = &sp_s[i];
     z->air += (x - z->air) * k->air;
     x = z->air;
-    if (k->hon) {                              /* HEIGHT */
-        float bp, hp;
-        sp_svf(z->hz[0], &k->hn, x, &bp, &hp);
-        x += k->hnG * bp;
-        sp_svf(z->hz[1], &k->hs, x, &bp, &hp);
-        x += k->hsG * hp;
-        if (k->hfG != 0.0f) { sp_svf(z->hz[2], &k->hf, x, &bp, &hp); x += k->hfG * bp; }
-    }
     z->lo += (x - z->lo) * sp_c700;
     float lo = z->lo, hi = x - lo;
     z->db[z->w] = lo;
-    float rl = (float)z->w - k->dl, rr = (float)z->w - k->dr;
-    if (rl < 0.0f) rl += SP_D;
-    if (rr < 0.0f) rr += SP_D;
-    int il = (int)rl, ir = (int)rr;
-    float fl = rl - (float)il, fr = rr - (float)ir;
-    float lol = z->db[il] + (z->db[(il + 1) % SP_D] - z->db[il]) * fl, lor = z->db[ir] + (z->db[(ir + 1) % SP_D] - z->db[ir]) * fr;
+    unsigned il = ((unsigned)z->w + k->ol) & (SP_D - 1u), ir = ((unsigned)z->w + k->orr) & (SP_D - 1u);   /* ((Overfall FM)
+                                                * the places worked out once a block) */
+    float lol = z->db[il] + (z->db[(il + 1u) & (SP_D - 1u)] - z->db[il]) * k->fl,
+          lor = z->db[ir] + (z->db[(ir + 1u) & (SP_D - 1u)] - z->db[ir]) * k->fr;
     z->sl += (hi - z->sl) * k->shl;
     z->sr += (hi - z->sr) * k->shr;
     *l = (lol + z->sl) * k->gld;
     *r = (lor + z->sr) * k->grd;
-    z->w = (z->w + 1) % SP_D;
+    z->w = (z->w + 1) & (SP_D - 1);
 }
 
 /* (Overfall FM) the side's two tracks, ARP and SFX (sa_ofsynth.c ofs_side_*): what sa_fw.c sets each block (sa_audio_pre),

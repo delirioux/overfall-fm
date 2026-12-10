@@ -1034,10 +1034,9 @@ static void pan_block(sa_groove *g)
             float ph = at / len;
             ph -= (float)(int)ph;
             int k = (int)(ph * (float)SA_AZ_STEPS);
-            g->el_now[c->part] = d->el;
+            g->el_now[c->part] = 0;                     /* (Overfall FM: no HEIGHT) */
             if (d->on == SA_3D_FIXED) g->az_now[c->part] = d->az;
             else if (d->on == SA_3D_ORBIT || d->on == SA_3D_FLY) g->az_now[c->part] = (uint8_t)((d->az + k) % SA_AZ_STEPS);
-            if (d->on == SA_3D_FLY) g->el_now[c->part] = (int8_t)clampi(d->el + sa_sin5(2 * k) * 30 / 127, -50, 50);
             g->pan_now[c->part] = (int8_t)(sa_sin5(g->az_now[c->part]) * 63 / 127);
         } else if (p->mode == SA_PAN_FIXED) {
             g->pan_now[c->part] = (int8_t)pan_val(p->pos, 0);
@@ -1296,7 +1295,7 @@ void sa_settings_fix(sa_settings *s)
         d->on = (uint8_t)(d->on % SA_3D_MODES);
         s->d3rate[p] = (uint8_t)(s->d3rate[p] % SA_PRATES);
         d->az %= SA_AZ_STEPS;
-        d->el = (int8_t)clampi(d->el, -50, 50);
+        d->el = 0;                                  /* (Overfall FM: HEIGHT out, an old save's too) */
         d->dist = (uint8_t)clampi(d->dist, 0, 100);
     }
     s->dvol = (uint8_t)clampi(s->dvol, 0, 100);
