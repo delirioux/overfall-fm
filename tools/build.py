@@ -323,8 +323,11 @@ def check(img, syms, dis, rt):
                 # (the audio is off then): its calls within itself are fine, and the compiler's long calls through
                 # a register (call rN, as .c1_text may) too; anything else in .ram_text still calls nothing
                 tm = re.search(r"<[^:>]*:\s*([0-9a-f]+)\s*>", ln)
-                if ofs_lo <= int(mm.group(1), 16) < ofs_hi and (re.search(r"\bcall\s+r\d+\b", ln) or
-                                                                (tm and ofs_lo <= int(tm.group(1), 16) < ofs_hi)):
+                rel = re.search(r"\bcall\s+(-?\d+)\s*$", ln)   # (a relative call objdump left unnamed: pc + offset)
+                at = int(mm.group(1), 16)
+                if ofs_lo <= at < ofs_hi and (re.search(r"\bcall\s+r\d+\b", ln) or
+                                              (tm and ofs_lo <= int(tm.group(1), 16) < ofs_hi) or
+                                              (rel and ofs_lo <= at + int(rel.group(1)) < ofs_hi - 4)):
                     continue
                 rt_calls.append(ln.strip())
     if rt_calls:
