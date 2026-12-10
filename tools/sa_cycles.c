@@ -42,7 +42,7 @@ static void play(double secs)
         if (halfmode) dump("half", sa_g.bar);
         else if (sa_g.bar != bar) {
             if (cur != half_style) dump("bar", bar);
-            else CALLGRIND_ZERO_STATS, nh = 0, r1 = r2 = 0;
+            else { CALLGRIND_ZERO_STATS; nh = 0; r1 = r2 = 0; }
             bar = sa_g.bar;
         }
     }
