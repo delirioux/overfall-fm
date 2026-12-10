@@ -119,8 +119,7 @@ static void sa_scopes(void)
 static void sa_wave(void)
 {
     sa_u.wave_n = 0;
-    sa_scope_drums = sa_u.page == SV_PG_MAIN && sa_u.home2 == 3;
-    if (sa_scope_drums) { sa_scopes(); return; }
+    sa_scope_drums = false;                                  /* (Overfall FM: HOME's VIEW gone) */
     bool mix = sa_u.page == SV_PG_MIXER && sa_u.mixmute < 3;    /* (the MIXER: the whole mix, longer) */
     if (!mix && ((sa_u.page != SV_PG_LAYER && sa_u.page != SV_PG_EDIT) || sa_u.view < SV_V_LEAD ||
                  sa_u.view > SV_V_BASS))

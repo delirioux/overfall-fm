@@ -330,29 +330,8 @@ int main(int argc, char **argv)
     sv_draw(&ui);
     sv_knob(&ui, SV_K_PRESETS, -1);
     CHECK(ui.page == SV_PG_MAIN && !ui.force, "PRESETS down on HOME: no redraw");
-    press(SV_B_HOME);                              /* (0.8.47) HOME on HOME: VIEW, the scopes and what comes */
-    CHECK(ui.page == SV_PG_MAIN && ui.home2 == 3, "HOME on HOME: VIEW");
-    for (int p = 0; p < 6; ++p) {                  /* (the glue fills them: a stand-in here) */
-        ui.scope_on[p] = p != 1;
-        for (int i = 0; i < 54; ++i)
-            ui.scopes[p][i] = (int8_t)(sinf((float)i * (0.25f + 0.1f * (float)p)) * (p == 3 ? 16.0f * expf(-(float)i / 12.0f) : 14.0f));
-        for (int b = 0; b < SV_EQ; ++b)            /* (an EQ: the bass low, the lead high) */
-            ui.eq[p][b] = (uint8_t)sv_clampi(90 - abs(b - (p == 2 ? 2 : p == 0 ? 8 : p == 3 ? 4 : 6)) * 14 + (b * 7 + p * 13) % 15, 0, 100);
-    }
-    {
-        int nt = 0;
-        for (int t = 0; t < SA_TRACKS; ++t) nt += sa_track_in(&g, t);
-        CHECK(nt > 0, "VIEW: the tracks in the groove, a row each (%d)", nt);
-    }
-    shot("02c_home_view");
-    g.s.arc = 2;
-    shot("02d_home_view_arc");
-    g.s.arc = 0;
-    press(SV_B_FX);
-    CHECK(ui.home2 == 0, "VIEW, FX: HOME's own page");
-    press(SV_B_HOME);
-    press(SV_B_HOME);
-    CHECK(ui.page == SV_PG_MAIN && ui.home2 == 0, "VIEW, HOME: back to HOME");
+    press(SV_B_HOME);                              /* (Overfall FM) HOME on HOME: nothing (VIEW gone) */
+    CHECK(ui.page == SV_PG_MAIN && ui.home2 == 0, "HOME on HOME: HOME stays (VIEW gone)");
     /* (Overfall FM) PRESETS on HOME: the rows GROOVE DRUMS BASS CHORDS LEAD, FX opens the one picked */
     {   /* (Overfall FM) the GROOVE picked: the keys play nothing */
         int was = g.keys;

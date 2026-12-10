@@ -2838,13 +2838,6 @@ void sv_draw(sa_ui *u)
         u->force = true;
     }
     sv_draw_head(u);
-    if (u->page == SV_PG_MAIN && u->home2 == 3) {  /* (Overfall FM) VIEW: full screen, no cards, no foot */
-        sv_draw_view(u);
-        sv_draw_toast(u);
-        u->force = false;
-        u->frame++;
-        return;
-    }
     if (sv_home_plain(u)) {                        /* (Overfall FM) HOME: no cards, the tracks the room */
         sv_draw_home_tall(u);
         sv_draw_foot(u);
@@ -3829,10 +3822,11 @@ static void sv_button_i(sa_ui *u, int b, bool down)
                 int from = u->page == SV_PG_LAYER || u->page == SV_PG_EDIT ? sv_ord_of(u, u->view) : u->hsel;
                 sv_view(u, SV_V_HOME);
                 u->hsel = from;                    /* (Overfall FM) back home on the track you were on */
-            } else if (u->home_ms < SV_MENU_HOLD_MS) {   /* (0.8.47) on HOME: its VIEW, and back (ADD TRACK: back) */
-                u->home2 = u->home2 ? 0 : 3;       /* (Overfall FM: a GROOVE page, VIEW, ADD TRACK: back HOME) */
+            } else if (u->home_ms < SV_MENU_HOLD_MS && u->home2) {   /* (Overfall FM) on a GROOVE page or ADD TRACK:
+                                                    * back HOME (VIEW, the scopes and EQs, gone: too slow) */
+                u->home2 = 0;
                 u->force = true;
-                u->bg_gen = 0;                     /* (VIEW drew over the cards' rules: the background again) */
+                u->bg_gen = 0;
             }
         }
         return;
