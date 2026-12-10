@@ -137,7 +137,8 @@ static const uint8_t LM_PART[LM_N] = {45, 58, 79, 78, 83, 0};
 #else
 #define LM_C1() 1                                       /* (the host: as the FM-1 out of the box, CORE 1 on) */
 #endif
-static uint32_t lm_load(int add)                        /* the load, with one voice more on part add (-1: none) */
+static uint32_t lm_load2(int add, int c1)               /* the load, with one voice more on part add (-1: none); c1:
+                                                         * the second core answering */
 {
     uint32_t pc[NPART + 2], np = 0, sum = 0;
     for (int p = 0; p < NPART + 2; ++p) {
@@ -157,7 +158,7 @@ static uint32_t lm_load(int add)                        /* the load, with one vo
         if (pc[p] && np >= 2u) pc[p] += LM_MULTI;
         sum += pc[p];
     }
-    if (LM_C1() && np >= 2u) {                          /* the second core: the parts split as evenly as they go; the
+    if (c1 && np >= 2u) {                          /* the second core: the parts split as evenly as they go; the
                                                          * busier core's, and some of the other's (the handing over, the
                                                          * waiting: BENCH, CORE 1 on, AN 12 and ALL) */
         uint32_t best = sum;
@@ -171,6 +172,7 @@ static uint32_t lm_load(int add)                        /* the load, with one vo
     }
     return LM_BASE + sum;
 }
+static uint32_t lm_load(int add) { return lm_load2(add, LM_C1()); }
 
 /* (Overfall FM) no voice more for part t: the budget's count reached, (four sounding at least) the audio loaded, or
  * the load model over its cap with it (a note held back: counted, the screen says so) */
