@@ -2594,10 +2594,11 @@ static void sv_panel_wiz(sa_ui *u)
     case SV_WZ_TRACKS: {
         static const char *const L[4] = {"BASS", "CHORDS", "LEAD", "DRUMS"};
         for (int i = 0; i < 4; ++i) {
-            int32_t y = 28 + i * 18;
+            int32_t y = 26 + i * 15;
             sv_label(10, y, L[i], T_MID);
             cv_free_text(80, y, &AF_S, i < 3 ? sas_of(u->wz_snd[i])->name : sa_kit_name(u->wz_kit), T_TEXT, T_SURF, 150);
         }
+        sv_label(10, 88, "THE COMPOSER MAY ADD MORE TRACKS", T_MID);   /* (an ARP, now and then) */
         break; }
     case SV_WZ_CHORDS:
         sa_prog_name(u->wz_prog, t, sizeof t);
