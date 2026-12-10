@@ -105,6 +105,7 @@ typedef struct {
     int page;
     int view;                             /* SV_V_*: the layer open (HOME: none) */
     int fx;                               /* the page of it FX turned to (0: its home) */
+    uint8_t dfx;                          /* (Overfall FM) DRUM EDIT: the DRUMS page EDIT opened it on (back to it) */
     bool sedit;                           /* (Overfall FM) SOUND EDIT: the engine's own pages (FX turns them, HOME back);
                                            * on DRUMS: DRUM EDIT (STEPS, KIT) */
     int8_t dhold;                         /* (Overfall FM) DRUM EDIT: the step a white key holds (-1 none) */

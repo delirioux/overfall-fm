@@ -870,7 +870,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         sv_card_txt(&c[0], "DRUM", sa_row_name(r), r * 1000 / (SA_DROWS - 1), false);
         sv_card_txt(&c[1], "SOLO", g->ed_solo == l + 1 ? "ON" : "OFF", g->ed_solo == l + 1 ? 1000 : 0, g->ed_solo == l + 1);
         sv_card_off(&c[2]);
-        sv_card_off(&c[3]);
+        sv_card_txt(&c[3], "FILL", sv_fill_name(u, u->fill), u->fill * 1000 / (sv_fills(u) - 1), u->fill > 0);
         return;
     }
     if (u->page == SV_PG_EDIT && u->view == SV_V_DRUMS) {
@@ -3522,9 +3522,7 @@ static void sv_edit_walk(sa_ui *u, int d)
 {
     int r[SV_ROWS], n = sv_rows(u, r), pv[SV_ROWS * SA_DROWS], pr[SV_ROWS * SA_DROWS], np = 0, at = 0;
     for (int i = 1; i < n; ++i) {
-        if (r[i] == SV_V_DRUMS)
-            for (int dr = 0; dr < SA_DROWS; ++dr) pv[np] = r[i], pr[np++] = dr;
-        else pv[np] = r[i], pr[np++] = -1;
+        if (r[i] != SV_V_DRUMS) pv[np] = r[i], pr[np++] = -1;   /* (Overfall FM) the drums: DRUM EDIT, EDIT on DRUMS */
     }
     for (int i = 0; i < np; ++i)
         if (pv[i] == u->view && (pv[i] != SV_V_DRUMS || pr[i] == u->drow)) at = i;
@@ -4213,8 +4211,17 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             sv_edit_live(u);
             return;
         }
-        if (i == 0) { u->layer = SA_L_DRUM0 + sv_clampi(r + d, 0, SA_DROWS - 1); u->force = true; }
-        else if (i == 1) {
+        if (i == 0) {
+            u->layer = SA_L_DRUM0 + sv_clampi(r + d, 0, SA_DROWS - 1);
+            u->fill = 0;                           /* (another drum: its FILL from CURR) */
+            u->fill_orig = g->ed[u->layer];
+            u->force = true;
+        } else if (i == 3) {                       /* FILL, as EDIT's was (CURR: the drum as found, the cancel) */
+            if (u->fill == 0) u->fill_orig = g->ed[l];
+            u->fill = sv_clampi(u->fill + d, 0, sv_fills(u) - 1);
+            sv_fill_apply(u);
+            sv_edit_live(u);
+        } else if (i == 1) {
             g->ed_solo = d > 0 ? (uint8_t)(l + 1) : 0;
             sv_msg(u, g->ed_solo ? "SOLO: THIS DRUM ALONE" : "SOLO OFF");
             sv_edit_live(u);
@@ -4324,6 +4331,34 @@ static void sv_knob_i(sa_ui *u, int k, int d)
 #undef SV_ADJ
 }
 
+/* (Overfall FM) SOUND EDIT / DRUM EDIT left: back to SOUND (KIT on DRUMS) */
+static void sv_sedit_leave(sa_ui *u)
+{
+    u->sedit = false;
+    u->fx = u->view == SV_V_DRUMS ? u->dfx : 1;   /* (SOUND: TRACK's next; DRUM EDIT: the page EDIT opened it on) */
+    u->dhold = -1;
+    u->g->ed_solo = 0;                 /* (DRUM EDIT's SOLO: off on leaving it) */
+    if (u->view == SV_V_DRUMS) {       /* (the drum DRUM EDIT left on: DRUMS' pick) */
+        int rows[SA_LAYERS], n = sv_drum_rows(u, rows);
+        for (int q = 0; q < n; ++q) if (rows[q] == u->layer) u->drow = q;
+        sv_drum_sync(u);
+    }
+    u->force = true;
+}
+/* (Overfall FM) DRUMS: DRUM EDIT, the drum picked (else the first in) */
+static void sv_dedit_open(sa_ui *u)
+{
+    sa_groove *g = u->g;
+    if (u->layer < 0) {
+        u->layer = SA_L_DRUM0;
+        for (int r = 0; r < SA_DROWS; ++r)
+            if (g->s.code[SA_L_DRUM0 + r].type == SA_T_DRUM) { u->layer = SA_L_DRUM0 + r; break; }
+    }
+    u->dfx = u->fx;
+    u->sedit = true; u->fx = 0; u->dhold = -1; u->force = true;
+    u->fill = 0;                                   /* (FILL: CURR, the drum as found) */
+    u->fill_orig = g->ed[u->layer];
+}
 static void sv_button_i(sa_ui *u, int b, bool down);
 void sv_button(sa_ui *u, int b, bool down)         /* (Overfall FM) a setting a button changed (a MUTE ..): noted, as a knob's */
 {
@@ -4406,16 +4441,7 @@ static void sv_button_i(sa_ui *u, int b, bool down)
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_LAYER && u->sedit) {   /* (Overfall FM) SOUND
                                                     * EDIT: back to SOUND */
-                u->sedit = false;
-                u->fx = 1;                         /* (SOUND: TRACK's next; DRUMS' too) */
-                u->dhold = -1;
-                u->g->ed_solo = 0;                 /* (DRUM EDIT's SOLO: off on leaving it) */
-                if (u->view == SV_V_DRUMS) {       /* (the drum DRUM EDIT left on: DRUMS' pick) */
-                    int rows[SA_LAYERS], n = sv_drum_rows(u, rows);
-                    for (int q = 0; q < n; ++q) if (rows[q] == u->layer) u->drow = q;
-                    sv_drum_sync(u);
-                }
-                u->force = true;
+                sv_sedit_leave(u);
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page != SV_PG_MAIN) {
                 int from = u->page == SV_PG_LAYER || u->page == SV_PG_EDIT ? sv_ord_of(u, u->view) : u->hsel;
                 sv_view(u, SV_V_HOME);
@@ -4573,16 +4599,6 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             u->hot = 0, u->hot_ms = 700;
             break;
         }
-        if (u->page == SV_PG_LAYER && u->view == SV_V_DRUMS && !u->sedit && sv_page_now(u) == SVP_KIT &&
-            !sa_pending(g)) {                      /* (Overfall FM) DRUMS' SOUND: SEQ opens DRUM EDIT */
-            if (u->layer < 0) {
-                u->layer = SA_L_DRUM0;
-                for (int r = 0; r < SA_DROWS; ++r)
-                    if (g->s.code[SA_L_DRUM0 + r].type == SA_T_DRUM) { u->layer = SA_L_DRUM0 + r; break; }
-            }
-            u->sedit = true; u->fx = 0; u->dhold = -1; u->force = true;
-            break;
-        }
         if (u->page == SV_PG_LAYER && u->layer >= 0 && !u->sedit && sv_page_now(u) == SVP_HOME && !sa_pending(g)) {
             int nr = 0;                            /* (Overfall FM) SOUND: SEQ opens SOUND EDIT, its engine's pages (what
                                                     * waits to drop: SEQ drops it first, as anywhere) */
@@ -4618,6 +4634,10 @@ static void sv_button_i(sa_ui *u, int b, bool down)
         }
         break;
     case SV_B_EDIT:                                /* a layer's pattern editor, again: back to its page */
+        if (u->page == SV_PG_LAYER && u->view == SV_V_DRUMS) {   /* (Overfall FM) DRUMS: DRUM EDIT in, and out */
+            if (u->sedit) sv_sedit_leave(u); else sv_dedit_open(u);
+            break;
+        }
         if (u->page == SV_PG_EDIT) { u->page = SV_PG_LAYER; u->rec = false; u->force = true; }
         else if (u->page == SV_PG_LAYER && u->layer >= 0) sv_edit_open(u);
         break;
@@ -5049,7 +5069,9 @@ void sv_tick(sa_ui *u, int ms)
         }
     if (u->g->ed_solo) {                           /* EDIT's SOLO: only in a drum's EDIT; another drum picked: it */
         int l = u->layer;
-        if (u->page != SV_PG_EDIT || u->view != SV_V_DRUMS || l < SA_L_DRUM0 || l >= SA_LAYERS) u->g->ed_solo = 0;
+        if (!(u->page == SV_PG_EDIT || (u->page == SV_PG_LAYER && u->sedit)) || u->view != SV_V_DRUMS ||   /* ((Overfall FM)
+                                                    * DRUM EDIT's too: it was off again at once) */
+            l < SA_L_DRUM0 || l >= SA_LAYERS) u->g->ed_solo = 0;
         else u->g->ed_solo = (uint8_t)(l + 1);
     }
     if (u->env_down && !u->env_fired && (u->env_ms += ms) >= SV_MOVE_MS) {   /* (Overfall FM) ENV held: the fill */

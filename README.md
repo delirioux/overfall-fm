@@ -39,9 +39,9 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
    knobs; ANALOG: OSC, CHARACTER, FILTER, FILTER ENV, AMP ENV; PHYSICAL, WAVETABLE and TAPE theirs), HOME back to SOUND.
    Drawn: the envelopes' shapes (the stage turned lit), FM's operators and who modulates whom (ALGO: CHAIN, 2 PAIRS,
    3 TO 1, 1 TO 3), a bar or an envelope each. At once, the edited cards lit; the edits stay with that sound on that track, in the pattern and the session. A
-   setting that does nothing on a track is hidden. DRUM EDIT (after fm1-loom's steps): SEQ on DRUMS' SOUND; the white
+   setting that does nothing on a track is hidden. DRUM EDIT (after fm1-loom's steps): EDIT on DRUMS (again: out); the white
    keys the 16 steps (a tap a hit on or off; held, its tricks on the knobs: ACCENT, CHANCE 100 to 25 %, ROLL, NUDGE),
-   the black keys the drums (KICK first: picked and heard); STEPS shows two rows of eight, the drum's hits filled, the
+   the black keys the drums (KICK first: picked and heard); KNOB 1 the drum, 2 SOLO, 4 FILL; STEPS shows two rows of eight, the drum's hits filled, the
    others' a tick; FX: KIT, the drum's own TUNE, TONE, DECAY and its LEVEL; HOME back.
 2. **Patterns:** SAVE twice (SAVE's second page, PATTERNS on STORE) stores the band exactly as it sounds into one of 8 patterns; nothing is saved until you do.
 3. **CHAIN:** patterns in order, each played as often as you set: that is the song.

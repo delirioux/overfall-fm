@@ -763,14 +763,10 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K2, 10);
     CHECK(g.s.live[ui.layer].env == 70, "ACCENT");
     fx_to(SVP_HOME);
+    press(SV_B_EDIT);                              /* (Overfall FM) EDIT on DRUMS: DRUM EDIT, from any of its pages */
+    CHECK(ui.sedit && sv_page_now(&ui) == SVP_DSTEPS, "DRUMS, EDIT: DRUM EDIT");
     press(SV_B_EDIT);
-    uint32_t fl, dl;
-    CHECK(sv_key_leds(&ui, &fl, &dl) && dl == 0xFFFFu, "EDIT: the step keys lit");
-    sv_key(&ui, SV_KEY_LO + 5, true);
-    sv_key(&ui, SV_KEY_LO + 5, false);
-    CHECK(g.ed[ui.layer].own, "a drum step");
-    shot("14_drums_rec");
-    press(SV_B_SEQ);
+    CHECK(!ui.sedit && ui.page == SV_PG_LAYER, "EDIT again: out of it");
     /* a row OFF: ALGORITHM gives it a pattern */
     sv_knob(&ui, SV_K1, 1);
     CHECK(ui.layer == SA_L_DRUM0 + SA_DR_TOMS && g.s.code[ui.layer].pat == SA_PAT_OFF, "TOMS: OFF");
@@ -883,10 +879,10 @@ int main(int argc, char **argv)
     press(SV_B_SEQ);
     CHECK(ui.page == SV_PG_LAYER && !ui.rec, "SEQ: EDIT done, back, REC off");
     to_view(SV_V_DRUMS);
-    {   /* (Overfall FM) DRUM EDIT, after fm1-loom's: SEQ on DRUMS' SOUND; white keys the steps, black the drums */
+    {   /* (Overfall FM) DRUM EDIT, after fm1-loom's: EDIT on DRUMS; white keys the steps, black the drums */
         fx_to(SVP_KIT);
-        press(SV_B_SEQ);
-        CHECK(ui.sedit && sv_page_now(&ui) == SVP_DSTEPS, "DRUMS' SOUND, SEQ: DRUM EDIT, STEPS");
+        press(SV_B_EDIT);
+        CHECK(ui.sedit && sv_page_now(&ui) == SVP_DSTEPS, "DRUMS' SOUND, EDIT: DRUM EDIT, STEPS");
         int l = ui.layer, d0 = ui.drow;
         bool was = (g.ed[l].hits >> 1) & 1u;
         sv_key(&ui, SV_KEY_LO + 2, true);          /* (G3: the second white key, step 2) */
@@ -921,65 +917,30 @@ int main(int argc, char **argv)
         CHECK(!ui.sedit && sv_page_now(&ui) == SVP_KIT, "HOME: back to DRUMS' SOUND");
         ui.drow = d0, ui.layer = l;
     }
-    press(SV_B_EDIT);
-    sv_knob(&ui, SV_K1, 2);
-    if ((sv_ed_bits(&ui, ui.layer) >> 2) & 1u) sa_step_press(&g, ui.layer, 2, 0, true);
-    sv_knob(&ui, SV_K2, 1);
-    CHECK(!((sv_ed_bits(&ui, ui.layer) >> 2) & 1u), "EDIT, a drum: KNOB 2 (ROLL) on a rest: nothing (a hit's ROLL)");
-    sa_step_press(&g, ui.layer, 2, 0, false);
-    sv_knob(&ui, SV_K2, 2);
-    CHECK(sa_roll(&g.ed[ui.layer], 2) == 2 && !memcmp(&g.ed[ui.layer], &g.s.code[ui.layer], sizeof g.ed[0]),
-          "(Overfall's) ROLL X3 on the hit, in the loop at once (%d)", sa_roll(&g.ed[ui.layer], 2));
-    sv_knob(&ui, SV_K2, -9);
-    CHECK(sa_roll(&g.ed[ui.layer], 2) == 0, "ROLL down to OFF");
-    sv_knob(&ui, SV_K4, 1);
-    CHECK((sv_ed_bits(&ui, ui.layer) & 0xF000u) == 0xF000u && !strcmp(sv_fill_name(&ui, ui.fill), "ROLL"),
-          "(Overfall FM) FILL on KNOB 4, as a synth's: ROLL, the last beat in sixteenths (%04x)", sv_ed_bits(&ui, ui.layer));
-    sv_knob(&ui, SV_K4, -1);
-    CHECK(ui.fill == 0 && !memcmp(&g.ed[ui.layer], &ui.fill_orig, sizeof ui.fill_orig) &&
-          !memcmp(&g.s.code[ui.layer], &ui.fill_orig, sizeof ui.fill_orig), "FILL back to CURR: as EDIT found it, playing too");
-    sa_step_press(&g, ui.layer, 2, 0, false);      /* (a hit on step 3 again: FILL's CURR took it back) */
-    press(SV_B_REC);
+    press(SV_B_EDIT);                              /* (Overfall FM) DRUM EDIT: FILL on KNOB 4, SOLO on KNOB 2 */
     {
-        uint32_t fl, dl;
-        CHECK(sv_key_leds(&ui, &fl, &dl) && dl == 0xFFFFu, "EDIT, REC, a drum: the 16 step keys lit");
-    }
-    sv_key(&ui, SV_KEY_LO + 2, true);
-    sv_key(&ui, SV_KEY_LO + 2, false);
-    CHECK(((sv_ed_bits(&ui, ui.layer) >> 2) & 1u) && g.ed[ui.layer].sl[2] == 2, "(Overfall FM) the third key again: longer, 2");
-    sv_key(&ui, SV_KEY_LO + 2, true);
-    run_ms(SV_EDIT_HOLD + 50);
-    sv_key(&ui, SV_KEY_LO + 2, false);
-    CHECK(((sv_ed_bits(&ui, ui.layer) >> 2) & 1u) == 0, "EDIT: the third key held, step 3 off");
-    {   /* (Overfall FM) EDIT: a page each drum of the kit, PRESETS through them, then on to the next track's */
-        int l0 = ui.layer;
-        sv_knob(&ui, SV_K_PRESETS, 1);
-        CHECK(ui.page == SV_PG_EDIT && ui.view == SV_V_DRUMS && ui.layer == l0 + 1, "PRESETS on a drum's EDIT: the next drum's");
-        for (int i = 0; i < SA_DROWS && ui.view == SV_V_DRUMS; ++i) sv_knob(&ui, SV_K_PRESETS, 1);
-        CHECK(ui.page == SV_PG_EDIT && ui.view != SV_V_DRUMS, "...past the kit's last: the next track's EDIT");
-        sv_knob(&ui, SV_K_PRESETS, -1);
-        CHECK(ui.page == SV_PG_EDIT && ui.layer == SA_L_DRUM0 + SA_DROWS - 1, "...back: the kit's last drum (%d %d %d)", ui.view, ui.layer, ui.drow);
-        sv_knob(&ui, SV_K_PRESETS, -(SA_DROWS - 1 - (l0 - SA_L_DRUM0)));
-        CHECK(ui.layer == l0, "...and back to the drum it was on");
+        sa_code was = g.ed[ui.layer];
+        sv_knob(&ui, SV_K4, 1);
+        CHECK((sv_ed_bits(&ui, ui.layer) & 0xF000u) == 0xF000u && !strcmp(sv_fill_name(&ui, ui.fill), "ROLL"),
+              "DRUM EDIT, KNOB 4: FILL ROLL, the last beat in sixteenths (%04x)", sv_ed_bits(&ui, ui.layer));
+        sv_knob(&ui, SV_K4, -1);
+        CHECK(ui.fill == 0 && !memcmp(&g.ed[ui.layer], &was, sizeof was), "FILL back to CURR: the drum as found");
     }
     shot("18e_edit_drum");
-    if (!sv_ed_bits(&ui, ui.layer)) { sv_key(&ui, SV_KEY_LO, true); sv_key(&ui, SV_KEY_LO, false); }   /* (a hit to hear) */
-    {   /* (0.8.39) EDIT, a drum: KNOB 4 SOLO, the drum edited alone; off on leaving EDIT */
+    if (!sv_ed_bits(&ui, ui.layer)) { sa_step_press(&g, ui.layer, 0, 0, false); sv_edit_live(&ui); }   /* (a hit to hear) */
+    {
         if (!g.playing) sa_play(&g, true);
-        sv_knob(&ui, SV_K3, 1);
-        CHECK(g.ed_solo == ui.layer + 1 && strstr(ui.msg, "SOLO"), "EDIT, a drum, KNOB 3: SOLO, this drum alone");
+        sv_knob(&ui, SV_K2, 1);
+        CHECK(g.ed_solo == ui.layer + 1 && strstr(ui.msg, "SOLO"), "DRUM EDIT, KNOB 2: SOLO, this drum alone");
         int s0 = part_on[0] + part_on[1] + part_on[2], d0 = part_on[SA_PART_DRUMS];
         bars(2);
         CHECK(part_on[0] + part_on[1] + part_on[2] == s0, "SOLO: no synth note (%d)", part_on[0] + part_on[1] + part_on[2] - s0);
         CHECK(part_on[SA_PART_DRUMS] > d0, "SOLO: the drum plays (%d hits)", part_on[SA_PART_DRUMS] - d0);
         shot("18e2_edit_drum_solo");
-        sv_knob(&ui, SV_K3, -1);
-        CHECK(!g.ed_solo, "KNOB 3 left: SOLO off");
-        sv_knob(&ui, SV_K3, 1);
     }
-    press(SV_B_SEQ);
+    press(SV_B_EDIT);
     sv_tick(&ui, 16);
-    CHECK(!g.ed_solo, "EDIT left: its SOLO off, all of it again");
+    CHECK(!g.ed_solo && !ui.sedit, "DRUM EDIT left: its SOLO off, all of it again");
     press(SV_B_HOME);
     bars(1);
     /* ENV held: a drum fill from the next beat, the drums' own notes out; let go: back */
