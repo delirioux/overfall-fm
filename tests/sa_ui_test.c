@@ -542,9 +542,10 @@ int main(int argc, char **argv)
         g.ed_gate[SA_L_BASS].pat = (uint8_t)gp;
         g.ed_gate[SA_L_BASS].own = (uint8_t)go;
         (void)mv;
-        fx_to(SVP_FEEL2);                         /* (Overfall FM) not heard on a bass: FEEL's MOOD (CMPLX is) */
+        fx_to(SVP_FEEL2);                         /* (Overfall FM) not heard on a bass: FEEL's MOOD, not shown at all */
         sv_cards_of(&ui, c);
-        CHECK(c[1].off && !c[2].off && !strcmp(c[2].label, "CMPLX"), "BASS: FEEL's MOOD not shown, CMPLX shown");
+        CHECK(!strcmp(c[0].label, "BRIGHT") && !strcmp(c[1].label, "CMPLX") && !strcmp(c[2].label, "HUMAN") && c[3].off,
+              "BASS: FEEL 2 BRIGHT CMPLX HUMAN, MOOD gone");
         fx_to(SVP_TRACK);
     }
     sv_knob(&ui, SV_K3, -2);
@@ -635,7 +636,7 @@ int main(int argc, char **argv)
     shot("08a_bass_feel");
     press(SV_B_FX);
     CHECK(sv_page_now(&ui) == SVP_FEEL2, "FX: FEEL 2");
-    sv_knob(&ui, SV_K4, 15);
+    sv_knob(&ui, SV_K3, 15);                       /* (HUMAN third: MOOD not heard on a bass, not shown) */
     CHECK(g.s.fl[SA_L_BASS][SA_FL_HUMANIZE] == 30, "HUMANIZE 30");
     shot("08b_bass_feel2");
     bars(2);

@@ -329,6 +329,16 @@ static bool sv_feel_heard(const sa_settings *s, int part, int f)
     default: return true;
     }
 }
+static int sv_track_part(const sa_ui *u);
+/* (Overfall FM) FEEL: the feels heard on the track open, in order (the others not shown at all); the count. Four or
+ * fewer: one page */
+static int sv_feel_list(const sa_ui *u, int *out)
+{
+    int n = 0;
+    for (int f = 0; f < 8; ++f)
+        if (sv_feel_heard(&u->g->s, sv_track_part(u), f)) out[n++] = f;
+    return n;
+}
 
 /* a layer's pages, in FX's order */
 /* (Overfall FM) a track's pages in Overfall's order: TRACK, SOUND, ARP and GATE, the place (PAN, PAN 3D, PUMP), FEEL
@@ -345,7 +355,7 @@ static int sv_px_eng(const sa_ui *u)
 #define SV_MAXPAGES 22                            /* (a track has 11 pages now: every array sv_pages fills is this long) */
 static int sv_pages(const sa_ui *u, int *p)
 {
-    int n = 0;
+    int n = 0, fls[8];
     if (u->view == SV_V_DRUMS && u->sedit) {       /* (Overfall FM) DRUM EDIT, as fm1-loom's: STEPS, KIT */
         p[n++] = SVP_DSTEPS;
         p[n++] = SVP_DKIT;
@@ -356,7 +366,7 @@ static int sv_pages(const sa_ui *u, int *p)
         p[n++] = SVP_KIT;                          /* (its SOUND; SEQ: DRUM EDIT) */
         p[n++] = SVP_SPACE;                        /* (no MOVE: a kit's movement hardly heard, -21..-23 dB) */
         p[n++] = SVP_FEEL;
-        p[n++] = SVP_FEEL2;
+        if (sv_feel_list(u, fls) > 4) p[n++] = SVP_FEEL2;
         p[n++] = SVP_HAND;
         return n;
     }
@@ -374,7 +384,7 @@ static int sv_pages(const sa_ui *u, int *p)
                                                     * MOVE and SPEED on it, DEPTH as each track has it) */
     p[n++] = SVP_PUMP;
     p[n++] = SVP_FEEL;
-    p[n++] = SVP_FEEL2;
+    if (sv_feel_list(u, fls) > 4) p[n++] = SVP_FEEL2;   /* (Overfall FM: the second only with more than four heard) */
     p[n++] = SVP_HAND;
     return n;
 }
@@ -989,10 +999,11 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     case SVP_FEEL: case SVP_FEEL2: {               /* (Overfall FM) FEEL: ENERGY DENSITY SWING GROOVE, BRIGHT MOOD COMPLEX HUMANIZE */
         static const char *const FN[8] = {"ENERGY", "DENSITY", "SWING", "GROOVE", "BRIGHT", "MOOD", "CMPLX", "HUMAN"};
         const int8_t *fl = s->fl[sv_track_part(u)];
-        for (int i = 0; i < 4; ++i) {
-            int f = (sv_page_now(u) == SVP_FEEL2 ? 4 : 0) + i;
+        int fls[8], nf = sv_feel_list(u, fls), lo = sv_page_now(u) == SVP_FEEL2 ? 4 : 0;
+        for (int i = 0; i < 4; ++i) {              /* (only the ones heard on this track) */
+            if (lo + i >= nf) { sv_card_off(&c[i]); continue; }
+            int f = fls[lo + i];
             sv_card_num(&c[i], FN[f], SA_FL_FROM0(f) ? fl[f] : 50 + fl[f], 0, 100);
-            if (!sv_feel_heard(s, sv_track_part(u), f)) sv_card_off(&c[i]);   /* (not heard on this track) */
         }
         break;
     }
@@ -2667,18 +2678,19 @@ static void sv_panel_feel(sa_ui *u)
 {
     static const char *const AB[8] = {"ENR", "DNS", "SWG", "GRV", "BRT", "MOD", "CPX", "HUM"};
     const int8_t *fl = u->g->s.fl[sv_track_part(u)];
-    int lo = sv_page_now(u) == SVP_FEEL2 ? 4 : 0;
-    for (int f = 0; f < 8; ++f) {
-        int32_t x = 12 + f * 28, y = 8, h = 78;
+    int lo = sv_page_now(u) == SVP_FEEL2 ? 4 : 0, fls[8], nf = sv_feel_list(u, fls);
+    for (int j = 0; j < nf; ++j) {                 /* (Overfall FM: only the ones heard on this track, spread out) */
+        int f = fls[j];
+        int32_t x = 120 - nf * 14 + j * 28, y = 8, h = 78;
         int v = SA_FL_FROM0(f) ? fl[f] : 50 + fl[f];
-        bool lit = f >= lo && f < lo + 4;
+        bool lit = j >= lo && j < lo + 4;
         cv_rect(x + 6, y, 8, h, sv_well());
         int32_t fh = v * h / 100;
         cv_rect(x + 6, y + h - fh, 8, fh > 0 ? fh : 1, lit ? T_THEME : T_DIM);
         if (!SA_FL_FROM0(f)) cv_rect(x + 3, y + h / 2, 14, 1, T_MID);   /* (the middle: as it is) */
         cv_text_in(x - 4, y + h + 6, 28, &AF_S, AB[f], lit ? T_TEXT : T_DIM, T_SURF);   /* (centred under its slider) */
     }
-    sv_label(10, 106, lo ? "BRIGHT AND HUMANIZE AT ONCE" : "SWING AND GROOVE AT ONCE", T_MID);
+    (void)lo;
 }
 
 /* (Overfall FM) SPACE: Siren Space from above, as Overfall draws it: you in the middle, each track where it is (this one
@@ -4107,8 +4119,10 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         u->changed = true;
         break;
     }
-    case SVP_FEEL: case SVP_FEEL2: {               /* (Overfall FM) FEEL, at once */
-        int f = (sv_page_now(u) == SVP_FEEL2 ? 4 : 0) + i;
+    case SVP_FEEL: case SVP_FEEL2: {               /* (Overfall FM) FEEL, at once (the ones heard on this track) */
+        int fls[8], nf = sv_feel_list(u, fls), k = (sv_page_now(u) == SVP_FEEL2 ? 4 : 0) + i;
+        if (k >= nf) break;
+        int f = fls[k];
         int8_t *x = &s->fl[sv_track_part(u)][f];
         *x = (int8_t)(SA_FL_FROM0(f) ? sv_clampi(*x + d * 2, 0, 100) : sv_clampi(*x + d * 2, -50, 50));
         u->changed = true;
