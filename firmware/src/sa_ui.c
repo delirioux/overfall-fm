@@ -867,24 +867,6 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         if (!e->amode) for (int k = 1; k < 4; ++k) sv_card_off(&c[k]);   /* (ARP OFF: its RATE, RANGE, GATE not shown) */
         break;
     }
-    case SVP_PAN: {
-        const sa_pan *p = &s->pan[l];
-        static const char *const SHORT[SA_PAN_MODES] = {"FIXED", "SWEEP", "PING", "RANDOM"};
-        sv_card_txt(&c[0], "MODE", SHORT[p->mode % SA_PAN_MODES], p->mode * 1000 / (SA_PAN_MODES - 1), false);
-        if (p->pos == 0) sv_cpy(t, "C", sizeof t);
-        else { char a[8]; sv_cpy(t, p->pos < 0 ? "L" : "R", sizeof t); sv_fmt_int(a, p->pos < 0 ? -p->pos : p->pos);
-               sv_cat(t, a, sizeof t); }
-        sv_card_txt(&c[1], "PAN", t, (p->pos + 50) * 10, false);
-        sv_card_num(&c[2], "WIDTH", p->width, 0, 100);
-        if (p->mode == SA_PAN_SWEEP) {
-            static const char *const R[SA_PRATES] = {"1/4", "1/2", "1 BAR", "2 BARS", "4 BARS"};
-            sv_card_txt(&c[3], "RATE", R[p->rate % SA_PRATES], p->rate * 1000 / (SA_PRATES - 1), false);
-        } else {
-            sv_card_off(&c[3]);
-        }
-        if (sv_pan3d_on(u)) for (int k = 0; k < 4; ++k) c[k].dim = true;   /* (PAN 3D on: PAN greyed) */
-        break;
-    }
     case SVP_GATE: {
         const sa_gate *ge = &g->ed_gate[l], *gl = &s->gate[l];
         static const char *const SHORT[SA_GATES] = {"OFF", "16THS", "8THS", "OFFBT", "PULSE", "TRNC A", "TRNC B",
@@ -899,32 +881,6 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         sv_card_num(&c[3], "SMOOTH", ge->smooth, 0, 100);
         c[3].pend = ge->smooth != gl->smooth;
         if (!ge->pat && !ge->own) for (int k = 1; k < 4; ++k) sv_card_off(&c[k]);   /* (GATE OFF: the rest not shown) */
-        break;
-    }
-    case SVP_3D: {
-        int pp = sv_clampi(lc->part, 0, SA_SYNTHS - 1);
-        const sa_3d *d3 = &s->d3[pp];
-        static const char *const MODE[SA_3D_MODES] = {"OFF", "FIXED", "ORBIT", "RANDOM", "FLY"};
-        sv_card_txt(&c[0], "MODE", MODE[d3->on % SA_3D_MODES], d3->on * 1000 / (SA_3D_MODES - 1), false);
-        int deg = d3->az * 5;
-        if (d3->on == SA_3D_ORBIT || d3->on == SA_3D_FLY) {
-            static const char *const R[SA_PRATES] = {"1/4", "1/2", "1 BAR", "2 BARS", "4 BARS"};
-            sv_card_txt(&c[1], "RATE", R[s->d3rate[pp] % SA_PRATES], s->d3rate[pp] * 1000 / (SA_PRATES - 1), false);
-        } else if (d3->on == SA_3D_RANDOM) {
-            sv_card_off(&c[1]);
-        } else {
-            if (deg == 0) sv_cpy(t, "FRONT", sizeof t);
-            else if (deg == 180) sv_cpy(t, "BACK", sizeof t);
-            else { char a[8]; sv_cpy(t, deg < 180 ? "R " : "L ", sizeof t); sv_fmt_int(a, deg < 180 ? deg : 360 - deg);
-                   sv_cat(t, a, sizeof t); }
-            sv_card_txt(&c[1], "ANGLE", t, d3->az * 1000 / (SA_AZ_STEPS - 1), false);
-        }
-        if (d3->el == 0) sv_cpy(t, "LEVEL", sizeof t);
-        else { char a[8]; sv_cpy(t, d3->el > 0 ? "UP " : "DOWN ", sizeof t); sv_fmt_int(a, d3->el > 0 ? d3->el : -d3->el);
-               sv_cat(t, a, sizeof t); }
-        sv_card_txt(&c[2], "HEIGHT", t, (d3->el + 50) * 10, false);
-        sv_card_num(&c[3], "DIST", d3->dist, 0, 100);
-        if (sv_pan_on(u)) for (int k = 0; k < 4; ++k) c[k].dim = true;      /* (PAN on: PAN 3D greyed) */
         break;
     }
     case SVP_PUMP: {
@@ -944,43 +900,6 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         }
         break;
     }
-    case SVP_MOD:
-        for (int i = 0; i < SA_MODS; ++i) {
-            if (i == 3 && u->view == SV_V_DRUMS) {   /* (a drum's CHANCE: out of the way, beside its modifiers) */
-                sv_fmt_int(t, v->cut);
-                sv_cat(t, " %", sizeof t);
-                sv_card_txt(&c[3], "CHANCE", t, v->cut * 10, false);
-                break;
-            }
-            char lb[8] = "MOD 1";
-            lb[4] = (char)('1' + i);
-            sa_mod_name(e->mod[i], t, sizeof t);
-            sv_card_txt(&c[i], lb, t, -1, e->mod[i].type != lc->mod[i].type || e->mod[i].val != lc->mod[i].val);
-        }
-        break;
-    case SVP_MIX:                                  /* VOLUME TYPE INSTR MUTE (a drum: VOLUME, MUTE) */
-        sv_card_num(&c[0], "VOLUME", v->level, 0, 100);
-        if (u->view == SV_V_DRUMS) {
-            sv_card_txt(&c[1], "KIT", sa_kit_name(s->kit), s->kit * 1000 / (SA_KITS - 1), false);
-            sv_card_txt(&c[2], "INSTR", sv_layer_name(u, l), -1, false);
-            c[2].name = true;
-        } else {
-            static const char *const ROLE[SAS_ROLES] = {"BASS", "KEYS", "PADS", "LEADS", "FX"};
-            int role = sas_of(lc->sound)->role % SAS_ROLES;
-            uint16_t list[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
-            int n = sv_sounds_of(role, list, lc->part), at = 0;
-            char a[8];
-            sv_card_txt(&c[1], "TYPE", ROLE[role], role * 1000 / (SAS_ROLES - 1), false);
-            for (int k = 0; k < n; ++k) if (list[k] == lc->sound) at = k;
-            sv_fmt_int(t, at + 1);
-            sv_cat(t, "/", sizeof t);
-            sv_fmt_int(a, n);
-            sv_cat(t, a, sizeof t);
-            sv_card_txt(&c[2], "INSTR", sas_of(lc->sound)->name, n > 1 ? at * 1000 / (n - 1) : -1, false);
-            c[2].name = true;                      /* (its name; the full one on the panel and in the header) */
-        }
-        sv_card_txt(&c[3], "MUTE", v->mute ? "ON" : "OFF", -1, false);
-        break;
     case SVP_TRACK:
         sv_track_cards(u, l, c);
         break;
@@ -2386,12 +2305,8 @@ static void sv_panel_layer(sa_ui *u)
     case SVP_HOME: sv_panel_synth_home(u); break;
     case SVP_TRACK: sv_panel_synth_home(u); break;   /* (Overfall FM) its pattern and its scope */
     case SVP_ARP: sv_panel_arp(u); break;
-    case SVP_PAN: sv_panel_pan(u); break;
-    case SVP_3D: sv_panel_3d(u); break;
     case SVP_PUMP: sv_panel_pump(u); break;
     case SVP_GATE: sv_panel_gate(u); break;
-    case SVP_MOD: sv_panel_mod(u); break;
-    case SVP_MIX: sv_panel_mix(u); break;
     case SVP_HAND: sv_panel_hand(u); break;
     default:                                       /* KIT */
         cv_free_text(10, 42, &AF_M, sa_kit_name(u->g->s.kit), T_THEME, T_SURF, 220);
@@ -3768,39 +3683,6 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         else if (i == 2) e->arange = (uint8_t)sv_clampi(e->arange + d, 1, 4);
         else SV_ADJ(e->agate, 5, 10, 100);
         break;
-    case SVP_PAN: {
-        sa_pan *p = &s->pan[l];
-        if (sv_pan3d_on(u)) { sv_msg(u, "PAN 3D IS ON: OFF FIRST"); break; }
-        if (i == 0 && p->mode == SA_PAN_FIXED && d > 0) {   /* moving: SWEEP, from the centre, all the way, a bar */
-            p->mode = SA_PAN_SWEEP;
-            p->pos = 0;
-            p->width = 100;
-            p->rate = SA_PRATE_BAR;
-        } else if (i == 0) p->mode = (uint8_t)sv_clampi(p->mode + d, 0, SA_PAN_MODES - 1);
-        else if (i == 1) p->pos = (int8_t)sv_clampi(p->pos + d * 2, -50, 50);
-        else if (i == 2) SV_ADJ(p->width, 5, 0, 100);
-        else p->rate = (uint8_t)sv_clampi(p->rate + d, 0, SA_PRATES - 1);
-        break;
-    }
-    case SVP_3D: {                                 /* (turning ANGLE HEIGHT DISTANCE turns it on) */
-        int pp = sv_clampi(e->part, 0, SA_SYNTHS - 1);
-        sa_3d *d3 = &s->d3[pp];
-        if (sv_pan_on(u)) { sv_msg(u, "PAN IS ON: FIXED C FIRST"); break; }
-        if (!d3->on && (i > 0 || d > 0)) {         /* on: ORBIT round you over 2 bars, level, near (10) */
-            d3->on = SA_3D_ORBIT;
-            s->d3rate[pp] = SA_PRATE_2BARS;
-            d3->el = 0;
-            d3->dist = 10;
-            if (i == 0) break;
-        }
-        if (i == 0) { d3->on = (uint8_t)sv_clampi(d3->on + d, 0, SA_3D_MODES - 1); break; }
-        if (i == 1 && (d3->on == SA_3D_ORBIT || d3->on == SA_3D_FLY))
-            s->d3rate[pp] = (uint8_t)sv_clampi(s->d3rate[pp] + d, 0, SA_PRATES - 1);
-        else if (i == 1) d3->az = (uint8_t)sv_wrap(d3->az + d, SA_AZ_STEPS);
-        else if (i == 2) d3->el = (int8_t)sv_clampi(d3->el + d * 5, -50, 50);
-        else SV_ADJ(d3->dist, 5, 0, 100);
-        break;
-    }
     case SVP_PUMP: {
         sa_pumpl *q = &s->pl[sv_clampi(e->part, 0, SA_SYNTHS - 1)];
         if (i == 0) SV_ADJ(q->depth, 5, 0, 100);
@@ -3818,20 +3700,6 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         else SV_ADJ(gt->smooth, 5, 0, 100);
         break;
     }
-    case SVP_MOD: {
-        if (i == 3 && u->view == SV_V_DRUMS) { SV_ADJ(v->cut, 5, 0, 100); break; }   /* CHANCE */
-        int t = e->type == SA_T_DRUM ? SA_T_DRUM : SA_T_SYNTH;
-        int at = sa_mod_index(t, e->mod[i]);
-        e->mod[i] = sa_mod_opt(t, sv_clampi(at + d, 0, sa_mod_opts(t) - 1));
-        break;
-    }
-    case SVP_MIX:
-        if (i == 0) SV_ADJ(v->level, 2, 0, 100);
-        else if (i == 3) sa_mute(g, l, d > 0);
-        else if (u->view != SV_V_DRUMS) sv_sound_turn(u, i - 1, d);   /* TYPE, INSTR: at once */
-        else if (i == 1) { s->kit = (uint8_t)sv_clampi(s->kit + d, 0, SA_KITS - 1); u->instr_chg |= 0x8000u; }
-        else sv_instr_turn(u, d);
-        break;
     case SVP_TRACK:
         sv_track_knob(u, l, i, d);
         break;
