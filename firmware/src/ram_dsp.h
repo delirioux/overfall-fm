@@ -20,6 +20,11 @@ OFS_FN static inline __attribute__((always_inline)) int32_t r_sine_i(uint32_t ph
     int32_t a = SINE[i], b = SINE[(i + 1u) & 1023u];
     return a + (((b - a) * (int32_t)((ph >> 7) & 0x7FFFu)) >> 15);
 }
+OFS_FN static inline __attribute__((always_inline)) int32_t r_osc_tri(uint32_t ph)
+{
+    int32_t s = (int32_t)(ph >> 15);
+    return s < 65536 ? s - 32768 : 98303 - s;
+}
 OFS_FN static inline __attribute__((always_inline)) int32_t r_softclip(int32_t x)
 {
     int32_t a = x < 0 ? -x : x, i = a >> 8, y;

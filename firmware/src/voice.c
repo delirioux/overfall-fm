@@ -4,6 +4,7 @@
 #define mulq16 r_mulq16
 #define pitch_inc r_pitch_inc
 #define osc_sine r_sine_i
+#define osc_tri r_osc_tri
 #endif
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
@@ -43,7 +44,7 @@ OFS_FN static inline __attribute__((always_inline)) uint32_t lfo_rand(track_t *t
 {
     uint32_t s = t->lfo_rnd ? t->lfo_rnd : 0x9E3779B9u;
     if ((uint32_t)(t - trk) < LFO_SHARED_RNG)
-        return rng();
+        return OFS_FAR(rng)();                    /* (the shared generator, in the flash: a new S&H value now and then) */
     s ^= s << 13;
     s ^= s >> 17;
     s ^= s << 5;
@@ -772,4 +773,5 @@ OFS_FN static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #undef mulq16
 #undef pitch_inc
 #undef osc_sine
+#undef osc_tri
 #endif
