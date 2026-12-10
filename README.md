@@ -85,7 +85,7 @@ once you stop; a load stops the band (PLAY plays it). Two copies of each: a powe
 | SAVE | SESSIONS (KNOB 1 or PRESETS picks, SEQ saves the whole groove); again: PATTERNS on STORE (KNOB 1 picks 1–8, SEQ stores the band exactly as it sounds); again: SESSIONS | |
 | EDIT | the step editor: a page per track, per drum (PRESETS through them) | tape stop |
 | REC | records the keys or MIDI into the track picked (HOME) or open: a bar's count-in, then bar after bar until REC again (EDIT writes steps) | wobble |
-| ENV | ADD TRACK: opens it (again: closes it) | fill |
+| ENV | ADD TRACK: opens it (again: closes it; one CHORDS track, as one ARP: a chord costs the FM-1 the most) | fill |
 | ARP / LFO | | break / sweep |
 | OCT- / OCT+ | the keys' octave | wash / throw |
 | PLAY | start / pause (on from there) | fade out, then stopped: from the 1 (paused: at once) |

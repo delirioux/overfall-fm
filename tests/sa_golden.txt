@@ -25,7 +25,7 @@ track 6 FX                         screen 783f4c99 sound da31aa54 page 1 bpm 120
 track 6 knobs                      screen ab50a4fc sound 0cc008d8 page 1 bpm 120
 HOME: PARTS                        screen 76caf7de sound 805bcfde page 0 bpm 120
 HOME: GROOVE                       screen 3f6fa154 sound 6231095b page 0 bpm 120
-HOME: ADD TRACK                    screen 63931215 sound 71d529d7 page 0 bpm 120
+HOME: ADD TRACK                    screen f8810287 sound 71d529d7 page 0 bpm 120
 HOME: back                         screen c8cd56ea sound 68a5806f page 0 bpm 120
 KEY                                screen b4fb91ef sound 9beb7aa7 page 2 bpm 120
 KEY turned                         screen 0521f5c2 sound 057940a6 page 2 bpm 120

@@ -1654,7 +1654,8 @@ int main(int argc, char **argv)
         press(SV_B_ENV);
         CHECK(sv_add_on(&ui) && ui.hsel == 0, "ENV from a track: the GROOVE's ADD TRACK");
         CHECK(ui.tk_pick == SA_RO_BASS, "ADD TRACK (Overfall's ROLEs): DRUMS in, the first that goes in, BASS (%d)", ui.tk_pick);
-        sv_knob(&ui, SV_K_PRESETS, SA_RO_SFX - SA_RO_BASS);
+        for (int k = 0; k < SV_ADDS && ui.tk_pick != SA_RO_SFX; ++k) sv_knob(&ui, SV_K_PRESETS, 1);   /* (a row a step: the
+                                                    * ones that cannot go in passed) */
         CHECK(ui.tk_pick == SA_RO_SFX, "PRESETS: down to SFX");
         sv_knob(&ui, SV_K1, -1);
         CHECK(ui.tk_pick == SA_RO_ARP, "KNOB 1: back to ARP");
@@ -1675,6 +1676,15 @@ int main(int argc, char **argv)
         press(SV_B_SEQ);
         CHECK(sa_track_in(&g, SA_TK_SFX), "SEQ: SFX in");
         CHECK(sas_of(g.s.code[SA_L_SFX].sound)->role == SAS_R_FX, "SFX: an FX sound (%s)", sas_of(g.s.code[SA_L_SFX].sound)->name);
+        {   /* (Overfall FM) one CHORDS track, as one ARP: a second not let in */
+            bool ch = false;
+            for (int t = 0; t < SA_TRACKS; ++t)
+                if (t != SA_TK_DRUMS && sa_track_in(&g, t) && sa_role(&g.s, SV_TK_PART[t]) == SA_RO_CHORDS) ch = true;
+            if (ch) {
+                CHECK(sv_add_slot(&ui, SA_RO_CHORDS) < 0 && sv_chords_in(&ui, SA_RO_CHORDS), "a CHORDS track in: no second");
+                CHECK(!sv_chords_in(&ui, SA_RO_PAD), "...PAD still");
+            }
+        }
         {   /* SFX: no physical model (heavy, held for bars) on it, by INSTR either */
             int nfx = 0;
             for (int i = 0; i < SAS_NSOUNDS; ++i) {

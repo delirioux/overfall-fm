@@ -1662,10 +1662,20 @@ static void sv_mini_strip(int32_t x, int32_t y, uint16_t bits, int now, uint16_t
  * dim. PRESETS or KNOB 1 picks, ENV adds (the composer writes its part, from the next bar) */
 /* (Overfall FM, as Overfall's) ADD TRACK: DRUMS (one), or a ROLE (SA_RO_BASS .. SA_RO_SFX: a = the role) on a slot free:
  * the slot made for it first, then the synth parts, then the side's (ARP's, SFX's: Overfall's sounds). -1: no room */
+/* (Overfall FM) ROLE a is CHORDS and a CHORDS track is in already: one only, as ARP (a chord's three or four voices
+ * and its track's own work, twice: the FM-1 over its time, DIAG's BENCH) */
+static bool sv_chords_in(const sa_ui *u, int a)
+{
+    if (a != SA_RO_CHORDS) return false;
+    for (int t = 0; t < SA_TRACKS; ++t)
+        if (t != SA_TK_DRUMS && sa_track_in(u->g, t) && sa_role(&u->g->s, SV_TK_PART[t]) == SA_RO_CHORDS) return true;
+    return false;
+}
 static int sv_add_slot(const sa_ui *u, int a)
 {
     const sa_groove *g = u->g;
     if (a <= 0) return sa_track_in(g, SA_TK_DRUMS) ? -1 : SA_TK_DRUMS;
+    if (sv_chords_in(u, a)) return -1;             /* (Overfall FM) one CHORDS track, as one ARP */
     for (int t = 0; t < SA_TRACKS; ++t)
         if (t != SA_TK_DRUMS && !sa_track_in(g, t) && sa_role_def(SV_TK_PART[t]) == a) return t;
     for (int t = 0; t < SA_TRACKS; ++t)
@@ -4327,7 +4337,7 @@ static void sv_button_i(sa_ui *u, int b, bool down)
         }
         if (sv_add_on(u)) {                        /* (Overfall FM) ADD TRACK: the track picked in (SEQ: ENTER) */
             int a = sv_clampi(u->tk_pick, 0, SV_ADDS - 1), t = sv_add_slot(u, a);
-            if (t < 0) sv_msg(u, "EVERY TRACK IS IN");
+            if (t < 0) sv_msg(u, sv_chords_in(u, a) ? "ONE CHORDS TRACK ONLY" : "EVERY TRACK IS IN");
             else {
                 if (a) sv_role_put(u, t, a);      /* (its ROLE, a sound for it: the style's) */
                 sv_track_inout(u, t, true);
