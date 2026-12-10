@@ -1,3 +1,9 @@
+#ifdef OFS_RAMCODE   /* (Overfall FM) dsp.c's helpers as their inlined copies: this file's audio code runs from RAM */
+#define clamp r_clamp
+#define mulq15 r_mulq15
+#define mulq16 r_mulq16
+#define pitch_inc r_pitch_inc
+#endif
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Modulation matrix: per track four slots, each SRC -> DST by AMT (-64..63), added to the fixed
@@ -69,7 +75,7 @@ static inline int32_t ms_amt(const int16_t *p, uint32_t k) { return k < NMSLOT ?
 static inline uint32_t ms_n(const int16_t *p) { return NMSLOT + (p[P_ATDST] && p[P_ATAMT]); }
 
 /* the track parameter of a per-block destination */
-static uint32_t mod_param(uint32_t d)
+OFS_FN static uint32_t mod_param(uint32_t d)
 {
     static const uint8_t ID[MD_E1] = {[MD_PAN] = P_PAN, [MD_DIST] = P_DIST, [MD_CHO] = P_CHOR, [MD_DLY] = P_DLY,
                                       [MD_REV] = P_REV, [MD_RATE] = P_LRATE, [MD_VIB] = P_LD_PIT};
@@ -105,13 +111,13 @@ static int16_t mod_rand(void)    /* RAND of a note-on: xorshift32, bipolar */
     return (int16_t)(mod_seed >> 16);
 }
 
-static int32_t mod_key(uint32_t note) { return clamp(((int32_t)note - 60) * 512, -32767, 32767); }
+OFS_FN static inline __attribute__((always_inline)) int32_t mod_key(uint32_t note) { return clamp(((int32_t)note - 60) * 512, -32767, 32767); }
 
 /* S&H: the value of the LFO's cycle (voice.c lfo_rand; 0 before its first one ends), bipolar */
-static int32_t mod_sh(const track_t *t) { return t->lfo_rnd ? (int32_t)(t->lfo_rnd >> 16) - 32768 : 0; }
+OFS_FN static inline __attribute__((always_inline)) int32_t mod_sh(const track_t *t) { return t->lfo_rnd ? (int32_t)(t->lfo_rnd >> 16) - 32768 : 0; }
 
 /* source s of the track: the per-track ones, the per-voice ones of the latest note-on */
-static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
+OFS_FN static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
 {
     switch (s) {
     case MS_SH:
@@ -138,14 +144,14 @@ static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
 }
 
 /* AMP: the gain (Q15, 0..32767) of source x (bipolar: as 0..1) at amount a */
-static int32_t mod_gain(uint32_t s, int32_t x, int32_t a)
+OFS_FN static int32_t mod_gain(uint32_t s, int32_t x, int32_t a)
 {
     int32_t u = MS_BIPOLAR(s) ? (x + 32768) >> 1 : x;
     return clamp(32767 - (a > 0 ? ((32767 - u) * a) >> 6 : (u * -a) >> 6), 0, 32767);
 }
 
 /* a per-voice destination d by source value x, amount a */
-static void mod_voice_add(uint32_t s, uint32_t d, int32_t x, int32_t a, int32_t *pit, int32_t *cut, int32_t *shp,
+OFS_FN static void mod_voice_add(uint32_t s, uint32_t d, int32_t x, int32_t a, int32_t *pit, int32_t *cut, int32_t *shp,
                           int32_t *gain)
 {
     if (d == MD_PITCH)
@@ -161,7 +167,7 @@ static void mod_voice_add(uint32_t s, uint32_t d, int32_t x, int32_t a, int32_t 
 /* DEPTH: the track LFO's gain (Q15) from the DEPTH slots, 32767 = none (lfo: the LFO unscaled; a per-voice source
  * takes the latest note's value, as on the other per-block destinations). Its own function: mod_begin's loop stays
  * what it was */
-static __attribute__((noinline)) int32_t mod_depth(const track_t *t, int32_t lfo)
+OFS_FN static __attribute__((noinline)) int32_t mod_depth(const track_t *t, int32_t lfo)
 {
     const int16_t *p = t->p;
     int32_t g = 32767;
@@ -215,7 +221,7 @@ static inline __attribute__((always_inline)) void mod_slot(track_t *t, modw_t *m
 
 /* before a part's block (fx.c mix_part): the per-track offsets, the per-block destinations into t->p.
  * 0 = no slot active (then nothing changed) */
-static __attribute__((noinline)) int mod_begin(track_t *t)
+OFS_FN static __attribute__((noinline)) int mod_begin(track_t *t)
 {
     const int16_t *p = t->p;
     int32_t lfo, off[NMSLOT_ALL];
@@ -249,7 +255,7 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
 }
 
 /* after the part's block (when mw->on): the stored values back */
-static __attribute__((noinline)) void mod_end(track_t *t)
+OFS_FN static __attribute__((noinline)) void mod_end(track_t *t)
 {
     uint32_t j;
     modw_t *mw = &MOD(t);
@@ -261,7 +267,7 @@ static __attribute__((noinline)) void mod_end(track_t *t)
 /* a voice's modulation (voice.c track_render, when mw->on), onto its vmod_t m as track_render made it:
  * pitch (the increment again, with the fine factor fine as there), cutoff and shape (clamped to what the
  * fixed routings can reach), the amplitude (and v->env_out, the next block's start). env: its envelope */
-static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, vmod_t *m, int32_t fine)
+OFS_FN static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, vmod_t *m, int32_t fine)
 {
     const modw_t *mw = &MOD(t);
     int32_t pit = mw->pit, cut = mw->cut, shp = mw->shp, gain = mw->gain, env = m->envq15;
@@ -306,7 +312,7 @@ static __attribute__((noinline)) int32_t mod_at_note(const track_t *t, uint32_t 
                                                      int32_t rnd)
 {
     const int16_t *p = t->p;
-    int32_t sum = 0, lfo = mulq15(t->lfo_val, t->lfo_fade), g = mod_depth(t, lfo);
+    int32_t sum = 0, lfo = mulq15(t->lfo_val, t->lfo_fade), g = OFS_FAR(mod_depth)(t, lfo);   /* (in RAM) */
     uint32_t k;
     if (g < 32767)
         lfo = mulq15(lfo, g);
@@ -315,7 +321,7 @@ static __attribute__((noinline)) int32_t mod_at_note(const track_t *t, uint32_t 
         int32_t a = ms_amt(p, k), x;
         if (ms_dst(p, k) != (int32_t)d || !a || !s || s >= MS_N)
             continue;
-        x = s == MS_VEL ? (int32_t)vel * 258 : s == MS_KEY ? mod_key(note) : s == MS_RAND ? rnd : mod_tsrc(t, s, lfo);
+        x = s == MS_VEL ? (int32_t)vel * 258 : s == MS_KEY ? mod_key(note) : s == MS_RAND ? rnd : OFS_FAR(mod_tsrc)(t, s, lfo);
         if (d == MD_VEL) {
             sum += (((x * a) >> 6) * 127) >> 15;
         } else {
@@ -368,3 +374,9 @@ static __attribute__((noinline)) void mod_midi(track_t *t, uint32_t st, uint32_t
             t->mw = t->at = t->ex_off = 0;
     }
 }
+#ifdef OFS_RAMCODE
+#undef clamp
+#undef mulq15
+#undef mulq16
+#undef pitch_inc
+#endif

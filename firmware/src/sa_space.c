@@ -14,7 +14,7 @@
 #define SP_SR 44100.0f
 #define SP_D 16                                /* the low band's delay line: 0.26 ms is 11.5 samples at 44.1 kHz */
 
-static inline float sp_abs(float x) { return x < 0.0f ? -x : x; }
+static inline __attribute__((always_inline)) float sp_abs(float x) { return x < 0.0f ? -x : x; }
 static inline float sp_clamp(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
 static float sp_sin(float ph)                  /* phase in turns (the VIBE FM SDK's vd_sin, Apache-2.0) */
 {
@@ -140,7 +140,7 @@ static void sa_space_prepare(uint32_t i, float az, float dist, float h, int move
 
 /* (Overfall FM, CPU) part i's placing quiet: nothing left ringing in it (below a sample's step); a silent block then
  * needs no ticks (fx.c) */
-static inline int sa_space_quiet(uint32_t i)
+static inline __attribute__((always_inline)) int sa_space_quiet(uint32_t i)
 {
     const sp_state *z = &sp_s[i];
     float m = sp_abs(z->air) + sp_abs(z->lo) + sp_abs(z->sl) + sp_abs(z->sr);

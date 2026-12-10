@@ -94,7 +94,10 @@ static struct {                          /* HALL's state (in the pool: no .bss) 
  * (a little bias = even harmonics) -> tone low-pass that closes with drive ->
  * make-up gain (straight into tanh over the full band, it would sound like a
  * broken digital fuzz). State per part (track_t dist_*). */
-static void track_dist(track_t *t, int32_t *b, uint32_t n)
+#define clamp r_clamp     /* (Overfall FM: track_dist from RAM, dsp.c's helpers inlined) */
+#define mulq15 r_mulq15
+#define softclip r_softclip
+OFS_FN static void track_dist(track_t *t, int32_t *b, uint32_t n)
 {
     int32_t d = t->p[P_DIST], i, g, k, mk, bias = 2400, b0;
     if (!d)
@@ -113,6 +116,9 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
         b[i] = mulq15(t->dist_lp2, mk);
     }
 }
+#undef clamp
+#undef mulq15
+#undef softclip
 
 /* master: peak limiter in front of the soft clipper. Fast attack (~0.1 ms),
  * ~150 ms release, threshold where tanh is still nearly linear, so chords
@@ -886,7 +892,7 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
     xmax = 0x7FFFFFFF / ((xmax > r ? xmax : r) | 1);
     for (i = 0; i < n; i++)
         d[i] = (d[i] << 1) - b[i];                      /* left - right */
-    track_dist(t, b, n);
+    OFS_FAR(track_dist)(t, b, n);
     if (t->p[P_ITYPE] | t->ins_run)
         track_insert(t, b, n);                          /* (the mono sum, as DIST) */
     slicer_track_sd(t, b, d, n);
@@ -979,6 +985,8 @@ static void sa_side_mix(uint32_t n, int rendered)
         OFS_FAR(side_place)(sp, y, g, dl, rv, n);      /* (in RAM) */
     }
 }
+#define clamp r_clamp     /* (Overfall FM: the parts' mix from RAM, dsp.c's helpers inlined) */
+#define mulq15 r_mulq15
 /* (Overfall FM) a part's block placed (Siren Space) into the mix and the sends, from RAM; its peak */
 OFS_FN static int32_t part_place(uint32_t sp, const int32_t *b, uint32_t n, int32_t lvl, int32_t xmax, int32_t pk, int32_t c,
                                  int32_t d, int32_t rv, int32_t *oc, int32_t *od, int32_t *ov, int32_t *ol, int32_t *orr)
@@ -1004,14 +1012,14 @@ OFS_FN static int32_t part_place(uint32_t sp, const int32_t *b, uint32_t n, int3
 /* one synth part into the dry mix and the sends of sm (mx[0]; mx[1] on the second core); a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
 static void mix_part_i(track_t *t, uint32_t n SM_DECL);
-static void mix_part(track_t *t, uint32_t n SM_DECL)
+OFS_FN static void mix_part(track_t *t, uint32_t n SM_DECL)
 {
     if (!sa_diag) { mix_part_i(t, n SM_ARG(sm)); return; }   /* (Overfall FM: DIAG off, not timed) */
     uint32_t t0 = SA_TICKS();
     mix_part_i(t, n SM_ARG(sm));
     sa_part_ticks[(uint32_t)(t - trk) % NTRK] += SA_TICKS() - t0;
 }
-static void mix_part_i(track_t *t, uint32_t n SM_DECL)
+OFS_FN static void mix_part_i(track_t *t, uint32_t n SM_DECL)
 {
     int32_t *b = SM(b);
     uint32_t i;
@@ -1032,23 +1040,23 @@ static void mix_part_i(track_t *t, uint32_t n SM_DECL)
         t->tail = t->p[P_ITYPE] ? 64 : 16;              /* blocks of DIST / INSERT state to run out after the last
                                                          * voice (the INSERT's: 46 ms, a flanger's feedback) */
     else if ((!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE]) || !--t->tail) && !slicer_busy(t)) {
-        slicer_track(t, 0, n);                          /* (the SLICER's step clock runs on) */
+        OFS_FAR(slicer_track)(t, 0, n);                          /* (the SLICER's step clock runs on) */
         if (t->ins_run && !t->p[P_ITYPE])
-            ins_rest(t);                                /* TYPE OFF while silent: no fade-out left for the next note */
+            OFS_FAR(ins_rest)(t);                                /* TYPE OFF while silent: no fade-out left for the next note */
         if (MOD(t).on)
             mod_end(t);
         return;
     }
-    sa_scope_take((uint32_t)(t - trk) % NTRK, b, n);
+    OFS_FAR(sa_scope_take)((uint32_t)(t - trk) % NTRK, b, n);
     if (T_SPREAD(t))
-        mix_spread(t, b, n SM_ARG(sm));
+        OFS_FAR(mix_spread)(t, b, n SM_ARG(sm));
     else {
         track_dist(t, b, n);
         if (t->p[P_ITYPE] | t->ins_run)
-            track_insert(t, b, n);                      /* the INSERT (1.5): off, nothing */
-        slicer_track(t, b, n);                          /* slicer.c: before the level, pan and sends */
+            OFS_FAR(track_insert)(t, b, n);                      /* the INSERT (1.5): off, nothing */
+        OFS_FAR(slicer_track)(t, b, n);                          /* slicer.c: before the level, pan and sends */
         if ((pf.mute >> (t - trk)) & 1u)
-            perf_mute((uint32_t)(t - trk), b, n);       /* perform.c: a black key in the FX layer */
+            OFS_FAR(perf_mute)((uint32_t)(t - trk), b, n);       /* perform.c: a black key in the FX layer */
     }
     if (!T_SPREAD(t)) {                                /* (the mix's values read after the calls: none is held over
                                                          * them, no spill in the loop: the ISR's cost as before 1.5) */
@@ -1088,10 +1096,12 @@ static void mix_part_i(track_t *t, uint32_t n SM_DECL)
     }
 sa_placed:
     if (pf.thr)
-        perf_throw(t, b, SM(d), SM(v), n);              /* perform.c: REV / ECHO THROW (1.5.1), the sends towards full */
+        OFS_FAR(perf_throw)(t, b, SM(d), SM(v), n);              /* perform.c: REV / ECHO THROW (1.5.1), the sends towards full */
     if (MOD(t).on)
         mod_end(t);                                     /* the stored values back */
 }
+#undef clamp
+#undef mulq15
 
 /* the HOME oscilloscope (ui_graph.c graph_scope): every other sample of the left channel. MENU > DISPLAY > SCOPE (1.2,
  * Discussion #165): OUT (0, the default) what goes out, after MASTER (audio.c audio_block, before the click); MIX the
@@ -1164,7 +1174,7 @@ static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k
         sm->l[i] = sm->r[i] = sm->c[i] = sm->d[i] = sm->v[i] = 0;
     for (i = 0; i < NPART; i++)
         if (arg >> i & 1u)
-            mix_part(&trk[i], n, sm);
+            OFS_FAR(mix_part)(&trk[i], n, sm);
     if (arg & C1_SIDES)
         side_render(n);
 #ifdef FM1_CPU1
@@ -1214,7 +1224,7 @@ static void mix_block(int32_t *out, uint32_t n)
     c1_blocks += m != 0;
     for (i = 0; i < NPART; i++)
         if (!(m >> i & 1u))
-            mix_part(&trk[i], n, &mx[0]);
+            OFS_FAR(mix_part)(&trk[i], n, &mx[0]);
     if (m || sides) {
         const mixsum_t *sm = &mx[1];
         if (C1_WAIT())                                  /* it stopped answering (held from now on): its parts here */
@@ -1231,7 +1241,7 @@ static void mix_block(int32_t *out, uint32_t n)
         track_lfo_end(&trk[i]);
 #else
     for (i = 0; i < NPART; i++)                         /* (one core: as 1.6) */
-        mix_part(&trk[i], n);
+        OFS_FAR(mix_part)(&trk[i], n);
 #endif
 #if FELUCCA_CPU2
     sa_side_mix(n, sides != 0);                         /* (Overfall FM) ARP and SFX, outside the parts */

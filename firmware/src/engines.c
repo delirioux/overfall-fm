@@ -109,7 +109,7 @@ static const engine_t *const ENGINES[NENGINES] = {
 };
 
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
-static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : 0u; }
+static inline __attribute__((always_inline)) uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : 0u; }
 
 /* part t's engine memory goes to its engine (t->engine; voice.c engine_block, once a block: on a switch, after
  * the old engine's fade, before any note on the new one): zeroed (its engine_t.mem bytes) when another

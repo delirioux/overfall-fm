@@ -196,7 +196,7 @@ static __attribute__((noinline)) void slicer_track_sd(const track_t *t, int32_t 
 }
 
 /* a silent part must still be rendered: a repeat is playing or fading (fx.c mix_part) */
-static int slicer_busy(const track_t *t)
+static inline __attribute__((always_inline)) int slicer_busy(const track_t *t)
 {
     const sl_t *s = &sl[t - trk];
     return s->w || (t->p[P_SLCR] == SL_STUT && s->loop);
