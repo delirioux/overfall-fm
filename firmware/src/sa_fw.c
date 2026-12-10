@@ -1166,6 +1166,8 @@ static void sa_lanes(const sa_settings *s, drum_lane_ov_t *out, int8_t *k0)
     }
 }
 
+static sa_settings sa_swept;   /* (SWEEP held: the settings with the filter closing; sa_nx_make's scratch too: both the
+                                * main loop's, one after the other) */
 static void sa_sweep_into(sa_settings *x, int sw)        /* SWEEP held: the filter closing */
 {
     x->filter = (uint8_t)(x->filter * (100 - sw * 2 * 85 / 100) / 100);
@@ -1175,13 +1177,12 @@ static void sa_sweep_into(sa_settings *x, int sw)        /* SWEEP held: the filt
 
 static void sa_apply(void)
 {
-    static sa_settings swept;                                /* (SWEEP held: the settings with the filter closing) */
     const sa_settings *s = &sa_g.s;
     int sw = (int)(sa_g.sweep * 50.0f);                      /* (in 2 % steps: the parts set again as it moves) */
     if (sw > 0) {
-        swept = sa_g.s;
-        sa_sweep_into(&swept, sw);
-        s = &swept;
+        sa_swept = sa_g.s;
+        sa_sweep_into(&sa_swept, sw);
+        s = &sa_swept;
     }
     if (!sa_drums_ready) {
         undo_depth++;
@@ -1261,7 +1262,6 @@ static struct {
     drum_lane_ov_t lanes[DV_NLANE];
     sa_nx_one one[SA_NX_MAX];
 } sa_nx;
-static sa_settings sa_nx_s __attribute__((section(".pool")));
 static track_t sa_nx_t __attribute__((section(".pool")));
 
 static void sa_nx_diff(int part)                         /* the values the next pattern changes on a part */
@@ -1289,10 +1289,10 @@ static void sa_nx_make(void)
     sa_nx.ready = 0;                                         /* (the audio leaves it while it is made) */
     __asm__ volatile("" ::: "memory");
     sa_nx.gen = sa_g.set_gen;
-    sa_nx_s = *n;
-    sa_settings_fix(&sa_nx_s);
-    if (sw > 0) sa_sweep_into(&sa_nx_s, sw);
-    const sa_settings *s = &sa_nx_s;
+    sa_swept = *n;
+    sa_settings_fix(&sa_swept);
+    if (sw > 0) sa_sweep_into(&sa_swept, sw);
+    const sa_settings *s = &sa_swept;
     sa_nx.n = 0;
     for (int l = 0; l < SA_LAYERS; ++l) {
         const sa_code *c = &s->code[l];
