@@ -1036,6 +1036,10 @@ static void sa_fm6_load(track_t *t, const uint8_t *packed)
 static void sa_load_synth(uint32_t part, int sound)
 {
     const sas_sound *snd = sas_of(sound);
+    {   /* (Overfall FM) the load model: this part's engine */
+        int e = sas_of_engine(sound);
+        if (part < NPART) lm_eng[part] = (uint8_t)(e >= 0 && e < LM_DR ? e : LM_AN);
+    }
     undo_depth++;                                            /* (no undo copy of Overfall FM's loads) */
     set_engine_of(&trk[part], snd->engine);
     apply_preset_to(&trk[part], snd->preset);
@@ -1148,6 +1152,10 @@ static void sa_apply(void)
         if (c->type == SA_T_SYNTH && SA_IS_SIDE(c->part) && sa_loaded[c->part] != c->sound) {
             const sas_sound *snd = sas_of(c->sound);   /* (Overfall FM) ARP, SFX: Overfall's sounds only */
             if (snd->engine == SAS_OF) OFS_FAR(ofs_side_sound)(c->part - SA_PART_ARP, snd->ofs);
+            {
+                int e = sas_of_engine(c->sound);          /* (the load model: its engine) */
+                lm_eng[c->part] = (uint8_t)(e >= 0 && e < LM_DR ? e : LM_AN);
+            }
             sa_loaded[c->part] = c->sound;
         } else if (c->type == SA_T_SYNTH && c->part < 3 && sa_loaded[c->part] != c->sound) {
             sa_load_synth(c->part, c->sound);
@@ -2217,6 +2225,15 @@ static void sa_frame(void)
     sa_u.batt = (int)batt_shown();
     sa_diag = sa_u.loadm;                                    /* (Overfall FM) DIAG: the parts timed, or not */
     sa_bench_run();
+    {   /* (Overfall FM) the load model held notes back: said, once in a while */
+        static uint32_t seen, said_ms;
+        uint32_t held = lm_held, now = fm1_ms;
+        if (held != seen && (uint32_t)(now - said_ms) >= 4000u) {
+            sv_msg(&sa_u, "BUSY: NOTES HELD BACK");
+            said_ms = now;
+        }
+        seen = held;
+    }
     {   /* (Overfall FM) SOUND EDIT's dot: the track's newest note, where it is on its envelopes (a read: the audio's) */
         int8_t st[2] = {0, 0};
         float lv[2] = {0.0f, 0.0f};

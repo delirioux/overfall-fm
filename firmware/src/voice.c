@@ -118,11 +118,46 @@ static uint32_t voices_busy(void)                       /* sounding voices of al
     return n;
 }
 
-/* (Overfall FM) no voice more: the budget's count reached, or (four sounding at least) the audio loaded */
-static int voice_full(void)
+/* ---- (Overfall FM) the load model: what the voices sounding cost a half on the FM-1, as DIAG's BENCH measured it
+ * there (tenths of a %): the fixed part (the mix, the reverb, Siren Space with nothing in it), each synth track with a
+ * voice (its own work: its place, its mix) and each voice, by its engine; each drum ringing. A note that would take it
+ * over LM_CAP takes a voice over instead (the worst half some 15 % over the average: under 100). The emulator works it
+ * out alike: the tests see what the FM-1 could not play ---- */
+enum { LM_AN, LM_FM, LM_PM, LM_WT, LM_TP, LM_DR, LM_N };
+static uint8_t lm_eng[NPART + 2];                       /* each part's engine (LM_*): the glue sets it as it loads */
+static const uint8_t LM_VOICE[LM_N] = {46, 53, 40, 36, 49, 40};
+static const uint8_t LM_PART[LM_N] = {44, 54, 74, 74, 75, 0};
+#define LM_BASE 87u
+#define LM_CAP 850u
+static uint32_t lm_load(int add)                        /* the load, with one voice more on part add (-1: none) */
+{
+    uint32_t sum = LM_BASE;
+    for (int p = 0; p < NPART; ++p) {
+        uint32_t n = p == add;
+        for (int i = 0; i < NVOICE; ++i) n += trk[p].v[i].active && trk[p].v[i].stage != 4u;
+        uint32_t e = trk[p].engine == ENGI_DRUM ? LM_DR : lm_eng[p] % LM_N;
+        if (n) sum += LM_PART[e] + n * LM_VOICE[e];
+    }
+    for (int sd = 0; sd < OFS_SIDES; ++sd) {            /* ARP, SFX: Overfall's voices of their own */
+        const ofs_voice_t *v = &ofs_side_v[sd ? OFS_SIDE_N[0] : 0];
+        uint32_t n = NPART + sd == add, e = lm_eng[NPART + sd] % LM_N;
+        for (int i = 0; i < OFS_SIDE_N[sd]; ++i) n += v[i].active && !v[i].kill;
+        if (n) sum += LM_PART[e] + n * LM_VOICE[e];
+    }
+    return sum;
+}
+
+/* (Overfall FM) no voice more for part t: the budget's count reached, (four sounding at least) the audio loaded, or
+ * the load model over its cap with it (a note held back: counted, the screen says so) */
+static int voice_full(const track_t *t)
 {
     uint32_t n = voices_busy();
-    return n >= NVOICE_BUDGET || (n >= 4u && voice_load_q8 >= VOICE_LOAD_CAP && !sa_bench);
+    if (n >= NVOICE_BUDGET || (n >= 4u && voice_load_q8 >= VOICE_LOAD_CAP && !sa_bench)) return 1;
+    if (!sa_bench && n >= 2u && lm_load(t ? (int)(t - trk) : -1) > LM_CAP) {
+        lm_held++;
+        return 1;
+    }
+    return 0;
 }
 
 static uint32_t lowest_held(const track_t *t)           /* index of the lowest held note (the bass), NVOICE = none */
@@ -183,7 +218,7 @@ static int voice_room(track_t *t, int soft)
 {
     track_t *vp = 0;
     uint32_t k;
-    if (!voice_full())
+    if (!voice_full(t))
         return 1;
     k = voice_victim(t, soft, &vp);
     if (k == NVOICE)
@@ -222,7 +257,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             return voice_reuse(t, &t->v[i]);
         nfree += !t->v[i].active;
     }
-    if (nfree && voice_full()) {
+    if (nfree && voice_full(t)) {
         track_t *vp = 0;
         uint32_t k = voice_victim(t, 0, &vp);
         if (k < np && vp == t)

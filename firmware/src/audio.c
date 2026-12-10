@@ -176,6 +176,8 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
                     ld_n = ld_max = 0;
                 }
             }                          /* (Overfall FM) DIAG's PEAK: the worst half, the glue resets it */
+            lm_now = (uint16_t)lm_load(-1);             /* (Overfall FM) the load model, now */
+            lm_over = lm_now > LM_CAP;
             if (sa_bench) {                             /* (Overfall FM) BENCH: measured, and not heard */
                 bn_sum += all;
                 if (all > bn_max) bn_max = all;

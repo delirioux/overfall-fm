@@ -1086,6 +1086,9 @@ OFS_FN static void ofs_block(track_t *t) { ofs_tick((uint32_t)(t - trk) % NPART)
 #ifndef OFS_BUSY
 #define OFS_BUSY() 0                         /* (the host tests: no load) */
 #endif
+#ifndef OFS_LM_OVER
+#define OFS_LM_OVER() 0                      /* (the host tests: no load model) */
+#endif
 #define OFS_KILL 8                                /* a dropped side voice's fade, in blocks */
 static const uint8_t OFS_SIDE_N[OFS_SIDES] = {3, 2};   /* (ARP three, SFX two: a held sound and the next) */
 static ofs_voice_t ofs_side_v[5] __attribute__((section(".pool")));
@@ -1103,7 +1106,7 @@ OFS_FN static void ofs_side_on(int sd, int note, int vel)
     for (int i = 0; i < OFS_SIDE_N[sd] && !o; i++)   /* (the same note again: its voice; else a free one; else the
                                                      * oldest) */
         if (v[i].active && v[i].note == note) o = &v[i];
-    if (!o && OFS_BUSY())                           /* (Overfall FM) the audio loaded: the oldest one sounding taken
+    if (!o && (OFS_BUSY() || OFS_LM_OVER()))      /* (Overfall FM) the audio loaded (or the load model over its cap): the oldest one sounding taken
                                                      * over, no voice more */
         for (int i = 0; i < OFS_SIDE_N[sd]; i++)
             if (v[i].active && (!o || (int32_t)(v[i].age - o->age) < 0)) o = &v[i];

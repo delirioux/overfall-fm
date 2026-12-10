@@ -507,6 +507,11 @@ EXPORT void web_test_solo(uint32_t slot, uint32_t sound, uint32_t pat)
 /* (the mix levels, tools/sa_mix_levels.mjs) a style's groove, every track composed, no intro or EVOLVE; the layers
  * whose bit is set muted */
 EXPORT uint32_t web_style_count(void) { return (uint32_t)SAS_NSTYLES; }
+/* (Overfall FM) the load model (voice.c lm_load): its load now (tenths of a %), the notes it held back; THE DEMO; play */
+EXPORT void web_load_stats(uint32_t *now, uint32_t *held) { *now = lm_now; *held = lm_held; }
+EXPORT void web_demo(void) { sa_demo_start(); }
+EXPORT int web_demo_on(void) { return sa_dm.on; }
+EXPORT void web_play(void) { sa_play(&sa_g, true); }
 EXPORT const char *web_style_name(uint32_t k) { return SAS_STYLE[k % (uint32_t)SAS_NSTYLES].name; }
 EXPORT void web_test_style(uint32_t st, uint32_t seed)
 {
