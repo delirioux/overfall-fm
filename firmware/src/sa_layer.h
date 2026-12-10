@@ -359,6 +359,9 @@ typedef struct {
     uint8_t msg_new;
     void (*sound)(void *ctx, const sa_event *e);
     void *sound_ctx;
+    uint8_t set_gen;                                /* (Overfall FM) counts each arming (sa_set_arm) */
+    void (*on_set)(void *ctx);                      /* (Overfall FM) at a new pattern's bar line, playing (audio): its
+                                                     * settings, made ready a bar ahead, go in before its first notes */
     /* (Overfall FM) REC: a track recorded from the keys or MIDI, a bar a take, overdubbed bar after bar */
     int8_t rec_layer;                               /* the layer recorded (-1 none) */
     uint8_t rec_state;                              /* SA_REC_* */

@@ -1130,6 +1130,49 @@ static void sa_load_synth(uint32_t part, int sound)
     fm1_irq_on();
 }
 
+static void sa_lanes(const sa_settings *s, drum_lane_ov_t *out, int8_t *k0)
+{
+    /* each drum row's variation onto its channel(s) of the drum engine (eng_drum.c drum_lane_ov) */
+    static const drum_lane_ov_t VAR[SA_DVARS] = {{0, 0, 0, 0}, {0, 0, 10, -28}, {0, 0, -8, 30}, {0, 3, 6, -6},
+                                                  {0, -3, -6, 6}, {2, 0, 0, 0}, {3, 0, 0, 0}, {7, 0, 0, 0}};
+    static const uint8_t LANE[SA_DROWS] = {0, 1, 2, 3, 5, 6, 7};    /* (HATS: the open hat's channel 4 too) */
+    /* CLAP: hands, short and dry with a little room, never the 10's long noise tail: each one from the short
+     * claps (80 55 77 66), the hiss down (kit: 2 the 80, 4 the 66, 5 the 55, 6 the 77, 7 DEEP) */
+    static const drum_lane_ov_t CLAP[SA_DVARS] = {{2, 0, -6, -10}, {5, 0, -8, -30}, {6, 0, -10, 0}, {4, 3, 0, -12},
+                                                   {2, -3, -10, -6}, {2, 0, 0, 0}, {6, 0, 0, 0}, {7, 0, 0, 0}};
+    /* PERC: the engine's own percussion on its channel (Overfall FM's notes 82..87: eng_drum.c SA_PERC), never a
+     * model kit's; a variation tunes, colours and lengthens it */
+    static const drum_lane_ov_t PERC[SA_DVARS] = {{0, 0, 0, 0}, {0, 0, 4, -30}, {0, 0, -6, 30}, {0, 4, 8, -6},
+                                                   {0, -4, -6, 6}, {0, 0, -24, 0}, {0, 2, 22, -8}, {0, -7, -12, 12}};
+    for (int r = 0; r < SA_DROWS; ++r) {
+        const sa_code *c = &s->code[SA_L_DRUM0 + r];
+        int vv = c->type == SA_T_DRUM ? c->amode % SA_DVARS : 0;
+        drum_lane_ov_t ov = r == SA_DR_CLAP ? CLAP[vv] : r == SA_DR_PERC ? PERC[vv] : VAR[vv];
+        ov.semi = (int8_t)sv_clampi(ov.semi + sa_dk(s, r, 0), -24, 24);   /* (Overfall FM) DRUM EDIT's KIT: the drum's own */
+        ov.tone = (int8_t)sv_clampi(ov.tone + sa_dk(s, r, 1) * 6, -64, 64);
+        ov.decay = (int8_t)sv_clampi(ov.decay + sa_dk(s, r, 2) * 6, -64, 64);
+        if (r == SA_DR_KICK && SA_KIT_INKEY(s->kit)) {   /* the kick on the chord's root (sa_sound, each
+                                                          * kick); till the first, the key's */
+            *k0 = ov.semi;
+            ov.semi = (int8_t)sv_clampi(ov.semi + sa_kick_off(sa_g.playing ? sa_g.chord_pc[0] : s->harm.key),
+                                        -12, 12);
+        }
+        if (r == SA_DR_KICK && s->kit == SA_KIT_RUMBLE) {   /* RUMBLE: the tail long and dark */
+            ov.decay = (int8_t)sv_clampi(ov.decay + 40, -64, 64);
+            ov.tone = (int8_t)sv_clampi(ov.tone - 16, -64, 64);
+        }
+        out[LANE[r]] = ov;
+        if (r == SA_DR_HATS) out[4] = ov;
+    }
+}
+
+static void sa_sweep_into(sa_settings *x, int sw)        /* SWEEP held: the filter closing */
+{
+    x->filter = (uint8_t)(x->filter * (100 - sw * 2 * 85 / 100) / 100);
+    if (x->mreso < 20 + sw * 2 * 50 / 100)                   /* (and resonant as it closes: up to 70) */
+        x->mreso = (uint8_t)(20 + sw * 2 * 50 / 100);
+}
+
 static void sa_apply(void)
 {
     static sa_settings swept;                                /* (SWEEP held: the settings with the filter closing) */
@@ -1137,9 +1180,7 @@ static void sa_apply(void)
     int sw = (int)(sa_g.sweep * 50.0f);                      /* (in 2 % steps: the parts set again as it moves) */
     if (sw > 0) {
         swept = sa_g.s;
-        swept.filter = (uint8_t)(swept.filter * (100 - sw * 2 * 85 / 100) / 100);
-        if (swept.mreso < 20 + sw * 2 * 50 / 100)                    /* (and resonant as it closes: up to 70) */
-            swept.mreso = (uint8_t)(20 + sw * 2 * 50 / 100);
+        sa_sweep_into(&swept, sw);
         s = &swept;
     }
     if (!sa_drums_ready) {
@@ -1184,46 +1225,14 @@ static void sa_apply(void)
             }
         }
         fm1_irq_off();
-        {   /* each drum row's variation onto its channel(s) of the drum engine (eng_drum.c drum_lane_ov) */
-            static const drum_lane_ov_t VAR[SA_DVARS] = {{0, 0, 0, 0}, {0, 0, 10, -28}, {0, 0, -8, 30}, {0, 3, 6, -6},
-                                                          {0, -3, -6, 6}, {2, 0, 0, 0}, {3, 0, 0, 0}, {7, 0, 0, 0}};
-            static const uint8_t LANE[SA_DROWS] = {0, 1, 2, 3, 5, 6, 7};    /* (HATS: the open hat's channel 4 too) */
-            /* CLAP: hands, short and dry with a little room, never the 10's long noise tail: each one from the short
-             * claps (80 55 77 66), the hiss down (kit: 2 the 80, 4 the 66, 5 the 55, 6 the 77, 7 DEEP) */
-            static const drum_lane_ov_t CLAP[SA_DVARS] = {{2, 0, -6, -10}, {5, 0, -8, -30}, {6, 0, -10, 0}, {4, 3, 0, -12},
-                                                           {2, -3, -10, -6}, {2, 0, 0, 0}, {6, 0, 0, 0}, {7, 0, 0, 0}};
-            /* PERC: the engine's own percussion on its channel (Overfall FM's notes 82..87: eng_drum.c SA_PERC), never a
-             * model kit's; a variation tunes, colours and lengthens it */
-            static const drum_lane_ov_t PERC[SA_DVARS] = {{0, 0, 0, 0}, {0, 0, 4, -30}, {0, 0, -6, 30}, {0, 4, 8, -6},
-                                                           {0, -4, -6, 6}, {0, 0, -24, 0}, {0, 2, 22, -8}, {0, -7, -12, 12}};
-            for (int r = 0; r < SA_DROWS; ++r) {
-                const sa_code *c = &s->code[SA_L_DRUM0 + r];
-                int vv = c->type == SA_T_DRUM ? c->amode % SA_DVARS : 0;
-                drum_lane_ov_t ov = r == SA_DR_CLAP ? CLAP[vv] : r == SA_DR_PERC ? PERC[vv] : VAR[vv];
-                ov.semi = (int8_t)sv_clampi(ov.semi + sa_dk(s, r, 0), -24, 24);   /* (Overfall FM) DRUM EDIT's KIT: the drum's own */
-                ov.tone = (int8_t)sv_clampi(ov.tone + sa_dk(s, r, 1) * 6, -64, 64);
-                ov.decay = (int8_t)sv_clampi(ov.decay + sa_dk(s, r, 2) * 6, -64, 64);
-                if (r == SA_DR_KICK && SA_KIT_INKEY(s->kit)) {   /* the kick on the chord's root (sa_sound, each
-                                                                  * kick); till the first, the key's */
-                    sa_kick_semi0 = ov.semi;
-                    ov.semi = (int8_t)sv_clampi(ov.semi + sa_kick_off(sa_g.playing ? sa_g.chord_pc[0] : s->harm.key),
-                                                -12, 12);
-                }
-                if (r == SA_DR_KICK && s->kit == SA_KIT_RUMBLE) {   /* RUMBLE: the tail long and dark */
-                    ov.decay = (int8_t)sv_clampi(ov.decay + 40, -64, 64);
-                    ov.tone = (int8_t)sv_clampi(ov.tone - 16, -64, 64);
-                }
-                drum_lane_ov[SA_PART_DRUMS][LANE[r]] = ov;
-                if (r == SA_DR_HATS) drum_lane_ov[SA_PART_DRUMS][4] = ov;
-            }
-        }
+        sa_lanes(s, drum_lane_ov[SA_PART_DRUMS], &sa_kick_semi0);
         for (int p = 0; p < SA_SYNTHS; ++p)          /* (Overfall FM) TRANSPOSE moved: the part's notes off, then on anew */
             if (SA_IS_SYN(p) && sa_trans_now[p] != s->trans[p]) {
                 if (p < 3) trk_all_off(&trk[p]);
                 else OFS_FAR(ofs_side_all_off)(p - SA_PART_ARP);
                 sa_trans_now[p] = s->trans[p];
             }
-        sas_drums(&trk[SA_PART_DRUMS], s);
+        sas_drums(&trk[SA_PART_DRUMS], s, true);
         ofd_kit = SA_KIT_OF(s->kit) ? (uint8_t)(s->kit - SA_KIT_OF0 + 1) : 0u;   /* Overfall's kits (sa_ofdrum.c) */
         sas_song(s);
         fm1_irq_on();
@@ -1233,6 +1242,96 @@ static void sa_apply(void)
         settings.palette = s->palette;
         settings_save();
     }
+}
+
+/* ---- (Overfall FM) the next pattern's settings, a bar ahead: a back buffer. While the bar before plays, the main loop
+ * works out what sa_apply would set for the pattern armed (each part's values that change, the drum lanes, the room,
+ * the kit); the audio puts them in at the bar line itself (set_now -> sa_nx_swap), before the new pattern's first
+ * notes, so all of it starts at once and sa_apply after it finds them there (nothing jumps a few ms into the pattern).
+ * Made again when anything it comes from changes in that bar (a knob, a place moving, another arming); a sound to
+ * load, TRANSPOSE and KIT TONE stay sa_apply's. Not ready at the bar line (being made): sa_apply as before ---- */
+#define SA_NX_MAX 96u
+typedef struct { uint8_t part, idx; int16_t v; } sa_nx_one;
+static struct {
+    volatile uint8_t ready;
+    uint8_t gen, n, kit;
+    int8_t k0;
+    int16_t rsize, rdamp, bpm;
+    uint32_t sig;
+    drum_lane_ov_t lanes[DV_NLANE];
+    sa_nx_one one[SA_NX_MAX];
+} sa_nx;
+static sa_settings sa_nx_s __attribute__((section(".pool")));
+static track_t sa_nx_t __attribute__((section(".pool")));
+
+static void sa_nx_diff(int part)                         /* the values the next pattern changes on a part */
+{
+    for (int i = 0; i < P_COUNT; ++i)
+        if (sa_nx_t.p[i] != trk[part].p[i] && sa_nx.n < SA_NX_MAX)
+            sa_nx.one[sa_nx.n++] = (sa_nx_one){(uint8_t)part, (uint8_t)i, sa_nx_t.p[i]};
+}
+
+static void sa_nx_make(void)
+{
+    const sa_settings *n = sa_g.set_next;
+    if (!n || !sa_g.playing) {
+        sa_nx.ready = 0;
+        return;
+    }
+    int sw = (int)(sa_g.sweep * 50.0f);
+    uint32_t sig = sv_hashb(2166136261u, n, sizeof *n);
+    sig = sv_hashb(sig, sa_g.az_now, sizeof sa_g.az_now);
+    sig = sv_hashb(sig, sa_g.el_now, sizeof sa_g.el_now);
+    sig = sv_hashb(sig, &sw, sizeof sw);
+    sig = sv_hashb(sig, sa_loaded, sizeof sa_loaded);
+    sig = sv_hashb(sig, &sa_g.set_gen, 1) | 1u;
+    if (sa_nx.ready && sa_nx.sig == sig) return;
+    sa_nx.ready = 0;                                         /* (the audio leaves it while it is made) */
+    __asm__ volatile("" ::: "memory");
+    sa_nx.gen = sa_g.set_gen;
+    sa_nx_s = *n;
+    sa_settings_fix(&sa_nx_s);
+    if (sw > 0) sa_sweep_into(&sa_nx_s, sw);
+    const sa_settings *s = &sa_nx_s;
+    sa_nx.n = 0;
+    for (int l = 0; l < SA_LAYERS; ++l) {
+        const sa_code *c = &s->code[l];
+        if (c->type == SA_T_SYNTH && c->part < 3 && sa_loaded[c->part] == c->sound) {
+            sa_3d now = s->d3[c->part];
+            now.az = sa_g.az_now[c->part];
+            now.el = sa_g.el_now[c->part];
+            now.on = SA_3D_OFF;
+            for (int i = 0; i < P_COUNT; ++i) sa_nx_t.p[i] = trk[c->part].p[i];
+            sas_synth(&sa_nx_t, sas_of(c->sound), &sa_base[c->part], &s->live[l], s, &now, c->part);
+            sa_nx_diff(c->part);
+        }
+    }
+    for (int i = 0; i < P_COUNT; ++i) sa_nx_t.p[i] = trk[SA_PART_DRUMS].p[i];
+    sas_drums(&sa_nx_t, s, false);
+    sa_nx_diff(SA_PART_DRUMS);
+    sa_lanes(s, sa_nx.lanes, &sa_nx.k0);
+    sa_nx.kit = SA_KIT_OF(s->kit) ? (uint8_t)(s->kit - SA_KIT_OF0 + 1) : 0u;
+    sa_nx.bpm = s->bpm;                                      /* (as sas_song) */
+    sa_nx.rsize = (int16_t)sas_clamp(92 + s->room_size, 0, 127);
+    sa_nx.rdamp = (int16_t)sas_clamp(42 - s->room_tone, 0, 127);
+    sa_nx.sig = sig;
+    __asm__ volatile("" ::: "memory");
+    sa_nx.ready = 1;
+}
+
+static void sa_nx_swap(void *ctx)                        /* the audio, at the bar line (set_now) */
+{
+    (void)ctx;
+    if (sa_nx.ready && sa_nx.gen == sa_g.set_gen) {
+        for (uint32_t i = 0; i < sa_nx.n; ++i) trk[sa_nx.one[i].part].p[sa_nx.one[i].idx] = sa_nx.one[i].v;
+        for (uint32_t i = 0; i < DV_NLANE; ++i) drum_lane_ov[SA_PART_DRUMS][i] = sa_nx.lanes[i];
+        sa_kick_semi0 = sa_nx.k0;
+        ofd_kit = sa_nx.kit;
+        song.g[G_BPM] = sa_nx.bpm;
+        song.g[G_RSIZE] = sa_nx.rsize;
+        song.g[G_RDAMP] = sa_nx.rdamp;
+    }
+    sa_nx.ready = 0;
 }
 
 /* ---- the power-on screen: Overfall FM's logo (tools/sa_logo.py), the round logo and its name, nothing else (no version:
@@ -1334,6 +1433,7 @@ static void sa_fw_init(void)
     sa_g.s.palette = (uint8_t)(settings.palette % NPALETTES);
     sa_edit_reset(&sa_g);
     sa_set_sound(&sa_g, sa_sound, 0);
+    sa_g.on_set = sa_nx_swap;
     sv_init(&sa_u, &sa_g);
     sa_g.snap = sa_pref.snap == 1;                           /* SNAP as kept, OFF by default */
     sa_u.loadm = sa_pref.pad[0] == 1;                        /* (Overfall FM) the LOAD meters as kept, OFF by default */
@@ -1994,6 +2094,7 @@ static void sa_frame(void)
     sa_demo();
     sa_moves();
     sa_apply();
+    sa_nx_make();
     sa_midi_cc();
     if (sa_wait_slot >= 0 && !sa_g.playing) {                /* a set stored while playing: now */
         int k = sa_wait_slot;

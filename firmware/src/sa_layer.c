@@ -1729,11 +1729,13 @@ static void set_now(sa_groove *g)
     build_setup(g);
     sa_edit_reset(g);
     g->sound_sig++;
+    if (g->playing && g->on_set) g->on_set(g->sound_ctx);
 }
 
 void sa_set_arm(sa_groove *g, const sa_settings *s)
 {
     g->set_next = s;
+    g->set_gen++;
     if (g->paused) {                               /* (Overfall FM) a new groove while paused: from its 1 */
         sa_play(g, false);
         return;

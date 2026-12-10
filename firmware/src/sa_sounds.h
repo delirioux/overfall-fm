@@ -697,7 +697,7 @@ static inline int16_t sas_clamp(int v, int lo, int hi) { return (int16_t)(v < lo
 static inline int16_t sas_around(int v, int knob) { return sas_clamp(v + (knob - 50) * 127 / 100, 0, 127); }
 
 /* the drum part's track from the kit and the cards (main loop, the audio held off) */
-static inline void sas_drums(track_t *t, const sa_settings *s)
+static inline void sas_drums(track_t *t, const sa_settings *s, bool tilt)
 {
     const uint8_t *k = SAS_KIT[s->kit % SA_KITS];
     t->p[P_E0] = k[0];
@@ -705,7 +705,7 @@ static inline void sas_drums(track_t *t, const sa_settings *s)
     t->p[P_E2] = sas_clamp((sas_around(k[2], s->ktone) + s->fl[3][SA_FL_BRIGHT] * 40 / 50) * (40 + s->filter * 60 / 100) / 100, 0, 127);   /* (+ FEEL's BRIGHT) */
     t->p[P_E3] = sas_around(k[3], s->kdecay);
 #ifdef OFD_SR
-    OFS_FAR(ofd_tilt_set)(s->ktone);                         /* (Overfall FM) KIT TONE: warm .. cold (sa_ofdrum.c) */
+    if (tilt) OFS_FAR(ofd_tilt_set)(s->ktone);   /* (not when made ready ahead: the apply after the bar line sets it) */                         /* (Overfall FM) KIT TONE: warm .. cold (sa_ofdrum.c) */
 #endif
     t->p[P_E4] = k[4];
     t->p[P_E5] = k[5];
