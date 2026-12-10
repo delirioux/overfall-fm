@@ -12,7 +12,7 @@ int memcmp(const void *a, const void *b, size_t n);
 #include <string.h>
 #endif
 
-static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static inline __attribute__((always_inline)) int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 static int32_t fdiv(int32_t a, int32_t b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }   /* floor, b > 0 */
 static uint32_t hash2(uint32_t a, uint32_t b)
 {
@@ -157,7 +157,18 @@ static const struct { uint8_t n; uint32_t beats; const char *name; } METER[SA_ME
 int sa_meter_steps(int m) { return METER[(unsigned)m % SA_METERS].n; }
 uint32_t sa_meter_beats(int m) { return METER[(unsigned)m % SA_METERS].beats; }
 const char *sa_meter_name(int m) { return METER[(unsigned)m % SA_METERS].name; }
-static int bar_ticks(const sa_groove *g) { return g->tpb > 0 ? g->tpb : SA_TPB; }
+/* (Overfall FM, CPU) SA_RAM: the sequencer's every-block path run from internal RAM on the FM-1 (.ram_text.ofs, as the
+ * engines' OFS_FN), not from the flash through the cache: its code was cold each block (DIAG: SEQ 21-26 % of a half). It
+ * calls nothing in the flash directly (out of a call's reach): SA_FAR, through a pointer the compiler cannot fold */
+#if defined(OFS_RAMCODE) && OFS_RAMCODE
+#define SA_RAM __attribute__((section(".ram_text.ofs")))
+#else
+#define SA_RAM
+#endif
+static inline __attribute__((always_inline)) void *sa_far_p(void *p) { void *volatile q = p; return q; }
+#define SA_FAR(fn) ((__typeof__(&fn))sa_far_p((void *)&fn))
+SA_RAM static inline __attribute__((always_inline)) int bar_ticks_r(const sa_groove *g) { return g->tpb > 0 ? g->tpb : SA_TPB; }
+static inline __attribute__((always_inline)) int bar_ticks(const sa_groove *g) { return g->tpb > 0 ? g->tpb : SA_TPB; }
 /* ---- the modifiers: one flat list, grouped by type, for ALGORITHM to turn through ---- */
 typedef struct { uint8_t type, lo, hi; } mrange;   /* values lo..hi (the meaning per type: below) */
 static const mrange MODS[] = {
@@ -921,7 +932,9 @@ static const struct { const char *name; uint16_t mask; } GATE[SA_GATES] = {
 };
 const char *sa_gate_name(int p) { return GATE[clampi(p, 0, SA_GATES - 1)].name; }
 uint16_t sa_gate_mask(const sa_gate *gt) { return gt->own ? gt->mask : GATE[gt->pat % SA_GATES].mask; }
+static inline __attribute__((always_inline)) uint16_t gate_mask_r(const sa_gate *gt) { return gt->own ? gt->mask : GATE[gt->pat % SA_GATES].mask; }   /* (RAM's) */
 bool sa_gate_on(const sa_gate *gt) { return gt->own || (gt->pat > 0 && gt->pat < SA_GATES); }
+static inline __attribute__((always_inline)) bool gate_on_r(const sa_gate *gt) { return gt->own || (gt->pat > 0 && gt->pat < SA_GATES); }
 void sa_gate_label(const sa_gate *gt, char *out, int max)
 {
     if (gt->own && gt->pat == 0) { cpy(out, "MY GATE", max); return; }
@@ -955,7 +968,7 @@ static void gate_default(sa_gate *gt)
 
 /* each synth part's gate, a block at a time: open on the steps of its layer's gate for WIDTH of the step (an off
  * sixteenth late by FEEL, as the notes), down by DEPTH between them, the edges faded by SMOOTH */
-static void gate_block(sa_groove *g, int frames)
+SA_RAM static void gate_block(sa_groove *g, int frames)
 {
     float target[SA_SYNTHS], fade[SA_SYNTHS];
     for (int p = 0; p < SA_SYNTHS; ++p) target[p] = fade[p] = 1.0f;
@@ -971,8 +984,8 @@ static void gate_block(sa_groove *g, int frames)
     for (int l = 0; l < SA_LAYERS; ++l) {
         const sa_code *c = &g->s.code[l];
         const sa_gate *gt = &g->s.gate[l];
-        if (c->type != SA_T_SYNTH || c->part >= SA_SYNTHS || !g->playing || !sa_gate_on(gt)) continue;
-        bool open = ((sa_gate_mask(gt) >> st) & 1u) && f >= 0.0f && f < (float)clampi(gt->width, 10, 100) / 100.0f;
+        if (c->type != SA_T_SYNTH || c->part >= SA_SYNTHS || !g->playing || !gate_on_r(gt)) continue;
+        bool open = ((gate_mask_r(gt) >> st) & 1u) && f >= 0.0f && f < (float)clampi(gt->width, 10, 100) / 100.0f;
         target[c->part] = open ? 1.0f : 1.0f - (float)gt->depth / 100.0f;
         float ms = 1.0f + (float)gt->smooth * 0.2f;          /* 1 .. 21 ms */
         fade[c->part] = (float)frames / (g->sr * ms * 0.001f);
@@ -991,9 +1004,9 @@ static const char *const PAN_MODES[SA_PAN_MODES] = {"FIXED", "SWEEP", "PING-PONG
 static const char *const PAN_RATES[SA_PRATES] = {"1/4 BAR", "1/2 BAR", "1 BAR", "2 BARS", "4 BARS"};
 const char *sa_pan_mode_name(int m) { return PAN_MODES[clampi(m, 0, SA_PAN_MODES - 1)]; }
 const char *sa_pan_rate_name(int r) { return PAN_RATES[clampi(r, 0, SA_PRATES - 1)]; }
-static int pan_val(int pos, int off) { return clampi((pos + off) * 64 / 50, -64, 63); }   /* -50..50 -> -64..63 */
+static inline __attribute__((always_inline)) int pan_val(int pos, int off) { return clampi((pos + off) * 64 / 50, -64, 63); }   /* -50..50 -> -64..63 */
 /* a note of a layer: PING-PONG and RANDOM move its part */
-static void pan_note(sa_groove *g, int l)
+SA_RAM static void pan_note(sa_groove *g, int l)
 {
     const sa_code *c = &g->s.code[l];
     const sa_pan *p = &g->s.pan[l];
@@ -1014,6 +1027,13 @@ static void pan_note(sa_groove *g, int l)
     }
 }
 /* every block: FIXED and SWEEP (a triangle from one side to the other and back over RATE) */
+SA_RAM static inline __attribute__((always_inline)) int sa_sin5_r(int k)   /* (Overfall FM) sa_sin5, RAM's copy */
+{
+    static const uint8_t Q[19] = {0, 11, 22, 33, 43, 54, 64, 73, 82, 90, 97, 104, 110, 115, 119, 123, 125, 127, 127};
+    k %= SA_AZ_STEPS;
+    if (k < 0) k += SA_AZ_STEPS;
+    return k <= 18 ? Q[k] : k <= 36 ? Q[36 - k] : k <= 54 ? -Q[k - 36] : -Q[SA_AZ_STEPS - k];
+}
 int sa_sin5(int k)
 {
     static const uint8_t Q[19] = {0, 11, 22, 33, 43, 54, 64, 73, 82, 90, 97, 104, 110, 115, 119, 123, 125, 127, 127};
@@ -1022,7 +1042,7 @@ int sa_sin5(int k)
     return k <= 18 ? Q[k] : k <= 36 ? Q[36 - k] : k <= 54 ? -Q[k - 36] : -Q[SA_AZ_STEPS - k];
 }
 
-static void pan_block(sa_groove *g)
+SA_RAM static void pan_block(sa_groove *g)
 {
     static const uint8_t RATE_Q[SA_PRATES] = {1, 2, 4, 8, 16};     /* in quarter bars */
     for (int l = 0; l < SA_LAYERS; ++l) {
@@ -1039,7 +1059,7 @@ static void pan_block(sa_groove *g)
             g->el_now[c->part] = 0;                     /* (Overfall FM: no HEIGHT) */
             if (d->on == SA_3D_FIXED) g->az_now[c->part] = d->az;
             else if (d->on == SA_3D_ORBIT || d->on == SA_3D_FLY) g->az_now[c->part] = (uint8_t)((d->az + k) % SA_AZ_STEPS);
-            g->pan_now[c->part] = (int8_t)(sa_sin5(g->az_now[c->part]) * 63 / 127);
+            g->pan_now[c->part] = (int8_t)(sa_sin5_r(g->az_now[c->part]) * 63 / 127);
         } else if (p->mode == SA_PAN_FIXED) {
             g->pan_now[c->part] = (int8_t)pan_val(p->pos, 0);
         } else if (p->mode == SA_PAN_SWEEP) {
@@ -1538,7 +1558,7 @@ int sa_synth_free_part(const sa_groove *g, int except)
     return -1;
 }
 
-static void emit(sa_groove *g, int on, int part, int note, int vel)
+static inline __attribute__((always_inline)) void emit(sa_groove *g, int on, int part, int note, int vel)
 {
     if (!g->sound) return;
     sa_event e = {(uint8_t)on, (uint8_t)part, (uint8_t)clampi(note, 0, 127), (uint8_t)clampi(vel, 1, 127)};
@@ -1551,35 +1571,36 @@ static void msg(sa_groove *g, const char *m)
     g->msg_new = 1;
 }
 
-static void note_off_now(sa_groove *g, int i)
+SA_RAM static void note_off_now(sa_groove *g, int i)
 {
     emit(g, 0, g->held[i].part, g->held[i].note, 0);
-    g->held[i] = g->held[--g->nheld];
+    { int z = --g->nheld;   /* (field by field: no memcpy, the flash's) */
+      g->held[i].note = g->held[z].note; g->held[i].part = g->held[z].part; g->held[i].off = g->held[z].off; }
 }
 
 void sa_all_off(sa_groove *g)
 {
     while (g->nheld > 0)
-        note_off_now(g, g->nheld - 1);
+        SA_FAR(note_off_now)(g, g->nheld - 1);
     g->npend = 0;
 }
 
 static void part_off(sa_groove *g, int part)
 {
     for (int i = g->nheld - 1; i >= 0; --i)
-        if (g->held[i].part == part) note_off_now(g, i);
+        if (g->held[i].part == part) SA_FAR(note_off_now)(g, i);
     for (int i = g->npend - 1; i >= 0; --i)
         if (g->pend[i].part == part) g->pend[i] = g->pend[--g->npend];
 }
 
-static float tick_frames(const sa_groove *g)
+static inline __attribute__((always_inline)) float tick_frames(const sa_groove *g)
 {
     if (g->ext && g->ext_tf > 1.0f) return g->ext_tf;   /* (MIDI clock in: as it comes) */
     return g->sr * 60.0f / (float)clampi(g->s.bpm, 60, 200) / 24.0f;
 }
 
 /* a note now, its note-off after len frames; the part's note at that pitch still sounding is cut first */
-static void note(sa_groove *g, int part, int n, int vel, uint32_t len)
+SA_RAM static void note(sa_groove *g, int part, int n, int vel, uint32_t len)
 {
     if (part == SA_PART_DRUMS && n == 36 && !g->s.dmute && g->s.dvol &&   /* a kick: the pump starts again; (Overfall FM)
                                                     * one heard only: the MIXER's DRUMS muted, at 0 or out by a SOLO,
@@ -1843,15 +1864,15 @@ void sa_fade_out(sa_groove *g)
 }
 /* FADE: each block; over a bar the gain down ((1 - x) squared: the ear hears it go evenly), then stopped; stopped, a
  * second and a half for the tails, then back up in half a second */
-static void fade_block(sa_groove *g, int frames)
+SA_RAM static void fade_block(sa_groove *g, int frames)
 {
     if (g->fade_on) {
         g->fade_x += (float)frames / (4.0f * 60.0f / (float)clampi(g->s.bpm, 60, 200) * g->sr);
         if (g->fade_x >= 1.0f) {
             g->fade_gain = 0.0f;
-            sa_play(g, false);
+            SA_FAR(sa_play)(g, false);
             g->fade_rest = 0.0f;
-            msg(g, "FADED OUT");
+            SA_FAR(msg)(g, "FADED OUT");
         } else {
             g->fade_gain = (1.0f - g->fade_x) * (1.0f - g->fade_x);
         }
@@ -2044,7 +2065,7 @@ static void fill_hit(sa_groove *g, const fhit *h, uint32_t len)
     if (n == 38 && g->s.code[SA_L_DRUM0 + SA_DR_SNARE].type == SA_T_DRUM) n = sa_dv_gm(g->s.code[SA_L_DRUM0 + SA_DR_SNARE].sound);
     float sixteenth = tick_frames(g) * (float)SA_TPS;
     if (h->f == 2 && g->npend < SA_PEND) {         /* a flam: the soft one first, then this a moment later */
-        note(g, SA_PART_DRUMS, n, h->v / 3, len);
+        SA_FAR(note)(g, SA_PART_DRUMS, n, h->v / 3, len);
         g->pend[g->npend].at = g->clock + (uint32_t)(g->sr * 0.022f);
         g->pend[g->npend].part = SA_PART_DRUMS;
         g->pend[g->npend].note = (uint8_t)n;
@@ -2054,7 +2075,7 @@ static void fill_hit(sa_groove *g, const fhit *h, uint32_t len)
         g->npend++;
         return;
     }
-    note(g, SA_PART_DRUMS, n, h->v, len);
+    SA_FAR(note)(g, SA_PART_DRUMS, n, h->v, len);
     if (h->f == 1 && g->npend < SA_PEND) {         /* a 32nd: the second one half a sixteenth later */
         g->pend[g->npend].at = g->clock + (uint32_t)(sixteenth * 0.5f);
         g->pend[g->npend].part = SA_PART_DRUMS;
@@ -2166,8 +2187,8 @@ static void do_tick(sa_groove *g)
         }
         g->hits[b->layer] |= (uint16_t)(1u << (t / SA_TPS));
         if (delay == 0 || g->npend >= SA_PEND) {
-            pan_note(g, b->layer);
-            note(g, part, b->note, vel, len);
+            SA_FAR(pan_note)(g, b->layer);
+            SA_FAR(note)(g, part, b->note, vel, len);
         } else {
             g->pend[g->npend].at = g->clock + delay;
             g->pend[g->npend].part = (uint8_t)part;
@@ -2181,7 +2202,7 @@ static void do_tick(sa_groove *g)
 }
 
 /* the gain x dB down (0..40), without libm: e^(-x ln10/20), by its eighth (a short series) cubed in squares */
-static float db_down(float x)
+static inline __attribute__((always_inline)) float db_down(float x)
 {
     float y = -x * 0.11512925f / 8.0f, r = 1.0f + y * (1.0f + y * (0.5f + y * (1.0f / 6.0f + y / 24.0f)));
     r *= r;
@@ -2193,7 +2214,7 @@ static float db_down(float x)
  * slowly at first and full again by RELEASE (70 % of a beat at 50); its depth in dB: HOME's PUMP 100 % and the layer's
  * DEPTH 100 %: -18 dB (50 %: -9 dB). It was a cut of the level itself (85 % at most) that came straight back: some
  * 3 dB on a pad at the usual settings, hardly heard */
-static void pump_block(sa_groove *g)
+SA_RAM static void pump_block(sa_groove *g)
 {
     float beat = 60.0f / (float)clampi(g->s.bpm, 60, 200), master = (float)g->s.pump / 100.0f;
     for (int p = 0; p < SA_SYNTHS; ++p) {
@@ -2223,7 +2244,7 @@ static void pump_block(sa_groove *g)
     }
 }
 
-void sa_process(sa_groove *g, int frames)
+SA_RAM void sa_process(sa_groove *g, int frames)
 {
     fade_block(g, frames);
     if (g->sweep_held && g->sweep_man < 1.0f) {    /* SWEEP: closing over two bars */
@@ -2255,11 +2276,11 @@ void sa_process(sa_groove *g, int frames)
     while (left > 0) {
         if (g->wait <= 0.0f) {
             if (!g->ext) {
-                do_tick(g);
+                SA_FAR(do_tick)(g);
                 g->tick_n++;
                 g->wait += tf;
             } else if (g->ext_credit > 0) {        /* MIDI clock in: a tick as each pulse comes, none before it */
-                do_tick(g);
+                SA_FAR(do_tick)(g);
                 g->tick_n++;
                 g->ext_credit--;
                 g->wait = g->ext_credit > 0 ? 0.0f : 32.0f;
@@ -2279,7 +2300,7 @@ void sa_process(sa_groove *g, int frames)
                     pan_note(g, g->pend[k].layer);
                     note(g, g->pend[k].part, g->pend[k].note, g->pend[k].vel, g->pend[k].len);
                 }
-                g->pend[k] = g->pend[--g->npend];
+                { int z = --g->npend;   /* (field by field: no memcpy, the flash's) */ g->pend[k].at = g->pend[z].at; g->pend[k].part = g->pend[z].part; g->pend[k].note = g->pend[z].note; g->pend[k].vel = g->pend[z].vel; g->pend[k].layer = g->pend[z].layer; g->pend[k].len = g->pend[z].len; }
             } else {
                 ++k;
             }
