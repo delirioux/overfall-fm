@@ -1,4 +1,4 @@
-# Overfall FM 0.2
+# Overfall FM 0.5
 
 - **Tracks built up one by one:** an empty groove has none; ENV opens ADD TRACK (DRUMS, BASS, CHORDS, LEAD, ARP, SFX),
   SEQ adds the one picked; FX held on a track, then SEQ, deletes it. Generated grooves, styles and songs use only some of them.

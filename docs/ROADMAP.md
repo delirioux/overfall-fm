@@ -20,7 +20,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 
 ## Next
 
-1. **0.2 out:** the device tests of the dev build (the cracks under load, the pause, the CHAIN after a reload), then
+1. **0.5 out:** the device tests of the dev build (the cracks under load, the pause, the CHAIN after a reload), then
    dev to main.
 2. **Eight tracks.**
 3. **More of Overfall's FM sounds.**
@@ -28,7 +28,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 5. **The rest of Overfall's track and GLO pages.**
 6. **Docs:** the manual; then 1.0.
 
-Done of the first list (0.1, 0.2): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
+Done of the first list (0.1, 0.5; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
 STEP with time signatures, the start page, REC, LIVE and the held moves, the cheat sheet.
 
 ## Overfall's sounds and styles (in)
