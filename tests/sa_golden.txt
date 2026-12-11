@@ -2,45 +2,45 @@ boot: start page                   screen 146f9864 sound 030a5dc5 page 8 bpm 175
 start: NEW EMPTY GROOVE picked     screen 146f9864 sound 5423ddc5 page 8 bpm 175
 empty groove: HOME                 screen f80d72a3 sound 3a0addc5 page 0 bpm 120
 GENERATE                           screen e339a254 sound d9569dc5 page 0 bpm 120
-playing                            screen 98889051 sound 2f3cb24b page 0 bpm 120
-VIEW                               screen 11608f29 sound 73546acc page 0 bpm 120
-HOME again                         screen bac942e9 sound 5ca97226 page 0 bpm 120
-track 1                            screen 13f31925 sound ca773e21 page 0 bpm 120
-track 1 FX                         screen de9140a9 sound b9c25562 page 1 bpm 120
-track 1 knobs                      screen 675a5ccb sound 060c8f7b page 1 bpm 120
-track 2                            screen e46486ce sound 146f2a3b page 0 bpm 120
-track 2 FX                         screen 44192810 sound 0e461eec page 1 bpm 120
-track 2 knobs                      screen f57ce6c8 sound 3c481ac8 page 1 bpm 120
-track 3                            screen 4dcc68e3 sound 2ae9ef7c page 0 bpm 120
-track 3 FX                         screen a3f654cc sound 0bd91ea3 page 1 bpm 120
-track 3 knobs                      screen 7debc62d sound d9e0a4dd page 1 bpm 120
-track 4                            screen 8a441ef8 sound fccda619 page 0 bpm 120
-track 4 FX                         screen bc55ceae sound 86c80ede page 1 bpm 120
-track 4 knobs                      screen d43b51aa sound 07339e86 page 1 bpm 120
-track 5                            screen d4772569 sound 82be4eea page 0 bpm 120
-track 5 FX                         screen 5cc3b54c sound 6cbadc18 page 1 bpm 120
-track 5 knobs                      screen 1d6653e0 sound 1920273d page 1 bpm 120
-track 6                            screen 52dc8c5a sound e676ed8f page 0 bpm 120
-track 6 FX                         screen 783f4c99 sound 6871dd76 page 1 bpm 120
-track 6 knobs                      screen ab50a4fc sound 400d2b35 page 1 bpm 120
-HOME: PARTS                        screen 76caf7de sound 1c2c363c page 0 bpm 120
-HOME: GROOVE                       screen 3f6fa154 sound 7972b4f1 page 0 bpm 120
-HOME: ADD TRACK                    screen f8810287 sound 9d29608a page 0 bpm 120
-HOME: back                         screen c8cd56ea sound db9b2a67 page 0 bpm 120
-KEY                                screen b4fb91ef sound 6d60c0d0 page 2 bpm 120
-KEY turned                         screen 0521f5c2 sound 93a6f525 page 2 bpm 120
-MIXER                              screen abd7a5e4 sound b9320d1d page 5 bpm 120
-MIXER level                        screen bc7dd39a sound 5d4b9373 page 5 bpm 120
-STYLE                              screen 6f30ea42 sound ff1cbaef page 5 bpm 120
-LIVE                               screen cf039839 sound e3346a16 page 5 bpm 120
-PATTERNS                           screen 4b9af1f3 sound c22c8843 page 4 bpm 120
-SAVE                               screen 7e643ed1 sound 82189aef page 3 bpm 120
-CHAIN                              screen 23b768ff sound a5a39a58 page 5 bpm 120
-back                               screen e0b5f2e3 sound be273d48 page 5 bpm 120
-EDIT                               screen 10415c7b sound 7769594e page 5 bpm 120
-a key                              screen 841a2d93 sound e4dcf1d7 page 5 bpm 120
-MIDI note                          screen 428e6eb3 sound 32e0f52e page 5 bpm 120
-stopped, tails                     screen 9a5e4df6 sound 41eea717 page 0 bpm 120
+playing                            screen 98889051 sound f383ab84 page 0 bpm 120
+VIEW                               screen 11608f29 sound 8dfa632f page 0 bpm 120
+HOME again                         screen bac942e9 sound 11319d3a page 0 bpm 120
+track 1                            screen 13f31925 sound bd4cf81d page 0 bpm 120
+track 1 FX                         screen de9140a9 sound 34768dc3 page 1 bpm 120
+track 1 knobs                      screen 675a5ccb sound b06e7655 page 1 bpm 120
+track 2                            screen e46486ce sound f9825342 page 0 bpm 120
+track 2 FX                         screen 44192810 sound 9ed6de96 page 1 bpm 120
+track 2 knobs                      screen f57ce6c8 sound e1465d4c page 1 bpm 120
+track 3                            screen 4dcc68e3 sound 8b48bc1b page 0 bpm 120
+track 3 FX                         screen d3619599 sound 08a2e6d5 page 1 bpm 120
+track 3 knobs                      screen 37dcaf55 sound 10cc12bb page 1 bpm 120
+track 4                            screen 84bbd45e sound bae5ff3e page 0 bpm 120
+track 4 FX                         screen 0c957e62 sound 0156477b page 1 bpm 120
+track 4 knobs                      screen 33458d16 sound 1cf6e2e5 page 1 bpm 120
+track 5                            screen b952918f sound a093110f page 0 bpm 120
+track 5 FX                         screen 5defb454 sound 7523ea2a page 1 bpm 120
+track 5 knobs                      screen 1d6653e0 sound 1e22ed23 page 1 bpm 120
+track 6                            screen 52dc8c5a sound b8fb2374 page 0 bpm 120
+track 6 FX                         screen 783f4c99 sound 2d6462e8 page 1 bpm 120
+track 6 knobs                      screen fa8f7304 sound 0f8966e8 page 1 bpm 120
+HOME: PARTS                        screen f48ff819 sound de197af0 page 0 bpm 120
+HOME: GROOVE                       screen d9775f25 sound c19c161f page 0 bpm 120
+HOME: ADD TRACK                    screen 4b9a8d76 sound 30cc5a24 page 0 bpm 120
+HOME: back                         screen f471ff9d sound f9d28069 page 0 bpm 120
+KEY                                screen 5243e3e2 sound be095382 page 2 bpm 120
+KEY turned                         screen 2d05292f sound 83e78460 page 2 bpm 120
+MIXER                              screen 44572b45 sound fa341939 page 5 bpm 120
+MIXER level                        screen bc7dd39a sound 9af3ce8b page 5 bpm 120
+STYLE                              screen 6f30ea42 sound 67a6c014 page 5 bpm 120
+LIVE                               screen cf039839 sound 054d266b page 5 bpm 120
+PATTERNS                           screen 4b9af1f3 sound 4e895e4f page 4 bpm 120
+SAVE                               screen 7e643ed1 sound 139ccd19 page 3 bpm 120
+CHAIN                              screen 23b768ff sound d6e77d41 page 5 bpm 120
+back                               screen e0b5f2e3 sound f0c9fcc4 page 5 bpm 120
+EDIT                               screen 10415c7b sound 7b1baaed page 5 bpm 120
+a key                              screen 841a2d93 sound 06231cb5 page 5 bpm 120
+MIDI note                          screen 428e6eb3 sound 18dbbc9a page 5 bpm 120
+stopped, tails                     screen 9a5e4df6 sound 4c7ed818 page 0 bpm 120
 HOME held: start page              screen 3a658005 sound 6abc9dc5 page 8 bpm 120
 MENU                               screen 7ce67208 sound 3a0addc5 page 3 bpm 120
 MIDI OUT                           screen a36e2e84 sound 3a0addc5 page 3 bpm 120
@@ -49,44 +49,44 @@ SESSIONS                           screen 711ea029 sound 3a0addc5 page 3 bpm 120
 HOME                               screen 9a5e4df6 sound 3a0addc5 page 0 bpm 120
 session save 1 load 0
 flash after the walk               flash f2716c03
-style HOUSE                        screen 7aace7d3 sound 61df4de5 page 0 bpm 124
-style TECH HOUSE                   screen 15f875e7 sound daceb23e page 0 bpm 125
-style DEEP HOUSE                   screen 708caa79 sound 85deeeb2 page 0 bpm 121
-style FRENCH DISCO                 screen a358f5a0 sound 08d8b660 page 0 bpm 119
-style EURODANCE                    screen 2a9a8af1 sound 88118fd0 page 0 bpm 136
-style TRANCE                       screen 2459afc7 sound dc2d672c page 0 bpm 137
-style AMBIENT TECHNO               screen ab97149e sound a1040bab page 0 bpm 120
-style OLDSKOOL                     screen 14b68559 sound d89c9233 page 0 bpm 126
-style 80S POP                      screen 145888cb sound 109d68b2 page 0 bpm 110
-style SYNTHWAVE                    screen dcd3b7aa sound 2b55b09b page 0 bpm 98
-style LO-FI                        screen 7026ac06 sound 974dbbc8 page 0 bpm 82
-style LATIN                        screen 3a9a6c1a sound 2fca90bc page 0 bpm 98
-style JAZZ                         screen 8493e35e sound 30549bbb page 0 bpm 119
-style CHAMBER                      screen 63222ba6 sound aa14a424 page 0 bpm 74
-style DRUM & BASS                  screen a21fbfa7 sound b115ea4d page 0 bpm 170
-style SURPRISE ME                  screen 34cc0a67 sound ee5cb7d5 page 0 bpm 117
-style BIG BAND                     screen b054422b sound 4747c8cd page 0 bpm 149
-style FANFARE                      screen e3d24ccd sound e5a46c6c page 0 bpm 111
-style LOUNGE                       screen b3f640dd sound d0fcf61e page 0 bpm 122
-style AMBIENT                      screen 3a4a60d5 sound 5328178a page 0 bpm 70
-style COSMIC SYNTH                 screen 2b3cea07 sound 4f2a0cb0 page 0 bpm 104
-style BOSSA NOVA                   screen d7eab260 sound 74aaca27 page 0 bpm 95
-style DOWNTEMPO                    screen aa5ddd36 sound 7a7c4a0f page 0 bpm 88
-style NU-METAL                     screen 106155a2 sound d4269da6 page 0 bpm 100
-style NU-METAL BALLAD              screen c2b0abab sound 0ee54a8f page 0 bpm 70
-style NIGHT                        screen 030e03e4 sound 270544ea page 0 bpm 99
-style FILTER                       screen 7f1ca4f5 sound c539d957 page 0 bpm 125
-style MINIMAL                      screen e8424574 sound d72d0d1d page 0 bpm 124
-style TECHNO                       screen dbc9cd16 sound 235becf6 page 0 bpm 131
-style HARD                         screen ace45bf4 sound 9fc2a8bb page 0 bpm 141
-style GABBER                       screen ed6de6fb sound 2d6f683e page 0 bpm 177
-style ACID                         screen f775ffcd sound 30884e29 page 0 bpm 130
-style PROG                         screen 57c5cc62 sound ee6e5688 page 0 bpm 124
-style AFRO                         screen 929a4805 sound 401079ae page 0 bpm 124
-style GARAGE                       screen 0e4ddae3 sound 0dd87c94 page 0 bpm 134
-style BREAKS                       screen c5646426 sound 78895fb5 page 0 bpm 132
-style DUB                          screen 0e040324 sound cc990b09 page 0 bpm 122
-style ELECTRO                      screen 69c63266 sound 72be8a40 page 0 bpm 130
-style HAPPY                        screen 71755726 sound 26fad980 page 0 bpm 142
-style MELODIC EDM                  screen be8fecd8 sound 9254ec8f page 0 bpm 88
-style TRAP                         screen ce0f46a4 sound 31a5da16 page 0 bpm 138
+style HOUSE                        screen e4a86424 sound 79d1c06a page 0 bpm 124
+style TECH HOUSE                   screen 15f875e7 sound 375046ab page 0 bpm 125
+style DEEP HOUSE                   screen 708caa79 sound 7a83e25c page 0 bpm 121
+style FRENCH DISCO                 screen a358f5a0 sound 6bcad909 page 0 bpm 119
+style EURODANCE                    screen 2a9a8af1 sound 2d41d21e page 0 bpm 136
+style TRANCE                       screen 2459afc7 sound ede4e2b1 page 0 bpm 137
+style AMBIENT TECHNO               screen ab97149e sound 0b13d466 page 0 bpm 120
+style OLDSKOOL                     screen 14b68559 sound 2cf0abf3 page 0 bpm 126
+style 80S POP                      screen 145888cb sound 7749946c page 0 bpm 110
+style SYNTHWAVE                    screen dcd3b7aa sound 4c644c38 page 0 bpm 98
+style LO-FI                        screen 7026ac06 sound c7c4f400 page 0 bpm 82
+style LATIN                        screen 3a9a6c1a sound 90e2929d page 0 bpm 98
+style JAZZ                         screen 8493e35e sound c817ae5a page 0 bpm 119
+style CHAMBER                      screen 63222ba6 sound 79bde48f page 0 bpm 74
+style DRUM & BASS                  screen a21fbfa7 sound 4c347263 page 0 bpm 170
+style SURPRISE ME                  screen 34cc0a67 sound 36d0dd0c page 0 bpm 117
+style BIG BAND                     screen b054422b sound d3aa076b page 0 bpm 149
+style FANFARE                      screen e3d24ccd sound 94caff07 page 0 bpm 111
+style LOUNGE                       screen b3f640dd sound b283fb31 page 0 bpm 122
+style AMBIENT                      screen 3a4a60d5 sound 8663253b page 0 bpm 70
+style COSMIC SYNTH                 screen 2b3cea07 sound 7b63fc3c page 0 bpm 104
+style BOSSA NOVA                   screen d7eab260 sound 3cdcfd3e page 0 bpm 95
+style DOWNTEMPO                    screen aa5ddd36 sound 1eafca0d page 0 bpm 88
+style NU-METAL                     screen 106155a2 sound a0dfc779 page 0 bpm 100
+style NU-METAL BALLAD              screen 8606385c sound 048b1ca5 page 0 bpm 70
+style NIGHT                        screen 2ac84e0b sound 789c343f page 0 bpm 99
+style FILTER                       screen 0767bc0a sound d6160de6 page 0 bpm 125
+style MINIMAL                      screen e8424574 sound 246b546a page 0 bpm 124
+style TECHNO                       screen dbc9cd16 sound 2735b779 page 0 bpm 131
+style HARD                         screen 7090241b sound 65928d8a page 0 bpm 141
+style GABBER                       screen ed6de6fb sound bc5c53ab page 0 bpm 177
+style ACID                         screen f775ffcd sound e77718f4 page 0 bpm 130
+style PROG                         screen 57c5cc62 sound 20cf758a page 0 bpm 124
+style AFRO                         screen 929a4805 sound 5659df11 page 0 bpm 124
+style GARAGE                       screen 0e4ddae3 sound 7fd76232 page 0 bpm 134
+style BREAKS                       screen c5646426 sound 551707e7 page 0 bpm 132
+style DUB                          screen 081255cb sound a3b0fbd2 page 0 bpm 122
+style ELECTRO                      screen 69c63266 sound 46834062 page 0 bpm 130
+style HAPPY                        screen ca7aab91 sound 23e03259 page 0 bpm 142
+style MELODIC EDM                  screen b9845997 sound ca4b6894 page 0 bpm 88
+style TRAP                         screen 2ae6734b sound cdf4109c page 0 bpm 138

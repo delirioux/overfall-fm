@@ -154,6 +154,10 @@ OFS_FN static uint32_t lm_load2(int add, int c1)               /* the load, with
         uint32_t vc = LM_VOICE[e];
         if (p < 3 && ofs_half[p] && (e == LM_AN || e == LM_WT)) vc = vc * 55u / 100u;   /* (half rate: BASS, PAD) */
         pc[p] = n ? LM_PART[e] + n * vc : 0u;
+        if (add < 0) {                                  /* (the half's own: what one voice more costs each part) */
+            lm_vc[p] = (uint16_t)vc;
+            lm_mc[p] = (uint16_t)(n ? vc : vc + LM_PART[e] + LM_MULTI);
+        }
         np += n != 0;
     }
     for (int p = 0; p < NPART + 2; ++p) {
@@ -163,11 +167,15 @@ OFS_FN static uint32_t lm_load2(int add, int c1)               /* the load, with
     if (c1 && np >= 2u) {                          /* the second core: the parts split as evenly as they go; the
                                                          * busier core's, and some of the other's (the handing over, the
                                                          * waiting: BENCH, CORE 1 on, AN 12 and ALL) */
-        uint32_t best = sum;
-        for (uint32_t m = 1; m < (1u << (NPART + 2)) - 1u; ++m) {
-            uint32_t a = 0;
-            for (int p = 0; p < NPART + 2; ++p) if (m >> p & 1u) a += pc[p];
-            uint32_t hi = a > sum - a ? a : sum - a;
+        static const uint8_t CTZ[32] = {0, 0, 1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 2, 0, 1, 0, 4, 0, 1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 2, 0, 1, 0};
+        uint32_t best = sum, g = 0;                     /* (CPU) every split once: the last part kept on one side, the
+                                                         * others' 32 ways in Gray order, a part in or out each step */
+        int32_t a = 0;
+        for (uint32_t i = 1; i < 32u; ++i) {
+            uint32_t b = CTZ[i];
+            g ^= 1u << b;
+            a += (g >> b & 1u) ? (int32_t)pc[b] : -(int32_t)pc[b];
+            uint32_t hi = (uint32_t)a > sum - (uint32_t)a ? (uint32_t)a : sum - (uint32_t)a;
             if (hi < best) best = hi;
         }
         return LM_BASE + best + (sum - best) * 45u / 100u;
@@ -175,6 +183,14 @@ OFS_FN static uint32_t lm_load2(int add, int c1)               /* the load, with
     return LM_BASE + sum;
 }
 OFS_FN static uint32_t lm_load(int add) { return lm_load2(add, LM_C1()); }
+/* (Overfall FM, CPU) the model asked by a note: the half's load (lm_now, its split worked out once a half, audio.c) and
+ * the voices since (lm_inc), and this one's. The split worked out for every note (lm_load) was the bar line's own
+ * spike: some 3,000 instructions a note, more than the note itself (the emulator: 55 % of the notes' time) */
+OFS_FN static uint32_t lm_quick(int add)
+{
+    int32_t l = (int32_t)lm_now + lm_inc + (add >= 0 ? (int32_t)lm_mc[add] : 0);
+    return l < 0 ? 0u : (uint32_t)l;
+}
 
 /* (Overfall FM) no voice more for part t: the budget's count reached, (four sounding at least) the audio loaded, or
  * the load model over its cap with it (a note held back: counted, the screen says so) */
@@ -182,10 +198,12 @@ OFS_FN static int voice_full(const track_t *t)
 {
     uint32_t n = voices_busy();
     if (n >= NVOICE_BUDGET || (n >= 4u && voice_load_q8 >= VOICE_LOAD_CAP && !sa_bench)) return 1;
-    if (!sa_bench && n >= 2u && lm_load(t ? (int)(t - trk) : -1) > LM_CAP) {
+    int p = t ? (int)(t - trk) : -1;
+    if (!sa_bench && n >= 2u && lm_quick(p) > LM_CAP) {
         lm_held++;
         return 1;
     }
+    if (p >= 0) lm_inc += lm_mc[p];                     /* (the voice it will have: counted till the next half) */
     return 0;
 }
 
@@ -248,15 +266,17 @@ OFS_FN static void voice_bar_clear(void)
 {
     if (sa_bench) return;
     for (int k = 0; k < 8; ++k) {
-        if (lm_load(-1) <= LM_CAP - 100u) return;
+        if (lm_quick(-1) <= LM_CAP - 100u) return;
         voice_t *old = 0;
+        uint32_t op = 0;
         for (uint32_t p = 0; p < NPART; p++)
             for (uint32_t i = 0; i < NVOICE; i++) {
                 voice_t *v = &trk[p].v[i];
-                if (v->active && !v->gate && v->stage != 4u && (!old || v->age < old->age)) old = v;
+                if (v->active && !v->gate && v->stage != 4u && (!old || v->age < old->age)) old = v, op = p;
             }
         if (!old) return;
         OFS_FAR(voice_kill)(old);
+        lm_inc -= lm_vc[op];                            /* (its cost gone) */
     }
 }
 

@@ -77,6 +77,11 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 static volatile uint16_t voice_load_q8;
 static volatile uint16_t lm_now;                   /* (Overfall FM) the load model's load now, tenths of a % (voice.c's
                                                    * lm_load, each half: audio.c) */
+static int32_t lm_inc;                            /* (Overfall FM, CPU) the voices started (+) and faded (-) since
+                                                   * lm_now: their cost, so a note asks the model in a few steps, not
+                                                   * a split worked out again (voice.c lm_quick) */
+static uint16_t lm_mc[6], lm_vc[6];               /* (each part's cost of one voice more as of lm_now, part and all;
+                                                   * of one voice of it) */
 static volatile uint8_t lm_over;                   /* over its cap now: ARP's and SFX's voices take one over */
 static volatile uint32_t lm_held;                  /* notes the model held to the voices there were */
 static volatile uint8_t sa_bench;                  /* (Overfall FM) DIAG's BENCH running: no gate, no SHED, the output silent
