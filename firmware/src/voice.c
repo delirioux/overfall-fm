@@ -96,7 +96,7 @@ static void track_lfo_end(track_t *t)
 #endif
 
 /* voices the engine may use (POLY and UNISON): its cap, else all of them */
-static uint32_t trk_nvoice(const track_t *t)
+static inline __attribute__((always_inline)) uint32_t trk_nvoice(const track_t *t)
 {
     uint32_t c = ENGINES[t->engine]->poly;
     return c && c < NVOICE ? c : NVOICE;
@@ -253,11 +253,11 @@ OFS_FN static int voice_room(track_t *t, int soft)
     if (k == NVOICE)
         return !soft;                                   /* hard: over the budget (cannot happen: each of the
                                                          * NPART < NVOICE parts protects one voice at most) */
-    voice_kill(&vp->v[k]);
+    OFS_FAR(voice_kill)(&vp->v[k]);
     return 1;
 }
 
-static voice_t *voice_reuse(track_t *t, voice_t *v)
+OFS_FN static voice_t *voice_reuse(track_t *t, voice_t *v)
 {
     if (v->stage == 4u)
         voice_room(t, 0);                               /* its budget was taken before this block */
@@ -292,7 +292,7 @@ OFS_FN static voice_t *voice_alloc(track_t *t, uint32_t note)
         if (k < np && vp == t)
             return &t->v[k];                            /* our own: restart it in place (no click) */
         if (k < NVOICE)
-            voice_kill(&vp->v[k]);
+            OFS_FAR(voice_kill)(&vp->v[k]);
     }
     if (t->p[P_ALLOC] || t->p[P_GLIDE]) {
         for (i = 0; i < np; i++) {

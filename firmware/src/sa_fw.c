@@ -94,7 +94,7 @@ static void sa_wave(void)
 /* (0.8.35) an in-key kit's kick on the chord's root, each kick (about E1 .. D#2): it follows the progression. The
  * row's variation's own tuning under it (sa_apply keeps it) */
 static int8_t sa_kick_semi0;
-static int sa_kick_off(int pc)
+static inline __attribute__((always_inline)) int sa_kick_off(int pc)
 {
     int k = ((pc - 4) % 12 + 12) % 12;
     return k > 6 ? k - 12 : k;
@@ -119,7 +119,7 @@ OFS_FN static void sa_sound(void *ctx, const sa_event *e)   /* (Overfall FM, CPU
         return;
     }
     if (e->on && p == SA_PART_DRUMS && e->note == 36 && SA_KIT_INKEY(sa_g.s.kit))
-        drum_lane_ov[SA_PART_DRUMS][0].semi = (int8_t)sv_clampi(sa_kick_semi0 + sa_kick_off(sa_g.chord_pc[0]), -12, 12);
+        drum_lane_ov[SA_PART_DRUMS][0].semi = (int8_t)({ int ks = sa_kick_semi0 + sa_kick_off(sa_g.chord_pc[0]); ks < -12 ? -12 : ks > 12 ? 12 : ks; });   /* (RAM: no call out) */
     if (e->on)
         trk_note_on_r(&trk[p], e->note, e->vel);
     else

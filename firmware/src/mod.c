@@ -68,11 +68,11 @@ _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M4AMT + 1 
 #define MD_ENGINE(d) ((d) >= MD_E1 && (d) < MD_E1 + 8)           /* E1..E8: P_E0..P_E7 */
 
 /* slot k's source, destination, amount (k == NMSLOT: AFTERTOUCH's) */
-static inline uint32_t ms_src(const int16_t *p, uint32_t k) { return k < NMSLOT ? (uint32_t)p[P_M1SRC + 3u * k] : MS_AT; }
-static inline int32_t ms_dst(const int16_t *p, uint32_t k) { return k < NMSLOT ? p[P_M1DST + 3u * k] : p[P_ATDST]; }
-static inline int32_t ms_amt(const int16_t *p, uint32_t k) { return k < NMSLOT ? p[P_M1AMT + 3u * k] : p[P_ATAMT]; }
+static inline __attribute__((always_inline)) uint32_t ms_src(const int16_t *p, uint32_t k) { return k < NMSLOT ? (uint32_t)p[P_M1SRC + 3u * k] : MS_AT; }
+static inline __attribute__((always_inline)) int32_t ms_dst(const int16_t *p, uint32_t k) { return k < NMSLOT ? p[P_M1DST + 3u * k] : p[P_ATDST]; }
+static inline __attribute__((always_inline)) int32_t ms_amt(const int16_t *p, uint32_t k) { return k < NMSLOT ? p[P_M1AMT + 3u * k] : p[P_ATAMT]; }
 /* the slots to look at: AFTERTOUCH's only while it routes (the matrix's own loops as before otherwise) */
-static inline uint32_t ms_n(const int16_t *p) { return NMSLOT + (p[P_ATDST] && p[P_ATAMT]); }
+static inline __attribute__((always_inline)) uint32_t ms_n(const int16_t *p) { return NMSLOT + (p[P_ATDST] && p[P_ATAMT]); }
 
 /* the track parameter of a per-block destination */
 OFS_FN static uint32_t mod_param(uint32_t d)
@@ -103,7 +103,7 @@ static modw_t mod;               /* (one core: the one of 1.6, the same code) */
 #define MOD_W_CLEAR() memset(&MOD(&trk[0]), 0, C1_NP * sizeof(modw_t))   /* (the host tests: every part's) */
 
 static uint32_t mod_seed = 0x2545F491u;
-static int16_t mod_rand(void)    /* RAND of a note-on: xorshift32, bipolar */
+static inline __attribute__((always_inline)) int16_t mod_rand(void)    /* RAND of a note-on: xorshift32, bipolar */
 {
     mod_seed ^= mod_seed << 13;
     mod_seed ^= mod_seed >> 17;
@@ -335,7 +335,7 @@ OFS_FN static __attribute__((noinline)) int32_t mod_at_note(const track_t *t, ui
 
 /* a note-on of track t (voice.c trk_note_on): the per-voice sources of the latest note; the velocity it plays at
  * (1.5.6: the matrix's VEL, when a slot has it) */
-static uint32_t mod_note(track_t *t, uint32_t note, uint32_t vel)
+OFS_FN static uint32_t mod_note(track_t *t, uint32_t note, uint32_t vel)
 {
     int16_t r = mod_rand();
     if (mod_has(t, MD_VEL))
