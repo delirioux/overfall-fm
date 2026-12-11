@@ -581,6 +581,7 @@ static int tone_note(const sa_groove *g, int tone, int oct)
 static void bn_add(sa_groove *g, int tick, int dur, int note, int vel, int layer)
 {
     if (g->nbn >= SA_BAR_EVENTS || tick < 0 || tick >= bar_ticks(g)) return;
+    tick += g->bn_off;                             /* (the next bar's, worked out ahead: past this one's end) */
     int i = g->nbn++;
     while (i > 0 && g->bn[i - 1].tick > tick) { g->bn[i] = g->bn[i - 1]; --i; }   /* kept sorted */
     sa_bar_note *b = &g->bn[i];
@@ -711,8 +712,102 @@ static void bar_slice(sa_groove *g)
     g->bn_next = b;
 }
 
+/* (Overfall FM, CPU) "smear it out": the 1's own work (its chord, its first slice of every layer) done ahead, in the
+ * bar's last halves without a tick, one piece a half, not all on the 1 (DIAG: WORST at TICK 0, its SEQ 14-21 %: this
+ * code cold in the flash). What it comes from: the codes, the harmony, CHORDS, INTRO, ARC, the time signature, the drums'
+ * LEVEL ACCENT CHANCE, the arpeggiators; a change to any of them after it began (a new pattern on the 1, EVOLVE, an
+ * edit): the 1 works it out again, as before. The same notes either way */
+#define PRE_DONE (SA_LAYERS + 1)
+#define PRE_OFF 255
+static inline __attribute__((always_inline)) uint32_t pre_fnv(uint32_t h, const void *p, int n)
+{
+    const uint8_t *b = (const uint8_t *)p;
+    for (int i = 0; i < n; ++i) h = (h ^ b[i]) * 16777619u;
+    return h;
+}
+SA_RAM static uint32_t pre_sig_of(const sa_groove *g)
+{
+    uint32_t h = pre_fnv(2166136261u, g->s.code, (int)sizeof g->s.code);
+    h = pre_fnv(h, &g->s.harm, (int)sizeof g->s.harm);
+    h = pre_fnv(h, &g->s.chx, (int)sizeof g->s.chx);
+    h = pre_fnv(h, &g->s.intro, (int)sizeof g->s.intro);
+    h = pre_fnv(h, &g->s.arc, (int)sizeof g->s.arc);
+    h = pre_fnv(h, &g->s.meter, (int)sizeof g->s.meter);
+    h = pre_fnv(h, &g->tpb, (int)sizeof g->tpb);
+    for (int l = 0; l < SA_LAYERS; ++l) {
+        h = pre_fnv(h, &g->s.live[l].level, 1);
+        h = pre_fnv(h, &g->s.live[l].env, 1);
+        h = pre_fnv(h, &g->s.live[l].cut, 1);
+    }
+    return h;
+}
+/* one piece (sa_process: a block of its own half, after the bar's last slice) */
+SA_RAM static void pre_step(sa_groove *g)
+{
+    int end = bar_ticks(g), b = BN_SLICE < end ? BN_SLICE : end;
+    uint8_t pc[4], deg;
+    char nm[8];
+    for (int k = 0; k < 4; ++k) pc[k] = g->chord_pc[k];
+    deg = g->chord_deg;
+    for (int k = 0; k < 8; ++k) nm[k] = g->chord_name[k];
+    if (g->pre_st == 0) {                          /* its chord (this bar's kept as it is) */
+        if (end + BN_SLICE > 255) { g->pre_st = PRE_OFF; return; }   /* (the ticks: a byte) */
+        g->pre_bar = g->bar + 1;
+        g->pre_end = end;
+        g->pre_n0 = g->nbn;
+        g->pre_sig = pre_sig_of(g);
+        for (int l = 0; l < SA_LAYERS; ++l) g->pre_arp[l] = g->arp_i[l];
+        SA_FAR(chord_of_bar)(g, g->bar + 1);
+        for (int k = 0; k < 4; ++k) g->pre_pc[k] = g->chord_pc[k];
+        g->pre_deg = g->chord_deg;
+        for (int k = 0; k < 8; ++k) g->pre_name[k] = g->chord_name[k];
+    } else {                                       /* a layer's first slice, in that chord */
+        int l = g->pre_st - 1;
+        for (int k = 0; k < 4; ++k) g->chord_pc[k] = g->pre_pc[k];
+        g->chord_deg = g->pre_deg;
+        g->bn_off = end;
+        SA_FAR(layer_bar)(g, l, g->bar + 1, 0, b);
+        g->bn_off = 0;
+        if (g->nbn >= SA_BAR_EVENTS) {             /* (full: maybe a note short; the 1 does it) */
+            g->nbn = g->pre_n0;
+            for (int k = 0; k < SA_LAYERS; ++k) g->arp_i[k] = g->pre_arp[k];
+            g->pre_st = PRE_OFF;
+        }
+    }
+    for (int k = 0; k < 4; ++k) g->chord_pc[k] = pc[k];
+    g->chord_deg = deg;
+    for (int k = 0; k < 8; ++k) g->chord_name[k] = nm[k];
+    if (g->pre_st != PRE_OFF) g->pre_st++;
+}
+/* not taken: its notes and the arpeggiators as before it */
+static void pre_drop(sa_groove *g)
+{
+    if (g->pre_st >= 1 && g->pre_st <= PRE_DONE) {
+        if (g->nbn > g->pre_n0) g->nbn = g->pre_n0;
+        for (int l = 0; l < SA_LAYERS; ++l) g->arp_i[l] = g->pre_arp[l];
+    }
+    g->pre_st = 0;
+    g->bn_off = 0;
+}
+
 static void bar_build(sa_groove *g)
 {
+    if (g->pre_st == PRE_DONE && g->pre_bar == g->bar && g->pre_end == bar_ticks(g) && g->pre_sig == SA_FAR(pre_sig_of)(g)) {
+        int n0 = g->pre_n0, m = g->nbn - n0, end = g->pre_end;   /* taken: its notes to the front, its chord */
+        for (int i = 0; i < m; ++i) {
+            g->bn[i] = g->bn[n0 + i];
+            g->bn[i].tick = (uint8_t)(g->bn[i].tick - end);
+        }
+        g->nbn = m;
+        g->bn_at = 0;
+        g->bn_next = BN_SLICE < end ? BN_SLICE : end;
+        for (int k = 0; k < 4; ++k) g->chord_pc[k] = g->pre_pc[k];
+        g->chord_deg = g->pre_deg;
+        cpy(g->chord_name, g->pre_name, sizeof g->chord_name);
+        g->pre_st = 0;
+        return;
+    }
+    pre_drop(g);
     chord_of_bar(g, g->bar);
     g->nbn = 0;
     g->bn_at = 0;
@@ -1497,6 +1592,7 @@ void sa_init(sa_groove *g, float sample_rate)
     sa_defaults(&g->s);
     g->tick = -1;
     g->bar = 0;
+    pre_drop(g);                                   /* (Overfall FM) the 1 worked out ahead: not for this */
     for (int k = 0; k < 27; ++k) {
         g->key_note[k] = -1;
         g->key_part[k] = -1;
@@ -1630,6 +1726,7 @@ SA_RAM static void note(sa_groove *g, int part, int n, int vel, uint32_t len)
 /* REC: the copy goes in */
 static void drop_now(sa_groove *g)
 {
+    pre_drop(g);                                   /* (Overfall FM) the 1 ahead: not for this (the arpeggiators anew) */
     sa_evolve_stale(g);                            /* (what dropped in: EVOLVE's next turn written with it) */
     for (int l = 0; l < SA_LAYERS; ++l) {
         const sa_code *o = &g->s.code[l], *n = &g->ed[l];
@@ -1748,6 +1845,7 @@ void sa_build_next(sa_groove *g)
 
 static void set_now(sa_groove *g)
 {
+    pre_drop(g);                                   /* (Overfall FM) the 1 ahead: not for this (the arpeggiators anew) */
     sa_evolve_stale(g);
     const sa_settings *n = g->set_next;
     uint8_t pal = g->s.palette, look = g->s.look;
@@ -1907,6 +2005,7 @@ void sa_play(sa_groove *g, bool on)
     g->tpb = sa_meter_steps(g->s.meter) * SA_TPS;   /* (Overfall FM) the time signature's bar */
     g->tick = g->tpb - 1;                          /* the first tick wraps into bar 0 (its bar line) */
     g->bar = -1;
+    pre_drop(g);                                   /* (Overfall FM) the 1 worked out ahead: not for this */
     g->arr_out = 0;
     g->arr_brk = g->arr_fill = g->arr_wob = g->arr_wash = false;
     g->arr_sw0 = g->arr_sw1 = 0.0f;
@@ -1915,6 +2014,7 @@ void sa_play(sa_groove *g, bool on)
         g->rec_state = SA_REC_OFF;                 /* (Overfall FM) STOP: REC too */
         g->tick = -1;
         g->bar = 0;
+        pre_drop(g);
         if (g->set_next) set_now(g);               /* (stopped: what was armed goes in now) */
         else if (g->drop_armed) drop_now(g);
         chord_of_bar(g, 0);
@@ -2112,6 +2212,7 @@ static void do_tick(sa_groove *g)
     if (++g->tick >= bar_ticks(g)) {
         g->tick = 0;
         g->bar++;
+        if (g->on_bar) g->on_bar(g->sound_ctx);    /* (Overfall FM) the glue: the bar line, before its notes */
         bar_line(g);
         g->tpb = sa_meter_steps(g->s.meter) * SA_TPS;   /* (Overfall FM) a new time signature: from this bar (the
                                                          * groove dropped on the bar line has it) */
@@ -2271,16 +2372,18 @@ SA_RAM void sa_process(sa_groove *g, int frames)
         return;
     }
     float tf = tick_frames(g);
-    int left = frames;
+    int left = frames, fired = 0;
     if (g->ext && g->ext_credit > 12) g->ext_credit = 1;   /* (MIDI clock in: half a beat behind, caught up at once) */
     while (left > 0) {
         if (g->wait <= 0.0f) {
             if (!g->ext) {
                 SA_FAR(do_tick)(g);
+                fired = 1;
                 g->tick_n++;
                 g->wait += tf;
             } else if (g->ext_credit > 0) {        /* MIDI clock in: a tick as each pulse comes, none before it */
                 SA_FAR(do_tick)(g);
+                fired = 1;
                 g->tick_n++;
                 g->ext_credit--;
                 g->wait = g->ext_credit > 0 ? 0.0f : 32.0f;
@@ -2309,6 +2412,12 @@ SA_RAM void sa_process(sa_groove *g, int frames)
             if ((int32_t)(g->clock - g->held[k].off) >= 0) note_off_now(g, k);
             else ++k;
         }
+    }
+    if (fired) g->pre_wait = 4;                    /* (Overfall FM) the 1 ahead: a piece a half, none in a tick's */
+    else if (g->pre_wait) g->pre_wait--;
+    else if (g->pre_st < PRE_DONE && g->tick >= 0 && g->bn_next >= bar_ticks(g)) {
+        pre_step(g);
+        g->pre_wait = 4;
     }
     pump_block(g);
     gate_block(g, frames);

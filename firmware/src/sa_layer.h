@@ -285,6 +285,14 @@ typedef struct {
     uint8_t chord_pc[4];                            /* the bar's chord as pitch classes (root third fifth seventh) */
     uint8_t chord_deg;                              /* its degree (0..6) */
     char chord_name[8];
+    /* (Overfall FM, CPU) the next bar's first slice worked out ahead, a piece a half in the bar's last quiet halves (its
+     * chord, then each layer), its notes kept after this bar's (their ticks past its end, by bn_off); taken on the 1 if
+     * nothing they come from changed since (pre_sig), else worked out there as before */
+    uint8_t pre_st, pre_wait;
+    uint8_t pre_pc[4], pre_deg;
+    char pre_name[8];
+    int pre_bar, pre_n0, pre_end, bn_off;
+    uint32_t pre_sig, pre_arp[SA_LAYERS];
     struct { uint8_t note, part; uint32_t off; } held[SA_HELD];
     int nheld;
     struct { uint32_t at; uint8_t part, note, vel, layer; uint32_t len; } pend[SA_PEND];
@@ -361,6 +369,7 @@ typedef struct {
     void (*sound)(void *ctx, const sa_event *e);
     void *sound_ctx;
     uint8_t set_gen;                                /* (Overfall FM) counts each arming (sa_set_arm) */
+    void (*on_bar)(void *ctx);                      /* (Overfall FM) on each bar line, before its notes (audio) */
     void (*on_set)(void *ctx);                      /* (Overfall FM) at a new pattern's bar line, playing (audio): its
                                                      * settings, made ready a bar ahead, go in before its first notes */
     /* (Overfall FM) REC: a track recorded from the keys or MIDI, a bar a take, overdubbed bar after bar */

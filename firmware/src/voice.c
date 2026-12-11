@@ -241,6 +241,25 @@ static void voice_kill(voice_t *v)                      /* fade out (env_tick st
     v->stage = 4;
     voice_kills++;
 }
+/* (Overfall FM, CPU) the bar line with the model over: the oldest release tails out first (stage 4: under load
+ * -6 dB a block), the new bar's notes in on top of the old chord's tails otherwise (DIAG: WORST at TICK 0, VOICE alone
+ * over 100). Down to a tenth under the cap, room for the 1's notes; at most 8 */
+OFS_FN static void voice_bar_clear(void)
+{
+    if (sa_bench) return;
+    for (int k = 0; k < 8; ++k) {
+        if (lm_load(-1) <= LM_CAP - 100u) return;
+        voice_t *old = 0;
+        for (uint32_t p = 0; p < NPART; p++)
+            for (uint32_t i = 0; i < NVOICE; i++) {
+                voice_t *v = &trk[p].v[i];
+                if (v->active && !v->gate && v->stage != 4u && (!old || v->age < old->age)) old = v;
+            }
+        if (!old) return;
+        OFS_FAR(voice_kill)(old);
+    }
+}
+
 
 /* the budget is full: free a voice for part t. 0 = nothing to take (soft) */
 OFS_FN static int voice_room(track_t *t, int soft)

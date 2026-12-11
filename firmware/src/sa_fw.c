@@ -101,6 +101,7 @@ static inline __attribute__((always_inline)) int sa_kick_off(int pc)
 }
 static int8_t sa_trans_now[SA_SYNTHS];             /* (Overfall FM) TRANSPOSE as it sounds (a change: the part's notes off) */
 static void sa_midi_note(uint32_t p, const sa_event *e);
+OFS_FN static void sa_bar_hook(void *ctx) { (void)ctx; voice_bar_clear(); }
 OFS_FN static void sa_sound(void *ctx, const sa_event *e)   /* (Overfall FM, CPU: from RAM, as the note's way on) */
 {
     (void)ctx;
@@ -1506,6 +1507,7 @@ static void sa_fw_init(void)
     sa_edit_reset(&sa_g);
     sa_set_sound(&sa_g, sa_sound, 0);
     sa_g.on_set = sa_nx_swap;
+    sa_g.on_bar = sa_bar_hook;                     /* (Overfall FM) the bar line: tails out if over (voice.c) */
     sa_u.wtab = sa_wt_frame;
     sv_init(&sa_u, &sa_g);
     sa_g.snap = sa_pref.snap == 1;                           /* SNAP as kept, OFF by default */
