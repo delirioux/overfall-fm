@@ -132,6 +132,8 @@ static const uint8_t LM_PART[LM_N] = {45, 58, 79, 78, 83, 0};
 #define LM_MULTI 54u                                    /* each track more with two or more at once (AN 12: 97 %, not
                                                          * three times AN 4's) */
 #define LM_CAP 850u
+#define LM_BAR 120u                                     /* (the bar line's own: the 1's notes, its work, some 12 %; its
+                                                         * half's cap that much lower: DIAG on DOWNTEMPO) */
 #ifdef C1_ON
 #define LM_C1() C1_ON()                                 /* the second core answering */
 #else
@@ -199,7 +201,7 @@ OFS_FN static int voice_full(const track_t *t)
     uint32_t n = voices_busy();
     if (n >= NVOICE_BUDGET || (n >= 4u && voice_load_q8 >= VOICE_LOAD_CAP && !sa_bench)) return 1;
     int p = t ? (int)(t - trk) : -1;
-    if (!sa_bench && n >= 2u && lm_quick(p) > LM_CAP) {
+    if (!sa_bench && n >= 2u && lm_quick(p) > LM_CAP - (lm_bar ? LM_BAR : 0u)) {
         lm_held++;
         return 1;
     }
@@ -266,7 +268,7 @@ OFS_FN static void voice_bar_clear(void)
 {
     if (sa_bench) return;
     for (int k = 0; k < 8; ++k) {
-        if (lm_quick(-1) <= LM_CAP - 100u) return;
+        if (lm_quick(-1) <= LM_CAP - LM_BAR - 60u) return;   /* (under the bar line's cap, room for its notes) */
         voice_t *old = 0;
         uint32_t op = 0;
         for (uint32_t p = 0; p < NPART; p++)

@@ -101,7 +101,7 @@ static inline __attribute__((always_inline)) int sa_kick_off(int pc)
 }
 static int8_t sa_trans_now[SA_SYNTHS];             /* (Overfall FM) TRANSPOSE as it sounds (a change: the part's notes off) */
 static void sa_midi_note(uint32_t p, const sa_event *e);
-OFS_FN static void sa_bar_hook(void *ctx) { (void)ctx; voice_bar_clear(); }
+OFS_FN static void sa_bar_hook(void *ctx) { (void)ctx; lm_bar = 1; voice_bar_clear(); }
 OFS_FN static void sa_sound(void *ctx, const sa_event *e)   /* (Overfall FM, CPU: from RAM, as the note's way on) */
 {
     (void)ctx;
@@ -1767,7 +1767,7 @@ static const sa_demo_band SA_DEMO_BAND[] = {
     {{"BRIGHT LEAD", "HARD PAD SAW", "COLD BASS SAW", "PLUCK", 0}, {57, 47, 72, 45, 0}, 2, 1},
     {{0, "HARD PLUCK FM", "DARK BASS FM", 0, "COLD DRONE GLASS"}, {0, 54, 72, 0, 35}, 5, 0},
     {{"WARM MELODY VOWEL", "BRIGHT KEYS SAW", "WARM BASS SQUARE", 0, "WARM PAD TAPE"}, {57, 54, 72, 0, 47}, 7, 0},
-    {{0, "SILK STRINGS", "WARM BASS SOFT", "WARM PLUCK PLUCKED", "DREAMY DRONE TAPE"}, {0, 54, 72, 45, 35}, 6, 0},
+    {{"SOFT LEAD", "SILK STRINGS", "WARM BASS SOFT", "WARM PLUCK PLUCKED", "DREAMY DRONE TAPE"}, {57, 54, 72, 45, 35}, 6, 0},
     {{"SYNC LEAD", "E PIANO", "HARD BASS GROWL", 0, "DARK PAD GLASS"}, {57, 54, 72, 0, 47}, 5, 0},
     {{"WARM MELODY SQUARE", "BRIGHT KEYS FM", "BRIGHT BASS FM", "BRIGHT PLUCK MALLET", "WARM PAD SAW"}, {57, 54, 72, 45, 47}, 9, 0},
     {{"WARM MELODY SQUARE", "BRIGHT KEYS FM", "BRIGHT BASS FM", "BRIGHT PLUCK MALLET", "WARM PAD SAW"}, {57, 54, 72, 45, 47}, 9, 0},
@@ -1838,6 +1838,8 @@ static void sa_demo_make(int k, sa_settings *s)
         sa_dm_pump(s, 1, 55);
         break;
     case DM_LOFI:
+        s->harm.prog = 9;                                    /* (a chord a bar round i iv VII III, not one all along) */
+        s->harm.bars = 1;
         s->live[SA_L_CHORD].cut = 70;                        /* (worn TAPE: darker, a warm kit) */
         s->ktone = 35;
         sa_dm_space(s, SA_PART_SFX, DSP_ORBIT, 8, 50, 60);   /* (the drone slowly round you) */

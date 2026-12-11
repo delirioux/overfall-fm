@@ -718,6 +718,7 @@ static void bar_slice(sa_groove *g)
  * LEVEL ACCENT CHANCE, the arpeggiators; a change to any of them after it began (a new pattern on the 1, EVOLVE, an
  * edit): the 1 works it out again, as before. The same notes either way */
 #define PRE_DONE (SA_LAYERS + 1)
+#define PRE_OK (SA_LAYERS + 2)                 /* (looked over again on the bar's last tick: unchanged) */
 #define PRE_OFF 255
 static inline __attribute__((always_inline)) uint32_t pre_fnv(uint32_t h, const void *p, int n)
 {
@@ -741,9 +742,17 @@ SA_RAM static uint32_t pre_sig_of(const sa_groove *g)
     }
     return h;
 }
-/* one piece (sa_process: a block of its own half, after the bar's last slice) */
+/* one piece (sa_process: a block of its own half, after the bar's last slice); done: on the bar's last tick, what it
+ * comes from looked over once more (the 1 then takes it as it is: an edit in that last tick reaches the next slice, as
+ * any edit) */
 SA_RAM static void pre_step(sa_groove *g)
 {
+    if (g->pre_st == PRE_DONE) {
+        if (g->pre_sig == pre_sig_of(g)) g->pre_st = PRE_OK;
+        else g->pre_st = PRE_OFF, g->nbn = g->pre_n0;   /* (changed: the 1 works it out, the arpeggiators as before) */
+        if (g->pre_st == PRE_OFF) for (int k = 0; k < SA_LAYERS; ++k) g->arp_i[k] = g->pre_arp[k];
+        return;
+    }
     int end = bar_ticks(g), b = BN_SLICE < end ? BN_SLICE : end;
     uint8_t pc[4], deg;
     char nm[8];
@@ -782,7 +791,7 @@ SA_RAM static void pre_step(sa_groove *g)
 /* not taken: its notes and the arpeggiators as before it */
 static void pre_drop(sa_groove *g)
 {
-    if (g->pre_st >= 1 && g->pre_st <= PRE_DONE) {
+    if (g->pre_st >= 1 && g->pre_st <= PRE_OK) {
         if (g->nbn > g->pre_n0) g->nbn = g->pre_n0;
         for (int l = 0; l < SA_LAYERS; ++l) g->arp_i[l] = g->pre_arp[l];
     }
@@ -792,7 +801,8 @@ static void pre_drop(sa_groove *g)
 
 static void bar_build(sa_groove *g)
 {
-    if (g->pre_st == PRE_DONE && g->pre_bar == g->bar && g->pre_end == bar_ticks(g) && g->pre_sig == SA_FAR(pre_sig_of)(g)) {
+    if ((g->pre_st == PRE_OK || (g->pre_st == PRE_DONE && g->pre_sig == SA_FAR(pre_sig_of)(g))) &&
+        g->pre_bar == g->bar && g->pre_end == bar_ticks(g)) {
         int n0 = g->pre_n0, m = g->nbn - n0, end = g->pre_end;   /* taken: its notes to the front, its chord */
         for (int i = 0; i < m; ++i) {
             g->bn[i] = g->bn[n0 + i];
@@ -1924,6 +1934,7 @@ static void bar_line(sa_groove *g)
     for (int l = 0; l < SA_LAYERS; ++l) if (g->u_hold[l]) g->u_hold[l]--;
     if (g->s.evolve && g->bar > 0 && g->bar % 4 == 0) {   /* (Overfall FM) EVOLVE, as Overfall's: on every 4 bars a
                                                     * track written anew, LIGHT one, MORE two (and now and then the chords) */
+        pre_drop(g);                               /* (the 1 ahead: not for the codes written now) */
         if (g->evo_ok && g->evo_bar == g->bar) evolve_apply(g);   /* (written ahead: just in) */
         else {
             uint32_t sd = (uint32_t)g->bar * 2654435761u + g->clock;
@@ -2252,6 +2263,10 @@ static void do_tick(sa_groove *g)
     uint32_t delay0 = 0;
     if (t % 12 == 6 && g->s.feel)                  /* FEEL: the off sixteenths late */
         delay0 = (uint32_t)(tf * 6.0f * (float)g->s.feel / 100.0f * 0.66f);
+    int many = 0;                                  /* (Overfall FM, CPU) this tick's notes: many (a full 1), the chords'
+                                                    * a half later (2.9 ms: less than HUMANIZE), the drums, the bass,
+                                                    * the lead on it; each half starts half of them */
+    for (int i = g->bn_at; i < g->nbn && g->bn[i].tick <= t; ++i) many += g->bn[i].tick == t;
     while (g->bn_at < g->nbn && g->bn[g->bn_at].tick <= t) {
         const sa_bar_note *b = &g->bn[g->bn_at++];
         if (b->tick != t) continue;
@@ -2289,6 +2304,7 @@ static void do_tick(sa_groove *g)
                 vel = clampi(vel + ((int)((hr >> 16) & 31u) - 16) * fl[SA_FL_HUMANIZE] / 100, 1, 127);
             }
         }
+        if (delay == 0 && many > 6 && (b->layer == SA_L_CHORD || b->layer >= SA_L_ARP)) delay = 128u;
         g->hits[b->layer] |= (uint16_t)(1u << (t / SA_TPS));
         if (delay == 0 || g->npend >= SA_PEND) {
             SA_FAR(pan_note)(g, b->layer);
@@ -2419,7 +2435,8 @@ SA_RAM void sa_process(sa_groove *g, int frames)
     }
     if (fired) g->pre_wait = 4;                    /* (Overfall FM) the 1 ahead: a piece a half, none in a tick's */
     else if (g->pre_wait) g->pre_wait--;
-    else if (g->pre_st < PRE_DONE && g->tick >= 0 && g->bn_next >= bar_ticks(g)) {
+    else if (g->tick >= 0 && g->bn_next >= bar_ticks(g) &&
+             (g->pre_st < PRE_DONE || (g->pre_st == PRE_DONE && g->tick == bar_ticks(g) - 1))) {
         pre_step(g);
         g->pre_wait = 4;
     }
