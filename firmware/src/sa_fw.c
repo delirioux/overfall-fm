@@ -1767,7 +1767,7 @@ static const sa_demo_band SA_DEMO_BAND[] = {
     {{"SYNC LEAD", "E PIANO", "HARD BASS GROWL", 0, "DARK PAD GLASS"}, {57, 54, 72, 0, 47}, 5, 0},
     {{"WARM MELODY SQUARE", "BRIGHT KEYS FM", "BRIGHT BASS FM", "BRIGHT PLUCK MALLET", "WARM PAD SAW"}, {57, 54, 72, 45, 47}, 9, 0},
     {{"WARM MELODY SQUARE", "BRIGHT KEYS FM", "BRIGHT BASS FM", "BRIGHT PLUCK MALLET", "WARM PAD SAW"}, {57, 54, 72, 45, 47}, 9, 0},
-    {{"GRAND PIANO", "DIST GUITAR", "DIRTY BASS", "CLEAN GUITAR", "STRING MACHINE"}, {57, 54, 72, 45, 47}, 15, 0},
+    {{"GRAND PIANO", "DIST GUITAR", "VELVET SUB", "CLEAN GUITAR", "STRING MACHINE"}, {57, 54, 72, 45, 47}, 15, 0},
     {{"SYNC LEAD", "CS BRASS", "SEQ SQUARE", "SEQ SQUARE", "STRING MACHINE"}, {57, 54, 72, 45, 47}, 4, 0},
 };
 static void sa_dm_snd(sa_settings *s, int l, int part, const char *n);
