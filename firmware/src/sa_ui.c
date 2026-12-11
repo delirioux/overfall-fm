@@ -1171,7 +1171,9 @@ static void sv_draw_foot(sa_ui *u)
     } else if (u->page == SV_PG_MIXER) {
         sv_cpy(r, u->mixmute == 5 ? "GLO: BACK" : u->mixmute == 4 ? (u->g->set_next && !u->arm_chain ? "IN ON THE 1" : u->g->playing && sa_build_peek(u->g) >= 0 ? "SEQ: NEXT IN" : "SEQ: SET IT UP") : u->mixmute == 3 ? (u->g->set_next && !u->arm_chain ? "IN ON THE 1" : "SEQ: A NEW GROOVE") : "GLO: STYLE", sizeof r);
     }
-    uint32_t sig = sv_hash(sv_hash((uint32_t)(now + 1) * 7u + (uint32_t)g->playing * 3u + ux.gen * 11u +
+    bool busy = u->busy_ms > 0;                    /* (Overfall FM) notes held back (the load): in its place, red */
+    if (busy) sv_cpy(r, "BUSY: NOTES HELD BACK", sizeof r);
+    uint32_t sig = (uint32_t)busy * 40503u + sv_hash(sv_hash((uint32_t)(now + 1) * 7u + (uint32_t)g->playing * 3u + ux.gen * 11u +
                                    (uint32_t)u->fx * 101u + (uint32_t)np * 1009u, l), r);
     if (!u->force && sig == u->sig_foot)
         return;
@@ -1184,7 +1186,8 @@ static void sv_draw_foot(sa_ui *u)
     for (int i = 0; i < np; ++i)                   /* the layer's pages: the one open lit */
         cv_rect(6 + lw + i * 7, 22, 4, 4, i == u->fx ? T_ACCENT : T_LINE);
     int32_t yb = 17 + AF_M_CAP_Y + AF_M_CAP_H - AF_S_CAP_Y - AF_S_CAP_H;
-    if (r[0]) cv_text_r(230, yb, &AF_S, r, sa_pending(g) || g->set_next || u->rec ? T_ACCENT : T_MID, T_BG);
+    if (busy && 230 - text_w(&AF_S, r) < lw + 6 + np * 7) sv_cpy(r, "BUSY", sizeof r);   /* (no room: the word) */
+    if (r[0]) cv_text_r(230, yb, &AF_S, r, busy ? T_WARN : sa_pending(g) || g->set_next || u->rec ? T_ACCENT : T_MID, T_BG);
     cv_blit(0, SV_FOOT_Y);
 }
 
@@ -4843,7 +4846,8 @@ void sv_tick(sa_ui *u, int ms)
         sv_msg(u, g->msg);
     }
     if (u->hot_ms > 0) u->hot_ms -= ms;
-    if (u->msg_ms > 0 && (u->msg_ms -= ms) <= 0) u->force = true;   /* (the message gone: the page under it again) */
+    if (u->msg_ms > 0 && (u->msg_ms -= ms) <= 0) u->force = true;
+    if (u->busy_ms > 0) u->busy_ms -= ms;           /* (the foot's sig sees it go) */   /* (the message gone: the page under it again) */
     sv_edit_held(u, ms);
     sv_edit_live(u);                               /* (EDIT: GENERATE, a fill: in the loop too) */
     if (u->main_ms > 0) u->main_ms -= ms;

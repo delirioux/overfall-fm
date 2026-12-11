@@ -2239,7 +2239,7 @@ static void sa_frame(void)
         static uint32_t seen, said_ms;
         uint32_t held = lm_held, now = fm1_ms;
         if (held != seen && (uint32_t)(now - said_ms) >= 4000u) {
-            sv_msg(&sa_u, "BUSY: NOTES HELD BACK");
+            sa_u.busy_ms = 3000;                         /* (the foot says it, red: not over the page) */
             said_ms = now;
         }
         seen = held;
