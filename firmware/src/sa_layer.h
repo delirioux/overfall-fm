@@ -369,6 +369,8 @@ typedef struct {
     void (*sound)(void *ctx, const sa_event *e);
     void *sound_ctx;
     uint8_t set_gen;                                /* (Overfall FM) counts each arming (sa_set_arm) */
+    uint32_t (*now)(void);                          /* (Overfall FM) DIAG: the clock (the glue's, DIAG on; else 0) */
+    uint32_t t_line, t_slice, t_note;               /* (its ticks in do_tick: the bar line, the slices, the notes) */
     void (*on_bar)(void *ctx);                      /* (Overfall FM) on each bar line, before its notes (audio) */
     void (*on_set)(void *ctx);                      /* (Overfall FM) at a new pattern's bar line, playing (audio): its
                                                      * settings, made ready a bar ahead, go in before its first notes */

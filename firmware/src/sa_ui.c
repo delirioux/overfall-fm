@@ -1579,11 +1579,20 @@ static void sv_panel_diag(sa_ui *u)
             cv_text_on(90, y, &AF_S, t, T_MID, T_SURF);
         }
         if (u->wk_peak > 0) {                      /* (Overfall FM) where WORST was: its bar and tick (the scope's top) */
-            sv_cpy(t, "WORST AT BAR ", sizeof t);
+            sv_cpy(t, "WORST ", sizeof t);             /* (bar:tick, then its tick's LINE SLICE NOTES, % of a half) */
             sv_fmt_int(a, u->wk_pos >> 8);
             sv_cat(t, a, sizeof t);
-            sv_cat(t, " TICK ", sizeof t);
+            sv_cat(t, ":", sizeof t);
             sv_fmt_int(a, u->wk_pos & 255);
+            sv_cat(t, a, sizeof t);
+            sv_cat(t, " L", sizeof t);
+            sv_fmt_int(a, u->wk_ln);
+            sv_cat(t, a, sizeof t);
+            sv_cat(t, " S", sizeof t);
+            sv_fmt_int(a, u->wk_sl);
+            sv_cat(t, a, sizeof t);
+            sv_cat(t, " N", sizeof t);
+            sv_fmt_int(a, u->wk_nt);
             sv_cat(t, a, sizeof t);
             cv_text_r(232, 4, &AF_S, t, T_TEXT, T_SURF);
         }

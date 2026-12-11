@@ -2209,6 +2209,7 @@ float sa_bar_pos(const sa_groove *g)
 static void rec_bar_line(sa_groove *g);
 static void do_tick(sa_groove *g)
 {
+    uint32_t (*now)(void) = g->now, tq = now ? now() : 0u, tr;   /* (Overfall FM) DIAG: where its time goes */
     if (++g->tick >= bar_ticks(g)) {
         g->tick = 0;
         g->bar++;
@@ -2218,8 +2219,10 @@ static void do_tick(sa_groove *g)
                                                          * groove dropped on the bar line has it) */
         rec_bar_line(g);
     }
+    if (now) { tr = now(); g->t_line += tr - tq; tq = tr; }
     int t = g->tick;
     while (g->bn_next < bar_ticks(g) && t + BN_SLICE / 2 >= g->bn_next) bar_slice(g);   /* (the next slice, ahead) */
+    if (now) { tr = now(); g->t_slice += tr - tq; tq = tr; }
     if (g->rec_state == SA_REC_COUNT && t % SA_TPS == 0 && ((sa_meter_beats(g->s.meter) >> (t / SA_TPS)) & 1u))
         emit(g, 1, SA_PART_DRUMS, sa_dv_gm(t ? SA_DV_RIM : SA_DV_CLAVE), t ? 90 : 120);   /* (the count-in: a click a
                                                                                           * beat, the 1 higher) */
@@ -2300,6 +2303,7 @@ static void do_tick(sa_groove *g)
             g->npend++;
         }
     }
+    if (now) g->t_note += now() - tq;
 }
 
 /* the gain x dB down (0..40), without libm: e^(-x ln10/20), by its eighth (a short series) cubed in squares */

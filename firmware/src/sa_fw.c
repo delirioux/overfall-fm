@@ -286,6 +286,7 @@ static void sa_side_set(void)
         sa_side_k[sd].dly = (float)sv_clampi((snd->dly ? snd->dly : DLY[snd->role % SAS_ROLES]) * s->delay / 70, 0, 127) / 127.0f;
     }
 }
+static uint32_t sa_now_ticks(void) { return SA_TICKS(); }
 static void sa_audio_pre(uint32_t n)
 {
     static bool was;
@@ -307,7 +308,10 @@ static void sa_audio_pre(uint32_t n)
         sa_clock_out(sa_g.resumed ? 0xFBu : 0xFAu);         /* (Overfall FM) on after a pause: CONTINUE */
         sent = sa_g.tick_n;
     }
+    sa_g.now = sa_diag ? sa_now_ticks : 0;                   /* (Overfall FM) DIAG: the sequencer's tick, split */
     sa_process(&sa_g, (int)n);
+    dg_ln += sa_g.t_line; dg_sl += sa_g.t_slice; dg_nt += sa_g.t_note;
+    sa_g.t_line = sa_g.t_slice = sa_g.t_note = 0;
     dg_pos = (uint32_t)sa_g.bar << 8 | (uint32_t)(sa_g.tick & 255);   /* (Overfall FM) DIAG: where the worst half was */
     /* (Overfall FM) ARC's WASH (0.8.49: a reverb throw on the build's last bar) gone: it sent every track far away for a
      * bar, the fill drowned in it. A WASH held by hand (OCT-) as ever */
@@ -2273,6 +2277,7 @@ static void sa_frame(void)
         static uint32_t pk_at;
         if (now - pk_at >= 1000u) {
             pk_at = now;
+            uint32_t ln = dg_pk_ln, sl = dg_pk_sl, nt = dg_pk_nt;
             uint32_t pk = half_pk, sq = dg_pk_seq, ev = dg_pk_ev, pos = dg_pk_pos, hu = HALF_FRAMES * 1000000u / FS;
             half_pk = 0;
             sa_u.peak = (int)(pk / FM1_TICKS_PER_US * 100u / hu);
@@ -2283,6 +2288,9 @@ static void sa_frame(void)
                 sa_u.wk_seq = sa_u.pk_seq;
                 sa_u.wk_ev = sa_u.pk_ev;
                 sa_u.wk_pos = (int)pos;                        /* (where it was: the bar, the tick) */
+                sa_u.wk_ln = (int)(ln / FM1_TICKS_PER_US * 100u / hu);   /* (its tick's: bar line, slices, notes) */
+                sa_u.wk_sl = (int)(sl / FM1_TICKS_PER_US * 100u / hu);
+                sa_u.wk_nt = (int)(nt / FM1_TICKS_PER_US * 100u / hu);
             }
         }
     }
