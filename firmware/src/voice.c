@@ -131,7 +131,7 @@ static const uint8_t LM_PART[LM_N] = {45, 58, 79, 78, 83, 0};
 #define LM_BASE 88u                                     /* nothing sounding: the mix, the reverb, Siren Space empty */
 #define LM_MULTI 54u                                    /* each track more with two or more at once (AN 12: 97 %, not
                                                          * three times AN 4's) */
-#define LM_CAP 850u
+#define LM_CAP 800u                                     /* (85 % till 0.5: 80, room; the half's deadline, audio.c, the rest) */
 #define LM_BAR 120u                                     /* (the bar line's own: the 1's notes, its work, some 12 %; its
                                                          * half's cap that much lower: DIAG on DOWNTEMPO) */
 #ifdef C1_ON

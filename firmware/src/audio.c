@@ -86,6 +86,8 @@ static volatile uint32_t cpu1_q8;                      /* (Overfall FM) the seco
 
 /* end of a half: all = its ticks, TIMER5 nested in it included -> the render alone in us. The deadline sees
  * both; shed after an overloaded half (out of line: keeps the ISR's render loops as they were) */
+#define DEADLINE_TICKS (HALF_FRAMES * 1000000u / FS * FM1_TICKS_PER_US * 92u / 100u)   /* (Overfall FM) a half's
+                                                        * time, some left for the mix after the last block */
 static __attribute__((noinline)) uint32_t shed_check(uint32_t all)
 {
     shed_over = (uint8_t)(shed_over << 1 | (all > SHED_TICKS));
@@ -95,7 +97,11 @@ static __attribute__((noinline)) uint32_t shed_check(uint32_t all)
     return (all - t5_nested_ticks) / FM1_TICKS_PER_US;
 }
 
-static void shed_voice(void)
+static void shed_voice_k(int now);
+static void shed_voice(void) { shed_voice_k(0); }
+/* (Overfall FM) now: out within this block (its amplitude ramped down over the block: 0.7 ms), not over 14 ms: the
+ * half's deadline (fm1_alnk0_irq) */
+static void shed_voice_k(int now)
 {
     uint32_t p, i;
     voice_t *best = 0;
@@ -107,6 +113,7 @@ static void shed_voice(void)
         }
     if (best) {
         voice_kill(best);
+        if (now) best->env = 1 << 16;                  /* (env_tick stage 4: out on the next block's step) */
         shed_count++;
         return;
     }
@@ -129,6 +136,7 @@ static void shed_voice(void)
     }
     if (best) {
         voice_kill(best);
+        if (now) best->env = 1 << 16;
         shed_count++;
     }
 }
@@ -153,6 +161,13 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
         uac_render_start();
 #endif
         for (b = 0; b < HALF_FRAMES; b += CTL) {
+            if (b && !sa_bench) {                      /* (Overfall FM) the half's deadline: the time so far says it
+                                                        * will not be done in time: voices out now, the quietest
+                                                        * fading ones first, then held ones (a note lost, not a crack) */
+                uint32_t el = fm1_ticks() - t0;
+                if (el * HALF_FRAMES > DEADLINE_TICKS * b)   /* (32 bits: some 70,000 ticks a half) */
+                    for (int k = 0; k < 3; ++k) shed_voice_k(1);
+            }
 #ifdef FM1_INPUT_LAT
             kb_out_tick = t0 + (HALF_FRAMES + b) * DAC_TICKS;   /* when this block plays (seq.c kb_lat) */
 #endif
