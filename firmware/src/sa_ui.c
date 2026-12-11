@@ -1578,6 +1578,15 @@ static void sv_panel_diag(sa_ui *u)
             sv_cat(t, a, sizeof t);
             cv_text_on(90, y, &AF_S, t, T_MID, T_SURF);
         }
+        if (u->wk_peak > 0) {                      /* (Overfall FM) where WORST was: its bar and tick (the scope's top) */
+            sv_cpy(t, "WORST AT BAR ", sizeof t);
+            sv_fmt_int(a, u->wk_pos >> 8);
+            sv_cat(t, a, sizeof t);
+            sv_cat(t, " TICK ", sizeof t);
+            sv_fmt_int(a, u->wk_pos & 255);
+            sv_cat(t, a, sizeof t);
+            cv_text_r(232, 4, &AF_S, t, T_TEXT, T_SURF);
+        }
         cv_rect(30, 77, 180, 1, T_LINE);
         for (int k = 0; k < 2; ++k) {              /* (Overfall FM) each core: now, and the highest so far */
             int now = k ? u->cpu1 : u->cpu, hi = k ? u->cpu1_high : u->cpu_high;

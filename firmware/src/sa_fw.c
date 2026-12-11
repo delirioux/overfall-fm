@@ -307,6 +307,7 @@ static void sa_audio_pre(uint32_t n)
         sent = sa_g.tick_n;
     }
     sa_process(&sa_g, (int)n);
+    dg_pos = (uint32_t)sa_g.bar << 8 | (uint32_t)(sa_g.tick & 255);   /* (Overfall FM) DIAG: where the worst half was */
     /* (Overfall FM) ARC's WASH (0.8.49: a reverb throw on the build's last bar) gone: it sent every track far away for a
      * bar, the fill drowned in it. A WASH held by hand (OCT-) as ever */
     sas_block(&sa_g);                                        /* the pump */
@@ -2270,7 +2271,7 @@ static void sa_frame(void)
         static uint32_t pk_at;
         if (now - pk_at >= 1000u) {
             pk_at = now;
-            uint32_t pk = half_pk, sq = dg_pk_seq, ev = dg_pk_ev, hu = HALF_FRAMES * 1000000u / FS;
+            uint32_t pk = half_pk, sq = dg_pk_seq, ev = dg_pk_ev, pos = dg_pk_pos, hu = HALF_FRAMES * 1000000u / FS;
             half_pk = 0;
             sa_u.peak = (int)(pk / FM1_TICKS_PER_US * 100u / hu);
             sa_u.pk_seq = (int)(sq / FM1_TICKS_PER_US * 100u / hu);   /* (what the worst half spent it on) */
@@ -2279,6 +2280,7 @@ static void sa_frame(void)
                 sa_u.wk_peak = sa_u.peak;
                 sa_u.wk_seq = sa_u.pk_seq;
                 sa_u.wk_ev = sa_u.pk_ev;
+                sa_u.wk_pos = (int)pos;                        /* (where it was: the bar, the tick) */
             }
         }
     }

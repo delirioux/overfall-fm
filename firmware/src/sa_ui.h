@@ -210,7 +210,8 @@ typedef struct {
                                           * the song's */
     const uint8_t *ld;                    /* (Overfall FM) DIAG's load scope: SV_LD_N columns, % (audio.c), ld_w the next */
     uint16_t ld_w;
-    int wk_peak, wk_seq, wk_ev;           /* (Overfall FM) DIAG's WORST: the highest PEAK since DIAG went on, its shares */
+    int wk_peak, wk_seq, wk_ev, wk_pos;   /* (Overfall FM) DIAG's WORST: the highest PEAK since DIAG went on, its shares,
+                                           * where (bar << 8 | tick) */
     int8_t bn_step;                       /* (Overfall FM) DIAG's BENCH: -1 none, the case measuring, SA_BN_N done */
     int16_t bn_avg[14], bn_max[14];       /* each case's time a half, average and worst, in tenths of a % */
     int pk_seq, pk_ev;                    /* (Overfall FM) DIAG: PEAK's half, its sequencer's and note events' share, % */

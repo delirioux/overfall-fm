@@ -23,6 +23,7 @@ struct felucca_dbg {
 static volatile uint32_t audio_halves, audio_max_us;
 static volatile uint32_t half_pk;
 static uint32_t dg_seq;                                 /* (Overfall FM) DIAG: this half's ticks in the sequencer */
+static volatile uint32_t dg_pos, dg_pk_pos;            /* (Overfall FM) DIAG: where the groove is (bar << 8 | tick, sa_fw.c), the worst half's */
 static volatile uint32_t dg_pk_seq, dg_pk_ev;           /* (the worst half's: its sequencer's and note events' ticks) */
 #define SA_LD_N 192u                                    /* (Overfall FM) DIAG's load scope: a column each 16 halves (46 ms),
                                                          * 192 of them (~9 s): the worst half of each, % (255 at most) */
@@ -163,7 +164,7 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
                 miss_count++;
             if (all > half_pk) {
                 half_pk = all;
-                dg_pk_seq = dg_seq, dg_pk_ev = dg_ev;   /* (Overfall FM) DIAG: what the worst half spent on what */
+                dg_pk_seq = dg_seq, dg_pk_ev = dg_ev, dg_pk_pos = dg_pos;   /* (Overfall FM) DIAG: what the worst half spent on what */
             }
             dg_seq = dg_ev = 0;
             if (sa_diag) {                              /* (Overfall FM) DIAG's load scope */
