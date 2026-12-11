@@ -115,7 +115,7 @@ static void shed_voice(void)
     }
     for (p = 0; p < NPART; p++) {
         const track_t *t = &trk[p];
-        uint32_t mode = trk_vmode(t), low = mode == V_POLY ? lowest_held(t) : 0u;
+        uint32_t mode = trk_vmode(t), low = mode == V_POLY ? OFS_FAR(lowest_held)(t) : 0u;
         for (i = 0; i < NVOICE; i++) {
             voice_t *v = &trk[p].v[i];
             if (v->active && v->gate && v->stage != 4u &&
@@ -177,7 +177,7 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
                     ld_n = ld_max = 0;
                 }
             }                          /* (Overfall FM) DIAG's PEAK: the worst half, the glue resets it */
-            lm_now = (uint16_t)lm_load(-1);             /* (Overfall FM) the load model, now */
+            lm_now = (uint16_t)OFS_FAR(lm_load)(-1);            /* (Overfall FM) the load model, now */
             lm_over = lm_now > LM_CAP;
             if (sa_bench) {                             /* (Overfall FM) BENCH: measured, and not heard */
                 bn_sum += all;

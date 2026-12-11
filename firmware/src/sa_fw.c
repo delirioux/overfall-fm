@@ -101,7 +101,7 @@ static int sa_kick_off(int pc)
 }
 static int8_t sa_trans_now[SA_SYNTHS];             /* (Overfall FM) TRANSPOSE as it sounds (a change: the part's notes off) */
 static void sa_midi_note(uint32_t p, const sa_event *e);
-static void sa_sound(void *ctx, const sa_event *e)
+OFS_FN static void sa_sound(void *ctx, const sa_event *e)   /* (Overfall FM, CPU: from RAM, as the note's way on) */
 {
     (void)ctx;
     uint32_t p = e->part % SA_PARTS;
@@ -121,15 +121,15 @@ static void sa_sound(void *ctx, const sa_event *e)
     if (e->on && p == SA_PART_DRUMS && e->note == 36 && SA_KIT_INKEY(sa_g.s.kit))
         drum_lane_ov[SA_PART_DRUMS][0].semi = (int8_t)sv_clampi(sa_kick_semi0 + sa_kick_off(sa_g.chord_pc[0]), -12, 12);
     if (e->on)
-        trk_note_on(&trk[p], e->note, e->vel);
+        trk_note_on_r(&trk[p], e->note, e->vel);
     else
-        trk_note_off(&trk[p], e->note);
+        trk_note_off_r(&trk[p], e->note);
     /* MIDI out: each layer on its channel (MENU, MIDI: LEAD 1, CHORD 2, BASS 3, DRUMS 10 out of the box; OFF: nothing),
      * the kit's notes General MIDI's (PERC's own 82..87 as their GM ones) */
     sa_midi_note(p, e);
 }
 /* MIDI out: a track's note on its channel (by part); the drums' as General MIDI's */
-static void sa_midi_note(uint32_t p, const sa_event *e)
+OFS_FN static void sa_midi_note(uint32_t p, const sa_event *e)
 {
     uint32_t ch = p < SA_PARTS ? sa_u.midi_ch[p] : 0u, note = e->note;
     if (!ch) return;
@@ -138,7 +138,7 @@ static void sa_midi_note(uint32_t p, const sa_event *e)
         note = GM[note - 82u];
     }
     uint32_t st = (e->on ? 0x90u : 0x80u) | (ch - 1u), cin = st >> 4;
-    midi_out_event(cin | st << 8 | note << 16 | (uint32_t)(e->on ? e->vel : 0u) << 24);
+    OFS_FAR(midi_out_event)(cin | st << 8 | note << 16 | (uint32_t)(e->on ? e->vel : 0u) << 24);
 }
 
 /* (0.8.29) MIDI OUT's controllers, on each layer's channel, as the layer sounds: CC7 its volume (LEVEL, mute, SOLO,

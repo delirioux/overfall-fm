@@ -294,7 +294,7 @@ OFS_FN static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, v
 }
 
 /* 1.5.6 (#213): a slot on destination d (VEL, TIME) is active (not inlined: its loop stays off the ISRs' own) */
-static __attribute__((noinline)) int mod_has(const track_t *t, uint32_t d)
+OFS_FN static __attribute__((noinline)) int mod_has(const track_t *t, uint32_t d)
 {
     const int16_t *p = t->p;
     uint32_t k;
@@ -308,7 +308,7 @@ static __attribute__((noinline)) int mod_has(const track_t *t, uint32_t d)
  * a full source = 127), TIME its share of the longest delay (Q15, 0..; bipolar sources as 0..1, AMT < 0 inverted, as
  * AMP). The per-track sources as now (the LFO with its FADE and DEPTH), ENV the latest note's. Not inlined: once a
  * note-on / step, and only with such a slot */
-static __attribute__((noinline)) int32_t mod_at_note(const track_t *t, uint32_t d, uint32_t note, uint32_t vel,
+OFS_FN static __attribute__((noinline)) int32_t mod_at_note(const track_t *t, uint32_t d, uint32_t note, uint32_t vel,
                                                      int32_t rnd)
 {
     const int16_t *p = t->p;
@@ -353,9 +353,9 @@ static __attribute__((noinline)) uint32_t mod_time(track_t *t, uint32_t note, ui
 {
     uint32_t mx = period * 7u / NUDGE_DIV, d;
     int32_t q;
-    if (!mod_has(t, MD_TIME))
+    if (!OFS_FAR(mod_has)(t, MD_TIME))
         return 0;
-    q = clamp(mod_at_note(t, MD_TIME, note, vel, mod_rand()), 0, 32767);
+    q = clamp(OFS_FAR(mod_at_note)(t, MD_TIME, note, vel, mod_rand()), 0, 32767);
     d = ((uint32_t)q * MOD_TIME_MAX) >> 15;
     return d < mx ? d : mx;
 }

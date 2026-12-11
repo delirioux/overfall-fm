@@ -109,7 +109,7 @@ static inline __attribute__((always_inline)) uint32_t trk_vmode(const track_t *t
 }
 
 /* ------------------------------------------------- the shared voice budget --- */
-static uint32_t voices_busy(void)                       /* sounding voices of all parts (not the fading ones) */
+OFS_FN static uint32_t voices_busy(void)                       /* sounding voices of all parts (not the fading ones) */
 {
     uint32_t p, i, n = 0;
     for (p = 0; p < NPART; p++)
@@ -137,7 +137,7 @@ static const uint8_t LM_PART[LM_N] = {45, 58, 79, 78, 83, 0};
 #else
 #define LM_C1() 1                                       /* (the host: as the FM-1 out of the box, CORE 1 on) */
 #endif
-static uint32_t lm_load2(int add, int c1)               /* the load, with one voice more on part add (-1: none); c1:
+OFS_FN static uint32_t lm_load2(int add, int c1)               /* the load, with one voice more on part add (-1: none); c1:
                                                          * the second core answering */
 {
     uint32_t pc[NPART + 2], np = 0, sum = 0;
@@ -174,11 +174,11 @@ static uint32_t lm_load2(int add, int c1)               /* the load, with one vo
     }
     return LM_BASE + sum;
 }
-static uint32_t lm_load(int add) { return lm_load2(add, LM_C1()); }
+OFS_FN static uint32_t lm_load(int add) { return lm_load2(add, LM_C1()); }
 
 /* (Overfall FM) no voice more for part t: the budget's count reached, (four sounding at least) the audio loaded, or
  * the load model over its cap with it (a note held back: counted, the screen says so) */
-static int voice_full(const track_t *t)
+OFS_FN static int voice_full(const track_t *t)
 {
     uint32_t n = voices_busy();
     if (n >= NVOICE_BUDGET || (n >= 4u && voice_load_q8 >= VOICE_LOAD_CAP && !sa_bench)) return 1;
@@ -189,7 +189,7 @@ static int voice_full(const track_t *t)
     return 0;
 }
 
-static uint32_t lowest_held(const track_t *t)           /* index of the lowest held note (the bass), NVOICE = none */
+OFS_FN static uint32_t lowest_held(const track_t *t)           /* index of the lowest held note (the bass), NVOICE = none */
 {
     uint32_t i, low = NVOICE;
     for (i = 0; i < NVOICE; i++)
@@ -201,7 +201,7 @@ static uint32_t lowest_held(const track_t *t)           /* index of the lowest h
 /* the voice to give up for a new one (see the top); soft: only released voices and
  * extra voices of other non-POLY parts (also ones left after a mode change).
  * Returns its index, *pp its part; NVOICE = none */
-static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
+OFS_FN static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
 {
     uint32_t p, i, best = NVOICE, cat = 5;
     for (p = 0; p < NPART; p++) {
@@ -243,7 +243,7 @@ static void voice_kill(voice_t *v)                      /* fade out (env_tick st
 }
 
 /* the budget is full: free a voice for part t. 0 = nothing to take (soft) */
-static int voice_room(track_t *t, int soft)
+OFS_FN static int voice_room(track_t *t, int soft)
 {
     track_t *vp = 0;
     uint32_t k;
@@ -272,7 +272,7 @@ static voice_t *voice_reuse(track_t *t, voice_t *v)
  * held one, never the lowest held note (the bass). A free voice needs room in the
  * shared budget: when the voice to give up is one of this part's, it is restarted
  * in place instead. */
-static voice_t *voice_alloc(track_t *t, uint32_t note)
+OFS_FN static voice_t *voice_alloc(track_t *t, uint32_t note)
 {
     uint32_t i, np = trk_nvoice(t), best = np, low = np, nfree = 0;
     int32_t bd = 0x7FFFFFFF;
@@ -331,7 +331,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
 }
 
 /* glide: RATE = a fixed speed, TIME = the same time for any interval */
-static void glide_set(track_t *t, voice_t *v, int glide)
+OFS_FN static void glide_set(track_t *t, voice_t *v, int glide)
 {
     if (!glide || !v->pitch_cur) {
         v->pitch_cur = v->pitch16;
@@ -347,7 +347,7 @@ static void glide_set(track_t *t, voice_t *v, int glide)
     }
 }
 
-static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int glide)
+OFS_FN static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int glide)
 {
     const engine_t *e = ENGINES[t->engine];
     int sounding = v->active && v->stage != 0;
@@ -393,7 +393,7 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
 
 /* MONO / LEGATO / UNISON: one note on one voice (eight for UNISON, or the
  * engine's voice cap, spread by DETUNE over the same width) */
-static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int glide)
+OFS_FN static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int glide)
 {
     uint32_t mode = (uint32_t)t->p[P_VOICE], nv = mode == V_UNISON ? trk_nvoice(t) : 1u, i;
     for (i = 0; i < nv; i++) {
@@ -427,7 +427,7 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
 }
 
 /* the note the mono stack asks for (PRIO: LAST / LOW / HIGH), 0 = none */
-static uint32_t mono_pick(const track_t *t)
+OFS_FN static uint32_t mono_pick(const track_t *t)
 {
     uint32_t i, n;
     if (!t->nmono)
@@ -442,7 +442,7 @@ static uint32_t mono_pick(const track_t *t)
     return n;
 }
 
-static void mono_remove(track_t *t, uint32_t note)
+OFS_FN static void mono_remove(track_t *t, uint32_t note)
 {
     uint32_t j, k = 0;
     for (j = 0; j < t->nmono; j++)
@@ -451,7 +451,10 @@ static void mono_remove(track_t *t, uint32_t note)
     t->nmono = (uint8_t)k;
 }
 
-static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
+/* (Overfall FM, CPU) a note's way to its voice from RAM (OFS_FN): on the bar line every track starts one, this code
+ * cold in the flash each time (DIAG: WORST at TICK 0, its SEQ some 20 % of a half). The flash's callers through
+ * trk_note_on / trk_note_off below */
+OFS_FN static void trk_note_on_r(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t any = 0, i, mode = trk_vmode(t);
     if (t->p[P_MUTE])
@@ -498,7 +501,7 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
     }
 }
 
-static void trk_note_off(track_t *t, uint32_t note)
+OFS_FN static void trk_note_off_r(track_t *t, uint32_t note)
 {
     uint32_t i, k = 0, mode = trk_vmode(t);
     for (i = 0; i < t->xp_n; i++)                       /* not sounding yet (engine switch): forget it */
@@ -530,6 +533,8 @@ static void trk_note_off(track_t *t, uint32_t note)
             t->v[i].stage = 3;
         }
 }
+static void trk_note_on(track_t *t, uint32_t note, uint32_t vel) { OFS_FAR(trk_note_on_r)(t, note, vel); }
+static void trk_note_off(track_t *t, uint32_t note) { OFS_FAR(trk_note_off_r)(t, note); }
 
 static void trk_all_off(track_t *t)
 {
