@@ -1755,7 +1755,7 @@ static void sa_dm_arp(sa_settings *s)                        /* UP, 1/16, 2 octa
  * the PAD beside the chords (or a drone). The styles themselves untouched */
 typedef struct { const char *snd[5]; uint8_t lv[5], kit, cpad; } sa_demo_band;
 static const sa_demo_band SA_DEMO_BAND[] = {
-    {{"CS BRASS", "CS BRASS", "SEQ SQUARE", "BRIGHT PLUCK SQUARE", "STRING MACHINE"}, {57, 54, 72, 45, 47}, 4, 0},
+    {{"CS BRASS", "CS BRASS", "GLIDE BASS", "BRIGHT PLUCK SQUARE", "STRING MACHINE"}, {57, 54, 60, 45, 47}, 4, 0},
     {{"BREATHY FLUTE", "TINE PIANO", "SUEDE BASS", "NYLON PLUCK", "WARM BLANKET"}, {57, 54, 72, 45, 47}, 13, 0},
     {{"SOFT LEAD", "BRIGHT KEYS FM", "WARM BASS SAW", 0, "WARM PAD SAW"}, {57, 54, 72, 0, 47}, 2, 0},
     {{"BRIGHT LEAD", "HARD PAD SAW", "COLD BASS SAW", "PLUCK", 0}, {57, 47, 72, 45, 0}, 2, 1},
