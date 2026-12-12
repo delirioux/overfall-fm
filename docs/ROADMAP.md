@@ -15,14 +15,21 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 - **The picked track** on HOME: its lane two rows tall, the keys play it (stopped: try its sound)
 - **REC** (7 below): the keys or MIDI into the track, a bar's count-in, overdubbed bar after bar
 - **MENU:** MIDI OUT without its note log; SYSTEM: CORE 1 (Felucca's second core); DIAG: the load, its scope, PEAK, MISS
+- **SOUND EDIT** (each engine's pages as Overfall's, the shapes drawn), **DRUM EDIT** on EDIT (after fm1-loom's steps),
+  TYPE keeping each type's sound, the sounds sorted by how they sound, one CHORDS track
+- **The CPU** (0.5): DIAG's BENCH (each engine's cost measured on the FM-1) and WORST (the busiest half: where in the
+  bar, and what it went on); the sequencer from RAM, each bar worked out ahead a slice at a time, a full 1 over two
+  halves; BASS and PAD at half rate; Siren Space lighter (no height, four virtual speakers); the drums slimmed
+- **LIFEGUARD** (0.5): a note dropped rather than a crack (a load model before each note, the measured load, the bar
+  line's tails, the voice budget, SHED, a deadline inside every half); a red dot blinks while it works
 - **Cleaned up:** Felucca's song chain and the user sample slots off (some 14 KB of RAM back), Felucca's web editor out
   of the repo; ARC's WASH removed (no reverb throw on the build's last bar)
 
 ## Next
 
-1. **0.5 out:** the device tests of the dev build (the cracks under load, the pause, the CHAIN after a reload), then
-   dev to main.
-2. **Eight tracks.**
+1. **0.5 out:** the test plan (docs/testplan.md) on the FM-1: THE DEMO through with DIAG on and MISS 0, the pause,
+   the CHAIN after a reload; the credits page (fm1-loom); then dev to main.
+2. **Eight tracks**, as far as the CPU allows: each track more is voices LIFEGUARD has to make room for.
 3. **More of Overfall's FM sounds.**
 4. **Overfall's pedals on each track** (below).
 5. **The rest of Overfall's track and GLO pages.**
@@ -38,8 +45,8 @@ STEP with time signatures, the start page, REC, LIVE and the held moves, the che
 - Overfall's 389 sounds (its built-in ones, the SOUND page's hundred, the made library), each at one loudness
   (measured trims); Sardine's sounds and Felucca's synth engines retired (0.2)
 - Overfall's 25 styles first (SURPRISE ME rolls one of the others), then 14 of Sardine's club styles Overfall has none like
-- The audio from RAM (0.2): the engines, the effects, Siren Space, each part's voice loop; to measure on the FM-1: the
-  last cracks under heavy load (DIAG's scope); the master chain from RAM if it still shows
+- The audio from RAM (0.2): the engines, the effects, Siren Space, each part's voice loop; the cracks under heavy
+  load measured on the FM-1 and gone (0.5: the sequencer from RAM, LIFEGUARD)
 
 ## After the CPU is measured
 
