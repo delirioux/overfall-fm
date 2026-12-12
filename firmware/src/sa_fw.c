@@ -2244,14 +2244,13 @@ static void sa_frame(void)
     sa_u.batt = (int)batt_shown();
     sa_diag = sa_u.loadm;                                    /* (Overfall FM) DIAG: the parts timed, or not */
     sa_bench_run();
-    {   /* (Overfall FM) the load model held notes back: said, once in a while */
-        static uint32_t seen, said_ms;
-        uint32_t held = lm_held, now = fm1_ms;
-        if (held != seen && (uint32_t)(now - said_ms) >= 4000u) {
-            sa_u.busy_ms = 3000;                         /* (the foot says it, red: not over the page) */
-            said_ms = now;
-        }
+    {   /* (Overfall FM) LIFEGUARD at work: notes held back (the load model), voices let go (SHED, the half's deadline):
+         * the head's red dot blinks, for a second and a half after the last */
+        static uint32_t seen, seen_sh;
+        uint32_t held = lm_held, sh = shed_count;
+        if (held != seen || sh != seen_sh) sa_u.busy_ms = 1500;
         seen = held;
+        seen_sh = sh;
     }
     {   /* (Overfall FM) SOUND EDIT's dot: the track's newest note, where it is on its envelopes (a read: the audio's) */
         int8_t st[2] = {0, 0};

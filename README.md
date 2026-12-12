@@ -59,6 +59,41 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
    page: CUES, how strong the cues are (at 0 plain panning).
 10. **Live moves:** fills, breaks, sweeps and fades on held buttons.
 
+## Voices, and LIFEGUARD
+
+What the FM-1 plays at once:
+
+- **BASS, CHORDS and LEAD:** up to 8 voices each. Together with the drums they share 16 voices at a time.
+- **ARP:** 3 voices of its own. **SFX:** 2 of its own.
+- **DRUMS:** any hit, with at most 4 drums ringing at once (the kick is never the one cut short).
+- In all, up to 21 synth voices and 4 ringing drums, at 44.1 kHz, rendered in halves of 128 samples (2.9 ms).
+- **Two cores:** the tracks are shared out over the FM-1's two cores (MENU > 2ND CORE).
+
+Expensive sound is expensive. Every voice costs the chip time, and not every sound costs the same: a drum ringing,
+an FM voice and the tape keyboard cost the most; a wavetable voice the least. To give you more, BASS and PAD voices
+run at half the sample rate (their sound lives low), the sequencer runs from RAM, and the notes of each bar are
+worked out ahead, a slice at a time, so the bar line costs little extra.
+
+When it gets too busy, **LIFEGUARD** steps in. It would rather drop a note than let the sound crack:
+
+1. **Before a note:** a load model, with each engine's cost as measured on the FM-1 (MENU > DIAG > BENCH), adds up
+   what sounds and what the new note would add. Over 80 % (68 % in a half with a bar line, which has work of its own),
+   the note is not played.
+2. **The load measured:** with four voices or more sounding and the audio over 70 %, no new voice starts, and voices
+   given up fade out faster.
+3. **On the bar line:** when the model is over its limit, the oldest release tails fade out first, to make room for
+   the new bar's notes. A full 1 is spread over two halves: the drums, the bass and the lead on the beat, the chords
+   2.9 ms later.
+4. **The voice budget:** at 16 voices, a new note takes over the oldest released or spare voice, never the lowest
+   note of a chord or the last of the lead or bass line.
+5. **After a busy half:** a half over 85 % of its time lets the quietest fading voice go (SHED).
+6. **Inside every half:** before each of its four blocks the time is checked. When the half would not finish in
+   time, three voices stop at once (faded over 0.7 ms): a note lost, not a crack.
+
+While LIFEGUARD is at work, a **red dot blinks at the top of the screen**. MENU > DIAG shows how close it is: PEAK and
+WORST (the busiest half, as % of its time, and what it went on), MISS (halves that did not finish: those are the
+cracks) and SHED (voices let go).
+
 ## At power-on
 
 The start page, as on Overfall: CONTINUE LAST GROOVE (at power-on the groove you had before switching off; nothing else brings it back), NEW EMPTY GROOVE (HOUSE, C MAJOR, I V vi IV, 120 BPM, 4/4), COMPOSE A GROOVE (a groove in a style, key, tempo and time,
