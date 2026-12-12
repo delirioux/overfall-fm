@@ -45,6 +45,18 @@
 - **The audio first:** every synth voice, the effects, Siren Space and each part's voice loop and modulation run from
   RAM, off the flash's cache; a voice given up fades out instead of clicking; under load the screen draws less. DIAG
   (MENU): the load measured on demand, a scope of it, PEAK, MISS.
+- **No cracks, LIFEGUARD:** a note is dropped rather than the sound cracking. A load model with each engine's cost
+  measured on the FM-1 holds a note back when it is too busy; the measured load, the bar line's tails, the voice
+  budget, SHED and a deadline inside every audio half do the rest. A red dot blinks at the top while it works. The
+  sequencer runs from RAM, each bar is worked out ahead a slice at a time and a full 1 is spread over two halves;
+  BASS and PAD run at half rate, Siren Space and the drums are lighter. DIAG: BENCH (each engine's cost) and WORST
+  (the busiest half: where in the bar, and what it went on).
+- **DRUM EDIT on EDIT** (after fm1-loom's steps): the white keys the 16 steps, the black keys the drums, ACCENT,
+  CHANCE, ROLL and NUDGE on a held step; KIT, TUNE, TONE, DECAY and LEVEL on FX.
+- **The sounds sorted by how they sound** on INSTR; TYPE back gives a track the sound it had in that type. One
+  CHORDS track, as one ARP. ARP's MODE goes round.
+- **ARC's cadence:** the build's last bar on V7, the drop home to i (every other time by VI first).
+- **THE DEMO:** GLIDE BASS in the opening, VELVET SUB in NU-METAL, a lead and moving chords in LO-FI.
 - **Leaner:** Felucca's own synth engines and Sardine's 75 sounds retired (the club styles play Overfall's sounds),
   HOME's VIEW and the key pressure gone: some 125 KB of flash back.
 - Patterns saved by 0.1 are not read (the pattern format changed).
