@@ -23,7 +23,7 @@ This is the dev branch: its links are the test build's, under /dev/ (main's, wit
 - **[Try it in your browser](https://delirioux.github.io/overfall-fm/dev/try/)**: this test build, running as on the FM-1.
 - **[Install it on your FM-1](https://delirioux.github.io/overfall-fm/dev/install/)**: connect the FM-1 by USB and use
   Chrome or Edge. Back up your projects and presets first.
-- The release (0.1): [try it](https://delirioux.github.io/overfall-fm/try/) or
+- The release (0.5): [try it](https://delirioux.github.io/overfall-fm/try/) or
   [install it](https://delirioux.github.io/overfall-fm/install/).
 
 The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/). What comes next is on the [roadmap](docs/ROADMAP.md).
