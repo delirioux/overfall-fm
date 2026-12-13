@@ -23,6 +23,8 @@
   build, the site and the installer, the own sounds SUPER, TRANCE, REESE, OCTAVE, HOOVER, WHISTLE and ROBOT, the piano
 - **[Tuna](https://github.com/delirioux/tuna)** and [Flyfish](https://github.com/delirioux/flyfish) (delirioux, GPL-3.0-only): the frame Sardine's screen is
   drawn in, the single-precision maths (`tuna_libm`), the FM6 patches SLAP and FRETLESS
+- **DRUM EDIT**: after the step editing of [fm1-loom](https://github.com/charlesvestal/fm1-loom) (Charles Vestal):
+  the ideas (the keys as steps, a held step's ACCENT, CHANCE, ROLL and NUDGE), no code
 - **Felucca** (below): the hardware layer, the engines, the effects, the drawing, the installer's package format
 
 Felucca's own credits follow.

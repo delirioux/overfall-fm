@@ -158,8 +158,9 @@ HOME again: MIDI OUT (every track with its channel: PRESETS picks, KNOB 1 the ch
 - [Sardine](https://github.com/delirioux/sardine): the experience it grew from.
 - [Inter Tight](https://github.com/rsms/inter-tight) by the Inter Project Authors: the typeface (OFL).
 - JieLi's AC79 SDK: the chip's platform.
+- The [VIBE FM SDK](https://github.com/Vibe-FM-SDK/vibe-fm-sdk)'s `vibe_dsp` by Sven Trogus: the maths Overfall's synths and drums are built on.
 
-MENU > CREDITS on the FM-1 rolls the same list.
+Everything, with its licence: [CREDITS.md](CREDITS.md). MENU > CREDITS on the FM-1 rolls the list.
 
 ## Licence
 
