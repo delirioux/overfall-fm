@@ -147,7 +147,19 @@ writes the part anew from the next bar. SEQ held: a new take, random each time. 
 from any of them and opens HOME on it, playing from PLAY. COMPOSE has the same steps.
 
 **MENU** (HOME held: the start page, HOME again: MENU): COLOR, LOOK, SNAP, CLOCK, the version and the build;
-HOME again: MIDI OUT (every track with its channel: PRESETS picks, KNOB 1 the channel; ARP 4 and SFX 5 out of the box. MIDI in, on any channel, plays the track picked on HOME or open, as the keys do; over USB the notes on these channels are left alone, a DAW sending them back; by the TRS input every note is taken); again: SYSTEM (CORE 1: the second core, core 0 runs the rest; ON out of the box, a change from the next power-on; MSG: how long a message stays on the screen, 1 to 5 s); again: DIAG (KNOB 1 ON or OFF, OFF out of the box: the measuring costs CPU. ON: the CPU in the header, each track's share of it on HOME in place of its level, and this page: a load scope (about 9 s: each column the worst half of 46 ms, lines at 70 % and 100 %), PEAK, the worst half of the last second, a crack over 100 %; each core's load now and its highest; BLOCK or SHED; MISS, the halves not done in time). Under load (the voices' gate, 70 %, or a MISS in the last second) the screen draws ten times a second at most: the audio first.
+HOME again: MIDI OUT (every track with its channel: PRESETS picks, KNOB 1 the channel; ARP 4 and SFX 5 out of the box. MIDI in, on any channel, plays the track picked on HOME or open, as the keys do; over USB the notes on these channels are left alone, a DAW sending them back; by the TRS input every note is taken); again: SYSTEM (CORE 1: the second core, core 0 runs the rest; ON out of the box, a change from the next power-on; MSG: how long a message stays on the screen, 1 to 5 s); again: DIAG (KNOB 1 ON or OFF, OFF out of the box: the measuring costs CPU. ON: the CPU in the header, each track's share of it on HOME in place of its level, and this page: a load scope (about 9 s: each column the worst half of 46 ms, lines at 70 % and 100 %), PEAK, the worst half of the last second, a crack over 100 %; each core's load now and its highest; BLOCK or SHED; MISS, the halves not done in time). Under load (the voices' gate, 70 %, or a MISS in the last second) the screen draws ten times a second at most: the audio first. HOME again: CREDITS, who it is built on, rolling up the screen.
+
+## Credits
+
+- [Felucca](https://github.com/hugelton/Felucca) 1.8.4 by hugelton: the firmware underneath.
+- [Overfall](https://github.com/delirioux/overfall): its synths, sounds, styles and workflow.
+- [fm1-loom](https://github.com/charlesvestal/fm1-loom) by Charles Vestal: DRUM EDIT is built after its steps;
+  [fm1-base](https://github.com/charlesvestal/fm1-base), his platform layer of the FM-1 firmwares.
+- [Sardine](https://github.com/delirioux/sardine): the experience it grew from.
+- [Inter Tight](https://github.com/rsms/inter-tight) by the Inter Project Authors: the typeface (OFL).
+- JieLi's AC79 SDK: the chip's platform.
+
+MENU > CREDITS on the FM-1 rolls the same list.
 
 ## Licence
 

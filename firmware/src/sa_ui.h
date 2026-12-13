@@ -229,6 +229,8 @@ typedef struct {
     sv_ss_info sess[SV_SESS];             /* (Overfall FM) MENU > SESSIONS: what each holds */
     int ss_slot, ss_act;                  /* .. the one picked, LOAD (0) or SAVE (1) */
     bool menu5;                           /* (Overfall FM) MENU's DIAG (after SYSTEM) */
+    bool menu6;                           /* (Overfall FM) MENU's CREDITS (after DIAG) */
+    int cred_ms;                          /* (its scroll, ms since it opened) */
     bool menu4, ss_start;                 /* MENU's fourth page: SESSIONS; opened from the start page (LOAD A GROOVE) */
     bool arm_chain;                       /* the groove armed (set_next) is the CHAIN's next, not one picked by hand */
     bool key2;                            /* (Overfall FM) KEY's second page (FX): CHORD, the chords' notes */

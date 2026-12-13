@@ -785,6 +785,10 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_off(&c[3]);
             return;
         }
+        if (u->menu6) {                            /* (Overfall FM) CREDITS: no knobs */
+            for (int k = 0; k < 4; ++k) sv_card_off(&c[k]);
+            return;
+        }
         if (u->menu5) {                            /* (Overfall FM) DIAG: on or off */
             sv_card_txt(&c[0], "DIAG", u->loadm ? "ON" : "OFF", u->loadm ? 1000 : 0, false);
             {   /* (Overfall FM) BENCH: KNOB 2 right runs it, left clears it */
@@ -1063,7 +1067,7 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
         sv_cpy(t, sv_vname(u, u->view), n);
         sv_cat(t, "  EDIT", n);
         break;
-    case SV_PG_MENU: sv_cpy(t, u->menu4 ? "SESSIONS" : u->menu5 ? "DIAG" : u->menu3 ? "SYSTEM" : u->menu2 ? "MIDI OUT" : "MENU", n); break;
+    case SV_PG_MENU: sv_cpy(t, u->menu4 ? "SESSIONS" : u->menu6 ? "CREDITS" : u->menu5 ? "DIAG" : u->menu3 ? "SYSTEM" : u->menu2 ? "MIDI OUT" : "MENU", n); break;
     default:
         sv_cpy(t, sv_vname(u, u->view), n);
         sv_cat(t, "  ", n);
@@ -1488,9 +1492,34 @@ static void sv_panel_sessions(sa_ui *u)         /* (Overfall FM, as Overfall's M
     }
     sv_label(10, 104, u->ss_act ? "PRESETS OR KNOB 1, SEQ SAVES" : "PRESETS OR KNOB 1, SEQ LOADS", T_DIM);
 }
+/* (Overfall FM) MENU > CREDITS: who it is built on, rolling up the panel (back to the start at the end) */
+static const char *const SV_CREDITS[] = {
+    "OVERFALL FM " SA_VERSION, "FOR THE M-VAVE FM-1", "",
+    "FELUCCA 1.8.4", "HUGELTON", "THE FIRMWARE UNDERNEATH", "",
+    "OVERFALL", "ITS SYNTHS, SOUNDS, STYLES", "AND WORKFLOW", "",
+    "FM1-LOOM", "CHARLES VESTAL", "DRUM EDIT AFTER ITS STEPS", "",
+    "FM1-BASE", "CHARLES VESTAL", "THE FM-1'S PLATFORM LAYER", "",
+    "SARDINE", "THE EXPERIENCE IT GREW FROM", "",
+    "INTER TIGHT", "THE INTER PROJECT AUTHORS", "THE TYPEFACE (OFL)", "",
+    "AC79 SDK", "ZHUHAI JIELI TECHNOLOGY", "",
+    "THANK YOU FOR PLAYING",
+};
+static void sv_panel_credits(sa_ui *u)
+{
+    const int n = (int)(sizeof SV_CREDITS / sizeof SV_CREDITS[0]), lh = 14, top = 4, bot = SV_PANEL_H - 16;
+    int span = SV_PANEL_H + n * lh, off = (int)((uint32_t)u->cred_ms / 40u % (uint32_t)span);   /* (25 px a second) */
+    for (int i = 0; i < n; ++i) {
+        int y = SV_PANEL_H - off + i * lh;
+        if (y < top || y > bot || !SV_CREDITS[i][0]) continue;
+        int w = text_w(&AF_S, SV_CREDITS[i]);
+        bool name = i == 0 || (i > 0 && !SV_CREDITS[i - 1][0]);   /* (a block's first line: the name) */
+        sv_label(120 - w / 2, y, SV_CREDITS[i], name ? T_TEXT : T_DIM);
+    }
+}
 static void sv_panel_menu(sa_ui *u)
 {
     if (u->menu4) { sv_panel_sessions(u); return; }
+    if (u->menu6) { sv_panel_credits(u); return; }
     if (u->menu5) { sv_panel_diag(u); return; }
     if (u->menu3) {                                /* (Overfall FM) SYSTEM */
         sv_label(10, 8, "CORE 1: FELUCCA'S SECOND", T_TEXT);
@@ -3143,7 +3172,7 @@ static void sv_start_go(sa_ui *u)
     case 3:                                        /* (Overfall FM) LOAD A GROOVE: MENU > SESSIONS, LOAD */
         sv_goto(u, SV_PG_MENU);
         u->menu2 = u->menu3 = u->menu4 = true;
-        u->menu5 = false;
+        u->menu5 = u->menu6 = false;
         u->ss_start = true;
         u->ss_act = 0;
         u->ss_slot = -1;                           /* (THE DEMO, first, as Overfall's; else the first session kept) */
@@ -3960,6 +3989,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         }
         return;
     case SV_PG_MENU:
+        if (u->menu6) return;                      /* (Overfall FM) CREDITS: no knobs */
         if (u->menu4) {                            /* (Overfall FM) SESSIONS: KNOB 1 which, KNOB 2 LOAD / SAVE */
             if (i == 0) u->ss_slot = sv_clampi(u->ss_slot + d, u->ss_act ? 0 : -1, SV_SESS - 1);   /* (-1: THE DEMO, LOAD's) */
 
@@ -4265,7 +4295,7 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_START && u->start_held) {   /* (Overfall FM) then MENU */
                 u->start_held = false;
                 sv_goto(u, SV_PG_MENU);
-                u->menu2 = u->menu3 = u->menu4 = u->menu5 = false;
+                u->menu2 = u->menu3 = u->menu4 = u->menu5 = u->menu6 = false;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu2) {   /* MENU: HOME its next page */
                 u->menu2 = true;
                 u->force = true;
@@ -4275,6 +4305,11 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu4 && !u->menu5) {   /* (Overfall FM)
                                                     * DIAG */
                 u->menu5 = true;
+                u->force = true;
+            } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && u->menu5 && !u->menu6) {   /* (Overfall FM)
+                                                    * CREDITS, after DIAG */
+                u->menu6 = true;
+                u->cred_ms = 0;
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_LAYER && u->sedit) {   /* (Overfall FM) SOUND
                                                     * EDIT: back to SOUND */
@@ -4543,8 +4578,8 @@ static void sv_button_i(sa_ui *u, int b, bool down)
         } else {
             sv_goto(u, SV_PG_MENU);
             u->menu2 = u->menu3 = u->menu4 = true;
-            u->menu5 = false;
-        u->menu5 = false;
+            u->menu5 = u->menu6 = false;
+        u->menu5 = u->menu6 = false;
             u->ss_start = false;
             u->ss_act = 1;                         /* (SAVE's SESSIONS: SAVE only; LOAD is the start page's) */
             if (u->ss_slot < 0) u->ss_slot = 0;
@@ -4866,8 +4901,12 @@ void sv_tick(sa_ui *u, int ms)
         sv_msg(u, g->msg);
     }
     if (u->hot_ms > 0) u->hot_ms -= ms;
-    if (u->msg_ms > 0 && (u->msg_ms -= ms) <= 0) u->force = true;
-    if (u->busy_ms > 0) u->busy_ms -= ms;           /* (the head's sig sees it blink and go) */   /* (the message gone: the page under it again) */
+    if (u->msg_ms > 0 && (u->msg_ms -= ms) <= 0) u->force = true;   /* (the message gone: the page under it again) */
+    if (u->busy_ms > 0) u->busy_ms -= ms;           /* (the head's sig sees it blink and go) */
+    if (u->page == SV_PG_MENU && u->menu6) {        /* (Overfall FM) CREDITS: scrolling */
+        u->cred_ms += ms;
+        u->force = true;
+    }
     sv_edit_held(u, ms);
     sv_edit_live(u);                               /* (EDIT: GENERATE, a fill: in the loop too) */
     if (u->main_ms > 0) u->main_ms -= ms;
@@ -4929,7 +4968,7 @@ void sv_tick(sa_ui *u, int ms)
             u->menu2 = false;
             u->menu3 = false;
             u->menu4 = false;
-            u->menu5 = false;
+            u->menu5 = u->menu6 = false;
             u->rec = false;
             u->home_down = false;
         }

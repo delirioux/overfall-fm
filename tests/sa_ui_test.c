@@ -1556,6 +1556,10 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, -1);
     CHECK(ui.loadm == 0, "DIAG OFF");
     press(SV_B_HOME);
+    CHECK(ui.page == SV_PG_MENU && ui.menu6, "HOME again: CREDITS");
+    sv_tick(&ui, 2000);
+    shot("20e_credits");
+    press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MAIN, "HOME again: back HOME (SESSIONS: SAVE's)");
     press(SV_B_SAVE);
     CHECK(ui.page == SV_PG_MENU && ui.menu4, "SAVE: SESSIONS");
