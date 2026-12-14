@@ -512,8 +512,8 @@ static const sas_style SAS_STYLE[] = {
      {"808 BASS", "808 BASS"}, {"E PIANO", "WARM PAD"}, {"SOFT LEAD", "KALIMBA"}, "HAT"},
     {"CINEMATIC", "WIDE CHORDS, FEW DRUMS", 66, 74, {SA_KIT_OF0 + 13, SA_KIT_OF0 + 4}, SA_SC_MINOR, 0, 0, 100, 85, 0,
      {"DEEP DRONE", "SUB BASS"}, {"REEL STRINGS", "HALO PAD"}, {"GRAND PIANO", "AIR"}, "HAT"},
-    {"SCIFI", "SLOW, DARK, AN ARP, NO DRUMS", 64, 72, {SA_KIT_OF0 + 4, SA_KIT_OF0 + 4}, SA_SC_PHRYGIAN, 0, 0, 100, 70, 30,
-     {"MOOG ROUND", "SUB BASS"}, {"CS BRASS", "JUNO PAD"}, {"CS BRASS", "AIR"}, "HAT"},
+    {"SCIFI", "SLOW, DARK, DRONES, AN ARP", 64, 72, {SA_KIT_OF0 + 4, SA_KIT_OF0 + 4}, SA_SC_PHRYGIAN, 0, 0, 100, 70, 30,
+     {"DEEP DRONE", "DEEP DRONE"}, {"CS BRASS", "JUNO PAD"}, {"COLD DRONE VOWEL", "COLD DRONE GLASS"}, "HAT"},
 };
 #define SAS_NSTYLES ((int)(sizeof SAS_STYLE / sizeof SAS_STYLE[0]))
 static inline int sas_nstyles(void) { return SAS_NSTYLES; }
@@ -553,8 +553,9 @@ static const struct { const char *name; uint8_t ds, bs; } SAS_BEAT[] = {
 static const struct { const char *name; uint8_t drop, add, chx; const char *arp; uint8_t arate; } SAS_TRK[] = {
     {"CHAMBER", 0x01, 0x00, 0xFF, 0, 0},                        /* NO DRUMS */
     {"CINEMATIC", 0x00, 0x04, SA_CX_9THS, 0, 0},                /* the chords always, wide */
-    {"SCIFI", 0x2B, 0x14, SA_CX_9THS, "COLD PLUCK SAW", SA_RATE_8}};   /* the chords and the ARP alone, slow: CS brass,
-                                                                * phrygian, a cold arp in eighths */
+    {"SCIFI", 0x21, 0x1E, SA_CX_9THS, "COLD PLUCK SAW", SA_RATE_8}};   /* no drums: a deep drone held under it all,
+                                                                * CS brass chords, a second pad (a drone on LEAD), a
+                                                                * cold arp in eighths; slow, phrygian */
 static inline int sas_trk_of(const char *name)
 {
     for (unsigned i = 0; i < sizeof SAS_TRK / sizeof SAS_TRK[0]; ++i) {

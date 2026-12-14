@@ -1170,13 +1170,13 @@ int main(int argc, char **argv)
             if (!strcmp(SAS_STYLE[k].name, "JAZZ")) jazz = k;
             if (!strcmp(SAS_STYLE[k].name, "LATIN")) latin = k;
         }
-        for (int k = 0; k < SAS_NSTYLES; ++k) {           /* (a style's own TRACKS: SCIFI the chords and the ARP alone,
+        for (int k = 0; k < SAS_NSTYLES; ++k) {           /* (a style's own TRACKS: SCIFI no drums or SFX, the rest in,
                                                             * CINEMATIC its chords always, CHAMBER no drums) */
             const char *nm = SAS_STYLE[k].name;
             if (strcmp(nm, "SCIFI") && strcmp(nm, "CINEMATIC") && strcmp(nm, "CHAMBER")) continue;
             sas_style_apply(&t, k, 7, &pl, !strcmp(nm, "CINEMATIC") ? 0x09 : 0x3F);
             uint8_t m = sa_tracks_of(&t);
-            CHECK(!strcmp(nm, "SCIFI") ? m == 0x14 : !strcmp(nm, "CINEMATIC") ? (m & 0x04) != 0 : !(m & 0x01),
+            CHECK(!strcmp(nm, "SCIFI") ? m == 0x1E : !strcmp(nm, "CINEMATIC") ? (m & 0x04) != 0 : !(m & 0x01),
                   "style %s: its own TRACKS (%02X)", nm, m);
         }
         for (int k = 0; k < SAS_NSTYLES; ++k)            /* a fresh groove: sas_fix (the load's check) changes nothing */
