@@ -75,6 +75,8 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
  * a new note takes a voice over instead of adding one (voice.c voice_full, sa_ofsynth.c ARP and SFX). The voice count alone
  * cannot see how heavy a voice is (Overfall's synths in float); this sees the time. SHED (85 %) stays the last resort */
 static volatile uint16_t voice_load_q8;
+static volatile uint8_t mute_quiet[NTRK];          /* (Overfall FM) a track muted by its black key, faded out: no
+                                                   * new notes, its voices stopped (fx.c mix_part_i, voice.c) */
 static volatile uint16_t lm_now;                   /* (Overfall FM) the load model's load now, tenths of a % (voice.c's
                                                    * lm_load, each half: audio.c) */
 static int32_t lm_inc;                            /* (Overfall FM, CPU) the voices started (+) and faded (-) since

@@ -85,7 +85,8 @@ When it gets too busy, **LIFEGUARD** steps in. It would rather drop a note than 
 
 0. **Tails you can't hear:** a release ends once its real level (envelope, velocity and the track's LEVEL) drops
    under −66 dB, and sooner the busier it gets: −60 dB from 50 % load, −54 dB from 65 %, −48 dB from 80 %. A busy
-   groove hides more. Nothing audible changes, so this step has no dot.
+   groove hides more. A track muted with its black key stops its voices once faded out and starts no new
+   notes; unmuted, it comes back on its next note. Nothing audible changes, so this step has no dot.
 1. **Before a note:** a load model, with each engine's cost as measured on the FM-1 (MENU > DIAG > BENCH), adds up
    what sounds and what the new note would add. Over 80 % (68 % in a half with a bar line, which has work of its own),
    the note is not played.

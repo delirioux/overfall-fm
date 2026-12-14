@@ -1048,6 +1048,19 @@ OFS_FN static void mix_part_i(track_t *t, uint32_t n SM_DECL)
 #if FELUCCA_CPU2
     uint32_t nr;
 #endif
+    {                                                   /* (Overfall FM, LIFEGUARD step 0) muted by its black key and
+                                                         * faded out: its voices stopped (not heard), no new notes
+                                                         * (voice.c); unmuted: back on its next note */
+        uint32_t k = (uint32_t)(t - trk) % NTRK;
+        uint8_t q = ((pf.act >> (PF_M1 + k)) & 1u) && pf.mg[k] == 0;
+        if (q && !mute_quiet[k])
+            for (i = 0; i < NVOICE; i++) {
+                t->v[i].active = t->v[i].gate = 0;
+                t->v[i].stage = 0;
+                t->v[i].env = 0;
+            }
+        mute_quiet[k] = q;
+    }
     mod_begin(t);                                       /* the matrix's per-block values into t->p (mod.c) */
     T_SPREAD(t) = t->p[P_SPRD] > 0 && (trk_vmode(t) == V_POLY || trk_vmode(t) == V_UNISON);   /* (SPREAD, mix_spread) */
     if (sp_k[(uint32_t)(t - trk) % NTRK].on)
