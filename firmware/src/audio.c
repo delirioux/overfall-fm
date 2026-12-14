@@ -114,7 +114,14 @@ static void shed_voice_k(int now)
         }
     if (best) {
         voice_kill(best);
-        if (now) best->env = 1 << 16;                  /* (env_tick stage 4: out on the next block's step) */
+        if (now && best->env < (1 << 19)) {            /* (Overfall FM) a release tail under -30 dB: out at once,
+                                                        * not rendered once more (its fade block cost the late half
+                                                        * the time the cut was for: DIAG, CORE 1 OFF, VOICE 100) */
+            best->active = 0;
+            best->stage = 0;
+            best->env = 0;
+        } else if (now)
+            best->env = 1 << 16;                       /* (env_tick stage 4: out on the next block's step) */
         if (now) lm_cuts++; else shed_count++;
         return;
     }
