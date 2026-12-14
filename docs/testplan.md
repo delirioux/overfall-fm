@@ -6,7 +6,7 @@ cracks.
 ## How to test
 
 - Build: the latest dev CI build (0.5), CORE 1 ON unless a step says otherwise.
-- MENU > DIAG ON throughout. Note per test: WORST (with SEQ, NOTE, VOICE), MISS, and how often LIFEGUARD's dot blinks (top centre) and in which colour (yellow, blue, orange, red)
+- MENU > DIAG ON throughout. Note per test: WORST (with SEQ, NOTE, VOICE), MISS, and how often LIFEGUARD's dot blinks (top centre) and in which colour (yellow, blue, orange, purple; red a MISS)
   shows.
 - DIAG off and on again between tests: that resets WORST.
 - A failed step: write under it what you did and what happened.

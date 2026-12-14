@@ -1090,7 +1090,7 @@ static void sv_draw_head(sa_ui *u)
         sv_fmt_int(bd, pend);
         sv_cat(bd, " TO DROP", sizeof bd);
     }
-    bool dot = u->busy_ms > 0 && (u->busy_ms / 250) % 2 == 0;   /* (Overfall FM) LIFEGUARD at work (notes held back,
+    bool dot = u->busy_ms > 0 && (u->busy_ms / 125) % 2 == 0;   /* (Overfall FM) LIFEGUARD at work (notes held back,
                                                     * voices let go: the load): a red dot top centre, blinking */
     uint32_t sig = (uint32_t)(u->busy_ms > 0) * 40503u + (uint32_t)dot * 977u + (uint32_t)u->busy_kind * 131u +
                    sv_hash(sv_hash((uint32_t)g->playing * 3u + (uint32_t)g->s.bpm * 101u + ux.gen * 13u +
@@ -1126,9 +1126,10 @@ static void sv_draw_head(sa_ui *u)
     if (m[0])
         cv_free_text(62, CAP_IN(S, SV_HEAD), &AF_S, m, u->msg_ms > 0 ? T_TEXT : T_THEME, T_BG, right - 62);
     if (dot) {                                     /* (the step's colour, the same on every LOOK) */
-        static const uint16_t LG_COL[5] = {RGB(255, 220, 0), RGB(255, 220, 0), RGB(60, 150, 255), RGB(255, 120, 0),
-                                           RGB(240, 40, 40)};
-        cv_rrect(116, SV_HEAD / 2 - 4, 8, 8, 4, LG_COL[u->busy_kind < 5 ? u->busy_kind : 4], T_BG);
+        static const uint16_t LG_COL[6] = {RGB(255, 220, 0), RGB(255, 220, 0), RGB(60, 150, 255), RGB(255, 120, 0),
+                                           RGB(170, 80, 255), RGB(240, 40, 40)};   /* (yellow, blue, orange, purple; red a
+                                                                                    * MISS) */
+        cv_rrect(116, SV_HEAD / 2 - 4, 8, 8, 4, LG_COL[u->busy_kind < 6 ? u->busy_kind : 5], T_BG);
     }
     {
         static const uint8_t BAT[5] = {ICON_X_BAT0, ICON_X_BAT1, ICON_X_BAT3, ICON_X_BAT4, ICON_X_BAT_CHG};

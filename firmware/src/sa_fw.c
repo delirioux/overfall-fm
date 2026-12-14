@@ -2244,15 +2244,15 @@ static void sa_frame(void)
     sa_u.batt = (int)batt_shown();
     sa_diag = sa_u.loadm;                                    /* (Overfall FM) DIAG: the parts timed, or not */
     sa_bench_run();
-    {   /* (Overfall FM) LIFEGUARD at work: the head's dot blinks for a second and a half after the last, in the colour
+    {   /* (Overfall FM) LIFEGUARD at work: the head's dot blinks for three quarters of a second after the last, in the colour
          * of the strongest step it took meanwhile: HOLD (a note held back), TAILS (a bar line's tails out), SHED (a
-         * voice let go after a busy half), CUT (voices cut inside a half) */
-        static uint32_t seen[4];
-        uint32_t now[4] = {lm_held, lm_tails, shed_count, lm_cuts};
-        for (int k = 0; k < 4; ++k)
+         * voice let go after a busy half), CUT (voices cut inside a half); MISS (a half late anyway) above them */
+        static uint32_t seen[5];
+        uint32_t now[5] = {lm_held, lm_tails, shed_count, lm_cuts, miss_count};   /* (and a MISS: a half late, a crack) */
+        for (int k = 0; k < 5; ++k)
             if (now[k] != seen[k]) {
                 if (sa_u.busy_ms <= 0 || k + 1 > sa_u.busy_kind) sa_u.busy_kind = (uint8_t)(k + 1);
-                sa_u.busy_ms = 1500;
+                sa_u.busy_ms = 750;
                 seen[k] = now[k];
             }
     }

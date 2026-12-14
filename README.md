@@ -91,8 +91,9 @@ When it gets too busy, **LIFEGUARD** steps in. It would rather drop a note than 
    time, three voices stop at once (faded over 0.7 ms): a note lost, not a crack.
 
 While LIFEGUARD is at work, a **dot blinks at the top of the screen**, in the colour of the strongest step it took
-in the last second and a half: **yellow** a note held back (steps 1 and 2), **blue** tails let go on the bar line (3),
-**orange** a voice let go after a busy half (5), **red** voices cut inside a half (6). MENU > DIAG shows how close it is: PEAK and
+in the last three quarters of a second: **yellow** a note held back (steps 1 and 2), **blue** tails let go on the bar line (3),
+**orange** a voice let go after a busy half (5), **purple** voices cut inside a half (6). **Red**: a half finished late
+anyway (a MISS: that is a crack). MENU > DIAG shows how close it is: PEAK and
 WORST (the busiest half, as % of its time, and what it went on), MISS (halves that did not finish: those are the
 cracks) and SHED (voices let go).
 
