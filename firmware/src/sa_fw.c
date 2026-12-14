@@ -372,19 +372,22 @@ static void sa_audio_post(int32_t *out, uint32_t n)
  * the code's: XIP, writing it while playing would stall the audio); read at any time (storage_hw.c reads in short
  * windows, the audio keeps up) ---- */
 #define SA_PREF_MAGIC 0x31504153u                            /* "SAP1" */
-#define SA_SET_MAGIC 0x33534153u                             /* "SAS3" (Overfall FM: ARP and SFX, six parts; SAS1, SAS2 ones are not read) */
+#define SA_SET_MAGIC 0x34534153u                             /* "SAS4" (Overfall FM: MY CHORDS, a step's own chord: two sets an
+                                                              * object; SAS1..SAS3 ones are not read) */
 #define SA_REC_MAGIC 0x32524153u                             /* "SAR2": 0.2..0.5's groove, moved into set 1 once */
 typedef struct { uint32_t magic, boots; uint8_t look, pad[3]; sv_song song; uint8_t midi_ch[4], midi_ok, snap, clock, play;
                  uint8_t midi_ch2[2]; } sa_prefs;   /* (song, then MIDI: appended; midi_ch2 ARP's and SFX's, midi_ok 3) */
 #define SA_PREFS_OLD 12u                                     /* (0.7's: no song) */
 typedef struct { uint32_t magic; uint16_t size, ver; sa_settings s; } sa_record;
-#define SA_SET_PER 3u                                        /* sets to an object */
-#define SA_SET_STRIDE 1280u                                  /* the room a set has (sa_settings may grow into it) */
+#define SA_SET_PER 2u                                        /* sets to an object (Overfall FM 0.6: two, a set's room
+                                                              * 1920; the sets in five objects, the last two where
+                                                              * Felucca's user presets were: Overfall FM has none) */
+#define SA_SET_STRIDE 1920u                                  /* the room a set has (sa_settings may grow into it) */
 #define SA_SET_LEN (SA_SET_PER * SA_SET_STRIDE)
 #define SA_SET_OBJ(k) (OBJ_PROJECT0 + 1u + (uint32_t)(k) / SA_SET_PER)
 #define SA_SET_OFF(k) ((uint32_t)(k) % SA_SET_PER * SA_SET_STRIDE)
 _Static_assert(sizeof(sa_record) <= SA_SET_STRIDE && SA_SET_LEN <= ST_PAYLOAD_MAX, "the sets' room in the flash");
-_Static_assert(OBJ_PROJECT0 + 1u + (SV_SLOTS - 1u) / SA_SET_PER < OBJ_PROJECT0 + 4u, "the sets in the project objects");
+_Static_assert(OBJ_PROJECT0 + 1u + (SV_SLOTS - 1u) / SA_SET_PER < OBJ_UPRESET0 + 2u, "the sets in their objects");
 #define SA_LAST_MS 3000u                                     /* LAST: kept this long after the last change, stopped */
 static uint32_t sa_last_sig;                                 /* the groove LAST holds (0: not written this start) */
 static sa_prefs sa_pref;
@@ -918,6 +921,7 @@ static void sa_set_do(int act, int k)
         base.harm.key = (uint8_t)(sa_u.wz_key % 12);
         base.harm.scale = (uint8_t)(sa_u.wz_scale % SA_SCALES);   /* (Overfall FM) STEP BY STEP's steps */
         base.harm.prog = (uint8_t)(sa_u.wz_prog % SA_PROGS);
+        if (act == SV_SA_EMPTY) base.harm.prog = 0;      /* (Overfall FM) a new empty groove: CHORDS OFF */
         if (sa_u.wz_ds || sa_u.wz_bs)                        /* (Overfall's BEAT and BASS LINE, the wizard's) */
             SA_BEAT_SET(&base, sa_u.wz_ds ? sa_u.wz_ds : (int)SA_BEAT_OF(&base), sa_u.wz_bs ? sa_u.wz_bs : (int)SA_BASS_OF(&base));
         if (act != SV_SA_EMPTY) {                            /* its TRACKS: the sounds and the kit */

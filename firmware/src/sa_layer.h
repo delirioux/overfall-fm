@@ -85,6 +85,8 @@ typedef struct {
     uint16_t hits, acc, chord;
     int8_t sn[16];
     uint8_t sl[16];
+    uint8_t ft[6];                                  /* (Overfall FM) MODE NOTE, a chord on a step (chord bit; sn its root):
+                                                    * its type, three bits a step (sa_ft_get) */
 } sa_code;
 #define SA_NO_NOTE (-128)
 #define SA_PAT_OFF 255                              /* a layer's pattern OFF: it plays nothing (a ready pattern's place) */
@@ -172,7 +174,12 @@ enum { SA_CX_TRIADS, SA_CX_7THS, SA_CX_9THS, SA_CXS };   /* (Overfall FM) KEY's 
 /* the key and the chords: code too */
 typedef struct {
     uint8_t key, scale, prog, bars;                 /* 0..11 (C..B), SA_SC_*, the progression, 1 2 4 bars a chord */
+    uint8_t myn, my[8];                             /* (Overfall FM) MY CHORDS (prog SA_PROG_MY): how many, each its
+                                                    * root (low 4 bits, 0..11 C..B) and type (high 4: SA_CT_*) */
 } sa_harm;
+#define SA_PROG_MY SA_PROGS                         /* (Overfall FM) the CHORDS after the progressions: the user's own */
+#define SA_CTYPES 16                                /* (Overfall FM) the chord types MY CHORDS has (sa_layer.c CT) */
+#define SA_CFREE 8                                  /* (the first 8: a step's own chord, MODE NOTE; three bits) */
 
 /* what is saved (sa_fw.c): append only */
 typedef struct {
@@ -285,6 +292,7 @@ typedef struct {
     uint16_t hits[SA_LAYERS], hits_last[SA_LAYERS]; /* what each layer played, a bit per sixteenth (the screen) */
     uint8_t chord_pc[4];                            /* the bar's chord as pitch classes (root third fifth seventh) */
     uint8_t chord_deg;                              /* its degree (0..6) */
+    uint8_t chord_nt;                               /* (Overfall FM) MY CHORDS: its notes (3, 4); 0: as KEY's CHORD */
     char chord_name[8];
     /* (Overfall FM, CPU) the next bar's first slice worked out ahead, a piece a half in the bar's last quiet halves (its
      * chord, then each layer), its notes kept after this bar's (their ticks past its end, by bn_off); taken on the 1 if
@@ -485,6 +493,26 @@ int sa_chord_inv(const sa_groove *g, int note);     /* the chord now: which of i
                                                     * fifth: the inversion it starts), -1 none */
 void sa_key_chord(sa_groove *g, int k, int note, bool down, int layer);   /* a key: MODE CHORD the chord from it (a key
                                                     * not in the chord: nothing), else as sa_key */
+static inline int sa_ft_get(const sa_code *c, int st)   /* a step's own chord type (MODE NOTE): 0..SA_CFREE-1 */
+{
+    int b = 3 * st;
+    return ((c->ft[b >> 3] | (b >> 3 < 5 ? c->ft[(b >> 3) + 1] << 8 : 0)) >> (b & 7)) & 7;
+}
+static inline void sa_ft_set(sa_code *c, int st, int t)
+{
+    int b = 3 * st, i = b >> 3, sh = b & 7;
+    uint16_t w = (uint16_t)(c->ft[i] | (i < 5 ? c->ft[i + 1] << 8 : 0));
+    w = (uint16_t)((w & ~(7u << sh)) | ((unsigned)(t & 7) << sh));
+    c->ft[i] = (uint8_t)w;
+    if (i < 5) c->ft[i + 1] = (uint8_t)(w >> 8);
+}
+const char *sa_ctype_name(int t);                  /* (Overfall FM) MAJ MIN 7 MAJ7 .. as the TYPE card says it */
+void sa_chord_label(int root, int type, char *out, int max);   /* "Fmaj7" */
+void sa_my_from(sa_harm *h, int prog);             /* MY CHORDS filled with a progression's chords (its first time) */
+void sa_step_chord(sa_groove *g, int layer, int step, const int *notes, int n);   /* MODE NOTE: keys together on a
+                                                    * step: the chord they make (its root, its type), fixed */
+int sa_chord_guess(const int *notes, int n, int *root);   /* the type the notes make (*root its root's note) */
+bool sa_ft_has(const sa_code *c, int step, int key, int note);   /* a step's own chord: the note one of its tones */
 static inline int sa_step_inv(const sa_code *c, int st)   /* a chord step's inversion (its sn: 1, 2; else 0) */
 {
     return c->sn[st] == 1 || c->sn[st] == 2 ? c->sn[st] : 0;

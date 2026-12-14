@@ -55,7 +55,9 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
    the steps follow the chord progression: the chord's notes lit, a lit key records the chord (and plays it) with
    itself as the lowest note (root, third or fifth: the inversion, kept as the chords change); the other keys do
    nothing. A chord played on MIDI: its lowest note picks. REC works the same. Turning MODE turns every step over
-   (a note to the chord there, a chord to its lowest note): none lost.
+   (a note to the chord there, a chord to its lowest note): none lost. In MODE NOTE, keys pressed together on a step
+   (or a chord on MIDI, or with REC) make that step's own chord, whatever the progression: its root and its type
+   (MAJ MIN 7 MAJ7 MIN7 DIM SUS2 SUS4, the nearest), e.g. F A C E: Fmaj7.
    EDIT is live: every change is in the loop at once. KNOB 1 STEP, KNOB 2 LENGTH (drums: ROLL, a hit split in X2 X3 X4 X6), KNOB 4 FILL on every EDIT page;
    FILL's CURR takes the track back to how EDIT found it (the cancel), SEQ is done.
 8. **Overfall's instruments and styles:** Overfall's own synths (analog, FM, physical models, wavetables, the tape keyboard) with its 389 instruments and its 16 drum kits; its 27 styles, from house to nu-metal, melodic EDM and trap, plus 14 more club styles, on Overfall's instruments too. Every synth voice runs from RAM (Felucca's own synth engines retired; a groove saved with one of their instruments gets its role's first instrument).
@@ -122,7 +124,7 @@ once you stop; a load stops the band (PLAY plays it). Two copies of each: a powe
 | PRESETS | the next track | |
 | FX | the track's next page; on HOME: opens the track picked (the GROOVE: its pages, ADD TRACK the last) | on HOME, a track's row: arms DELETE (SEQ deletes it) |
 | GLO | the MIXER (a column per track, PRESETS picks a track: KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO), STYLE, LIVE, then PATTERNS (KNOB 1 picks a pattern, KNOB 2 the ACTION: PLAY, SAVE, CLEAR, SONG, COMPOSE; SEQ does it) and CHAIN (the patterns in order, each for its bars) | |
-| SCL | the key, the scale (MINOR, MAJOR, DORIAN, PHRYGIAN, LYDIAN) and the chords; SCL again: CHORD (TRIADS, 7THS, 9THS), at once | |
+| SCL | the key, the scale (MINOR, MAJOR, DORIAN, PHRYGIAN, LYDIAN) and the chords: OFF (no progression: a new empty groove's), a progression, or MY CHORDS; on MY CHORDS SCL again: its chords (KNOB 1 which, 2 ROOT or a key, 3 TYPE: MAJ MIN 7 MAJ7 MIN7 DIM SUS2 SUS4 AUG 6 MIN6 9 MIN9 ADD9 7SUS4 M7B5, 4 COUNT up to 8); SCL again: CHORD (TRIADS, 7THS, 9THS), at once | |
 | SELECT | the tempo, from any page | |
 | ALGORITHM | | |
 | SEQ | enter: drops what waits on the next bar; on a page, its own (START, ADD TRACK, DELETE, PATTERNS, EDIT: done) | GENERATE: the track picked or open written new by the composer, from the next bar (the GROOVE: new chords and every track) |

@@ -252,6 +252,38 @@ int main(void)
         CHECK(sa_chordy(&g.s, &g.ed[ST]) && g.ed[ST].chord == ((1u << 0) | (1u << 3) | (1u << 10)),
               "MODE CHORD again: the chords back (%04x)", g.ed[ST].chord);
     }
+    /* (Overfall FM) MODE NOTE: keys together on a step, their chord (F A C E: Fmaj7), four notes from F */
+    {
+        sa_play(&g, false);
+        sa_chord_mode(&g, ST, false);
+        int nn[4] = {65, 69, 72, 76}, root = 0;
+        CHECK(sa_chord_guess(nn, 4, &root) == 3 && root == 65, "F A C E: Fmaj7 from F (root %d)", root);
+        int inv[3] = {64, 67, 72};                   /* (E G C: C major, its root C) */
+        CHECK(sa_chord_guess(inv, 3, &root) == 0 && root % 12 == 0, "E G C: C major (root %d)", root);
+        sa_step_chord(&g, ST, 6, nn, 4);
+        CHECK(((g.ed[ST].chord >> 6) & 1u) && sa_ft_get(&g.ed[ST], 6) == 3 && g.ed[ST].cmode == SA_CM_NOTE,
+              "step 7: Fmaj7, its own (type %d)", sa_ft_get(&g.ed[ST], 6));
+        sa_drop(&g);
+        sa_play(&g, true);
+        clear_log();
+        run_bars(&g, 1);
+        CHECK(LG.on[1][65 - 12 * 0] + LG.on[1][65 + 12] + LG.on[1][65 - 12] >= 1 && (LG.on[1][76] || LG.on[1][76 - 12] || LG.on[1][76 + 12]),
+              "its F and its E heard");
+        /* MY CHORDS: Fmaj7 then G, a bar each */
+        sa_play(&g, false);
+        g.s.harm.prog = SA_PROG_MY;
+        g.s.harm.myn = 2;
+        g.s.harm.bars = 1;
+        g.s.harm.my[0] = (uint8_t)(5 | 3 << 4);
+        g.s.harm.my[1] = (uint8_t)(7 | 0 << 4);
+        g.ed_harm = g.s.harm;
+        sa_play(&g, true);
+        run_bars(&g, 1);
+        CHECK(g.chord_nt == 4 || g.chord_nt == 3, "MY CHORDS: its notes (%d)", g.chord_nt);
+        char nm[12];
+        sa_chord_label(5, 3, nm, sizeof nm);
+        CHECK(!strcmp(nm, "Fmaj7"), "the label: Fmaj7 (%s)", nm);
+    }
 
     /* the gate: a held chord cut to 8ths by its volume, no new notes */
     sa_play(&g, false);

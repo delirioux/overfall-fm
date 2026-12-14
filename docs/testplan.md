@@ -59,6 +59,11 @@ cracks.
 - [ ] REC on PAD (MODE CHORD): the chord's notes lit as the chords change; a key records the chord on the step; a chord
       from a MIDI keyboard: its lowest note the chord's.
 
+- [ ] A new empty groove: CHORDS OFF (SCL); a composed track stays on the key's chord.
+- [ ] SCL > CHORDS on MY CHORDS: filled with the progression before it; SCL: its page, ROOT TYPE COUNT and a key as the
+      root; Fmaj7 and G a bar each heard, outside the key too; EVOLVE leaves them.
+- [ ] EDIT, MODE NOTE: F A C E together on a step: Fmaj7 on it (the hint says so), heard whatever the chords do.
+
 ## 5. Siren Space and drums
 
 - [ ] Tracks placed round you as before (four virtual speakers): front, sides, back still told apart; ORBIT smooth.

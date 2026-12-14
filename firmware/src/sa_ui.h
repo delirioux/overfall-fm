@@ -176,7 +176,7 @@ typedef struct {
     bool home_down;
     int oct;
     int key_sent[27];
-    struct { int16_t id, ms; int8_t st, layer; uint8_t on, done, midi, pitch; } eh[SV_EH];   /* (Overfall FM) EDIT: a key
+    struct { int16_t id, ms; int8_t st, layer; uint8_t on, done, midi, pitch, wait; } eh[SV_EH];   /* (Overfall FM) EDIT: a key
                                           * or a MIDI note down, its step, how long; on its release: the step's note (again:
                                           * longer); held SV_EDIT_HOLD: off */
     int8_t key_home[27];                  /* (Overfall FM) a key HOME's picked track played: its layer, or -2 - the drum voice; -1 none */
@@ -235,6 +235,8 @@ typedef struct {
     bool menu4, ss_start;                 /* MENU's fourth page: SESSIONS; opened from the start page (LOAD A GROOVE) */
     bool arm_chain;                       /* the groove armed (set_next) is the CHAIN's next, not one picked by hand */
     bool key2;                            /* (Overfall FM) KEY's second page (FX): CHORD, the chords' notes */
+    bool key3;                            /* (Overfall FM) KEY's MY CHORDS page (CHORDS on MY CHORDS: SCL from KEY) */
+    int myslot;                           /* (its chord picked, 0..7) */
     bool started;                         /* a groove taken up since power-on (CONTINUE LAST GROOVE: back to it) */
     int set_slot, set_act;                /* SETS: the set picked, the action (SV_SA_*) */
     int req_act, req_slot;                /* REC on SETS: what the glue is to do (req_act -1: nothing) */

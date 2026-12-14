@@ -815,6 +815,17 @@ int main(int argc, char **argv)
         CHECK(g.ed_harm.scale == SA_SC_LYDIAN && !strcmp(sa_scale_name(SA_SC_LYDIAN), "LYDIAN"), "SCALE: LYDIAN last");
         g.ed_harm.scale = sc;
     }
+    {   uint8_t pg = g.ed_harm.prog, myn = g.ed_harm.myn;   /* (Overfall FM) MY CHORDS: its page between KEY and KEY 2 */
+        sv_knob(&ui, SV_K3, SA_PROG_MY - g.ed_harm.prog);
+        CHECK(g.ed_harm.prog == SA_PROG_MY && g.ed_harm.myn >= 1, "CHORDS: MY CHORDS, filled (%d)", g.ed_harm.myn);
+        press(SV_B_SCL);
+        CHECK(ui.key3 && !ui.key2, "SCL: MY CHORDS");
+        sv_knob(&ui, SV_K3, 3);
+        sv_knob(&ui, SV_K4, 2);
+        shot("17a_my_chords");
+        g.ed_harm.prog = pg, g.ed_harm.myn = myn;
+        ui.key3 = false;
+    }
     press(SV_B_SCL);                               /* (Overfall FM) KEY 2: CHORD, SCL's second page */
     {   sv_card c[4];
         sv_knob(&ui, SV_K1, 2);
