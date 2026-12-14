@@ -6,7 +6,7 @@ cracks.
 ## How to test
 
 - Build: the latest dev CI build (0.5), CORE 1 ON unless a step says otherwise.
-- MENU > DIAG ON throughout. Note per test: WORST (with SEQ, NOTE, VOICE), MISS, and how often LIFEGUARD's red dot blinks (top centre)
+- MENU > DIAG ON throughout. Note per test: WORST (with SEQ, NOTE, VOICE), MISS, and how often LIFEGUARD's dot blinks (top centre) and in which colour (yellow, blue, orange, red)
   shows.
 - DIAG off and on again between tests: that resets WORST.
 - A failed step: write under it what you did and what happened.
@@ -16,7 +16,7 @@ cracks.
 - [x] THE DEMO from start to end: no crack, no spike. WORST under 100 %, MISS 0. (The emulator's estimate: worst
       half 92 % on two cores.)
 - [ ] The heavy test song (DRUMS, PAD, CHORDS, ARP and more): no crack at the pattern starts or in the middle.
-- [ ] A busy groove of each kind: HOUSE, 80S POP, EURODANCE, DRUM & BASS, BREAKS, FANFARE: no crack; LIFEGUARD's red dot
+- [ ] A busy groove of each kind: HOUSE, 80S POP, EURODANCE, DRUM & BASS, BREAKS, FANFARE: no crack; LIFEGUARD's dot
       blinking at most now and then, the music still sounding whole.
 - [ ] The same busy groove with CORE 1 OFF: notes held back more often, still no crack.
 - [ ] DIAG > BENCH (KNOB 2): runs through, the groove stops and comes back with its own instruments afterwards. Send the

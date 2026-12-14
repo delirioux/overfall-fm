@@ -80,6 +80,8 @@ static volatile uint16_t lm_now;                   /* (Overfall FM) the load mod
 static int32_t lm_inc;                            /* (Overfall FM, CPU) the voices started (+) and faded (-) since
                                                    * lm_now: their cost, so a note asks the model in a few steps, not
                                                    * a split worked out again (voice.c lm_quick) */
+static uint32_t lm_tails, lm_cuts;                /* (Overfall FM) LIFEGUARD's: tails out on a bar line (voice.c),
+                                                   * voices cut by a half's deadline (audio.c); held: lm_held */
 static uint8_t lm_bar;                            /* (Overfall FM, CPU) this half has a bar line: the model's cap
                                                    * lower by its own work (voice.c) */
 static uint16_t lm_mc[6], lm_vc[6];               /* (each part's cost of one voice more as of lm_now, part and all;

@@ -199,7 +199,11 @@ OFS_FN static uint32_t lm_quick(int add)
 OFS_FN static int voice_full(const track_t *t)
 {
     uint32_t n = voices_busy();
-    if (n >= NVOICE_BUDGET || (n >= 4u && voice_load_q8 >= VOICE_LOAD_CAP && !sa_bench)) return 1;
+    if (n >= NVOICE_BUDGET) return 1;                   /* (the budget: a voice taken over, not one held back) */
+    if (n >= 4u && voice_load_q8 >= VOICE_LOAD_CAP && !sa_bench) {   /* (the load measured: held back, counted) */
+        lm_held++;
+        return 1;
+    }
     int p = t ? (int)(t - trk) : -1;
     if (!sa_bench && n >= 2u && lm_quick(p) > LM_CAP - (lm_bar ? LM_BAR : 0u)) {
         lm_held++;
@@ -279,6 +283,7 @@ OFS_FN static void voice_bar_clear(void)
         if (!old) return;
         OFS_FAR(voice_kill)(old);
         lm_inc -= lm_vc[op];                            /* (its cost gone) */
+        lm_tails++;                                     /* (LIFEGUARD: a tail out on the bar line) */
     }
 }
 

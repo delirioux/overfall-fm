@@ -169,7 +169,8 @@ typedef struct {
     int hot, hot_ms;                      /* the knob just turned (its card lit); 9: the chip */
     char msg[32];
     int msg_ms;
-    int busy_ms;                 /* (Overfall FM) LIFEGUARD held notes back or let voices go: the head's red dot, this long */
+    int busy_ms;                 /* (Overfall FM) LIFEGUARD at work: the head's dot, this long */
+    uint8_t busy_kind;           /* (its strongest step meanwhile: 1 HOLD, 2 TAILS, 3 SHED, 4 CUT: the dot's colour) */
     uint8_t msg_s;                        /* (Overfall FM, Overfall's MESSAGES) how long an on-screen message stays: SV_MSG_S[] */
     int home_ms;
     bool home_down;

@@ -21,7 +21,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
   bar, and what it went on); the sequencer from RAM, each bar worked out ahead a slice at a time, a full 1 over two
   halves; BASS and PAD at half rate; Siren Space lighter (no height, four virtual speakers); the drums slimmed
 - **LIFEGUARD** (0.5): a note dropped rather than a crack (a load model before each note, the measured load, the bar
-  line's tails, the voice budget, SHED, a deadline inside every half); a red dot blinks while it works
+  line's tails, the voice budget, SHED, a deadline inside every half); a dot blinks while it works, its colour the step it took
 - **Cleaned up:** Felucca's song chain and the user sample slots off (some 14 KB of RAM back), Felucca's web editor out
   of the repo; ARC's WASH removed (no reverb throw on the build's last bar)
 

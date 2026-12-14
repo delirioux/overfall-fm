@@ -114,12 +114,12 @@ static void shed_voice_k(int now)
     if (best) {
         voice_kill(best);
         if (now) best->env = 1 << 16;                  /* (env_tick stage 4: out on the next block's step) */
-        shed_count++;
+        if (now) lm_cuts++; else shed_count++;
         return;
     }
     if (OFS_FAR(ofs_side_shed)(0) || OFS_FAR(ofs_side_shed)(1)) {        /* (Overfall FM) ARP's and SFX's voices, outside the parts: one
                                                         * let go, else one held, before a part's held note */
-        shed_count++;
+        if (now) lm_cuts++; else shed_count++;
         return;
     }
     for (p = 0; p < NPART; p++) {
@@ -137,7 +137,7 @@ static void shed_voice_k(int now)
     if (best) {
         voice_kill(best);
         if (now) best->env = 1 << 16;
-        shed_count++;
+        if (now) lm_cuts++; else shed_count++;
     }
 }
 
