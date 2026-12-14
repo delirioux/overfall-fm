@@ -3,8 +3,8 @@
 - **Tracks built up one by one:** an empty groove has none; ENV opens ADD TRACK (DRUMS, BASS, CHORDS, LEAD, ARP, SFX),
   SEQ adds the one picked; FX held on a track, then SEQ, deletes it. Generated grooves, styles and songs use only some of them.
 - **ARP and SFX:** two new tracks on Overfall voices of their own, outside Felucca's four parts: a chord arpeggiated,
-  and an FX sound now and then. Each with its own pages, volume, mute and solo; the MIXER has six channels.
-- **The right sounds per track:** INSTR turns through what suits the track; FX sounds only on SFX (a LEAD is never AIR).
+  and an FX instrument now and then. Each with its own pages, level, mute and solo; the MIXER has six channels.
+- **The right instruments per track:** INSTR turns through what suits the track; FX instruments only on SFX (a LEAD is never AIR).
 - **More Overfall, less Sardine:** GENERATE is SEQ held (the track picked or open; the GROOVE: new chords and every
   track), a new take each time; KNOB 4 DENSITY (on DRUMS Overfall's BEAT, on BASS its BASS LINE). Styles, COMPOSE, STEP BY STEP and power-on have the composer
   write every track, each style with its own beat and bass line (Overfall's). EVOLVE works as Overfall's: every 4 bars
@@ -16,7 +16,7 @@
   EDIT is live, as every step sequencer's: a change is in the loop at once, nothing waits for SEQ. SEQ is done; FILL's
   CURR (KNOB 4 on every EDIT page) is the cancel. A drum's KNOB 2 is its LENGTH (a rest turned up: a hit), KNOB 3 SOLO.
 - **An instrument changed while the CHAIN plays** (a track's INSTR or TYPE, a drum's, the KIT) is the same in every
-  pattern of the CHAIN, as Overfall's sounds are the song's.
+  pattern of the CHAIN, as Overfall's instruments are the song's.
 - **Plucked sounds quieter:** as loud at their strike as a held sound, they stood out: down by how fast they die
   away, up to 5 dB (a PLUCK at least 3 dB).
 - **The installers say which build they write** before Install is pressed (the release's points to dev's test build),
@@ -53,11 +53,11 @@
   (the busiest half: where in the bar, and what it went on).
 - **DRUM EDIT on EDIT** (after fm1-loom's steps): the white keys the 16 steps, the black keys the drums, ACCENT,
   CHANCE, ROLL and NUDGE on a held step; KIT, TUNE, TONE, DECAY and LEVEL on FX.
-- **The sounds sorted by how they sound** on INSTR; TYPE back gives a track the sound it had in that type. One
+- **The instruments sorted by how they sound** on INSTR; TYPE back gives a track the instrument it had in that type. One
   CHORDS track, as one ARP. ARP's MODE goes round.
 - **ARC's cadence:** the build's last bar on V7, the drop home to i (every other time by VI first).
 - **THE DEMO:** GLIDE BASS in the opening, VELVET SUB in NU-METAL, a lead and moving chords in LO-FI.
-- **Leaner:** Felucca's own synth engines and Sardine's 75 sounds retired (the club styles play Overfall's sounds),
+- **Leaner:** Felucca's own synth engines and Sardine's 75 instruments retired (the club styles play Overfall's instruments),
   HOME's VIEW and the key pressure gone: some 125 KB of flash back.
 - Patterns saved by 0.1 are not read (the pattern format changed).
 

@@ -11,7 +11,7 @@ build a groove track by track, save what you hear as patterns, and chain the pat
 help, a composer writes a part for a track, or a whole groove. It is not tied to one genre: you can make any kind of
 music with it.
 
-It brings [Overfall](https://github.com/delirioux/overfall)'s sounds, styles and workflow to the FM-1, on top of
+It brings [Overfall](https://github.com/delirioux/overfall)'s instruments, styles and workflow to the FM-1, on top of
 [Felucca](https://github.com/hugelton/Felucca), built on the experience of [Sardine](https://github.com/delirioux/sardine).
 
 > **Status:** 0.5. The test build follows the dev branch: it changes often and is not a release.
@@ -33,12 +33,12 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
 1. **Tracks:** a GROOVE track on top, then up to six tracks, built up one by one: DRUMS, BASS, CHORDS, LEAD, ARP (a
    chord arpeggiated: UP, DOWN, UP-DN, DN-UP, CONVRG, DIVRG, RANDOM, THUMB, PINKY, STRUM, 2+1 and 3+1, two or three
    notes at once then one) and SFX (risers, impacts, textures, by hand only: the composer never adds it). An empty
-   groove has none; a generated one only some. Each has its own sound, pages, volume, mute and solo. A synth track's FX pages: TRACK, SOUND (CUTOFF,
-   RESO, DRIVE, ENV), ARP, GATE, SPACE, PUMP, FEEL, FEEL 2, MANUAL. Its sound's fine-tuning is SOUND EDIT: SEQ on SOUND,
+   groove has none; a generated one only some. Each has its own instrument, pages, level, mute and solo. A synth track's FX pages: TRACK, SOUND (CUTOFF,
+   RESO, DRIVE, ENV), ARP, GATE, SPACE, PUMP, FEEL, FEEL 2, MANUAL. Its instrument's fine-tuning is SOUND EDIT: SEQ on SOUND,
    then FX turns the engine's pages, as Overfall's (FM: ALGO, RATIOS, LEVELS, DECAYS, SUSTAINS, AMP, OP 1 to OP 4 on the
    knobs; ANALOG: OSC, CHARACTER, FILTER, FILTER ENV, AMP ENV; PHYSICAL, WAVETABLE and TAPE theirs), HOME back to SOUND.
    Drawn: the envelopes' shapes (the stage turned lit), FM's operators and who modulates whom (ALGO: CHAIN, 2 PAIRS,
-   3 TO 1, 1 TO 3), a bar or an envelope each. At once, the edited cards lit; the edits stay with that sound on that track, in the pattern and the session. A
+   3 TO 1, 1 TO 3), a bar or an envelope each. At once, the edited cards lit; the edits stay with that instrument on that track, in the pattern and the session. A
    setting that does nothing on a track is hidden. DRUM EDIT (after fm1-loom's steps): EDIT on DRUMS (again: out); the white
    keys the 16 steps (a tap a hit on or off; held, its tricks on the knobs: ACCENT, CHANCE 100 to 25 %, ROLL, NUDGE),
    the black keys the drums (KICK first: picked and heard); KNOB 1 the drum, 2 SOLO, 4 FILL; STEPS shows two rows of eight, the drum's hits filled, the
@@ -53,7 +53,7 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
    A key: the shortest note; again: a sixteenth longer, up to the bar's end; held: off. MIDI in works the same.
    EDIT is live: every change is in the loop at once. KNOB 1 STEP, KNOB 2 LENGTH (drums: ROLL, a hit split in X2 X3 X4 X6), KNOB 4 FILL on every EDIT page;
    FILL's CURR takes the track back to how EDIT found it (the cancel), SEQ is done.
-8. **Overfall's sounds and styles:** Overfall's own synths (analog, FM, physical models, wavetables, the tape keyboard) with its 389 sounds and its 16 drum kits; its 27 styles, from house to nu-metal, melodic EDM and trap, plus 14 more club styles, on Overfall's sounds too. Every synth voice runs from RAM (Felucca's own synth engines retired; a groove saved with one of their sounds gets its role's first sound).
+8. **Overfall's instruments and styles:** Overfall's own synths (analog, FM, physical models, wavetables, the tape keyboard) with its 389 instruments and its 16 drum kits; its 27 styles, from house to nu-metal, melodic EDM and trap, plus 14 more club styles, on Overfall's instruments too. Every synth voice runs from RAM (Felucca's own synth engines retired; a groove saved with one of their instruments gets its role's first instrument).
 9. **Siren Space:** every track has its own place around you, on its SPACE page: ANGLE (round and round, past +180 to
    -175), DIST, SPEED (16 BARS to 1/8 BAR, 4 BARS at first) and MOVE (STILL, ORBIT, SWAY, FLY-BY); the GROOVE's SPACE
    page: CUES, how strong the cues are (at 0 plain panning).
@@ -69,7 +69,7 @@ What the FM-1 plays at once:
 - In all, up to 21 synth voices and 4 ringing drums, at 44.1 kHz, rendered in halves of 128 samples (2.9 ms).
 - **Two cores:** the tracks are shared out over the FM-1's two cores (MENU > SYSTEM > CORE 1).
 
-Expensive sound is expensive. Every voice costs the chip time, and not every sound costs the same: a drum ringing,
+Expensive sound is expensive. Every voice costs the chip time, and not every instrument costs the same: a drum ringing,
 an FM voice and the tape keyboard cost the most; a wavetable voice the least. To give you more, BASS and PAD voices
 run at half the sample rate (their sound lives low), the sequencer runs from RAM, and the notes of each bar are
 worked out ahead, a slice at a time, so the bar line costs little extra.
@@ -132,14 +132,14 @@ keys and the notes it plays full lit; muted (or out by a SOLO): only the chord, 
 
 **ADD TRACK**, the GROOVE's last page (ENV opens it from anywhere), as Overfall's: DRUMS, or a role of your choosing
 (BASS, CHORDS, PAD, LEAD, PLUCK, ARP, SFX), as often as you like (four ARPs, two leads ...) up to six tracks: DRUMS
-and five more. PRESETS or KNOB 1 picks, SEQ adds it (SEQ enters everywhere): it gets the style's sound of that kind (a
-second one of a role: another sound), the composer writes its part by its role, it plays from the next bar, HOME shows
+and five more. PRESETS or KNOB 1 picks, SEQ adds it (SEQ enters everywhere): it gets the style's instrument of that kind (a
+second one of a role: another instrument), the composer writes its part by its role, it plays from the next bar, HOME shows
 it picked. A composed LEAD moves on in 4-bar phrases (the motif, the motif moved, an answer, home to the root), on
-over the CHAIN's patterns; steps you edit play as written. To delete one: FX held on its row, then SEQ within two seconds. A track's INSTR turns through the sounds its
+over the CHAIN's patterns; steps you edit play as written. To delete one: FX held on its row, then SEQ within two seconds. A track's INSTR turns through the instruments its
 role suits: LEAD the leads, keys and pads; CHORDS and PAD keys and pads; BASS the basses; PLUCK and ARP keys and leads;
-SFX the FX sounds (an FX sound goes nowhere else). The **MIXER** is Overfall's: a column for each track in the groove, PRESETS picks a track, the knobs its LEVEL, PUMP, ENERGY and ON / MUTE / SOLO.
+SFX the FX instruments (an FX instrument goes nowhere else). The **MIXER** is Overfall's: a column for each track in the groove, PRESETS picks a track, the knobs its LEVEL, PUMP, ENERGY and ON / MUTE / SOLO.
 
-**COMPOSE A GROOVE**, step by step as Overfall's: STYLE, KEY+TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead sounds and
+**COMPOSE A GROOVE**, step by step as Overfall's: STYLE, KEY+TEMPO (key, scale, tempo, time), TRACKS (the bass, chords and lead instruments and
 the kit; the composer may add more tracks, an ARP now and then), CHORDS (the progression, and Overfall's BEAT and BASS LINE on
 KNOBs 3 and 4), DONE; each step starts filled in from the style. The scales turn MINOR, MAJOR, DORIAN, PHRYGIAN, LYDIAN. A
 PERC row's cowbell plays twice a pattern at most. On a track, KNOB 4 is Overfall's BEAT on DRUMS, BASS LINE on BASS and DENSITY on the others (fewer or more notes); each
@@ -152,7 +152,7 @@ HOME again: MIDI OUT (every track with its channel: PRESETS picks, KNOB 1 the ch
 ## Credits
 
 - [Felucca](https://github.com/hugelton/Felucca) 1.8.4 by hugelton: the firmware underneath.
-- [Overfall](https://github.com/delirioux/overfall): its synths, sounds, styles and workflow.
+- [Overfall](https://github.com/delirioux/overfall): its synths, instruments, styles and workflow.
 - [fm1-loom](https://github.com/charlesvestal/fm1-loom) by Charles Vestal: DRUM EDIT is built after its steps;
   [fm1-base](https://github.com/charlesvestal/fm1-base), his platform layer of the FM-1 firmwares.
 - [Sardine](https://github.com/delirioux/sardine): the experience it grew from.

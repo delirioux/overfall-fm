@@ -19,7 +19,7 @@ cracks.
 - [ ] A busy groove of each kind: HOUSE, 80S POP, EURODANCE, DRUM & BASS, BREAKS, FANFARE: no crack; LIFEGUARD's red dot
       blinking at most now and then, the music still sounding whole.
 - [ ] The same busy groove with CORE 1 OFF: notes held back more often, still no crack.
-- [ ] DIAG > BENCH (KNOB 2): runs through, the groove stops and comes back with its own sounds afterwards. Send the
+- [ ] DIAG > BENCH (KNOB 2): runs through, the groove stops and comes back with its own instruments afterwards. Send the
       table: the model is checked against it.
 - [ ] DIAG off: the header shows no CPU, the screen as fast as before.
 
@@ -33,7 +33,7 @@ cracks.
       (Trugschluss), the tonic one bar later.
 - [ ] ARC OFF: the progression loops as before.
 
-## 3. Tracks and sounds
+## 3. Tracks and instruments
 
 - [ ] ADD TRACK: with a CHORDS track in, CHORDS is passed over; SEQ on it says ONE CHORDS TRACK ONLY. PAD can still
       go in.
@@ -41,7 +41,7 @@ cracks.
 - [ ] INSTR steps through the instruments from dark and soft to bright and hard, engine by engine.
 - [ ] A new PAD from the composer sits an octave lower and plays three notes per chord (7THS/9THS too).
 - [ ] BASS and PAD sound as they did (half rate): no dullness on a bass, a pad's top still fine.
-- [ ] The Sardine sounds (OVERFALL patches) play in their styles: none silent, none far too loud.
+- [ ] The Sardine instruments (OVERFALL patches) play in their styles: none silent, none far too loud.
 
 ## 4. Editors and pages
 
