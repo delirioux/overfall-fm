@@ -42,7 +42,7 @@ a key                              screen 841a2d93 sound 5c2aeee4 page 5 bpm 120
 MIDI note                          screen 428e6eb3 sound 61ba43a5 page 5 bpm 120
 stopped, tails                     screen 9a5e4df6 sound 17b4a16c page 0 bpm 120
 HOME held: start page              screen 3a658005 sound 6abc9dc5 page 8 bpm 120
-MENU                               screen 7ce67208 sound 3a0addc5 page 3 bpm 120
+MENU                               screen d7009c57 sound 3a0addc5 page 3 bpm 120
 MIDI OUT                           screen a36e2e84 sound 3a0addc5 page 3 bpm 120
 SYSTEM                             screen 8c005fbc sound 3a0addc5 page 3 bpm 120
 SESSIONS                           screen 711ea029 sound 3a0addc5 page 3 bpm 120
@@ -53,40 +53,40 @@ style HOUSE                        screen 51e75395 sound cd77ec48 page 3 bpm 124
 style TECH HOUSE                   screen d5f850a5 sound 95e14ca1 page 3 bpm 125
 style DEEP HOUSE                   screen 2ed84cc0 sound 21a87eb8 page 3 bpm 121
 style FRENCH DISCO                 screen 6de061a5 sound 925be60d page 3 bpm 119
-style EURODANCE                    screen b3f9a228 sound d13021fc page 3 bpm 136
+style EURODANCE                    screen 7fb5d2b0 sound d13021fc page 3 bpm 136
 style TRANCE                       screen 309e47f4 sound 97788953 page 3 bpm 137
 style AMBIENT TECHNO               screen 333ddf00 sound 3cd12d95 page 3 bpm 120
 style OLDSKOOL                     screen 9a329752 sound 696ccda6 page 3 bpm 126
 style 80S POP                      screen f8ea1542 sound e7e05681 page 3 bpm 110
 style SYNTHWAVE                    screen 6913f628 sound feca8885 page 3 bpm 98
-style LO-FI                        screen e0b229fc sound 33a58eff page 3 bpm 82
+style LO-FI                        screen d679a464 sound 33a58eff page 3 bpm 82
 style LATIN                        screen d5ae3410 sound 3350657c page 3 bpm 98
 style JAZZ                         screen c4bc917f sound 43c60a9f page 3 bpm 119
 style CHAMBER                      screen 1e7f63d9 sound caee5c92 page 3 bpm 74
 style DRUM & BASS                  screen 21aed338 sound d3f2d1df page 3 bpm 170
-style SURPRISE ME                  screen 3d8dfb3e sound 515d3849 page 3 bpm 117
+style SURPRISE ME                  screen 544b9f26 sound 515d3849 page 3 bpm 117
 style BIG BAND                     screen 1b5d6a9d sound 7e006857 page 3 bpm 149
 style FANFARE                      screen d906f170 sound 8a0f0724 page 3 bpm 111
 style LOUNGE                       screen 1aefc606 sound 426fad29 page 3 bpm 122
 style AMBIENT                      screen 0e1c35ae sound fbcb3178 page 3 bpm 70
 style COSMIC SYNTH                 screen 6c50daa3 sound e973e0b2 page 3 bpm 104
-style BOSSA NOVA                   screen c39714b2 sound 94f4ac38 page 3 bpm 95
+style BOSSA NOVA                   screen fa02cede sound 94f4ac38 page 3 bpm 95
 style DOWNTEMPO                    screen 59d58eca sound 76b74d82 page 3 bpm 88
 style NU-METAL                     screen 839b3c9e sound bf70de84 page 3 bpm 100
 style NU-METAL BALLAD              screen 3e4f58db sound b56fe3ca page 3 bpm 70
 style NIGHT                        screen 4d40110a sound 9859ed1e page 3 bpm 99
-style FILTER                       screen 404a046d sound 9cd5cbc2 page 3 bpm 125
+style FILTER                       screen ffd8d11d sound 9cd5cbc2 page 3 bpm 125
 style MINIMAL                      screen ae889130 sound 66ae2ca6 page 3 bpm 124
 style TECHNO                       screen 50f92791 sound 16b45484 page 3 bpm 131
 style HARD                         screen bd16e8ec sound 49793ace page 3 bpm 141
 style GABBER                       screen a1db5e71 sound 4f1770a3 page 3 bpm 177
 style ACID                         screen 1b27e810 sound c2f3f7aa page 3 bpm 130
-style PROG                         screen b44c3a38 sound 7cd1c5e5 page 3 bpm 124
+style PROG                         screen 1c8d38f8 sound 7cd1c5e5 page 3 bpm 124
 style AFRO                         screen bea8f573 sound ef6d0452 page 3 bpm 124
 style GARAGE                       screen 01102a2b sound b74a9098 page 3 bpm 134
 style BREAKS                       screen 7c606fa5 sound c7c139c6 page 3 bpm 132
 style DUB                          screen 6998dbdb sound 3c446b82 page 3 bpm 122
-style ELECTRO                      screen 5707e4ee sound 1defb6ef page 3 bpm 130
+style ELECTRO                      screen 162a40de sound 1defb6ef page 3 bpm 130
 style HAPPY                        screen 5c33e109 sound 414e8392 page 3 bpm 142
 style MELODIC EDM                  screen 3ec7be2d sound 9ee29617 page 3 bpm 88
 style TRAP                         screen d6d729e6 sound 4a0ba981 page 3 bpm 138

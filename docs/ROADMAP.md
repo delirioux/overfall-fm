@@ -27,15 +27,15 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 
 ## Next
 
-1. **0.5 out:** the test plan (docs/testplan.md) on the FM-1: THE DEMO through with DIAG on and MISS 0, the pause,
-   the CHAIN after a reload; the credits page (fm1-loom); then dev to main.
+1. **The rest of the test plan** (docs/testplan.md) on the FM-1: the pause, the CHAIN after a reload, DRUM EDIT
+   (0.5.1: THE DEMO through with DIAG on, MISS 0).
 2. **Eight tracks**, as far as the CPU allows: each track more is voices LIFEGUARD has to make room for.
 3. **More of Overfall's FM instruments.**
 4. **Overfall's pedals on each track** (below).
 5. **The rest of Overfall's track and GLO pages.**
 6. **Docs:** the manual; then 1.0.
 
-Done of the first list (0.1, 0.5; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
+Done of the first list (0.1, 0.5, 0.5.1; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
 STEP with time signatures, the start page, REC, LIVE and the held moves, the cheat sheet.
 
 ## Overfall's instruments and styles (in)

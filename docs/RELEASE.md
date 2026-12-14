@@ -1,3 +1,17 @@
+# Overfall FM 0.5.1
+
+- **THE DEMO through without a crack:** on the FM-1, all of it with DIAG on: MISS 0, WORST 99 %. The bar line's own
+  work was the last spike: the load model now asks a few steps per note (its split worked out once a half), the bar
+  is checked ahead on its last tick, a full 1 spreads over two halves, and in a half with a bar line LIFEGUARD's
+  limit is lower; inside every half a deadline lets voices go rather than finish late.
+- **LIFEGUARD's red dot** blinks at the top of the screen while it holds notes back or lets voices go (it was a
+  message in the footer).
+- **MENU > CREDITS** (HOME after DIAG): who it is built on, rolling up the screen; CREDITS.md and the README list it.
+- **One name for one thing:** LEVEL for a track's level everywhere (three cards said VOLUME), RESO on SOUND EDIT as
+  on FX, DIVERGE and OFFBEAT written out; kits without KIT in their names (Overfall's SOFT KIT is PLUSH, its LO-FI
+  KIT VINYL); the docs say instrument for what a track plays (INSTR) and sound for how it sounds (SOUND, SOUND EDIT).
+- **DIAG's WORST** says where in the bar it was and what the sequencer spent: the bar line, the slices, the notes.
+
 # Overfall FM 0.5
 
 - **Tracks built up one by one:** an empty groove has none; ENV opens ADD TRACK (DRUMS, BASS, CHORDS, LEAD, ARP, SFX),
