@@ -512,8 +512,8 @@ static const sas_style SAS_STYLE[] = {
      {"808 BASS", "808 BASS"}, {"E PIANO", "WARM PAD"}, {"SOFT LEAD", "KALIMBA"}, "HAT"},
     {"CINEMATIC", "WIDE CHORDS, FEW DRUMS", 66, 74, {SA_KIT_OF0 + 13, SA_KIT_OF0 + 4}, SA_SC_MINOR, 0, 0, 100, 85, 0,
      {"DEEP DRONE", "SUB BASS"}, {"REEL STRINGS", "HALO PAD"}, {"GRAND PIANO", "AIR"}, "HAT"},
-    {"SCIFI", "ARP AND CHORDS, NO DRUMS", 84, 92, {SA_KIT_OF0 + 4, SA_KIT_OF0 + 4}, SA_SC_MINOR, 0, 0, 100, 90, 20,
-     {"MOOG ROUND", "SUB BASS"}, {"JUNO PAD", "STRING MACHINE"}, {"CS BRASS", "AIR"}, "HAT"},
+    {"SCIFI", "SLOW, DARK, AN ARP, NO DRUMS", 64, 72, {SA_KIT_OF0 + 4, SA_KIT_OF0 + 4}, SA_SC_PHRYGIAN, 0, 0, 100, 70, 30,
+     {"MOOG ROUND", "SUB BASS"}, {"CS BRASS", "JUNO PAD"}, {"CS BRASS", "AIR"}, "HAT"},
 };
 #define SAS_NSTYLES ((int)(sizeof SAS_STYLE / sizeof SAS_STYLE[0]))
 static inline int sas_nstyles(void) { return SAS_NSTYLES; }
@@ -550,10 +550,11 @@ static const struct { const char *name; uint8_t ds, bs; } SAS_BEAT[] = {
     {"MELODIC EDM", SA_DS_FOUR, SA_BS_SUSTAIN}, {"TRAP", SA_DS_TRAP, SA_BS_808}};
 /* (Overfall FM) a style's own TRACKS (bits: DRUMS BASS CHORD LEAD ARP SFX): drop taken out, add put in, whatever was
  * picked (an empty groove stays empty); its chords' notes (SA_CX_*, 0xFF: as rolled); ARP's sound (0: a chord sound) */
-static const struct { const char *name; uint8_t drop, add, chx; const char *arp; } SAS_TRK[] = {
-    {"CHAMBER", 0x01, 0x00, 0xFF, 0},                           /* NO DRUMS */
-    {"CINEMATIC", 0x00, 0x04, SA_CX_9THS, 0},                   /* the chords always, wide */
-    {"SCIFI", 0x2B, 0x14, SA_CX_7THS, "SYNTHWAVE ARP"}};           /* the chords and the ARP, nothing else */
+static const struct { const char *name; uint8_t drop, add, chx; const char *arp; uint8_t arate; } SAS_TRK[] = {
+    {"CHAMBER", 0x01, 0x00, 0xFF, 0, 0},                        /* NO DRUMS */
+    {"CINEMATIC", 0x00, 0x04, SA_CX_9THS, 0, 0},                /* the chords always, wide */
+    {"SCIFI", 0x2B, 0x14, SA_CX_9THS, "COLD PLUCK SAW", SA_RATE_8}};   /* the chords and the ARP alone, slow: CS brass,
+                                                                * phrygian, a cold arp in eighths */
 static inline int sas_trk_of(const char *name)
 {
     for (unsigned i = 0; i < sizeof SAS_TRK / sizeof SAS_TRK[0]; ++i) {
@@ -658,6 +659,7 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
         c->arate = (uint8_t)(SAS_R(3) ? SA_RATE_16 : SA_RATE_8);
         c->arange = (uint8_t)(1 + SAS_R(2));
         c->agate = (uint8_t)(40 + SAS_R(4) * 10);
+        if (tk >= 0 && SAS_TRK[tk].arate) c->arate = SAS_TRK[tk].arate;   /* (the style's own ARP rate) */
         s->pl[SA_PART_ARP].on = 2;
     }
     {   /* (Overfall FM) SFX: one of the FX sounds */

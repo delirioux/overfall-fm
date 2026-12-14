@@ -91,4 +91,4 @@ style HAPPY                        screen 55facd59 sound 1586fdd6 page 3 bpm 142
 style MELODIC EDM                  screen 3cc1ea25 sound 0e8bdfa2 page 3 bpm 88
 style TRAP                         screen eabf897e sound ae9ea871 page 3 bpm 138
 style CINEMATIC                    screen 0e9656d5 sound 26c90aad page 3 bpm 66
-style SCIFI                        screen a9a8e089 sound 808b886e page 3 bpm 92
+style SCIFI                        screen 476c281f sound 4075c76e page 3 bpm 72
