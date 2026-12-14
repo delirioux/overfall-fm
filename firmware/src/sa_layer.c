@@ -2344,7 +2344,9 @@ static void do_tick(sa_groove *g)
         emit(g, 1, SA_PART_DRUMS, sa_dv_gm(t ? SA_DV_RIM : SA_DV_CLAVE), t ? 90 : 120);   /* (the count-in: a click a
                                                                                           * beat, the 1 higher) */
     float tf = tick_frames(g);
-    if (t == bar_ticks(g) / 2 && g->arr_fill && !g->fill_on) {   /* ARC: a roll on the last half bar */
+    if (t == bar_ticks(g) / 2 && g->arr_fill && !g->fill_on && !g->s.dmute && sa_track_in(g, 0)) {   /* ARC: a roll on
+                                                    * the last half bar (Overfall FM: only with the drums in; SCIFI's,
+                                                    * none, rolled drums of their own) */
         g->fill_on = 1;
         g->fill_step = 8;
         g->fill_kind = FILL_ROLL;
