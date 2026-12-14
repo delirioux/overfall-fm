@@ -1676,6 +1676,11 @@ static void sa_song(void)
         return;
     }
     int bar = sa_g.bar;
+    if (sa_g.freeze && sa_u.song_step >= 0 && sa_song_next < 0) {   /* (Overfall FM) FREEZE: the CHAIN stays on this
+                                                                    * step, its end kept a bar ahead */
+        if (bar >= sa_song_end - 1) sa_song_end = bar + 2;
+        return;
+    }
     if (sa_u.song_step < 0) {                                /* SONG on while playing, or PLAY after the first */
         int f = sa_song_after(SV_STEPS - 1);
         if (f < 0) return;

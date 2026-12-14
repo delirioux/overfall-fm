@@ -612,7 +612,7 @@ static void chord_of_bar(sa_groove *g, int bar)
          * leading tone), V7; the drop after it home to i, or, every other cycle, the deceptive cadence (Trugschluss):
          * VI, then i the bar after; the progression on from there */
         int n = sa_intro_bars(g->s.intro), len = sa_arc_bars(g->s.arc), b = bar < 0 ? 0 : bar;
-        if (len >= 4 && b >= n) {
+        if (len >= 4 && b >= n && !g->freeze) {
             int q = (b - n) % len, c = (b - n) / len;
             if (q == len - 1) {
                 int r = (h->key + SCALE[sc][4]) % 12;
@@ -811,6 +811,7 @@ SA_RAM static uint32_t pre_sig_of(const sa_groove *g)
     h = pre_fnv(h, &g->s.chx, (int)sizeof g->s.chx);
     h = pre_fnv(h, &g->s.intro, (int)sizeof g->s.intro);
     h = pre_fnv(h, &g->s.arc, (int)sizeof g->s.arc);
+    h = pre_fnv(h, &g->freeze, (int)sizeof g->freeze);
     h = pre_fnv(h, &g->s.meter, (int)sizeof g->s.meter);
     h = pre_fnv(h, &g->tpb, (int)sizeof g->tpb);
     for (int l = 0; l < SA_LAYERS; ++l) {
@@ -1574,7 +1575,7 @@ static uint8_t evo_prog_next(const sa_harm *h, uint32_t *r)
 }
 void sa_evolve_prep(sa_groove *g)
 {
-    if (!g->playing || !g->s.evolve) { g->evo_ok = 0; return; }
+    if (!g->playing || !g->s.evolve || g->freeze) { g->evo_ok = 0; return; }
     int32_t b = (g->bar / 4 + 1) * 4;              /* (its next turn) */
     if (g->evo_ok && g->evo_bar == b) return;
     uint32_t gen = g->evo_gen;
@@ -2033,12 +2034,12 @@ static void bar_line(sa_groove *g)
         g->back_bar = 0;
         msg(g, g->back_on ? "BACK IN" : "DROP");
     }
-    if (g->build_out && (g->build_req || (g->build_auto && g->bar > 0 && g->bar % g->build_auto == 0))) {
+    if (g->build_out && (g->build_req || (!g->freeze && g->build_auto && g->bar > 0 && g->bar % g->build_auto == 0))) {
         g->build_req = false;                      /* LIVE: the next layer in, on this 1 */
         build_in(g);
     }
     for (int l = 0; l < SA_LAYERS; ++l) if (g->u_hold[l]) g->u_hold[l]--;
-    if (g->s.evolve && g->bar > 0 && g->bar % 4 == 0) {   /* (Overfall FM) EVOLVE, as Overfall's: on every 4 bars a
+    if (g->s.evolve && !g->freeze && g->bar > 0 && g->bar % 4 == 0) {   /* (Overfall FM) EVOLVE, as Overfall's: on every 4 bars a
                                                     * track written anew, LIGHT one, MORE two (and now and then the chords) */
         pre_drop(g);                               /* (the 1 ahead: not for the codes written now) */
         if (g->evo_ok && g->evo_bar == g->bar) evolve_apply(g);   /* (written ahead: just in) */
@@ -2245,6 +2246,7 @@ static void arrange(sa_groove *g)
     g->arr_out = 0;
     g->arr_brk = g->arr_fill = g->arr_wob = g->arr_wash = false;
     g->arr_sw0 = g->arr_sw1 = 0.0f;
+    if (g->freeze) return;                         /* (Overfall FM) FREEZE: everything in, no ARC */
     if (n == 0) {                                  /* no INTRO: the LEAD in after one pattern (the progression once
                                                     * round, 4..8 bars) */
         const sa_harm *h = &g->s.harm;

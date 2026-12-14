@@ -632,7 +632,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_txt(&c[1], "METER", sa_meter_name(s->meter), s->meter * 1000 / (SA_METERS - 1), false);
             c[1].name = true;                      /* (Overfall FM: the time signature, from the next bar) */
             sv_card_txt(&c[2], "EVOLVE", EV[s->evolve % SA_EVOLVES], s->evolve * 500, false);
-            sv_card_off(&c[3]);
+            sv_card_txt(&c[3], "FREEZE", (g->freeze & 1u) ? "ON" : "OFF", (g->freeze & 1u) ? 1000 : 0, (g->freeze & 1u) != 0);
             return;
         }
         sv_card_txt(&c[0], "FILTER", s->filter >= 100 ? "OPEN" : "", s->filter * 10, false);
@@ -1106,6 +1106,8 @@ static void sv_draw_head(sa_ui *u)
     } else if (pend) {
         sv_fmt_int(bd, pend);
         sv_cat(bd, " TO DROP", sizeof bd);
+    } else if (g->freeze) {
+        sv_cpy(bd, "FREEZE", sizeof bd);           /* (Overfall FM) nothing moves on by itself */
     }
     bool dot = u->busy_ms > 0 && (u->busy_ms / 125) % 2 == 0;   /* (Overfall FM) LIFEGUARD at work (notes held back,
                                                     * voices let go: the load): a red dot top centre, blinking */
@@ -3923,6 +3925,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
 
             else if (i == 1) s->meter = (uint8_t)sv_clampi(s->meter + d, 0, SA_METERS - 1);
             else if (i == 2) s->evolve = (uint8_t)sv_clampi(s->evolve + d, 0, SA_EVOLVES - 1);
+            else if (d) g->freeze = (uint8_t)((g->freeze & ~1u) | (d > 0 ? 1u : 0u));   /* (Overfall FM) FREEZE */
             return;
         }
         if (i == 0) s->filter = (uint8_t)sv_clampi(s->filter + d * 2, 0, 100);
@@ -5010,6 +5013,8 @@ uint32_t sv_play_dim(const sa_ui *u)
 void sv_tick(sa_ui *u, int ms)
 {
     sa_groove *g = u->g;
+    g->freeze = (uint8_t)((g->freeze & 1u) | (u->page == SV_PG_EDIT || u->sedit ? 2u : 0u));   /* (Overfall FM) FREEZE:
+                                                    * on by itself while an edit page is open (EDIT, DRUM EDIT, SOUND EDIT) */
     if (u->dhold >= 0 && u->dhold_ms < 10000) u->dhold_ms = (int16_t)(u->dhold_ms + ms);   /* (DRUM EDIT's held step) */
     if (g->playing || (u->page != SV_PG_START && u->page != SV_PG_MENU))
         u->started = true;                         /* (Overfall FM) a groove played, or worked on (any page past the

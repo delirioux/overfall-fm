@@ -366,6 +366,9 @@ typedef struct {
      * groove in (set_now), SA_START_* */
     uint16_t build_out;
     uint8_t build_order[SA_LAYERS], build_n, build_auto, build_cue;
+    uint8_t freeze;                                 /* (Overfall FM) FREEZE: the groove as it is, nothing moves on by
+                                                     * itself (no EVOLVE, ARC, LIVE's builds, CHAIN; INTRO all in); 1 the
+                                                     * card, 2 an edit page open. Not saved; the settings untouched */
     bool build_req;
     /* 0.8.38, FADE (PLAY held): the whole mix down over a bar, then stopped. fade_gain: the master's gain now (the glue,
      * sa_audio_post), 0..1; after the stop it stays down a moment (the tails) and comes back for the keys */
