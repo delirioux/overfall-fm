@@ -48,7 +48,7 @@ SYSTEM                             screen 8c005fbc sound 3a0addc5 page 3 bpm 120
 SESSIONS                           screen 711ea029 sound 3a0addc5 page 3 bpm 120
 HOME                               screen d4fbfa51 sound 3a0addc5 page 3 bpm 120
 session save 1 load 0
-flash after the walk               flash f67bbc56
+flash after the walk               flash a822973a
 style HOUSE                        screen fb0d908d sound 0026d96d page 3 bpm 124
 style TECH HOUSE                   screen a9410b2d sound aeea60bf page 3 bpm 125
 style DEEP HOUSE                   screen 2ed84cc0 sound db5b23f5 page 3 bpm 121

@@ -583,6 +583,9 @@ static uint32_t sa_ss_len_of(uint32_t ssz) { return (uint32_t)(sizeof(sv_song) +
 static uint32_t sa_ss_len(void) { return sa_ss_len_of(sizeof(sa_settings)); }
 #define SA_SS_OLDSZ 1140u                                    /* (0.2 before SOUND's edits: the grooves without them, read) */
 static bool sa_song_resume;                                  /* (Overfall FM) the CHAIN was on at power-off */
+static uint8_t sa_demo_resume;                               /* (Overfall FM) THE DEMO was on at power-off: its part + 1 */
+static void sa_demo_from(int k);
+static uint8_t sa_demo_byte(void);
 static int8_t sa_ss_copy[SV_SESS];                           /* the newer whole copy (-1: none) */
 static uint32_t sa_ss_seq[SV_SESS];
 static int sa_ss_wait = -1;                                  /* a SAVE while playing: written once stopped */
@@ -707,6 +710,7 @@ static void sa_prefs_save(void)
         sa_pref.snap = sa_g.snap;                            /* (0.8.37: was a pad byte, 0: OFF) */
         sa_pref.pad[0] = sa_u.loadm;                         /* (Overfall FM: the tracks' LOAD meters; 0: OFF) */
         sa_pref.pad[1] = (uint8_t)(sa_u.msg_s + 1u);         /* (MESSAGES' time + 1; 0: never set, 1.5 s) */
+        sa_pref.pad[2] = sa_demo_byte();                     /* (Overfall FM: THE DEMO on, its part + 1; 0: off) */
         sa_pref.clock = sa_u.clock_ext;                      /* (1.0.2: was a pad byte, 0: INT) */
         sa_pref.play = sa_play_bits();                       /* (1.0.4: A/B and EVOLVE over power-off; was a pad) */
         sa_pref.midi_ok = 3;                                 /* (3: ARP's and SFX's too; 2: four channels; 0.8.6 .. 0.8.20 kept 1 with every channel OFF,
@@ -884,6 +888,9 @@ static void sa_set_do(int act, int k)
                                                               * if it was at power-off, from its first step */
             sa_u.resume_chain = 0;
             if (sa_song_resume) { sa_u.song.on = 1; sa_song_resume = false; }
+            else if (sa_demo_resume > 0) sa_demo_from(sa_demo_resume - 1);   /* (Overfall FM) THE DEMO on again, from
+                                                              * the part it was in (LAST: that part's groove) */
+            sa_demo_resume = 0;
         }
         break;
     case SV_SA_STORE:
@@ -1545,6 +1552,7 @@ static void sa_fw_init(void)
                 sa_u.song.bars[k] %= SV_SONG_BARS;
             }
             sa_song_resume = sa_u.song.on != 0;              /* (Overfall FM: CONTINUE LAST GROOVE turns it on again) */
+            sa_demo_resume = sa_pref.pad[2];                 /* (and THE DEMO, at its part) */
             sa_u.song.on = 0;                                /* (SONG starts OFF: a start plays its own groove) */
         }
     }
@@ -1886,15 +1894,18 @@ static void sa_demo_arm(int k)
     sa_u.arm_chain = true;                                   /* (no "IN ON THE 1") */
     fm1_irq_on();
 }
-static void sa_demo_rewind(void)                             /* the opening armed, the demo at its start (PLAY: on) */
+static void sa_demo_from(int k)                              /* part k armed, the demo there (PLAY: on) */
 {
-    sa_demo_arm(0);
+    k = k >= 0 && k < SA_DEMO_N ? k : 0;
+    sa_demo_arm(k);
     sa_dm.on = true;
-    sa_dm.part = 0;
+    sa_dm.part = (int8_t)k;
     sa_dm.next = -1;
     sa_dm.end = -1;
     sa_dm.bl = sa_dm_bl; sa_dm.bd = sa_dm_bd; sa_dm.bc = sa_song_set.live[sa_dm_bl].cut;
 }
+static void sa_demo_rewind(void) { sa_demo_from(0); }       /* the opening armed, the demo at its start */
+static uint8_t sa_demo_byte(void) { return sa_dm.on ? (uint8_t)(sa_dm.part + 1) : 0u; }
 static void sa_demo_start(void)
 {
     sa_u.song.on = 0;
@@ -2244,7 +2255,7 @@ static void sa_frame(void)
             memcmp(sa_u.midi_ch, sa_pref.midi_ch, sizeof sa_pref.midi_ch) ||
             memcmp(sa_u.midi_ch + 4, sa_pref.midi_ch2, sizeof sa_pref.midi_ch2) || sa_pref.midi_ok != 3 ||
             sa_g.snap != (sa_pref.snap == 1) ||
-            sa_u.clock_ext != (sa_pref.clock == 1) || sa_play_bits() != sa_pref.play)
+            sa_u.clock_ext != (sa_pref.clock == 1) || sa_play_bits() != sa_pref.play || sa_demo_byte() != sa_pref.pad[2])
             sa_prefs_save();
         uint32_t sig = sv_hashb(2166136261u, &sa_g.s, sizeof sa_g.s) | 1u;
         if (sig != sa_last_sig && sa_set_write(SV_LAST, &sa_g.s)) {
