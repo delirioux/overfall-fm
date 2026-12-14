@@ -86,22 +86,22 @@ typedef struct {
 } ofd_kit_t;
 #define OFK(tu, kd, kp, st, ss, hd, ht, drv, kk, sk, hk) {tu, kd, kp, st, ss, hd, ht, drv, kk, sk, hk}
 static const ofd_kit_t OFD_KIT[OFD_KITS] = {
-    OFK(0.0f, 0.32f, 0.55f, 0.45f, 0.60f, 0.045f, 0.55f, 0.15f, OK_ROUND, OS_CRACK, OH_NOISE),         /* TIGHT KIT */
-    OFK(-2.0f, 0.60f, 0.70f, 0.35f, 0.45f, 0.060f, 0.40f, 0.35f, OK_808, OS_808, OH_METAL),            /* BOOM KIT */
-    OFK(0.0f, 0.42f, 0.80f, 0.55f, 0.70f, 0.035f, 0.70f, 0.25f, OK_909, OS_909, OH_METAL),             /* CLUB KIT */
-    OFK(1.0f, 0.28f, 0.35f, 0.30f, 0.35f, 0.050f, 0.30f, 0.05f, OK_ACOUSTIC, OS_BRUSH, OH_DARK),       /* SOFT KIT */
-    OFK(2.0f, 0.22f, 0.30f, 0.25f, 0.30f, 0.030f, 0.35f, 0.0f, OK_ROUND, OS_CLASSIC, OH_NOISE),        /* RHYTHM BOX */
-    OFK(-1.0f, 0.50f, 0.85f, 0.50f, 0.80f, 0.030f, 0.80f, 0.45f, OK_HARD, OS_CRACK, OH_METAL),         /* TECHNO KIT */
-    OFK(0.0f, 0.35f, 0.50f, 0.60f, 0.40f, 0.055f, 0.25f, 0.30f, OK_LOFI, OS_909, OH_DARK),             /* LO-FI KIT */
-    OFK(1.0f, 0.30f, 0.45f, 0.65f, 0.55f, 0.070f, 0.60f, 0.10f, OK_ACOUSTIC, OS_CLASSIC, OH_NOISE),    /* DISCO KIT */
-    OFK(-3.0f, 1.20f, 0.40f, 0.40f, 0.85f, 0.025f, 0.75f, 0.20f, OK_808, OS_CRACK, OH_METAL),          /* TRAP KIT */
-    OFK(0.0f, 0.34f, 0.45f, 0.60f, 0.60f, 0.050f, 0.55f, 0.10f, OK_ACOUSTIC, OS_ACOUSTIC, OH_ACOUSTIC), /* SESSION DRUMS */
-    OFK(1.0f, 0.30f, 0.25f, 0.55f, 0.45f, 0.040f, 0.45f, 0.0f, OK_ACOUSTIC, OS_BRUSH, OH_ACOUSTIC),    /* JAZZ BRUSHES */
-    OFK(0.0f, 0.36f, 0.50f, 0.65f, 0.70f, 0.045f, 0.60f, 0.15f, OK_ACOUSTIC, OS_ACOUSTIC, OH_ACOUSTIC), /* BIG BAND KIT */
-    OFK(0.0f, 0.60f, 0.40f, 0.55f, 0.80f, 0.050f, 0.65f, 0.10f, OK_CONCERT, OS_MARCH, OH_ACOUSTIC),    /* MARCHING KIT */
-    OFK(-1.0f, 0.38f, 0.18f, 0.25f, 0.20f, 0.040f, 0.20f, 0.0f, OK_ROUND, OS_BRUSH, OH_DARK),          /* FEATHER KIT */
-    OFK(1.0f, 0.26f, 0.30f, 0.40f, 0.35f, 0.050f, 0.30f, 0.0f, OK_ACOUSTIC, OS_BRUSH, OH_DARK),        /* LOUNGE KIT */
-    OFK(-1.0f, 0.30f, 0.95f, 0.70f, 0.85f, 0.040f, 0.65f, 0.30f, OK_HARD, OS_ACOUSTIC, OH_ACOUSTIC),   /* METAL KIT */
+    OFK(0.0f, 0.32f, 0.55f, 0.45f, 0.60f, 0.045f, 0.55f, 0.15f, OK_ROUND, OS_CRACK, OH_NOISE),         /* CRISP */
+    OFK(-2.0f, 0.60f, 0.70f, 0.35f, 0.45f, 0.060f, 0.40f, 0.35f, OK_808, OS_808, OH_METAL),            /* BIG 808 */
+    OFK(0.0f, 0.42f, 0.80f, 0.55f, 0.70f, 0.035f, 0.70f, 0.25f, OK_909, OS_909, OH_METAL),             /* CLUB */
+    OFK(1.0f, 0.28f, 0.35f, 0.30f, 0.35f, 0.050f, 0.30f, 0.05f, OK_ACOUSTIC, OS_BRUSH, OH_DARK),       /* PLUSH */
+    OFK(2.0f, 0.22f, 0.30f, 0.25f, 0.30f, 0.030f, 0.35f, 0.0f, OK_ROUND, OS_CLASSIC, OH_NOISE),        /* R-BOX */
+    OFK(-1.0f, 0.50f, 0.85f, 0.50f, 0.80f, 0.030f, 0.80f, 0.45f, OK_HARD, OS_CRACK, OH_METAL),         /* TECHNO */
+    OFK(0.0f, 0.35f, 0.50f, 0.60f, 0.40f, 0.055f, 0.25f, 0.30f, OK_LOFI, OS_909, OH_DARK),             /* VINYL */
+    OFK(1.0f, 0.30f, 0.45f, 0.65f, 0.55f, 0.070f, 0.60f, 0.10f, OK_ACOUSTIC, OS_CLASSIC, OH_NOISE),    /* FUNK */
+    OFK(-3.0f, 1.20f, 0.40f, 0.40f, 0.85f, 0.025f, 0.75f, 0.20f, OK_808, OS_CRACK, OH_METAL),          /* TRAP */
+    OFK(0.0f, 0.34f, 0.45f, 0.60f, 0.60f, 0.050f, 0.55f, 0.10f, OK_ACOUSTIC, OS_ACOUSTIC, OH_ACOUSTIC), /* SESSION */
+    OFK(1.0f, 0.30f, 0.25f, 0.55f, 0.45f, 0.040f, 0.45f, 0.0f, OK_ACOUSTIC, OS_BRUSH, OH_ACOUSTIC),    /* JAZZ */
+    OFK(0.0f, 0.36f, 0.50f, 0.65f, 0.70f, 0.045f, 0.60f, 0.15f, OK_ACOUSTIC, OS_ACOUSTIC, OH_ACOUSTIC), /* SWING */
+    OFK(0.0f, 0.60f, 0.40f, 0.55f, 0.80f, 0.050f, 0.65f, 0.10f, OK_CONCERT, OS_MARCH, OH_ACOUSTIC),    /* MARCH */
+    OFK(-1.0f, 0.38f, 0.18f, 0.25f, 0.20f, 0.040f, 0.20f, 0.0f, OK_ROUND, OS_BRUSH, OH_DARK),          /* FEATHER */
+    OFK(1.0f, 0.26f, 0.30f, 0.40f, 0.35f, 0.050f, 0.30f, 0.0f, OK_ACOUSTIC, OS_BRUSH, OH_DARK),        /* LOUNGE */
+    OFK(-1.0f, 0.30f, 0.95f, 0.70f, 0.85f, 0.040f, 0.65f, 0.30f, OK_HARD, OS_ACOUSTIC, OH_ACOUSTIC),   /* METAL */
 };
 
 /* a sounding hit, one per lane of the drum part */

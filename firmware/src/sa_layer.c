@@ -54,14 +54,15 @@ const char *sa_scale_name(int sc) { return SCALE_NAMES[clampi(sc, 0, SA_SCALES -
 static const uint8_t SCALE[SA_SCALES][7] = {
     {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 4, 5, 7, 9, 11},
     {0, 2, 4, 6, 7, 9, 11}};                     /* (Overfall FM: LYDIAN, the raised fourth) */
-/* (Overfall FM) Overfall's kits after SOFT, named to fit the KIT card: TIGHT KIT, BOOM KIT, CLUB KIT, SOFT KIT,
- * RHYTHM BOX, TECHNO KIT, LO-FI KIT, DISCO KIT, TRAP KIT, SESSION DRUMS, JAZZ BRUSHES, BIG BAND KIT, MARCHING KIT,
- * FEATHER KIT, LOUNGE KIT, METAL KIT */
+/* (Overfall FM) Overfall's kits after SOFT, named to fit the KIT card, no KIT in a name, none twice: CRISP, BIG 808,
+ * CLUB, PLUSH, R-BOX, TECHNO, VINYL, FUNK, TRAP, SESSION, JAZZ, SWING, MARCH, FEATHER, LOUNGE, METAL (Overfall's TIGHT,
+ * BOOM, CLUB, SOFT, RHYTHM BOX, TECHNO, LO-FI, DISCO, TRAP, SESSION DRUMS, JAZZ BRUSHES, BIG BAND, MARCHING, FEATHER,
+ * LOUNGE and METAL kits) */
 static const char *const KIT_NAMES[SA_KITS] = {"TECH", "HOUSE", "DEEP", "HARD", "BOOM", "TIGHT", "AFRO", "DUSTY",
                                                "CLASSIC", "ROOM", "VINTAGE", "MINIMAL", "VOLT", "GARAGE", "DISCO",
                                                "BREAKS", "DUB", "LO-FI", "IRON", "ACID", "HYPNO", "RUMBLE", "PUNCH", "SOFT",
-                                               "CRISP", "BIG 808", "CLUB", "SOFT KIT", "R-BOX",
-                                               "TECHNO", "LO-FI KIT", "FUNK", "TRAP", "SESSION",
+                                               "CRISP", "BIG 808", "CLUB", "PLUSH", "R-BOX",
+                                               "TECHNO", "VINYL", "FUNK", "TRAP", "SESSION",
                                                "JAZZ", "SWING", "MARCH", "FEATHER", "LOUNGE", "METAL"};
 const char *sa_kit_name(int kit) { return KIT_NAMES[clampi(kit, 0, SA_KITS - 1)]; }
 static const char *const DV_NAMES[SA_DVS] = {"KICK", "SNARE", "CLAP", "HAT", "OPEN HAT", "RIDE", "CRASH", "RIM",
