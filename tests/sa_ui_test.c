@@ -1146,7 +1146,14 @@ int main(int argc, char **argv)
     }
     for (int i = 0; i < SAS_NSOUNDS; ++i)             /* the sounds by name: each name once */
         CHECK(sas_find(SAS_SOUND[i].name) == i, "the sound %s: its name once", SAS_SOUND[i].name);
-    CHECK(SAS_NSTYLES == 41, "Overfall's 27 styles (MELODIC EDM and TRAP last) and 14 of Sardine's (%d)", SAS_NSTYLES);
+    CHECK(SAS_NSTYLES == 43, "Overfall's 29 styles (MELODIC EDM, TRAP, CINEMATIC and SCIFI last) and 14 of Sardine's (%d)", SAS_NSTYLES);
+    for (unsigned i = 0; i < sizeof SAS_TRK / sizeof SAS_TRK[0]; ++i) {   /* (a style's own TRACKS) */
+        int f = 0;
+        for (int k = 0; k < SAS_NSTYLES; ++k) f += !strcmp(SAS_STYLE[k].name, SAS_TRK[i].name);
+        CHECK(f == 1, "TRACKS of %s: a style", SAS_TRK[i].name);
+        CHECK(!SAS_TRK[i].arp || (sas_find(SAS_TRK[i].arp) >= 0 && sas_fits(SA_PART_ARP, sas_find(SAS_TRK[i].arp))),
+              "TRACKS of %s: its ARP sound fits ARP", SAS_TRK[i].name);
+    }
     {   /* (Overfall FM) every style its BEAT and BASS LINE (SURPRISE ME: another's); the composer writes by them */
         for (int k = 0; k < SAS_NSTYLES; ++k) {
             if (!SAS_STYLE[k].bass[0]) continue;
@@ -1162,6 +1169,15 @@ int main(int argc, char **argv)
             if (!strcmp(SAS_STYLE[k].name, "HOUSE")) house = k;
             if (!strcmp(SAS_STYLE[k].name, "JAZZ")) jazz = k;
             if (!strcmp(SAS_STYLE[k].name, "LATIN")) latin = k;
+        }
+        for (int k = 0; k < SAS_NSTYLES; ++k) {           /* (a style's own TRACKS: SCIFI the chords and the ARP alone,
+                                                            * CINEMATIC its chords always, CHAMBER no drums) */
+            const char *nm = SAS_STYLE[k].name;
+            if (strcmp(nm, "SCIFI") && strcmp(nm, "CINEMATIC") && strcmp(nm, "CHAMBER")) continue;
+            sas_style_apply(&t, k, 7, &pl, !strcmp(nm, "CINEMATIC") ? 0x09 : 0x3F);
+            uint8_t m = sa_tracks_of(&t);
+            CHECK(!strcmp(nm, "SCIFI") ? m == 0x14 : !strcmp(nm, "CINEMATIC") ? (m & 0x04) != 0 : !(m & 0x01),
+                  "style %s: its own TRACKS (%02X)", nm, m);
         }
         for (int k = 0; k < SAS_NSTYLES; ++k)            /* a fresh groove: sas_fix (the load's check) changes nothing */
             for (uint32_t sd = 1; sd < 9; ++sd) {
@@ -1225,6 +1241,8 @@ int main(int argc, char **argv)
                                                     * its line mostly a melody over bars */
         for (int k = 0; k < SAS_NSTYLES; ++k)
             for (uint32_t sd = 1; sd <= 10; ++sd) {
+                int tk = sas_trk_of(SAS_STYLE[k].name);
+                if (tk >= 0 && (SAS_TRK[tk].drop & 0x08u)) continue;   /* (no LEAD in that style: SCIFI) */
                 sas_style_apply(&t, k, sd * 977u, &pool, 0x3F);
                 longs += !sas_short(sas_of(t.code[SA_L_LEAD].sound)->name);
                 {   /* (Overfall FM) the LEAD the composer's: its own notes */

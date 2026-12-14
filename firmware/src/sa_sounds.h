@@ -510,6 +510,10 @@ static const sas_style SAS_STYLE[] = {
      * warm pad, an electric piano, a kalimba, a soft lead; no pumping (the 808 is the low end) */
     {"TRAP", "HALF TIME, 808, HAT ROLLS", 138, 142, {SA_KIT_OF0 + 8, SA_KIT_OF0 + 8}, SA_SC_MINOR, 0, 0, 60, 85, 0,
      {"808 BASS", "808 BASS"}, {"E PIANO", "WARM PAD"}, {"SOFT LEAD", "KALIMBA"}, "HAT"},
+    {"CINEMATIC", "WIDE CHORDS, FEW DRUMS", 66, 74, {SA_KIT_OF0 + 13, SA_KIT_OF0 + 4}, SA_SC_MINOR, 0, 0, 100, 85, 0,
+     {"DEEP DRONE", "SUB BASS"}, {"REEL STRINGS", "HALO PAD"}, {"GRAND PIANO", "AIR"}, "HAT"},
+    {"SCIFI", "ARP AND CHORDS, NO DRUMS", 84, 92, {SA_KIT_OF0 + 4, SA_KIT_OF0 + 4}, SA_SC_MINOR, 0, 0, 100, 90, 20,
+     {"MOOG ROUND", "SUB BASS"}, {"JUNO PAD", "STRING MACHINE"}, {"CS BRASS", "AIR"}, "HAT"},
 };
 #define SAS_NSTYLES ((int)(sizeof SAS_STYLE / sizeof SAS_STYLE[0]))
 static inline int sas_nstyles(void) { return SAS_NSTYLES; }
@@ -536,6 +540,7 @@ static const struct { const char *name; uint8_t ds, bs; } SAS_BEAT[] = {
     {"BIG BAND", SA_DS_SWING, SA_BS_WALK}, {"FANFARE", SA_DS_MARCH, SA_BS_OOMPAH}, {"LOUNGE", SA_DS_FOUR, SA_BS_WALK},
     {"AMBIENT", SA_DS_SPARSE, SA_BS_SUSTAIN}, {"COSMIC SYNTH", SA_DS_FOUR, SA_BS_ROLL}, {"BOSSA NOVA", SA_DS_BOSSA, SA_BS_BOSSA},
     {"DOWNTEMPO", SA_DS_BREAK, SA_BS_SUSTAIN}, {"NU-METAL", SA_DS_METAL, SA_BS_RIFF}, {"NU-METAL BALLAD", SA_DS_METAL, SA_BS_RIFF},
+    {"CINEMATIC", SA_DS_SPARSE, SA_BS_SUSTAIN}, {"SCIFI", SA_DS_SPARSE, SA_BS_SUSTAIN},
     /* (Sardine's) */
     {"NIGHT", SA_DS_SPARSE, SA_BS_SUSTAIN}, {"FILTER", SA_DS_DISCO, SA_BS_OCTAVE}, {"MINIMAL", SA_DS_FOUR, SA_BS_OFFBEAT},
     {"TECHNO", SA_DS_FOUR, SA_BS_ROLL}, {"HARD", SA_DS_FOUR, SA_BS_ROLL}, {"GABBER", SA_DS_FOUR, SA_BS_OFFBEAT},
@@ -543,6 +548,21 @@ static const struct { const char *name; uint8_t ds, bs; } SAS_BEAT[] = {
     {"GARAGE", SA_DS_BREAK, SA_BS_AUTO}, {"BREAKS", SA_DS_BREAK, SA_BS_OCTAVE}, {"DUB", SA_DS_SPARSE, SA_BS_SUSTAIN},
     {"ELECTRO", SA_DS_BREAK, SA_BS_AUTO}, {"HAPPY", SA_DS_FOUR, SA_BS_OCTAVE},
     {"MELODIC EDM", SA_DS_FOUR, SA_BS_SUSTAIN}, {"TRAP", SA_DS_TRAP, SA_BS_808}};
+/* (Overfall FM) a style's own TRACKS (bits: DRUMS BASS CHORD LEAD ARP SFX): drop taken out, add put in, whatever was
+ * picked (an empty groove stays empty); its chords' notes (SA_CX_*, 0xFF: as rolled); ARP's sound (0: a chord sound) */
+static const struct { const char *name; uint8_t drop, add, chx; const char *arp; } SAS_TRK[] = {
+    {"CHAMBER", 0x01, 0x00, 0xFF, 0},                           /* NO DRUMS */
+    {"CINEMATIC", 0x00, 0x04, SA_CX_9THS, 0},                   /* the chords always, wide */
+    {"SCIFI", 0x2B, 0x14, SA_CX_7THS, "SYNTHWAVE ARP"}};           /* the chords and the ARP, nothing else */
+static inline int sas_trk_of(const char *name)
+{
+    for (unsigned i = 0; i < sizeof SAS_TRK / sizeof SAS_TRK[0]; ++i) {
+        const char *x = SAS_TRK[i].name, *y = name;       /* (no libc on the FM-1: compared by hand) */
+        while (*x && *x == *y) { x++; y++; }
+        if (*x == *y) return (int)i;
+    }
+    return -1;
+}
 /* (Overfall FM) the BEAT and BASS LINE names (Overfall's knob 4 on a drum or bass track, its wizard's TRACKS) */
 static const char *const SAS_DS_NAME[SA_DSS] = {"AUTO", "FOUR", "DISCO", "BREAK", "80S", "LATIN", "SPARSE", "DNB", "SWING",
                                                  "MARCH", "BOSSA", "METAL", "TRAP"};
@@ -585,6 +605,8 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
         if (st >= o) st++;
         y = &SAS_STYLE[st];
     }
+    int tk = sas_trk_of(y->name);                      /* (Overfall FM) the style's own TRACKS */
+    if (tk >= 0 && tracks) tracks = (uint8_t)((tracks & ~SAS_TRK[tk].drop) | SAS_TRK[tk].add);
     uint32_t r = seed * 2246822519u + 0x165667B1u;
 #define SAS_R(n) ((int)((r = r * 1664525u + 1013904223u) >> 16) % (n))
     sa_random(s, seed, pool);
@@ -622,7 +644,8 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
     {   /* (Overfall FM) ARP: the style's other chord sound (else keys), arpeggiated */
         static const uint8_t MODE[5] = {SA_AR_UP, SA_AR_UPDOWN, SA_AR_DOWN, SA_AR_CONVERGE, SA_AR_PINKY};
         sa_code *c = &s->code[SA_L_ARP];
-        int a = SAS_R(2), k = y->chord[a] ? sas_find(y->chord[a]) : -1;
+        int a = SAS_R(2), k = tk >= 0 && SAS_TRK[tk].arp ? sas_find(SAS_TRK[tk].arp)
+                                                         : y->chord[a] ? sas_find(y->chord[a]) : -1;
         if (k < 0 || !sas_fits(SA_PART_ARP, k)) {      /* (else a pool's keys that fits the side slot, else the default) */
             int n = pool->nkeys, w = n ? SAS_R(n) : 0;
             k = -1;
@@ -651,6 +674,7 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
         s->code[SA_L_DRUM0 + SA_DR_HATS].sound = (uint8_t)(y->hat_dv[0] == 'O' ? SA_DV_OPEN : y->hat_dv[0] == 'S' ? SA_DV_SHAKER
                                                                                                      : SA_DV_HAT);
 #undef SAS_R
+    if (tk >= 0 && SAS_TRK[tk].chx != 0xFF) s->chx = SAS_TRK[tk].chx;
     sa_compose_settings(s, seed, tracks);              /* (Overfall FM) every track it has written by the composer, as
                                                         * Overfall's: the style's sounds, its parts the composer's */
     sas_fix(s);
