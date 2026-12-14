@@ -215,7 +215,6 @@ static bool sv_on_layer(const sa_ui *u) { return u->page == SV_PG_LAYER || u->pa
 static bool sv_synth_view(const sa_ui *u) { return sv_on_layer(u) && u->view >= SV_V_LEAD && u->view <= SV_V_SFX; }
 static bool sv_drum_view(const sa_ui *u) { return sv_on_layer(u) && u->view == SV_V_DRUMS; }
 /* (Overfall FM) the MIXER's channels: the parts, LEAD CHORD BASS DRUMS ARP SFX (a bit each in SOLO) */
-static const char *const SV_CH_NAME[SA_PARTS] = {"LEAD", "CHORD", "BASS", "DRUMS", "ARP", "SFX"};
 /* (Overfall FM, as Overfall's) a synth track's ROLE: its name and colour (DRUMS: its own) */
 static const char *const SV_RO_NAME[SA_ROS] = {"", "BASS", "CHORDS", "PAD", "LEAD", "PLUCK", "ARP", "SFX"};
 #define SV_ADDS SA_ROS                            /* ADD TRACK's rows: DRUMS, then each ROLE (SA_RO_BASS ..) */
@@ -494,7 +493,7 @@ static void sv_track_cards(sa_ui *u, int l, sv_card *c)
     for (int k = 0; k < n; ++k) if (list[k] == lc->sound) at = k;
     sv_card_txt(&c[0], "INSTR", sas_of(lc->sound)->name, n > 1 ? at * 1000 / (n - 1) : -1, false);
     c[0].name = true;
-    sv_card_num(&c[1], "VOLUME", g->s.live[l].level, 0, 100);
+    sv_card_num(&c[1], "LEVEL", g->s.live[l].level, 0, 100);
     int tr = g->s.trans[sv_clampi(lc->part, 0, SA_SYNTHS - 1)];
     if (tr > 0) { t[0] = '+'; sv_fmt_int(t + 1, tr); } else sv_fmt_int(t, tr);
     sv_card_txt(&c[2], "TRANSP", t, (tr + 24) * 1000 / 48, false);
@@ -610,7 +609,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             int v = sv_hview(u);
             if (v == SV_V_DRUMS) {
                 sv_card_txt(&c[0], "KIT", sa_kit_name(s->kit), s->kit * 1000 / (SA_KITS - 1), false);
-                sv_card_num(&c[1], "VOLUME", s->dvol, 0, 100);
+                sv_card_num(&c[1], "LEVEL", s->dvol, 0, 100);
                 sv_card_off(&c[2]);
                 sv_card_txt(&c[3], "BEAT", SAS_DS_NAME[SA_BEAT_OF(s) % SA_DSS], (int)SA_BEAT_OF(s) * 1000 / (SA_DSS - 1), false);
             } else {
@@ -918,7 +917,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_txt(&c[0], "DRUM", sa_row_name(l - SA_L_DRUM0), (l - SA_L_DRUM0) * 1000 / (SA_DROWS - 1), false);
             sv_card_txt(&c[1], "INSTR", sv_layer_name(u, l), -1, false);
             c[1].name = true;
-            sv_card_num(&c[2], "VOLUME", v->level, 0, 100);
+            sv_card_num(&c[2], "LEVEL", v->level, 0, 100);
             sv_card_txt(&c[3], "BEAT", SAS_DS_NAME[SA_BEAT_OF(s) % SA_DSS], (int)SA_BEAT_OF(s) * 1000 / (SA_DSS - 1),
                         false);                    /* (Overfall's knob 4; SEQ held: another take) */
         } else {
@@ -933,7 +932,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         }
         break;
     case SVP_ARP: {
-        static const char *const SHORT[SA_AR_MODES] = {"OFF", "UP", "DOWN", "UP-DN", "DN-UP", "CONVRG", "DIVRG",
+        static const char *const SHORT[SA_AR_MODES] = {"OFF", "UP", "DOWN", "UP-DN", "DN-UP", "CONVRG", "DIVERGE",
                                                        "RANDOM", "THUMB", "PINKY", "STRUM", "2+1", "3+1"};
         sv_card_txt(&c[0], "MODE", SHORT[e->amode % SA_AR_MODES], e->amode * 1000 / (SA_AR_MODES - 1),
                     e->amode != lc->amode);
@@ -948,7 +947,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     }
     case SVP_GATE: {
         const sa_gate *ge = &g->ed_gate[l], *gl = &s->gate[l];
-        static const char *const SHORT[SA_GATES] = {"OFF", "16THS", "8THS", "OFFBT", "PULSE", "TRNC A", "TRNC B",
+        static const char *const SHORT[SA_GATES] = {"OFF", "16THS", "8THS", "OFFBEAT", "PULSE", "TRNC A", "TRNC B",
                                                     "DOTTED", "SYNCO", "BREATH", "STUTTR", "HALVES", "SPARSE"};
         sv_cpy(t, ge->own && ge->pat == 0 ? "MINE" : SHORT[ge->pat % SA_GATES], sizeof t);
         sv_card_txt(&c[0], "GATE", t, ge->own ? -1 : ge->pat * 1000 / (SA_GATES - 1),
@@ -2438,7 +2437,7 @@ static void sv_px_char(const sa_ui *u, int hot)
  * an arrow as far as a note lifts it */
 static void sv_px_filter(const sa_ui *u, const sa_pxd *d, int nd, const sa_pxrow *r, int hot)
 {
-    int ic = sv_px_named(d, nd, r, "CUTOFF"), ir = sv_px_named(d, nd, r, "RES"), idr = sv_px_named(d, nd, r, "DRIVE"),
+    int ic = sv_px_named(d, nd, r, "CUTOFF"), ir = sv_px_named(d, nd, r, "RESO"), idr = sv_px_named(d, nd, r, "DRIVE"),
         ie = sv_px_named(d, nd, r, "ENV>F");
     float fc = ic >= 0 ? sv_px_v(u, ic) : 1000.0f, res = ir >= 0 ? sv_px_v(u, ir) : 0.0f,
           drive = idr >= 0 ? sv_px_v(u, idr) : 0.0f, env = ie >= 0 ? sv_px_v(u, ie) : 0.0f;

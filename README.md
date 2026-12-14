@@ -67,7 +67,7 @@ What the FM-1 plays at once:
 - **ARP:** 3 voices of its own. **SFX:** 2 of its own.
 - **DRUMS:** any hit, with at most 4 drums ringing at once (the kick is never the one cut short).
 - In all, up to 21 synth voices and 4 ringing drums, at 44.1 kHz, rendered in halves of 128 samples (2.9 ms).
-- **Two cores:** the tracks are shared out over the FM-1's two cores (MENU > 2ND CORE).
+- **Two cores:** the tracks are shared out over the FM-1's two cores (MENU > SYSTEM > CORE 1).
 
 Expensive sound is expensive. Every voice costs the chip time, and not every sound costs the same: a drum ringing,
 an FM voice and the tape keyboard cost the most; a wavetable voice the least. To give you more, BASS and PAD voices

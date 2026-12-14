@@ -31,7 +31,7 @@ static const char *const PX_ONOFF[2] = {"OFF", "ON"};
 static const sa_pxd PXD_AN[] = {
     {"WAVE 1", PXU_ENUM, 0, 3, PX_WAVE}, {"WAVE 2", PXU_ENUM, 0, 3, PX_WAVE}, {"BLEND", PXU_PCT, 0, 1, 0},
     {"TUNE 2", PXU_ST, -24, 24, 0}, {"DETUNE", PXU_CT, 0, 50, 0}, {"NOISE", PXU_PCT, 0, 1, 0},
-    {"GLIDE", PXU_S, 0, 1, 0}, {"CUTOFF", PXU_HZ, 40, 18000, 0}, {"RES", PXU_PCT, 0, 1, 0},
+    {"GLIDE", PXU_S, 0, 1, 0}, {"CUTOFF", PXU_HZ, 40, 18000, 0}, {"RESO", PXU_PCT, 0, 1, 0},
     {"DRIVE", PXU_PCT, 0, 1, 0}, {"ENV>F", PXU_OCT, 0, 6, 0},
     {"ATTACK", PXU_S, 0.001f, 4, 0}, {"DECAY", PXU_S, 0.01f, 4, 0}, {"SUSTAIN", PXU_PCT, 0, 1, 0},
     {"RELEASE", PXU_S, 0.01f, 6, 0},
@@ -59,7 +59,7 @@ static const sa_pxrow PXR_PM[] = {{"TONE", {0, 1, 2, -1}}, {"TOUCH", {3, 4, 5, -
 static const sa_pxd PXD_WT[] = {
     {"TABLE", PXU_ENUM, 0, 7, PX_WT}, {"POS", PXU_PCT, 0, 1, 0}, {"DETUNE", PXU_CT, 0, 50, 0},
     {"SWEEP", PXU_BI, -1, 1, 0}, {"TIME", PXU_S, 0.01f, 8, 0}, {"LFO", PXU_HZ, 0.05f, 12, 0},
-    {"DEPTH", PXU_PCT, 0, 1, 0}, {"CUTOFF", PXU_HZ, 40, 18000, 0}, {"RES", PXU_PCT, 0, 1, 0},
+    {"DEPTH", PXU_PCT, 0, 1, 0}, {"CUTOFF", PXU_HZ, 40, 18000, 0}, {"RESO", PXU_PCT, 0, 1, 0},
     {"ENV>F", PXU_OCT, 0, 6, 0},
     {"ATTACK", PXU_S, 0.001f, 4, 0}, {"DECAY", PXU_S, 0.01f, 4, 0}, {"SUSTAIN", PXU_PCT, 0, 1, 0},
     {"RELEASE", PXU_S, 0.01f, 6, 0}};

@@ -59,7 +59,7 @@ static const uint8_t SCALE[SA_SCALES][7] = {
  * FEATHER KIT, LOUNGE KIT, METAL KIT */
 static const char *const KIT_NAMES[SA_KITS] = {"TECH", "HOUSE", "DEEP", "HARD", "BOOM", "TIGHT", "AFRO", "DUSTY",
                                                "CLASSIC", "ROOM", "VINTAGE", "MINIMAL", "VOLT", "GARAGE", "DISCO",
-                                               "BREAKS", "DUB", "LOFI", "IRON", "ACID", "HYPNO", "RUMBLE", "PUNCH", "SOFT",
+                                               "BREAKS", "DUB", "LO-FI", "IRON", "ACID", "HYPNO", "RUMBLE", "PUNCH", "SOFT",
                                                "CRISP", "BIG 808", "CLUB", "SOFT KIT", "R-BOX",
                                                "TECHNO", "LO-FI KIT", "FUNK", "TRAP", "SESSION",
                                                "JAZZ", "SWING", "MARCH", "FEATHER", "LOUNGE", "METAL"};

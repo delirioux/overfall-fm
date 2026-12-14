@@ -6,7 +6,7 @@
   and an FX sound now and then. Each with its own pages, volume, mute and solo; the MIXER has six channels.
 - **The right sounds per track:** INSTR turns through what suits the track; FX sounds only on SFX (a LEAD is never AIR).
 - **More Overfall, less Sardine:** GENERATE is SEQ held (the track picked or open; the GROOVE: new chords and every
-  track); VARIATION turns through the composer's takes. Styles, COMPOSE, STEP BY STEP and power-on have the composer
+  track), a new take each time; KNOB 4 DENSITY (on DRUMS Overfall's BEAT, on BASS its BASS LINE). Styles, COMPOSE, STEP BY STEP and power-on have the composer
   write every track, each style with its own beat and bass line (Overfall's). EVOLVE works as Overfall's: every 4 bars
   a track or two written anew. Gone: the pattern library, the modifiers (MOD), PART A/B, PHRASE, STYLE MIX,
   GENERATE A GROOVE; a track that still had a library pattern is written by the composer when it loads.
