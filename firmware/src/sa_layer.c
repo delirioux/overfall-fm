@@ -407,8 +407,8 @@ static void query(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a
                     } else if (((c->chord >> i) & 1u) && c->cmode == SA_CM_NOTE && c->sn[i] != SA_NO_NOTE &&
                                !SA_IS_REL(c->sn[i])) {   /* (Overfall FM) MODE NOTE: its own chord, fixed, from its root */
                         int ft = sa_ft_get(c, i);
-                        for (int k = 0; k < CT[ft].n; ++k)
-                            qadd(0, t, c->sl[i] * SA_TPS, SA_NOTE, 0, v - 4 * k, c->sn[i] + CT[ft].iv[k]);
+                        for (int q = 0; q < CT[ft].n; ++q)
+                            qadd(0, t, c->sl[i] * SA_TPS, SA_NOTE, 0, v - 4 * q, c->sn[i] + CT[ft].iv[q]);
                     } else if ((c->chord >> i) & 1u) {
                         qadd(0, t, c->sl[i] * SA_TPS, SA_CH, 0, v, sa_step_inv(c, i));   /* (its inversion) */
                     } else if (lp == 3) {              /* (the answer: the motif upside down, a beat or two later) */
