@@ -893,7 +893,10 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         } else {
             sv_card_txt(&c[1], "LENGTH", "-", -1, false);
         }
-        if (chord) {
+        if (sa_chord_can(&g->s, &o)) {             /* (Overfall FM) MODE: NOTE or CHORD (BASS, LEAD: the note) */
+            bool cm = sa_chordy(&g->s, &o);
+            sv_card_txt(&c[2], "MODE", cm ? "CHORD" : "NOTE", cm ? 1000 : 0, false);
+        } else if (chord) {
             sv_card_txt(&c[2], "NOTE", "CHORD", -1, false);
         } else if (note) {
             int nn = g->ed_harm.key + o.sn[st];
@@ -1240,7 +1243,7 @@ static void sv_panel_steps(sa_ui *u)
     char t[32];
     sa_pat_label(sv_ed(u), t, sizeof t);
     cv_free_text(10, 3, &AF_S, t, pend ? T_ACCENT : T_THEME, T_SURF, 150);
-    cv_text_r(230, 3, &AF_S, sa_chordy(&o) ? "KEYS: CHORDS" : "KEYS: NOTES", T_ACCENT, T_SURF);
+    cv_text_r(230, 3, &AF_S, sa_chordy(&u->g->s, &o) ? "KEYS: CHORDS" : "KEYS: NOTES", T_ACCENT, T_SURF);
     int32_t y0 = 18, h = 80;
     for (int k = 0; k < 16; ++k) {
         int32_t x = 8 + k * 14;
@@ -4113,7 +4116,10 @@ static void sv_knob_i(sa_ui *u, int k, int d)
     if (sv_steps_on(u)) {                          /* (0.8.48) KNOB 1 the step, KNOB 2 its length, KNOB 3 its note */
         if (i == 0) u->scur = sv_wrap(u->scur + d, 16);
         else if (i == 1) sa_step_len(g, l, sv_clampi(u->scur, 0, 15), d);
-        else if (i == 2) sa_step_turn(g, l, sv_clampi(u->scur, 0, 15), d);   /* NOTE */
+        else if (i == 2 && sa_chord_can(&g->s, &g->ed[l])) {   /* (Overfall FM) MODE: right CHORD, left NOTE */
+            sa_chord_mode(g, l, d > 0);
+            sv_msg(u, sa_chordy(&g->s, &g->ed[l]) ? "CHORD: A LIT KEY RECORDS ITS CHORD" : "NOTE: A KEY A NOTE");
+        } else if (i == 2) sa_step_turn(g, l, sv_clampi(u->scur, 0, 15), d);   /* NOTE */
         u->changed = true;
         sv_edit_live(u);
         return;
@@ -4636,6 +4642,17 @@ static bool sv_edit_up(sa_ui *u, int id, bool midi)
     for (int i = 0; i < SV_EH; ++i) {
         if (!u->eh[i].on || u->eh[i].id != id || u->eh[i].midi != midi) continue;
         u->eh[i].on = 0;
+        int el = u->eh[i].layer;
+        if (!u->eh[i].done && el >= 0 && el < SA_LAYERS && sa_chordy(&u->g->s, &u->g->ed[el])) {
+            bool more = false;                     /* (Overfall FM) MODE CHORD, a chord played: written as the last
+                                                    * key goes up, its lowest note the chord's */
+            for (int j = 0; j < SV_EH; ++j)
+                if (u->eh[j].on && !u->eh[j].done && u->eh[j].layer == el && u->eh[j].st == u->eh[i].st) {
+                    if (u->eh[i].pitch < u->eh[j].pitch) u->eh[j].pitch = u->eh[i].pitch;
+                    more = true;
+                }
+            if (more) return true;
+        }
         if (!u->eh[i].done) sa_step_press(u->g, u->eh[i].layer, u->eh[i].st, u->eh[i].pitch, false);
         u->changed = true;
         sv_edit_live(u);
@@ -4664,12 +4681,15 @@ static bool sv_edit_key(sa_ui *u, int k, int pitch, bool down, bool midi)
     int id = midi ? pitch : k;
     if (!down) {
         bool had = sv_edit_up(u, id, midi);
-        if (u->key_sent[k] >= 0) { sa_key(g, k, u->key_sent[k], false, u->layer); u->key_sent[k] = -1; }
+        if (u->key_sent[k] >= 0) { sa_key_chord(g, k, u->key_sent[k], false, u->layer); u->key_sent[k] = -1; }
         return had;
     }
+    if (u->layer >= 0 && u->layer < SA_LAYERS && sa_chordy(&g->s, &g->ed[u->layer]) && sa_chord_inv(g, pitch) < 0)
+        return true;                               /* (Overfall FM) MODE CHORD: a key not in the chord, nothing */
     sv_edit_down(u, id, midi, sv_clampi(u->scur, 0, 15), pitch);   /* (Overfall FM: a synth's; the drums: DRUM EDIT) */
     u->key_sent[k] = pitch;
-    sa_key(g, k, pitch, true, u->layer);
+    if (midi) sa_key(g, k, pitch, true, u->layer); /* (MIDI: the notes as played; a key: MODE CHORD its chord) */
+    else sa_key_chord(g, k, pitch, true, u->layer);
     u->changed = true;
     return true;
 }
@@ -4712,7 +4732,7 @@ void sv_key(sa_ui *u, int note, bool down)
             SV_LOCK();
             sa_rec_note(u->g, h, u->g->key_note[k], 0, false);
             SV_UNLOCK();
-            sa_key(u->g, k, u->key_sent[k], false, h);
+            sa_key_chord(u->g, k, u->key_sent[k], false, h);
         }
         u->key_sent[k] = -1;
         return;
@@ -4740,7 +4760,7 @@ void sv_key(sa_ui *u, int note, bool down)
         int layer = sv_slot_of_view(v);
         u->key_home[k] = (int8_t)layer;
         u->key_sent[k] = note + 12 * u->oct;
-        sa_key(u->g, k, u->key_sent[k], true, layer);
+        sa_key_chord(u->g, k, u->key_sent[k], true, layer);
         SV_LOCK();
         sa_rec_note(u->g, layer, u->g->key_note[k], 104, true);   /* (REC: the note as it sounds) */
         SV_UNLOCK();
@@ -4753,7 +4773,7 @@ void sv_key(sa_ui *u, int note, bool down)
     bool lay = sv_on_layer(u) && u->layer >= 0;
     if (!lay && sv_drum_view(u)) {                 /* DRUMS with no drum picked: silent, never LEAD (a held key let go) */
         if (!down && u->key_sent[k] >= 0) {
-            sa_key(u->g, k, u->key_sent[k], false, SA_L_LEAD);
+            sa_key_chord(u->g, k, u->key_sent[k], false, SA_L_LEAD);
             u->key_sent[k] = -1;
         }
         return;
@@ -4786,7 +4806,7 @@ void sv_key(sa_ui *u, int note, bool down)
     }
     if (down) {
         u->key_sent[k] = note + 12 * u->oct;
-        sa_key(u->g, k, u->key_sent[k], true, layer);
+        sa_key_chord(u->g, k, u->key_sent[k], true, layer);
         SV_LOCK();
         sa_rec_note(u->g, layer, u->g->key_note[k], 104, true);   /* (Overfall FM) REC: the note as it sounds */
         SV_UNLOCK();
@@ -4794,7 +4814,7 @@ void sv_key(sa_ui *u, int note, bool down)
         SV_LOCK();
         sa_rec_note(u->g, layer, u->g->key_note[k], 0, false);
         SV_UNLOCK();
-        sa_key(u->g, k, u->key_sent[k], false, layer);
+        sa_key_chord(u->g, k, u->key_sent[k], false, layer);
         u->key_sent[k] = -1;
     }
 }
@@ -4844,6 +4864,9 @@ bool sv_key_leds(const sa_ui *u, uint32_t *full, uint32_t *dim)
         int nn = SV_KEY_LO + k + 12 * u->oct, pc = nn % 12;
         if (pc == g->chord_pc[0] || pc == g->chord_pc[1] || pc == g->chord_pc[2]) *dim |= 1u << k;
         if (e->own && e->sn[st] != SA_NO_NOTE && !((e->chord >> st) & 1u) && g->ed_harm.key + e->sn[st] == nn)
+            *full |= 1u << k;
+        if (((e->chord >> st) & 1u) && pc == g->chord_pc[sa_step_inv(e, st)])   /* (Overfall FM) a chord step: the
+                                                    * keys of its lowest note full */
             *full |= 1u << k;
     }
     return true;

@@ -351,7 +351,7 @@ static void query(const sa_code *c, const sa_mod *m, int k, int layer, int32_t a
                         if ((c->hits >> i) & 1u) qadd(0, t, c->sl[i] > 1 ? c->sl[i] * SA_TPS : 3, 0, 0, v, 0);   /* (a
                                                     * length set: its note that long, MIDI out) */
                     } else if ((c->chord >> i) & 1u) {
-                        qadd(0, t, c->sl[i] * SA_TPS, SA_CH, 0, v, 0);
+                        qadd(0, t, c->sl[i] * SA_TPS, SA_CH, 0, v, sa_step_inv(c, i));   /* (its inversion) */
                     } else if (lp == 3) {              /* (the answer: the motif upside down, a beat or two later) */
                         int si = (i - rot) & 15;
                         if (SA_IS_REL(c->sn[si]) && (si < 12 || i >= si))
@@ -650,8 +650,9 @@ static void layer_bar(sa_groove *g, int l, int bar, int ta, int tb)   /* (Overfa
                 bool pad = c->part < SA_PARTS && sa_role(&g->s, c->part) == SA_RO_PAD;   /* (Overfall FM) a PAD: its
                                                     * chord three voices (the FM-1's time: DIAG's BENCH), 7THS 9THS not */
                 int nt = g->s.chx >= SA_CX_7THS && !pad ? 4 : 3;  /* (Overfall FM) 7THS: the seventh too; 9THS: and the ninth */
+                int inv = e[i].n == 1 || e[i].n == 2 ? e[i].n : 0;   /* (Overfall FM) its lowest: the root, third or fifth */
                 for (int t = 0; t < nt; ++t)
-                    bn_add(g, tick, e[i].d, tone_note(g, t, oct), e[i].v - t * 4, l);
+                    bn_add(g, tick, e[i].d, tone_note(g, t, oct) + (t < inv ? 12 : 0), e[i].v - t * 4, l);
                 if (g->s.chx >= SA_CX_9THS && !pad) {
                     const uint8_t *sc = SCALE[clampi(g->s.harm.scale, 0, SA_SCALES - 1)];
                     int nine = (sc[(g->chord_deg + 1) % 7] - sc[g->chord_deg % 7] + 12) % 12;
@@ -827,10 +828,28 @@ static void bar_build(sa_groove *g)
 }
 
 /* ---- the own patterns ------------------------------------------------------------------------------------------ */
-bool sa_chordy(const sa_code *c)
+/* (Overfall FM) MODE: BASS and LEAD a note a step; the others NOTE or CHORD as set (0: CHORDS and PAD, and a track
+ * whose steps are chords already, CHORD) */
+bool sa_chord_can(const sa_settings *s, const sa_code *c)
 {
     if (c->type != SA_T_SYNTH) return false;
-    return c->part == SA_L_CHORD;                  /* (the CHORD layer: its steps are chords) */
+    int ro = c->part < SA_PARTS ? sa_role(s, c->part) : SA_RO_AUTO;
+    return ro != SA_RO_BASS && ro != SA_RO_LEAD;
+}
+bool sa_chordy(const sa_settings *s, const sa_code *c)
+{
+    if (!sa_chord_can(s, c)) return false;
+    if (c->cmode == SA_CM_NOTE) return false;
+    if (c->cmode == SA_CM_CHORD) return true;
+    int ro = c->part < SA_PARTS ? sa_role(s, c->part) : SA_RO_AUTO;
+    return ro == SA_RO_CHORDS || ro == SA_RO_PAD || c->chord != 0;
+}
+int sa_chord_inv(const sa_groove *g, int note)
+{
+    if (note < 0) return -1;
+    for (int t = 0; t < 3; ++t)
+        if (note % 12 == g->chord_pc[t]) return t;
+    return -1;
 }
 
 void sa_own_make(sa_groove *g, sa_code *c)
@@ -868,7 +887,7 @@ static void sa_step_note_i(sa_groove *g, int l, int st, int note)
     if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15) return;
     sa_code *c = &g->ed[l];
     if (c->type != SA_T_SYNTH) return;
-    bool chordy = sa_chordy(c);
+    bool chordy = sa_chordy(&g->s, c);
     sa_own_make(g, c);
     if (chordy) {
         c->chord ^= (uint16_t)(1u << st);
@@ -903,7 +922,8 @@ static void sa_step_press_i(sa_groove *g, int l, int st, int note, bool off)
         c->pat = 0;
         return;
     }
-    bool chordy = sa_chordy(c);
+    bool chordy = sa_chordy(&g->s, c);
+    if (chordy && !off && sa_chord_inv(g, note) < 0) return;   /* (MODE CHORD: a key not in the chord, nothing) */
     sa_own_make(g, c);
     c->pat = 0;
     if (off) {
@@ -912,9 +932,12 @@ static void sa_step_press_i(sa_groove *g, int l, int st, int note, bool off)
         c->sl[st] = 1;
         return;
     }
-    if (chordy) {
-        if (c->chord & b) c->sl[st] = (uint8_t)clampi(c->sl[st] + 1, 1, max);
-        else { c->chord |= b; c->sn[st] = SA_NO_NOTE; c->sl[st] = 1; }
+    if (chordy) {                                  /* (Overfall FM) the chord, the key its lowest note (the inversion);
+                                                    * the same again: a sixteenth longer */
+        int inv = sa_chord_inv(g, note);
+        int8_t code = inv ? (int8_t)inv : SA_NO_NOTE;
+        if ((c->chord & b) && c->sn[st] == code) c->sl[st] = (uint8_t)clampi(c->sl[st] + 1, 1, max);
+        else { c->chord |= b; c->sn[st] = code; c->sl[st] = 1; }
         return;
     }
     int rel = clampi((g->snap ? sa_snap(&g->ed_harm, note) : note) - g->ed_harm.key, -127, 127);
@@ -986,7 +1009,7 @@ static void sa_step_turn_i(sa_groove *g, int l, int st, int d)
     if (l < 0 || l >= SA_LAYERS || st < 0 || st > 15 || !d) return;
     sa_code *c = &g->ed[l];
     if (c->type != SA_T_SYNTH) return;
-    bool chordy = sa_chordy(c);
+    bool chordy = sa_chordy(&g->s, c);
     sa_own_make(g, c);
     if (c->sl[st] < 1) c->sl[st] = 1;
     if (chordy) {                                  /* CHORD: right on, left off */
@@ -1607,6 +1630,7 @@ void sa_init(sa_groove *g, float sample_rate)
     for (int k = 0; k < 27; ++k) {
         g->key_note[k] = -1;
         g->key_part[k] = -1;
+        g->key_cx[k][0] = g->key_cx[k][1] = -1;
     }
     sa_edit_reset(g);
     chord_of_bar(g, 0);
@@ -2491,6 +2515,58 @@ void sa_key(sa_groove *g, int k, int note_in, bool down, int layer)
     }
 }
 
+/* (Overfall FM) a key on a track in MODE CHORD: the chord now from it up (it its lowest note), as REC records it; a key
+ * not in the chord: nothing. Else (and its release) as sa_key */
+void sa_key_chord(sa_groove *g, int k, int note, bool down, int layer)
+{
+    if (k < 0 || k >= 27) return;
+    if (!down) {
+        for (int j = 0; j < 2; ++j)
+            if (g->key_cx[k][j] >= 0 && g->key_part[k] >= 0) emit(g, 0, g->key_part[k], g->key_cx[k][j], 0);
+        g->key_cx[k][0] = g->key_cx[k][1] = -1;
+        sa_key(g, k, note, false, layer);
+        return;
+    }
+    if (layer < 0 || layer >= SA_LAYERS || !sa_chordy(&g->s, &g->s.code[layer])) { sa_key(g, k, note, true, layer); return; }
+    int inv = sa_chord_inv(g, note);
+    if (inv < 0) return;
+    sa_key(g, k, note, true, layer);
+    int part = g->key_part[k], prev = g->key_note[k];
+    if (part < 0 || prev < 0) return;
+    for (int j = 1; j < 3; ++j) {                  /* (the chord's next tones above it, in turn) */
+        int pc = g->chord_pc[(inv + j) % 3], nn = prev + (pc - prev % 12 + 12) % 12;
+        if (nn == prev) nn += 12;
+        if (nn > 127) break;
+        emit(g, 1, part, nn, 96);
+        g->key_cx[k][j - 1] = (int16_t)nn;
+        prev = nn;
+    }
+}
+
+/* (Overfall FM) EDIT's MODE: NOTE or CHORD, every step turned over (a note: the chord there, from it if it is one of
+ * the chord's tones; a chord: its lowest note), none lost */
+void sa_chord_mode(sa_groove *g, int l, bool chord)
+{
+    if (l < 0 || l >= SA_LAYERS) return;
+    sa_code *c = &g->ed[l];
+    if (!sa_chord_can(&g->s, c) || sa_chordy(&g->s, c) == chord) return;
+    sa_own_make(g, c);
+    c->pat = 0;
+    for (int st = 0; st < 16; ++st) {
+        uint16_t b = (uint16_t)(1u << st);
+        if (chord && c->sn[st] != SA_NO_NOTE && !(c->chord & b)) {
+            int inv = sa_chord_inv(g, g->ed_harm.key + c->sn[st]);
+            c->chord |= b;
+            c->sn[st] = inv > 0 ? (int8_t)inv : SA_NO_NOTE;
+        } else if (!chord && (c->chord & b)) {
+            int nn = tone_note(g, sa_step_inv(c, st), c->own ? c->ooct : 4);
+            c->chord &= (uint16_t)~b;
+            c->sn[st] = (int8_t)clampi(nn - g->ed_harm.key, -127, 127);
+        }
+    }
+    c->cmode = chord ? SA_CM_CHORD : SA_CM_NOTE;
+}
+
 /* ---- (Overfall FM) the composer: Overfall's (of_comp.h gen_bass, gen_chords, gen_lead_motif, gen_drums), a bar long,
  * steered by the track's FEEL. It writes the edit copy (SEQ drops it), as an own pattern of chord-relative steps: it
  * follows the chords as they change. The same seed writes the same part ---- */
@@ -3246,10 +3322,15 @@ void sa_rec_note(sa_groove *g, int layer, int note, int vel, bool down)
     int8_t *at = &g->rec_step[layer][note];
     if (down) {
         int rel = clampi(note - g->s.harm.key, -127, 127);
-        if (c->sn[st] != SA_NO_NOTE && c->sn[st] != rel && layer == SA_L_CHORD) {   /* a second note: the chord here */
-            c->chord |= (uint16_t)(1u << st);
-            c->sn[st] = SA_NO_NOTE;
-        } else if (!((c->chord >> st) & 1u)) {
+        if (sa_chordy(&g->s, c)) {                 /* (Overfall FM) MODE CHORD: the chord, its lowest note the lowest
+                                                    * key down on this step (a chord played: its inversion) */
+            int inv = sa_chord_inv(g, note);
+            if (inv < 0) return;                   /* (a key not in the chord: nothing) */
+            bool lowest = true;
+            for (int m = 0; m < note && lowest; ++m) if (g->rec_step[layer][m] == st) lowest = false;
+            if (lowest) { c->chord |= (uint16_t)(1u << st); c->sn[st] = inv ? (int8_t)inv : SA_NO_NOTE; }
+        } else {
+            c->chord &= (uint16_t)~(1u << st);     /* (NOTE: a note a step, the last key) */
             c->sn[st] = (int8_t)rel;
         }
         c->sl[st] = 1;

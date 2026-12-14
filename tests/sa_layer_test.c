@@ -9,12 +9,13 @@
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-typedef struct { int on[8][128]; int total_on, total_off; int per_part[8]; } log_t;
+typedef struct { int on[8][128]; int total_on, total_off; int per_part[8]; int first1[3], nfirst1; } log_t;
 static log_t LG;
 static void snd(void *ctx, const sa_event *e)
 {
     (void)ctx;
-    if (e->on) { LG.on[e->part & 7][e->note & 127]++; LG.total_on++; LG.per_part[e->part & 7]++; }
+    if (e->on) { LG.on[e->part & 7][e->note & 127]++; LG.total_on++; LG.per_part[e->part & 7]++;
+                 if ((e->part & 7) == 1 && LG.nfirst1 < 3) LG.first1[LG.nfirst1++] = e->note; }
     else LG.total_off++;
 }
 
@@ -219,7 +220,7 @@ int main(void)
     sa_init(&g, SR);
     sa_set_sound(&g, snd, 0);
     only(&g, ST);                                    /* STAB 2: chords on 4 and 11 */
-    CHECK(sa_chordy(&g.ed[ST]), "STAB 2 is a chord pattern");
+    CHECK(sa_chordy(&g.s, &g.ed[ST]), "STAB 2 is a chord pattern");
     sa_step_note(&g, ST, 0, 60);
     CHECK(g.ed[ST].chord == ((1u << 0) | (1u << 3) | (1u << 10)), "a chord added on step 1 (%04x)", g.ed[ST].chord);
     sa_drop(&g);
@@ -227,6 +228,30 @@ int main(void)
     clear_log();
     run_bars(&g, 1);
     CHECK(LG.per_part[1] == 9, "three chords of three notes, got %d", LG.per_part[1]);
+    /* (Overfall FM) MODE CHORD: a key of the chord its lowest note (the inversion); MODE NOTE: the chord's lowest note */
+    {
+        int lo0 = 127, lo1 = 127, root = g.chord_pc[0], third = g.chord_pc[1];
+        for (int j = 0; j < LG.nfirst1; ++j) if (LG.first1[j] < lo0) lo0 = LG.first1[j];
+        sa_play(&g, false);
+        sa_step_press(&g, ST, 0, 60 + (third - 60 % 12 + 12) % 12, false);   /* (step 1: the chord from its third) */
+        CHECK(((g.ed[ST].chord >> 0) & 1u) && sa_step_inv(&g.ed[ST], 0) == 1, "MODE CHORD: the third its lowest (%d)",
+              sa_step_inv(&g.ed[ST], 0));
+        (void)root;
+        sa_drop(&g);
+        sa_play(&g, true);
+        clear_log();
+        run_bars(&g, 1);
+        for (int j = 0; j < LG.nfirst1; ++j) if (LG.first1[j] < lo1) lo1 = LG.first1[j];
+        CHECK(LG.per_part[1] == 9, "still three chords of three notes, got %d", LG.per_part[1]);
+        CHECK(lo1 > lo0, "the first chord from its third: its lowest higher (%d, root position's %d)", lo1, lo0);
+        sa_play(&g, false);
+        sa_chord_mode(&g, ST, false);
+        CHECK(!sa_chordy(&g.s, &g.ed[ST]) && g.ed[ST].chord == 0 && g.ed[ST].sn[0] != SA_NO_NOTE,
+              "MODE NOTE: notes where the chords were (%04x)", g.ed[ST].chord);
+        sa_chord_mode(&g, ST, true);
+        CHECK(sa_chordy(&g.s, &g.ed[ST]) && g.ed[ST].chord == ((1u << 0) | (1u << 3) | (1u << 10)),
+              "MODE CHORD again: the chords back (%04x)", g.ed[ST].chord);
+    }
 
     /* the gate: a held chord cut to 8ths by its volume, no new notes */
     sa_play(&g, false);

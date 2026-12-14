@@ -81,6 +81,7 @@ typedef struct {
      * note on each step with sn != SA_NO_NOTE (semitones above the key's C, MIDI), sl sixteenths long; a step of
      * `chord` plays the bar's chord instead (rooted in octave ooct): it follows the progression */
     uint8_t own, ooct;
+    uint8_t cmode;                                  /* (Overfall FM) EDIT's MODE: SA_CM_* (0: as the track's role) */
     uint16_t hits, acc, chord;
     int8_t sn[16];
     uint8_t sl[16];
@@ -300,6 +301,7 @@ typedef struct {
     uint32_t keys;                                  /* the FM-1's keys held */
     bool snap;                                      /* (0.8.37, MENU's SNAP) the keys snapped to the scale; OFF: as pressed */
     int key_note[27], key_part[27];
+    int16_t key_cx[27][2];                          /* (Overfall FM) MODE CHORD: a key's chord, its other two notes */
     uint8_t sound_sig;                              /* bumped when the code changed (the glue loads the sounds) */
     uint32_t kick_clock;                            /* the last kick a layer played (the pump) */
     bool kicked;
@@ -474,7 +476,19 @@ int sa_degree(const sa_harm *h, int deg);          /* a scale degree (0 the root
 uint16_t sa_preview(const sa_groove *g, const sa_code *c, int layer, int bar);
 /* the own pattern (in the copy, the edits wait for REC): made from the ready pattern on the first edit */
 void sa_own_make(sa_groove *g, sa_code *c);
-bool sa_chordy(const sa_code *c);                    /* a synth layer whose steps are chords (a key toggles a chord) */
+enum { SA_CM_AUTO, SA_CM_NOTE, SA_CM_CHORD };       /* (Overfall FM) a synth track's MODE on EDIT */
+bool sa_chordy(const sa_settings *s, const sa_code *c);   /* a synth track in MODE CHORD: its steps follow the chords;
+                                                    * a key records the chord, itself the chord's lowest note */
+bool sa_chord_can(const sa_settings *s, const sa_code *c);   /* (a synth track that can: not BASS, not LEAD) */
+void sa_chord_mode(sa_groove *g, int layer, bool chord);   /* EDIT's MODE: NOTE or CHORD, the steps turned over */
+int sa_chord_inv(const sa_groove *g, int note);     /* the chord now: which of its tones the note is (0 root, 1 third, 2
+                                                    * fifth: the inversion it starts), -1 none */
+void sa_key_chord(sa_groove *g, int k, int note, bool down, int layer);   /* a key: MODE CHORD the chord from it (a key
+                                                    * not in the chord: nothing), else as sa_key */
+static inline int sa_step_inv(const sa_code *c, int st)   /* a chord step's inversion (its sn: 1, 2; else 0) */
+{
+    return c->sn[st] == 1 || c->sn[st] == 2 ? c->sn[st] : 0;
+}
 void sa_step_drum(sa_groove *g, int layer, int step);           /* a drum hit on or off */
 void sa_step_press(sa_groove *g, int l, int st, int note, bool off);   /* (Overfall FM) EDIT's keys: a step's note, again
                                                     * longer (to the bar's end), off: gone */

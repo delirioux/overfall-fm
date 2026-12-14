@@ -54,6 +54,11 @@ cracks.
 - [ ] ARP MODE goes round: OFF > UP .. 3+1 > OFF; from OFF it starts at UP.
 - [ ] MENU > DIAG: WORST line readable, the load scope moving.
 
+- [ ] EDIT on PAD: KNOB 3 MODE shows CHORD; a lit key records the chord and plays it, the key its lowest note (C, E or G
+      on C: three inversions heard); an unlit key does nothing; MODE to NOTE and back: no step lost.
+- [ ] REC on PAD (MODE CHORD): the chord's notes lit as the chords change; a key records the chord on the step; a chord
+      from a MIDI keyboard: its lowest note the chord's.
+
 ## 5. Siren Space and drums
 
 - [ ] Tracks placed round you as before (four virtual speakers): front, sides, back still told apart; ORBIT smooth.
