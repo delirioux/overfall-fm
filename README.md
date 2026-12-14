@@ -88,7 +88,8 @@ When it gets too busy, **LIFEGUARD** steps in. It would rather drop a note than 
    note of a chord or the last of the lead or bass line.
 5. **After a busy half:** a half over 85 % of its time lets the quietest fading voice go (SHED).
 6. **Inside every half:** before each of its four blocks the time is checked. When the half would not finish in
-   time, three voices stop at once (faded over 0.7 ms): a note lost, not a crack.
+   time, three voices stop at once (faded over 0.7 ms): a note lost, not a crack. In a half with a bar line six stop;
+   and when the half before was already over 85 %, six stop before the bar line's half even starts.
 
 While LIFEGUARD is at work, a **dot blinks at the top of the screen**, in the colour of the strongest step it took
 in the last three quarters of a second: **yellow** a note held back (steps 1 and 2), **blue** tails let go on the bar line (3),

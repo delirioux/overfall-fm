@@ -287,6 +287,11 @@ static void sa_side_set(void)
     }
 }
 static uint32_t sa_now_ticks(void) { return SA_TICKS(); }
+/* (Overfall FM) the next tick a bar line, and within a half (audio.c: LIFEGUARD makes room before it) */
+static int sa_bar_soon(void)
+{
+    return sa_g.playing && !sa_g.ext && sa_g.tick >= 0 && sa_g.tick + 1 >= (int)sa_g.tpb && sa_g.wait < (float)HALF_FRAMES;
+}
 static void sa_audio_pre(uint32_t n)
 {
     static bool was;

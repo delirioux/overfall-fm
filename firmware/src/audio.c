@@ -98,6 +98,7 @@ static __attribute__((noinline)) uint32_t shed_check(uint32_t all)
 }
 
 static void shed_voice_k(int now);
+static int sa_bar_soon(void);                  /* (Overfall FM) sa_fw.c: the next bar line within this half */
 static void shed_voice(void) { shed_voice_k(0); }
 /* (Overfall FM) now: out within this block (its amplitude ramped down over the block: 0.7 ms), not over 14 ms: the
  * half's deadline (fm1_alnk0_irq) */
@@ -161,12 +162,17 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
         uac_render_start();
 #endif
         for (b = 0; b < HALF_FRAMES; b += CTL) {
+            if (!b && !sa_bench && (shed_over & 1u) && sa_bar_soon())   /* (Overfall FM) a bar line in this half, the
+                                                        * last one already over 85 %: its first block would be too late
+                                                        * to look at, the 1's notes in it: six voices out before it */
+                for (int k = 0; k < 6; ++k) shed_voice_k(1);
             if (b && !sa_bench) {                      /* (Overfall FM) the half's deadline: the time so far says it
                                                         * will not be done in time: voices out now, the quietest
-                                                        * fading ones first, then held ones (a note lost, not a crack) */
+                                                        * fading ones first, then held ones (a note lost, not a crack);
+                                                        * six in a half with a bar line, else three */
                 uint32_t el = fm1_ticks() - t0;
                 if (el * HALF_FRAMES > DEADLINE_TICKS * b)   /* (32 bits: some 70,000 ticks a half) */
-                    for (int k = 0; k < 3; ++k) shed_voice_k(1);
+                    for (int k = 0; k < (lm_bar ? 6 : 3); ++k) shed_voice_k(1);
             }
 #ifdef FM1_INPUT_LAT
             kb_out_tick = t0 + (HALF_FRAMES + b) * DAC_TICKS;   /* when this block plays (seq.c kb_lat) */
