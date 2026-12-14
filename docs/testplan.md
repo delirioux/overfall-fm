@@ -13,7 +13,7 @@ cracks.
 
 ## 1. Load and cracks
 
-- [ ] THE DEMO from start to end: no crack, no spike. WORST under 100 %, MISS 0. (The emulator's estimate: worst
+- [x] THE DEMO from start to end: no crack, no spike. WORST under 100 %, MISS 0. (The emulator's estimate: worst
       half 92 % on two cores.)
 - [ ] The heavy test song (DRUMS, PAD, CHORDS, ARP and more): no crack at the pattern starts or in the middle.
 - [ ] A busy groove of each kind: HOUSE, 80S POP, EURODANCE, DRUM & BASS, BREAKS, FANFARE: no crack; LIFEGUARD's red dot
@@ -69,7 +69,7 @@ cracks.
 
 ## 7. Release steps
 
-- [ ] docs/RELEASE.md filled in with 0.5's changes.
-- [ ] fm1-loom (Charles Vestal) in the credits, the credits page scrolling if long.
-- [ ] README and cheat sheet checked against the pages as they are.
-- [ ] dev merged into main, tagged v0.5, the release on GitHub with the build.
+- [x] docs/RELEASE.md filled in with 0.5's changes.
+- [x] fm1-loom (Charles Vestal) in the credits, the credits page scrolling if long.
+- [x] README and cheat sheet checked against the pages as they are.
+- [x] dev merged into main, tagged v0.5 and v0.5.1, the releases on GitHub with the build.
