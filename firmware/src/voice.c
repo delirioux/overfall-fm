@@ -690,6 +690,15 @@ OFS_FN static __attribute__((noinline)) void esync_coef(track_t *t)   /* (not in
 }
 
 /* one control tick (CTL samples) of the amplitude envelope; returns Q15 */
+/* (Overfall FM) LIFEGUARD's step 0, not heard: a release tail ends at its real level (envelope, velocity, the
+ * track's LEVEL) under -66 dB, the load model under 50 %; -60 to 65 %, -54 to 80 %, -48 above (6 dB a step: a
+ * shift). A busy groove hides more; no dot, no counter */
+static inline __attribute__((always_inline)) int tail_quiet(const track_t *t, const voice_t *v)
+{
+    uint32_t l = lm_now, e = ((uint32_t)v->env >> 8) * v->vel >> 7;   /* Q16, velocity in */
+    e = e * LEVEL_Q12[t->p[P_LEVEL] & 127] >> 12;                    /* (under 2^31: 65,536 x 127 / 128 x 9,716) */
+    return e < (32u << (l >= 500u) << (l >= 650u) << (l >= 800u));   /* Q16: 32 = -66 dB */
+}
 OFS_FN static int32_t env_tick(track_t *t, voice_t *v)
 {
     const int16_t *p = t->p;
@@ -707,7 +716,7 @@ OFS_FN static int32_t env_tick(track_t *t, voice_t *v)
         break;
     case 3:
         v->env -= mulq16(v->env, T_ESYNC(t)[2]);
-        if (v->env < (1 << 12)) {
+        if (v->env < (1 << 12) || tail_quiet(t, v)) {
             v->env = 0;
             v->stage = 0;
             v->active = 0;
