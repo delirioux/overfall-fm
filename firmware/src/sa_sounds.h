@@ -549,11 +549,12 @@ static const struct { const char *name; uint8_t ds, bs; } SAS_BEAT[] = {
     {"ELECTRO", SA_DS_BREAK, SA_BS_AUTO}, {"HAPPY", SA_DS_FOUR, SA_BS_OCTAVE},
     {"MELODIC EDM", SA_DS_FOUR, SA_BS_SUSTAIN}, {"TRAP", SA_DS_TRAP, SA_BS_808}};
 /* (Overfall FM) a style's own TRACKS (bits: DRUMS BASS CHORD LEAD ARP SFX): drop taken out, add put in, whatever was
- * picked (an empty groove stays empty); its chords' notes (SA_CX_*, 0xFF: as rolled); ARP's sound (0: a chord sound) */
-static const struct { const char *name; uint8_t drop, add, chx; const char *arp; uint8_t arate; } SAS_TRK[] = {
-    {"CHAMBER", 0x01, 0x00, 0xFF, 0, 0},                        /* NO DRUMS */
-    {"CINEMATIC", 0x00, 0x04, SA_CX_9THS, 0, 0},                /* the chords always, wide */
-    {"SCIFI", 0x21, 0x1E, SA_CX_9THS, "COLD PLUCK SAW", SA_RATE_8}};   /* no drums: a deep drone held under it all,
+ * picked (an empty groove stays empty); its chords' notes (SA_CX_*, 0xFF: as rolled); ARP's sound (0: a chord sound);
+ * hold: BASS plays through a song's INTRO and BREAK */
+static const struct { const char *name; uint8_t drop, add, chx; const char *arp; uint8_t arate, hold; } SAS_TRK[] = {
+    {"CHAMBER", 0x01, 0x00, 0xFF, 0, 0, 0},                     /* NO DRUMS */
+    {"CINEMATIC", 0x00, 0x04, SA_CX_9THS, 0, 0, 0},             /* the chords always, wide */
+    {"SCIFI", 0x21, 0x1E, SA_CX_9THS, "COLD PLUCK SAW", SA_RATE_8, 1}};   /* no drums: a deep drone held under it all,
                                                                 * CS brass chords, a second pad (a drone on LEAD), a
                                                                 * cold arp in eighths; slow, phrygian */
 static inline int sas_trk_of(const char *name)
