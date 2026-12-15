@@ -2237,9 +2237,10 @@ void sa_sweep(sa_groove *g, bool down)
 int sa_intro_bars(int i) { static const uint8_t B[SA_INTROS] = {0, 4, 8, 16}; return B[clampi(i, 0, SA_INTROS - 1)]; }
 int sa_arc_bars(int i) { static const uint8_t B[SA_ARCS] = {0, 16, 32, 64}; return B[clampi(i, 0, SA_ARCS - 1)]; }
 /* INTRO and ARC, on each bar line: INTRO, from PLAY: the kick first, the other drums at a quarter of it, BASS at half,
- * CHORD at three quarters, LEAD at its end, the filter opening over it. ARC, after it, a cycle: the groove for half,
- * a break (drums and bass out) for a quarter, a build (the filter closing) for the last quarter, a roll on its last
- * half bar, and the drop on the next 1 */
+ * CHORD at three quarters, LEAD at its end, the filter opening over it (no drums in the groove: BASS first, CHORD and
+ * ARP at half; no BASS either: CHORD and ARP first; only LEAD or SFX: those; never a silent start). ARC, after it, a
+ * cycle: the groove for half, a break (drums and bass out) for a quarter, a build (the filter closing) for the last
+ * quarter, a roll on its last half bar, and the drop on the next 1 */
 static void arrange(sa_groove *g)
 {
     int n = sa_intro_bars(g->s.intro), len = sa_arc_bars(g->s.arc), b = g->bar < 0 ? 0 : g->bar;
@@ -2257,8 +2258,11 @@ static void arrange(sa_groove *g)
             msg(g, "LEAD IN");
     }
     if (b < n) {
+        uint8_t tk = sa_tracks_of(&g->s);          /* (bits: DRUMS BASS CHORD LEAD ARP SFX) */
+        bool dr = tk & 0x01u, ba = tk & 0x02u, ch = tk & 0x14u;
         for (int l = 0; l < SA_LAYERS; ++l) {
-            int at = l == SA_L_DRUM0 + SA_DR_KICK ? 0 : l >= SA_L_DRUM0 && l < SA_L_ARP ? n / 4 : l == SA_L_BASS ? n / 2 :
+            int at = !dr ? (l == SA_L_BASS ? 0 : l == SA_L_CHORD || l == SA_L_ARP ? (ba ? n / 2 : 0) : ba || ch ? n : 0) :
+                     l == SA_L_DRUM0 + SA_DR_KICK ? 0 : l >= SA_L_DRUM0 && l < SA_L_ARP ? n / 4 : l == SA_L_BASS ? n / 2 :
                      l == SA_L_CHORD || l == SA_L_ARP ? 3 * n / 4 : n;
             if (b < at) g->arr_out |= (uint16_t)(1u << l);
         }

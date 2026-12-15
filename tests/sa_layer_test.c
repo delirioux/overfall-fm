@@ -402,6 +402,25 @@ int main(void)
         sa_play(&g, false);
     }
 
+    /* INTRO with no drums: BASS from bar 1, CHORD at half; no BASS either: CHORD from bar 1 */
+    for (int k = 0; k < 2; ++k) {
+        sa_init(&g, SR);
+        sa_set_sound(&g, snd, 0);
+        for (int r = 0; r < SA_DROWS; ++r) g.s.code[SA_L_DRUM0 + r].pat = g.ed[SA_L_DRUM0 + r].pat = SA_PAT_OFF;
+        if (k) g.s.code[SA_L_BASS].pat = g.ed[SA_L_BASS].pat = SA_PAT_OFF;
+        g.s.intro = 2;                              /* 8 bars */
+        sa_play(&g, true);
+        clear_log();
+        run_bars(&g, 1);
+        CHECK(k ? LG.per_part[1] > 0 : LG.per_part[2] > 0 && LG.per_part[1] == 0, "INTRO, no drums: bar 1 plays (%d: %d %d)",
+              k, LG.per_part[2], LG.per_part[1]);
+        run_bars(&g, 3);
+        clear_log();
+        run_bars(&g, 2);
+        CHECK(LG.per_part[1] > 0, "INTRO, no drums: CHORD in at half (%d)", k);
+        sa_play(&g, false);
+    }
+
     /* INTRO: the kick first, the others coming in; ARC: its break, and the drop */
     sa_init(&g, SR);
     sa_set_sound(&g, snd, 0);

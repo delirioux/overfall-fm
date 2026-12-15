@@ -779,6 +779,8 @@ static void sa_song_sections(const sa_settings *base, uint32_t seed)
     uint32_t r = seed | 1u, intro_seed = 0;
     uint8_t tracks = sa_tracks_of(base);                 /* (the style's tracks; none: some picked) */
     if (!tracks) tracks = sa_tracks_pick(seed);
+    int tk = sas_trk_of(SAS_STYLE[base->style % SAS_NSTYLES].name);
+    bool hold = tk >= 0 && SAS_TRK[tk].hold;             /* (SCIFI: its drone under the INTRO and the BREAK too) */
     uint8_t chorus_prog = (uint8_t)((base->harm.prog + 3u) % SA_PROGS);
     for (int i = 0; i < 5; ++i) {
         sa_settings *sec = &sa_bank[i];
@@ -791,8 +793,8 @@ static void sa_song_sections(const sa_settings *base, uint32_t seed)
         r = r * 1664525u + 1013904223u;
         if (i == 0) intro_seed = r;
         sa_compose_settings(sec, i == 4 ? intro_seed : r, tracks);   /* (the outro: the intro's parts again, as a close) */
-        if (i == 0 || i == 4) { sec->live[SA_L_LEAD].mute = 1; sec->live[SA_L_BASS].mute = i == 0; }
-        if (i == 3) { sec->dmute = 1; sec->live[SA_L_BASS].mute = 1; }
+        if (i == 0 || i == 4) { sec->live[SA_L_LEAD].mute = 1; sec->live[SA_L_BASS].mute = i == 0 && !hold; }
+        if (i == 3) { sec->dmute = 1; if (!hold) sec->live[SA_L_BASS].mute = 1; }
         sec->pad[0] = 0;                                 /* (TEMPO SAME: the song's) */
         sa_bank_ok[i] = 1;
         sa_bank_dirty |= (uint16_t)(1u << i);
