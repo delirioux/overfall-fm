@@ -2812,6 +2812,27 @@ static void comp_bass(sa_code *c, const sa_settings *s, uint32_t *r)
             if (c->sn[st] == SA_NO_NOTE && rf(r) < dn - 0.6f) own_note(c, st, 0, 1, false);
 }
 
+/* (Overfall FM) a style's held chords (SA_CHELD): a bar, or two halves (DENSITY up: more often) */
+static void comp_held(sa_code *c, const sa_settings *s, uint32_t *r)
+{
+    int n = sa_meter_steps(s->meter), h = 8;
+    if (n > 16) n = 16;
+    if (s->meter != SA_MT_44) {                    /* (another time: the second on the group nearest the middle) */
+        uint32_t beats = sa_meter_beats(s->meter);
+        h = 0;
+        for (int i = 1; i < n; ++i)
+            if ((beats >> i) & 1u && (!h || 2 * i <= n)) h = i;
+    }
+    own_clear(c, 4);
+    c->chord = c->acc = 1u;
+    c->sl[0] = (uint8_t)n;
+    if (h && rf(r) < fl01(s, c->part, SA_FL_DENSITY)) {
+        c->chord |= (uint16_t)(1u << h);
+        c->sl[0] = (uint8_t)h;
+        c->sl[h] = (uint8_t)(n - h);
+    }
+}
+
 static void comp_chords(sa_code *c, const sa_settings *s, uint32_t *r)
 {
     float e = fl01(s, c->part, SA_FL_ENERGY), dn = fl01(s, c->part, SA_FL_DENSITY);
@@ -3163,6 +3184,7 @@ static void compose_into(sa_code *dst, const sa_code *was, const sa_settings *s,
     c->part = (uint8_t)(l < 3 ? l : l == SA_L_ARP ? SA_PART_ARP : SA_PART_SFX);
     int ro = sa_role(s, c->part);                  /* (Overfall FM) by the track's ROLE, not its slot */
     if (ro == SA_RO_BASS) comp_bass(c, s, &r);
+    else if (ro == SA_RO_CHORDS && SA_CHELD(s)) { comp_held(c, s, &r); comp_cut(c, s); return; }
     else if (ro == SA_RO_CHORDS) comp_chords(c, s, &r);
     else if (ro == SA_RO_PAD) { comp_pad(c, s, &r); comp_cut(c, s); return; }
     else if (ro == SA_RO_PLUCK) { comp_pluck(c, s, &r); comp_cut(c, s); return; }
