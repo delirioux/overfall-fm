@@ -560,6 +560,32 @@ int main(void)
                 news += memcmp(h.s.code, before.code, sizeof before.code) != 0;
             }
             CHECK(news >= 3 && !memcmp(h.ed, h.s.code, sizeof h.ed), "EVOLVE LIGHT: new on %d of 4 phrases, nothing waiting", news);
+            /* a sustained bass, chords and an ARP (AMBIENT's): every turn changes notes, written ahead or not */
+            for (int ahead = 0; ahead < 2; ++ahead) {
+                sa_random(&rz, 5, &(sa_pool){0});
+                SA_BEAT_SET(&rz, SA_DS_AUTO, SA_BS_SUSTAIN);
+                sa_compose_settings(&rz, 5, 0x16);
+                rz.evolve = 1;
+                h.s = rz;
+                sa_edit_reset(&h);
+                sa_evolve_stale(&h);
+                int same = 0;
+                for (int k = 0; k < 24; ++k) {
+                    sa_settings before = h.s;
+                    for (int b = 0; b < 4; ++b) { if (ahead) sa_evolve_prep(&h); run_bars(&h, 1); }
+                    same += !memcmp(h.s.code, before.code, sizeof before.code);
+                }
+                CHECK(same == 0, "EVOLVE: a turn always changes something (%d of 24 did not, ahead %d)", same, ahead);
+            }
+            /* written ahead: the groove's own instruments, never those of the one before (or before a new INSTR) */
+            for (int k = 0; k < 2; ++k) {
+                for (int l = 0; l < 3; ++l) h.s.code[l].sound = (uint16_t)(k ? 7 + l : 3 + l);
+                sa_edit_reset(&h);
+                sa_evolve_stale(&h);
+                for (int b = 0; b < 40; ++b) { sa_evolve_prep(&h); run_bars(&h, 1); }
+                CHECK(h.s.code[0].sound == (k ? 7 : 3) && h.s.code[1].sound == (k ? 8 : 4) && h.s.code[2].sound == (k ? 9 : 5),
+                      "EVOLVE keeps the instruments (%d: %d %d %d)", k, h.s.code[0].sound, h.s.code[1].sound, h.s.code[2].sound);
+            }
             h.s.evolve = 0;
         }
         {   /* (1.0.3) a fresh groove keeps A/B, EVOLVE, PHRASE, ARC and MANUAL as they are when it comes in (turned on

@@ -304,6 +304,7 @@ static void sv_instr_turn(sa_ui *u, int d)
     g->ed[l].sound = g->s.code[l].sound = list[at / SA_DVARS];
     u->instr_chg |= (uint16_t)(1u << l);
     g->ed[l].amode = g->s.code[l].amode = (uint8_t)(at % SA_DVARS);
+    sa_evolve_stale(g);                            /* (EVOLVE's turn written ahead: again, with this drum) */
     g->sound_sig++;                                /* (no message: the card names it) */
 }
 static void sv_drum_sync(sa_ui *u)               /* the row picked: its slot */
@@ -3631,6 +3632,7 @@ static void sv_track_inout(sa_ui *u, int t, bool in)
         int l = sa_track_layer(t);                 /* (a synth track: a sound it takes) */
         if (sa_syn_layer(l) && !sas_fits_r(g->s.code[l].part, sa_role(&g->s, g->s.code[l].part), g->s.code[l].sound))
             g->s.code[l].sound = g->ed[l].sound = (uint16_t)sas_default_r(g->s.code[l].part, sa_role(&g->s, g->s.code[l].part));
+        sa_evolve_stale(g);
     } else {
         sa_track_remove(g, t);
     }
@@ -4691,6 +4693,7 @@ static void sv_edit_live(sa_ui *u)
     if (!memcmp(&g->ed[l], &g->s.code[l], sizeof g->ed[l])) return;
     SV_LOCK();
     g->s.code[l] = g->ed[l];
+    sa_evolve_stale(g);                            /* (EVOLVE's turn written ahead: again, with it) */
     SV_UNLOCK();
     u->changed = true;
 }

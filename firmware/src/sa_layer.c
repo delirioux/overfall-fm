@@ -1568,6 +1568,26 @@ static int renew_target(const sa_groove *g, int l)
     return t;
 }
 void sa_evolve_stale(sa_groove *g) { g->evo_gen++; g->evo_ok = 0; }
+/* (Overfall FM) EVOLVE's new take of track t into dst, from the track as it is (its instrument, its settings: nothing of
+ * what dst held before): written again till its notes differ. false: it has no other take (a held ARP, a style's fixed
+ * line), dst as the track is */
+static bool renew_take(sa_code *dst, const sa_settings *s, int t, uint32_t *r)
+{
+    const sa_code *was = s->code;
+    int n = t == SA_L_DRUM0 ? SA_DROWS : 1;
+    for (int go = 0; go < 6; ++go) {
+        for (int k = 0; k < n; ++k) dst[t + k] = was[t + k];
+        compose_into(dst, was, s, t, rnd_next(r));
+        keep_track(dst, was, t);                   /* (EVOLVE writes notes: the settings stay) */
+        for (int k = 0; k < n; ++k) {
+            const sa_code *a = &dst[t + k], *b = &was[t + k];
+            if (a->hits != b->hits || a->acc != b->acc || a->chord != b->chord || a->ooct != b->ooct ||
+                memcmp(a->sn, b->sn, sizeof a->sn) || memcmp(a->sl, b->sl, sizeof a->sl)) return true;
+        }
+    }
+    for (int k = 0; k < n; ++k) dst[t + k] = was[t + k];
+    return false;
+}
 static uint8_t evo_prog_next(const sa_harm *h, uint32_t *r)
 {
     if (h->prog == 0 || h->prog >= SA_PROGS) return h->prog;   /* (Overfall FM) OFF, MY CHORDS: as the user set them */
@@ -1589,8 +1609,7 @@ void sa_evolve_prep(sa_groove *g)
     for (int i = 0; i < SA_LAYERS && done < n; ++i) {
         int t = renew_target(g, order[i]);
         if (t < 0 || (mask >> t) & 1u) continue;
-        compose_into(g->evo, g->s.code, &g->s, t, rnd_next(&r));
-        keep_track(g->evo, g->s.code, t);         /* (EVOLVE writes notes: the settings stay) */
+        if (!renew_take(g->evo, &g->s, t, &r)) continue;   /* (no other take: another track's turn) */
         for (int k = 0; k < (t == SA_L_DRUM0 ? SA_DROWS : 1); ++k) mask |= (uint16_t)(1u << (t + k));
         done++;
     }
@@ -1625,8 +1644,7 @@ static bool renew_layer(sa_groove *g, int l, uint32_t *r)
             if (o->type == SA_T_DRUM && l != SA_L_DRUM0 + SA_DR_HATS) return false;
             int t = o->type == SA_T_DRUM ? SA_L_DRUM0 : l, n = t == SA_L_DRUM0 ? SA_DROWS : 1;
             for (int k = 0; k < n; ++k) if (g->u_hold[t + k]) return false;   /* (you just changed it: left alone) */
-            compose_into(g->ed, g->s.code, &g->s, t, rnd_next(r));
-            keep_track(g->ed, g->s.code, t);       /* (EVOLVE writes notes: the settings stay) */
+            if (!renew_take(g->ed, &g->s, t, r)) return false;   /* (no other take: another track's turn) */
             for (int k = 0; k < n; ++k) {          /* your steps kept in the new line */
                 user_merge(&g->ed[t + k], &g->s.code[t + k], g->u_keep[t + k], g->u_gone[t + k]);
                 g->s.code[t + k] = g->ed[t + k];
@@ -1876,6 +1894,7 @@ void sa_sound_now(sa_groove *g, int l, int sound)
     part_off(g, g->s.code[l].part);
     g->s.code[l].sound = (uint16_t)sound;
     g->ed[l].sound = (uint16_t)sound;
+    sa_evolve_stale(g);                            /* (a turn written ahead would bring the old one back) */
     g->sound_sig++;
 }
 
@@ -3333,6 +3352,7 @@ static void rec_bar_line(sa_groove *g)
 {
     if (g->rec_state != SA_REC_COUNT || g->rec_layer < 0) return;
     if (g->rec_wait > 1) { g->rec_wait--; return; }
+    sa_evolve_stale(g);                            /* (the track emptied for REC: no old turn over it) */
     for (int l = g->rec_all ? SA_L_DRUM0 : g->rec_layer; l < (g->rec_all ? SA_L_DRUM0 + SA_DROWS : g->rec_layer + 1); ++l) {
         if (g->s.code[l].type == SA_T_SYNTH && !g->s.code[l].own)   /* (its octave: the pattern's own, kept) */
             sa_own_make(g, &g->s.code[l]);
