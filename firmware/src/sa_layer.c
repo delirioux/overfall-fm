@@ -2407,7 +2407,9 @@ static void do_tick(sa_groove *g)
         if (c->type == SA_T_NONE || g->s.live[b->layer].mute) continue;
         if (c->type == SA_T_DRUM && g->fill_on) continue;   /* (the fill plays in place of the drums) */
         bool hand = g->s.live[b->layer].hand;      /* (MANUAL: not ARC's break, not held out by INTRO or LIVE) */
-        if ((g->brk_on || (g->arr_brk && !hand)) && (c->type == SA_T_DRUM || b->layer == SA_L_BASS)) continue;   /* BREAK: out */
+        if ((g->brk_on || (g->arr_brk && !hand)) &&
+            (c->type == SA_T_DRUM || (b->layer == SA_L_BASS && (g->brk_on || !SA_BHOLD(&g->s))))) continue;   /* BREAK: out
+                                                    * (ARC's: a drone stays, SCIFI's) */
         if (!hand && (((g->arr_out | g->build_out) >> b->layer) & 1u)) continue;   /* INTRO, LIVE: not in yet */
         if (g->back_on && c->type == SA_T_DRUM && b->layer >= SA_L_DRUM0 &&
             g->back_bar * 4 + t / 24 < BACK_BEAT[(b->layer - SA_L_DRUM0) % SA_DROWS]) continue;   /* back one by one */

@@ -550,7 +550,7 @@ static const struct { const char *name; uint8_t ds, bs; } SAS_BEAT[] = {
     {"MELODIC EDM", SA_DS_FOUR, SA_BS_SUSTAIN}, {"TRAP", SA_DS_TRAP, SA_BS_808}};
 /* (Overfall FM) a style's own TRACKS (bits: DRUMS BASS CHORD LEAD ARP SFX): drop taken out, add put in, whatever was
  * picked (an empty groove stays empty); its chords' notes (SA_CX_*, 0xFF: as rolled); ARP's sound (0: a chord sound);
- * hold: BASS plays through a song's INTRO and BREAK; held: its chords held, never stabs (SA_CHELD) */
+ * hold: BASS plays through a song's INTRO and BREAK, and ARC's break; held: its chords held, never stabs (SA_CHELD) */
 static const struct { const char *name; uint8_t drop, add, chx; const char *arp; uint8_t arate, hold, held; } SAS_TRK[] = {
     {"CHAMBER", 0x01, 0x00, 0xFF, 0, 0, 0, 0},                  /* NO DRUMS */
     {"AMBIENT", 0x01, 0x04, 0xFF, 0, 0, 0, 1},                  /* NO BEAT, LONG TAILS: no drums, the chords always, held */
@@ -614,6 +614,7 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
     uint32_t r = seed * 2246822519u + 0x165667B1u;
 #define SAS_R(n) ((int)((r = r * 1664525u + 1013904223u) >> 16) % (n))
     sa_random(s, seed, pool);
+    SA_BHOLD_SET(s, tk >= 0 && SAS_TRK[tk].hold);
     SA_CHELD_SET(s, tk >= 0 && SAS_TRK[tk].held);       /* (its chords held: EVOLVE's and GENERATE's too) */
     for (int p = 0; p < SA_PARTS; ++p) sa_role_set(s, p, SA_RO_AUTO);   /* (a new groove: each slot its own ROLE) */
     s->style = (uint8_t)st;

@@ -1198,6 +1198,7 @@ int main(int argc, char **argv)
             }
             CHECK(!bad && two > 10 && two < 80, "style %s: held chords (%d bad, %d of 90 in halves)", nm, bad, two);
             CHECK(SA_CHELD(&t) != 0, "style %s: kept held", nm);
+            CHECK((SA_BHOLD(&t) != 0) == !strcmp(nm, "SCIFI"), "style %s: BASS a drone, SCIFI's only", nm);
         }
         for (int k = 0; k < SAS_NSTYLES; ++k)            /* a fresh groove: sas_fix (the load's check) changes nothing */
             for (uint32_t sd = 1; sd < 9; ++sd) {
