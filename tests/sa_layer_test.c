@@ -421,6 +421,23 @@ int main(void)
         sa_play(&g, false);
     }
 
+    /* a drone BASS (SCIFI's): in through ARC's break, the drums out; BREAK by hand takes it out */
+    sa_init(&g, SR);
+    sa_set_sound(&g, snd, 0);
+    g.s.arc = 1;                                    /* 16 bars: the break from 8 */
+    SA_BHOLD_SET(&g.s, true);
+    sa_play(&g, true);
+    run_bars(&g, 9);
+    clear_log();
+    run_bars(&g, 2);
+    CHECK(g.arr_brk && LG.on[3][36] == 0 && LG.per_part[2] > 0, "ARC's break: the drone in, no kick (%d %d)", LG.on[3][36], LG.per_part[2]);
+    sa_break(&g, true);
+    clear_log();
+    run_bars(&g, 1);
+    CHECK(LG.per_part[2] == 0, "BREAK by hand: the drone out (%d)", LG.per_part[2]);
+    sa_break(&g, false);
+    sa_play(&g, false);
+
     /* INTRO: the kick first, the others coming in; ARC: its break, and the drop */
     sa_init(&g, SR);
     sa_set_sound(&g, snd, 0);
