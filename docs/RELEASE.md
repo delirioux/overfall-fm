@@ -1,3 +1,20 @@
+# Overfall FM 0.6
+
+- **Chords of your own:** EDIT's MODE on every synth track but BASS and LEAD: CHORD follows the progression (the
+  chord's keys lit, one key records the whole chord, a key a step for its inversion), NOTE plays what you play. In
+  MODE NOTE, keys pressed together on a step make that step's own chord (8 types). CHORDS OFF is the first value on the
+  CHORDS card, and a new empty groove starts on it. MY CHORDS, its last value, is a progression of your own: up to 8
+  chords, any root, 16 types, on its own page (SCL, between KEY and KEY 2).
+- **Two new styles:** CINEMATIC (slow, wide chords, a few drums) and SCIFI (slow and dark: a deep drone, chords, a
+  second pad and a cold arp, no drums). A style can set its own tracks: CHAMBER gets no drums, as it says.
+- **FREEZE:** the groove stays put while you edit: no EVOLVE, ARC, CHAIN step or LIVE build. On by itself in EDIT,
+  DRUM EDIT and SOUND EDIT; by hand on HOME, FX twice, KNOB 4.
+- **LIFEGUARD:** its dot has a colour per step (yellow HOLD, blue TAILS, orange SHED, purple CUT, red MISS). A new
+  step 0 nobody hears: release tails end sooner the busier it gets (-66 to -48 dB), and a muted track stops its
+  voices. The deadline cuts before a bar line, and a quiet tail it cuts stops at once.
+- **THE DEMO:** CONTINUE LAST GROOVE carries it on from the part it was in (it looped that one part).
+- **ARC** rolls the drums only when there are drums.
+
 # Overfall FM 0.5.1
 
 - **THE DEMO through without a crack:** on the FM-1, all of it with DIAG on: MISS 0, WORST 99 %. The bar line's own
