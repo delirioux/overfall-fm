@@ -186,7 +186,8 @@ typedef struct {
     uint8_t bpm, filter, feel, kit;                 /* MAIN: 60..200, 0..100 (100 open), 0..60 % swing, SA_KIT_* */
     uint8_t ktune, ktone, kdecay, kdrive;           /* the kit's (a drum layer's cards) */
     uint8_t palette, look;
-    uint8_t pad[2];                                 /* pad[0] bit 0: the pattern's own tempo; (Overfall FM) pad[1]: the
+    uint8_t pad[2];                                 /* pad[0] bit 0: the pattern's own tempo, bit 1: the chords
+                                                     * held (SA_CHELD); (Overfall FM) pad[1]: the
                                                      * style's BEAT and BASS LINE for the composer (SA_BEAT_OF) */
     sa_harm harm;
     sa_code code[SA_LAYERS];
@@ -461,6 +462,9 @@ enum { SA_BS_AUTO, SA_BS_OFFBEAT, SA_BS_OCTAVE, SA_BS_ROLL, SA_BS_TUMBAO, SA_BS_
        SA_BS_BOSSA, SA_BS_RIFF, SA_BS_808, SA_BSS };
 #define SA_BEAT_OF(s) ((s)->pad[1] & 15u)
 #define SA_BASS_OF(s) ((s)->pad[1] >> 4)
+/* the style's CHORDS track in held chords, a bar or a half, never stabs (AMBIENT, SCIFI, CINEMATIC) */
+#define SA_CHELD(s) ((s)->pad[0] & 2u)
+#define SA_CHELD_SET(s, on) ((s)->pad[0] = (uint8_t)(((s)->pad[0] & ~2u) | ((on) ? 2u : 0u)))
 #define SA_BEAT_SET(s, ds, bs) ((s)->pad[1] = (uint8_t)(((ds) % SA_DSS) | ((bs) % SA_BSS) << 4))
 /* (Overfall FM) the tracks, in HOME's order: a groove has any of them (none: EMPTY), each at most once */
 enum { SA_TK_DRUMS, SA_TK_BASS, SA_TK_CHORD, SA_TK_LEAD, SA_TK_ARP, SA_TK_SFX, SA_TRACKS };

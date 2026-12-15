@@ -1179,6 +1179,26 @@ int main(int argc, char **argv)
             CHECK(!strcmp(nm, "SCIFI") ? m == 0x1E : !strcmp(nm, "CINEMATIC") ? (m & 0x04) != 0 : !(m & 0x01),
                   "style %s: its own TRACKS (%02X)", nm, m);
         }
+        for (int k = 0; k < SAS_NSTYLES; ++k) {           /* (AMBIENT: no drums, its chords in; AMBIENT SCIFI CINEMATIC: the
+                                                            * chords held to the bar's end, in every time, GENERATEd too) */
+            const char *nm = SAS_STYLE[k].name;
+            bool am = !strcmp(nm, "AMBIENT");
+            if (!am && strcmp(nm, "SCIFI") && strcmp(nm, "CINEMATIC")) continue;
+            int bad = 0, two = 0;
+            for (uint32_t sd = 1; sd < 91; ++sd) {
+                sas_style_apply(&t, k, sd, &pl, 0x0B);
+                if (am && (sa_tracks_of(&t) & 0x05) != 0x04) bad++;
+                t.meter = (uint8_t)(sd % SA_METERS);
+                sa_compose_settings(&t, sd, sa_tracks_of(&t));
+                const sa_code *c = &t.code[SA_L_CHORD];
+                int n = sa_meter_steps(t.meter), sum = 0, hits = 0;
+                for (int i = 0; i < 16; ++i) if ((c->chord >> i) & 1u) { sum += c->sl[i]; hits++; }
+                if (!(c->chord & 1u) || hits > 2 || sum != (n > 16 ? 16 : n)) bad++;
+                two += hits == 2;
+            }
+            CHECK(!bad && two > 10 && two < 80, "style %s: held chords (%d bad, %d of 90 in halves)", nm, bad, two);
+            CHECK(SA_CHELD(&t) != 0, "style %s: kept held", nm);
+        }
         for (int k = 0; k < SAS_NSTYLES; ++k)            /* a fresh groove: sas_fix (the load's check) changes nothing */
             for (uint32_t sd = 1; sd < 9; ++sd) {
                 static sa_settings u;

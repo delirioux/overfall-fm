@@ -795,7 +795,7 @@ static void sa_song_sections(const sa_settings *base, uint32_t seed)
         sa_compose_settings(sec, i == 4 ? intro_seed : r, tracks);   /* (the outro: the intro's parts again, as a close) */
         if (i == 0 || i == 4) { sec->live[SA_L_LEAD].mute = 1; sec->live[SA_L_BASS].mute = i == 0 && !hold; }
         if (i == 3) { sec->dmute = 1; if (!hold) sec->live[SA_L_BASS].mute = 1; }
-        sec->pad[0] = 0;                                 /* (TEMPO SAME: the song's) */
+        sec->pad[0] &= (uint8_t)~1u;                     /* (TEMPO SAME: the song's) */
         sa_bank_ok[i] = 1;
         sa_bank_dirty |= (uint16_t)(1u << i);
         sa_set_info_of(i, sec);
