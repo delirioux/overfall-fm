@@ -3954,12 +3954,49 @@ static void sv_snap_note(sa_ui *u, const sv_snap *w)
     if (n > 3) u->mix_chg = was;                   /* (many tracks at once: another groove came in, not a change of yours) */
 }
 static void sv_knob_i(sa_ui *u, int k, int d);
+/* (Overfall FM) UNDO: the groove before your last change. A gesture is knobs and buttons less than 1.5 s apart: the groove
+ * as it was before it is kept, and once it has changed something and the next one starts, that is what UNDO brings back */
+#define SV_UN_GAP 1500
+static sa_settings sv_un_prev __attribute__((section(".pool"))), sv_un_cand __attribute__((section(".pool")));
+static bool sv_un_has, sv_un_on;                   /* (a step back there; a gesture kept) */
+static void sv_un_begin(sa_ui *u, bool now)
+{
+    if (sv_un_on && !now && u->un_ms < SV_UN_GAP) { u->un_ms = 0; return; }
+    if (sv_un_on && u->un_dirty) { sv_un_prev = sv_un_cand; sv_un_has = true; }
+    SV_LOCK();
+    sv_un_cand = u->g->s;
+    SV_UNLOCK();
+    sv_un_on = true;
+    u->un_dirty = false;
+    u->un_ms = 0;
+}
+static void sv_un_note(sa_ui *u)                   /* something is being changed */
+{
+    if (u->changed || u->req_act >= 0 || u->g->rec_state == SA_REC_ON) { u->un_dirty = true; return; }
+    for (int l = 0; l < SA_LAYERS; ++l) if (sa_layer_pending(u->g, l)) { u->un_dirty = true; return; }
+}
+/* the glue: UNDO into n (false: nothing), the groove now kept in its place (UNDO again: forward) */
+static bool sv_un_take(sa_ui *u, sa_settings *n)
+{
+    if (!sv_un_has) return false;
+    *n = sv_un_prev;
+    SV_LOCK();
+    sv_un_prev = u->g->s;
+    sv_un_cand = *n;
+    SV_UNLOCK();
+    u->un_dirty = false;
+    u->un_ms = SV_UN_GAP;
+    return true;
+}
+
 void sv_knob(sa_ui *u, int k, int d)
 {
+    sv_un_begin(u, false);
     sv_snap w;
     sv_snap_take(&u->g->s, &w);
     sv_knob_i(u, k, d);
     sv_snap_note(u, &w);
+    sv_un_note(u);
 }
 static void sv_knob_i(sa_ui *u, int k, int d)
 {
@@ -4470,13 +4507,29 @@ static void sv_button_i(sa_ui *u, int b, bool down);
 void sv_button(sa_ui *u, int b, bool down)         /* (Overfall FM) a setting a button changed (a MUTE ..): noted, as a knob's */
 {
     sv_snap w;
+    if (down) sv_un_begin(u, b == SV_B_SAVE || b == SV_B_SCL || b == SV_B_SEQ || b == SV_B_REC);
     sv_snap_take(&u->g->s, &w);
     sv_button_i(u, b, down);
     sv_snap_note(u, &w);
+    sv_un_note(u);
 }
 static void sv_button_i(sa_ui *u, int b, bool down)
 {
     sa_groove *g = u->g;
+    if (b == SV_B_SAVE || b == SV_B_SCL) {         /* (Overfall FM) a tap acts as ever, let go; held: CATCH, UNDO (sv_tick) */
+        int h = b == SV_B_SCL;
+        uint8_t bit = (uint8_t)(1u << h);
+        if (down) {
+            u->ho_down |= bit;
+            u->ho_fired &= (uint8_t)~bit;
+            u->ho_ms[h] = 0;
+            return;
+        }
+        if (!(u->ho_down & bit)) return;
+        u->ho_down &= (uint8_t)~bit;
+        if (u->ho_fired & bit) return;
+        down = true;
+    }
     if (b == SV_B_SEQ) {                           /* (held a second: GENERATE, sv_tick; a tap acts as ever) */
         if (down) {                                /* (Overfall FM: only on HOME and a track's pages; where SEQ does
                                                     * a page's own thing, the start, ADD, a delete, held does nothing) */
@@ -5210,6 +5263,30 @@ void sv_tick(sa_ui *u, int ms)
     sv_edit_held(u, ms);
     sv_edit_live(u);                               /* (EDIT: GENERATE, a fill: in the loop too) */
     if (u->main_ms > 0) u->main_ms -= ms;
+    if (u->un_ms < 10000) u->un_ms = (uint16_t)(u->un_ms + ms);
+    sv_un_note(u);
+    for (int h = 0; h < 2; ++h) {                  /* (Overfall FM) SAVE held: CATCH; SCL held: UNDO */
+        uint8_t bit = (uint8_t)(1u << h);
+        if (!(u->ho_down & bit) || (u->ho_fired & bit)) continue;
+        u->ho_ms[h] = (uint16_t)(u->ho_ms[h] + ms);
+        if (u->ho_ms[h] < SV_NEW_MS) continue;
+        u->ho_fired |= bit;
+        if (h) { if (u->req_act < 0) u->req_act = SV_SA_UNDO; continue; }
+        int l = 0;
+        SV_LOCK();
+        int r = sa_catch(g, &l);
+        SV_UNLOCK();
+        if (r == SA_CATCH_DONE) {
+            char m[24] = "CAUGHT: ";
+            sv_cat(m, sv_pname(u, g->s.code[l].type == SA_T_DRUM ? SA_PART_DRUMS : g->s.code[l].part), sizeof m);
+            sv_msg(u, m);
+            u->changed = true;
+            u->un_dirty = true;
+            u->force = true;
+        } else {
+            sv_msg(u, r == SA_CATCH_STOPPED ? "CATCH: PRESS PLAY FIRST" : "NOTHING TO CATCH");
+        }
+    }
     if (u->seq_down && !u->seq_fired && (u->seq_ms += ms) >= SV_NEW_MS && u->req_act < 0) {   /* SEQ held: NEW */
         u->seq_fired = true;
         /* (Overfall FM) SEQ held: GENERATE, as Overfall's F4: the track picked (HOME) or open; on the GROOVE new chords

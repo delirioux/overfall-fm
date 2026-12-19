@@ -104,6 +104,7 @@ static inline int sa_chance(const sa_code *c, int st) { return ((uint8_t)c->sn[s
 static const int8_t SA_NUDGE_T[SA_NUDGES] = {0, 1, 2, -1};
 static inline int sa_nudge(const sa_code *c, int st) { return ((uint8_t)c->sn[st & 15] >> 5) & 3u; }
 /* the fixed layers (0.7): LEAD, CHORD and BASS on the synth parts of the same number; the drums in the slots after */
+#define SA_CATCH 64                             /* (Overfall FM) CATCH: the keys it remembers */
 enum { SA_L_LEAD, SA_L_CHORD, SA_L_BASS, SA_L_DRUM0, SA_L_ARP = 10, SA_L_SFX = 11 };
 /* a synth part's layer (0..2 its own number, ARP and SFX the last two slots), -1 none */
 static inline int sa_part_layer(int p) { return p < 3 ? p : p == SA_PART_ARP ? SA_L_ARP : p == SA_PART_SFX ? SA_L_SFX : -1; }
@@ -413,11 +414,16 @@ typedef struct {
     uint8_t rec_state;                              /* SA_REC_* */
     uint8_t rec_wait;                               /* bar lines before it records (the count-in) */
     uint8_t rec_all;                                /* the drums: every row (the kit across the keys), else rec_layer's */
+    struct { int16_t bar; uint16_t tick; uint8_t layer, note, vel; } ca[SA_CATCH];   /* (Overfall FM) CATCH: what you played
+                                                     * along, REC off, the last SA_CATCH keys down and up (vel 0) */
+    uint8_t ca_w;                                   /* (the next one's place) */
     int8_t rec_step[SA_LAYERS][128];                /* a note held: the sixteenth it went down on (-1 none) */
 } sa_groove;
 enum { SA_REC_OFF, SA_REC_COUNT, SA_REC_ON };
 void sa_rec(sa_groove *g, int layer, bool on);       /* (Overfall FM) REC: on: a bar's count-in (stopped: PLAY too);
                                                      * SA_L_DRUM0 + SA_DROWS: every drum row */
+enum { SA_CATCH_NONE, SA_CATCH_STOPPED, SA_CATCH_DONE };
+int sa_catch(sa_groove *g, int *layer);               /* (Overfall FM) CATCH: the last bar played along, into its track */
 void sa_rec_note(sa_groove *g, int layer, int note, int vel, bool down);   /* a key or a MIDI note into it */
 void sa_evolve_prep(sa_groove *g);            /* (Overfall FM) EVOLVE's next turn written ahead (the main loop) */
 void sa_evolve_stale(sa_groove *g);           /* .. something changed: written again */

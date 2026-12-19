@@ -66,7 +66,7 @@ enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KI
 #define SV_SLOTS (SV_SETS + 1)
 enum { SV_SA_LOAD, SV_SA_STORE, SV_SA_CLEAR, SV_SA_SONGW, SV_SA_COMPW, SV_SA_ACTS, SV_SA_STYLE = 9, SV_SA_LIVE = 10,
        SV_SA_TEMPO = 13, SV_SA_SONG = 14, SV_SA_COMPOSE = 15,
-       SV_SA_EMPTY = 16, SV_SA_SSAVE = 17, SV_SA_SLOAD = 18, SV_SA_DEMO = 19 };   /* (SSAVE SSLOAD: MENU > SESSIONS) */   /* (SONGW COMPW: PATTERNS' actions that
+       SV_SA_EMPTY = 16, SV_SA_SSAVE = 17, SV_SA_SLOAD = 18, SV_SA_DEMO = 19, SV_SA_UNDO = 20 };   /* (SSAVE SSLOAD: MENU > SESSIONS) */   /* (SONGW COMPW: PATTERNS' actions that
                                                     * open NEW SONG; SONG: STEP BY STEP, COMPOSE: an empty groove) */   /* (Overfall FM) TEMPO: a pattern's own tempo or SAME */   /* (STYLE, LIVE, STYLE MIX:
                                                                                                   * GLO's pages) */
 typedef struct {
@@ -161,6 +161,9 @@ typedef struct {
     sv_song song;                         /* SONG (the glue keeps it) */
     int song_pick;                        /* SONG: the step KNOB 1 picked */
     int song_step;                        /* SONG: the step playing (-1: none; the glue sets it) */
+    uint8_t ho_down, ho_fired;            /* (Overfall FM) SAVE, SCL held (bits 0, 1; SV_NEW_MS): CATCH, UNDO */
+    uint16_t ho_ms[2], un_ms;             /* (un_ms: since the last knob or button, UNDO's one gesture) */
+    bool un_dirty;                        /* (it changed something) */
     bool seq_down, seq_fired;            /* SEQ held (SV_NEW_MS): GENERATE (Overfall FM: as Overfall's F4) */
     int seq_ms;
     uint8_t hb_down, moves;               /* MOVES: OCT- OCT+ EDIT REC held (a bit each, SV_MV_*); the moves on */

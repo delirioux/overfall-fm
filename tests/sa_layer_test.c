@@ -455,6 +455,42 @@ int main(void)
         sa_play(&g, false);
     }
 
+    /* CATCH: a line played along with REC off, the last whole bar of it into its track; the bar just begun not taken */
+    for (int k = 0; k < 2; ++k) {
+        sa_init(&g, SR);
+        sa_set_sound(&g, snd, 0);
+        int ly = -1;
+        CHECK(sa_catch(&g, &ly) == SA_CATCH_STOPPED, "CATCH stopped: nothing");
+        sa_play(&g, true);
+        run_bars(&g, 1);
+        CHECK(sa_catch(&g, &ly) == SA_CATCH_NONE, "CATCH, nothing played");
+        sa_code dr[SA_DROWS];
+        memcpy(dr, &g.s.code[SA_L_DRUM0], sizeof dr);
+        int root = g.s.harm.key + 60, want[3] = {0, 4, 10};
+        while (g.bar < 3) sa_process(&g, 32);
+        for (int i = 0; i < 3; ++i) {
+            while (g.bar == 3 && g.tick < want[i] * SA_TPS) sa_process(&g, 32);
+            sa_rec_note(&g, k ? SA_L_DRUM0 : SA_L_LEAD, root + i, 100, true);
+            while (g.bar == 3 && g.tick < (want[i] + 2) * SA_TPS) sa_process(&g, 32);
+            sa_rec_note(&g, k ? SA_L_DRUM0 : SA_L_LEAD, root + i, 0, false);
+        }
+        while (g.bar < 4 || g.tick < 2) sa_process(&g, 32);
+        sa_rec_note(&g, k ? SA_L_DRUM0 : SA_L_LEAD, root, 100, true);
+        CHECK(sa_catch(&g, &ly) == SA_CATCH_DONE && ly == (k ? SA_L_DRUM0 : SA_L_LEAD) && g.rec_state == SA_REC_OFF, "CATCH: caught (%d)", ly);
+        const sa_code *c = &g.s.code[ly];
+        if (k) {
+            CHECK((c->hits & 0x0411) == 0x0411 && (c->hits & dr[0].hits) == dr[0].hits, "CATCH: the kicks onto the beat (%04X)", c->hits);
+            CHECK(!memcmp(&g.s.code[SA_L_DRUM0 + 1], &dr[1], sizeof dr[1] * (SA_DROWS - 1)), "CATCH: the other drums as they were");
+        } else {
+            int n = 0;
+            for (int i = 0; i < 16; ++i) n += c->sn[i] != SA_NO_NOTE;
+            CHECK(n == 3 && c->sn[0] == 60 && c->sn[4] == 61 && c->sn[10] == 62 && c->sl[4] == 2, "CATCH: the line (%d: %d %d %d, %d long)",
+                  n, c->sn[0], c->sn[4], c->sn[10], c->sl[4]);
+        }
+        CHECK(sa_catch(&g, &ly) == SA_CATCH_NONE, "CATCH again: nothing left");
+        sa_play(&g, false);
+    }
+
     /* a drone BASS (SCIFI's): in through ARC's break, the drums out; BREAK by hand takes it out */
     sa_init(&g, SR);
     sa_set_sound(&g, snd, 0);
