@@ -92,8 +92,12 @@ that track and are saved with the pattern.
 - *Others:* GLASS CHOIR, SOLID BASS
 
 The brass, the winds and the solo strings play like players: they slide into a note, open up, and start their vibrato
-only when you hold it. Over MIDI, brass and winds get brighter as you play harder. They play one note at a time
-(HARMONICA excepted).
+only when you hold it. Over MIDI, brass and winds get brighter as you play harder. For a solo that really sounds like one
+player, turn up GLIDE a little: one note at a time, each sliding into the next.
+
+**GLIDE** (portamento) is KNOB 4 on the MANUAL page, a track's last, for BASS, LEAD and PLUCK. OFF: every note starts on
+its pitch. Turned up, the track plays one note at a time and slides from each to the next; higher is slower, up to a
+second. It works on the keys, over MIDI and in the pattern.
 
 **SPACE** puts the track somewhere around you: ANGLE, DIST, and MOVE with its SPEED to let it travel. A track you add
 starts in the middle; a composed groove spreads its band out. Use headphones.
@@ -199,6 +203,7 @@ brings it back.
 **Playing it from a keyboard.** Connect by USB or the TRS input. Any channel will do: it plays the track you picked. Pick
 another track and you play that one. It works with the groove stopped too. The sustain pedal holds each note on the track
 it started on. Pitch bend, mod wheel and aftertouch go to the track you play (not on ARP and SFX).
+Controller 5 sets the track's GLIDE, controller 65 switches it.
 
 **A channel for a track.** HOME held, then HOME twice: MIDI. PRESETS picks the track.
 
@@ -223,7 +228,8 @@ HOME held opens the start page. HOME from there goes through:
 
 ## When it gets busy
 
-The FM-1 plays up to 21 synth voices and four ringing drums. When a groove asks for more, LIFEGUARD drops a note rather
+One track holds up to five notes at once (a note held by the pedal counts); ARP three, SFX two. With a sixth, the oldest
+stops, never the lowest. All together the FM-1 plays up to 20 synth voices and four ringing drums. When a groove asks for more, LIFEGUARD drops a note rather
 than let the sound crack, and a dot blinks at the top of the screen:
 
 | Dot | Letter | What happened |

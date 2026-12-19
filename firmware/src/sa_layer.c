@@ -1460,6 +1460,7 @@ void sa_settings_fix(sa_settings *s)
     s->abauto = 0;                                 /* (Overfall FM: PART A/B gone; abauto reserved, 0; chx: KEY 2's CHORD) */
     s->chx = (uint8_t)clampi(s->chx, 0, SA_CXS - 1);
     for (int p = 0; p < SA_PARTS; ++p) s->sp[p].pad[1] = (uint8_t)sa_ef(s, p);   /* (an EFFECT past the list, or on ARP, SFX: OFF) */
+    for (int p = 0; p < SA_SYNTHS; ++p) s->glide[p] = (uint8_t)clampi(s->glide[p], 0, 100);
     for (int p = 0; p < SA_EFP; ++p) for (int i = 0; i < 3; ++i) s->efv[p][i] = (uint8_t)clampi(s->efv[p][i], 0, 100);
     s->meter = (uint8_t)(s->meter % SA_METERS);
     s->room_size = (int8_t)clampi(s->room_size, -50, 50);
@@ -3293,6 +3294,7 @@ static void track_fresh(sa_settings *s, int p)
     s->sp[p].speed = 2;                            /* (4 BARS) */
     s->sp[p].pad[1] = SA_EF_OFF;
     if (p < SA_EFP) memset(s->efv[p], 0, sizeof s->efv[p]);
+    if (p < SA_SYNTHS) s->glide[p] = 0;
 }
 void sa_track_add(sa_groove *g, int t, uint32_t seed)
 {

@@ -75,10 +75,10 @@ How it all works: the [manual](docs/MANUAL.md). The buttons on one page: the [ch
 
 What the FM-1 plays at once:
 
-- **BASS, CHORDS and LEAD:** up to 8 voices each. Together with the drums they share 16 voices at a time.
+- **BASS, CHORDS and LEAD:** up to 5 voices each. Together with the drums they share 16 voices at a time.
 - **ARP:** 3 voices of its own. **SFX:** 2 of its own.
 - **DRUMS:** any hit, with at most 4 drums ringing at once (the kick is never the one cut short).
-- In all, up to 21 synth voices and 4 ringing drums, at 44.1 kHz, rendered in halves of 128 samples (2.9 ms).
+- In all, up to 20 synth voices and 4 ringing drums, at 44.1 kHz, rendered in halves of 128 samples (2.9 ms).
 - **Two cores:** the tracks are shared out over the FM-1's two cores (MENU > SYSTEM > CORE 1).
 
 Expensive sound is expensive. Every voice costs the chip time, and not every instrument costs the same: a drum ringing,

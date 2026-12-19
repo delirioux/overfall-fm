@@ -37,7 +37,7 @@ static const sa_pxd PXD_AN[] = {
     {"RELEASE", PXU_S, 0.01f, 6, 0},
     {"ATTACK", PXU_S, 0.001f, 4, 0}, {"DECAY", PXU_S, 0.01f, 4, 0}, {"SUSTAIN", PXU_PCT, 0, 1, 0},
     {"RELEASE", PXU_S, 0.01f, 6, 0}};
-static const sa_pxrow PXR_AN[] = {{"OSC", {0, 1, 2, 3}}, {"CHARACTER", {4, 5, 6, -1}}, {"FILTER", {7, 8, 9, 10}},
+static const sa_pxrow PXR_AN[] = {{"OSC", {0, 1, 2, 3}}, {"CHARACTER", {4, 5, -1, -1}}, {"FILTER", {7, 8, 9, 10}},
                                   {"FILTER ENV", {11, 12, 13, 14}}, {"AMP ENV", {15, 16, 17, 18}}};
 /* FM */
 static const sa_pxd PXD_FM[] = {

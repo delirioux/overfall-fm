@@ -1074,6 +1074,10 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         }
         sv_card_txt(&c[2], "MUTE", v->mute ? "ON" : "OFF", -1, false);
         sv_card_off(&c[3]);
+        if (u->view != SV_V_DRUMS && sa_glides(s, lc->part)) {   /* (Overfall FM) GLIDE */
+            if (s->glide[lc->part]) sv_card_num(&c[3], "GLIDE", s->glide[lc->part], 0, 100);
+            else sv_card_txt(&c[3], "GLIDE", "OFF", 0, false);
+        }
         break;
     case SVP_KIT:
         sv_card_txt(&c[0], "KIT", sa_kit_name(s->kit), s->kit * 1000 / (SA_KITS - 1), false);
@@ -2494,36 +2498,23 @@ static void sv_px_osc(const sa_ui *u, int hot)
     cv_text_on(153, 23, &AF_S, "TOGETHER", T_DIM, T_SURF);
     sv_wave_box(153, 38, 78, 60, w1, w2, mix < 0.5f ? 0.5f : mix, ratio, sv_px_v(u, 4) * 0.004f, sv_px_v(u, 5), cut, T_TEXT);
 }
-/* CHARACTER: DETUNE two waves apart, NOISE, GLIDE one note to the next */
+/* CHARACTER: DETUNE two waves apart, NOISE (GLIDE, which never sounded, is the track's: MANUAL) */
 static void sv_px_char(const sa_ui *u, int hot)
 {
-    static const char *const N[3] = {"DETUNE", "NOISE", "GLIDE"};
+    static const char *const N[2] = {"DETUNE", "NOISE"};
     int w1 = sv_clampi((int)(sv_px_v(u, 0) + 0.5f), 0, 3);
-    for (int k = 0; k < 3; ++k) {
-        int32_t x = 4 + k * 78;
+    for (int k = 0; k < 2; ++k) {
+        int32_t x = 4 + k * 117;
         bool lit = hot == k;
         uint16_t c = lit ? T_ACCENT : T_THEME;
-        sv_card_px(x, 20, 74, 84, lit);
+        sv_card_px(x, 20, 113, 84, lit);
         cv_text_on(x + 5, 23, &AF_S, N[k], lit ? T_ACCENT : T_DIM, T_SURF);
         if (k == 0) {
             float dt = sv_px_v(u, 4);
-            sv_wave_box(x + 5, 40, 64, 56, w1, 4, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, ux_mix(T_SURF, c, 55));
-            if (dt > 0.5f) sv_wave_box(x + 5 + (int32_t)(dt * 0.16f), 40, 64 - (int32_t)(dt * 0.16f), 56, w1, 4, 0.0f,
+            sv_wave_box(x + 5, 40, 103, 56, w1, 4, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, ux_mix(T_SURF, c, 55));
+            if (dt > 0.5f) sv_wave_box(x + 5 + (int32_t)(dt * 0.25f), 40, 103 - (int32_t)(dt * 0.25f), 56, w1, 4, 0.0f,
                                        1.0f, 0.0f, 0.0f, 1.0f, c);
-        } else if (k == 1) sv_wave_box(x + 5, 40, 64, 56, 4, 4, 0.0f, 1.0f, 0.0f, sv_px_v(u, 5) * 2.0f, 1.0f, c);
-        else {
-            float g = sv_px_v(u, 6);
-            int32_t xa = x + 10, xb = x + 64, ya = 92, yb = 44, py = ya;
-            for (int i = 1; i <= 40; ++i) {
-                float t = (float)i / 40.0f, uu = t < 0.2f ? 0.0f : (t - 0.2f) / 0.8f;
-                float k2 = g < 0.01f ? 1.0f : 1.0f - sv_exp2f(-uu * 5.0f / (g * 3.0f + 0.05f));
-                int32_t yy = ya + (int32_t)((float)(yb - ya) * (t < 0.2f ? 0.0f : k2));
-                cv_line_t(xa + (xb - xa) * (i - 1) / 40, py, xa + (xb - xa) * i / 40, yy, c, 2);
-                py = yy;
-            }
-            cv_rrect(xa - 3, ya - 3, 7, 7, 3, c, T_SURF);
-            cv_rrect(xb - 3, yb - 3, 7, 7, 3, c, T_SURF);
-        }
+        } else sv_wave_box(x + 5, 40, 103, 56, 4, 4, 0.0f, 1.0f, 0.0f, sv_px_v(u, 5) * 2.0f, 1.0f, c);
     }
 }
 /* FILTER: its curve over the frequencies (30 Hz .. 19 kHz), the cutoff a dot on the peak, DRIVE warming it, ENV > CUT
@@ -4479,6 +4470,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         else if (i == 1 && u->view != SV_V_DRUMS) sv_sound_turn(u, 0, d);
         else if (i == 1) SV_ADJ(v->env, 2, 0, 100);   /* (a drum: ACCENT) */
         else if (i == 2) sa_mute(g, l, d > 0);
+        else if (u->view != SV_V_DRUMS && sa_glides(s, sv_live(u)->part)) SV_ADJ(s->glide[sv_live(u)->part], 2, 0, 100);
         break;
     case SVP_KIT:
         if (i == 0) { s->kit = (uint8_t)sv_clampi(s->kit + d, 0, SA_KITS - 1); u->instr_chg |= 0x8000u; }

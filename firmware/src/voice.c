@@ -391,7 +391,10 @@ OFS_FN static void glide_set(track_t *t, voice_t *v, int glide)
     if (t->p[P_GLMODE]) {
         int32_t d = v->pitch16 - v->pitch_cur, ticks = 1 + t->p[P_GLIDE] * t->p[P_GLIDE] / 8;
         d = d < 0 ? -d : d;
-        v->gstep = d / ticks > 0 ? d / ticks : 1;
+        /* (Overfall FM) the step in 1/256 of 1/16 semitone, its low byte how far past pitch_cur: whole 1/16 steps made
+         * every octave at most 0.14 s, GLIDE above 29 no slower */
+        d = d * 256 / ticks;
+        v->gstep = (d > 0 ? d : 1) * 256;
     } else {
         v->gstep = 0;
     }
@@ -863,9 +866,16 @@ OFS_FN static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             m.amp0 = v->env_out;
             v->env_out = m.amp1;
         }
-        if (v->pitch_cur != v->pitch16) {               /* glide */
+        int32_t gfine = 0;
+        if (v->pitch_cur != v->pitch16 && v->gstep) {   /* glide, TIME: smooth, between the 1/16 semitones too */
+            int32_t at = v->pitch_cur * 256 + (v->gstep & 255), to = v->pitch16 * 256, sp = v->gstep >> 8;
+            at = at < to ? (to - at < sp ? to : at + sp) : (at - to < sp ? to : at - sp);
+            v->pitch_cur = at >> 8;
+            v->gstep = sp * 256 + (at & 255);
+            gfine = (at & 255) * 15 >> 8;               /* (a 1/16 semitone: 14.8 of fine's 1/4096) */
+        } else if (v->pitch_cur != v->pitch16) {        /* glide */
             int32_t d = v->pitch16 - v->pitch_cur;
-            int32_t st = v->gstep ? v->gstep : (int32_t)(ENV_LIN[(p[P_GLIDE] ? p[P_GLIDE] : 40) & 127] >> 14);   /* slide: ~45 ms */
+            int32_t st = (int32_t)(ENV_LIN[(p[P_GLIDE] ? p[P_GLIDE] : 40) & 127] >> 14);   /* slide: ~45 ms */
             if (st < 1)
                 st = 1;
             v->pitch_cur += d > 0 ? (d < st ? d : st) : (-d < st ? d : -st);
@@ -875,9 +885,9 @@ OFS_FN static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         pitch = v->pitch_cur + tune + bend16 + ((lfo * p[P_LD_PIT] * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
         m.pitch16 = clamp(pitch, 0, 2047);
         m.inc = pitch_inc(m.pitch16);
-        m.fine = v->fine + tune_fine + bend_fine;
-        if (v->fine + tune_fine + bend_fine)             /* residual below 1/16 semitone */
-            m.inc += (uint32_t)((int32_t)(m.inc >> 12) * (v->fine + tune_fine + bend_fine));
+        m.fine = v->fine + tune_fine + bend_fine + gfine;
+        if (m.fine)             /* residual below 1/16 semitone */
+            m.inc += (uint32_t)((int32_t)(m.inc >> 12) * m.fine);
         m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
         if (v->vel > 110)                               /* accent opens the filter with the env */
             m.cutoff += (m.envq15 * 24) >> 7;

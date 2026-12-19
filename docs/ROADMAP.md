@@ -36,7 +36,8 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 
 1. **The test plan** (docs/testplan.md) on the FM-1.
 2. **REC's settings** (quantise, length, the count-in) and perhaps an LFO a track, as Overfall's.
-3. Then 1.0.
+3. **Ten notes at once** on LEAD and CHORDS for the FM, analog and wavetable instruments (0.8): now five.
+4. Then 1.0.
 
 After 1.0, if the CPU allows: **eight tracks** (Felucca's four parts stay; each track more is voices LIFEGUARD has to
 make room for).
