@@ -128,14 +128,18 @@ static void midi_play(track_t *t, uint32_t ch, uint32_t note, uint32_t vel)
 
 static int sa_midi_ours(uint32_t ch);              /* (sa_fw.c: a channel Overfall FM sends its layers on) */
 static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel);   /* (sa_fw.c: REC, from MIDI) */
-static int sa_midi_in_note(uint32_t note, uint32_t vel);   /* (sa_fw.c: a note in, on the track picked) */
+static int sa_midi_in_note(uint32_t ch, uint32_t note, uint32_t vel);   /* (sa_fw.c: a note in, on its track) */
+static int sa_midi_in_cc(uint32_t ch, uint32_t cc, uint32_t v);   /* (sa_fw.c: the pedal, all notes off) */
+static int sa_midi_echo(uint32_t ch, uint32_t note);   /* (sa_fw.c: a note it just sent) */
+static int sa_midi_away(uint32_t ch);              /* (sa_fw.c: the channel's own track, not the one EDIT has) */
 static int sa_midi_edit(uint32_t note, uint32_t vel);   /* (sa_fw.c: EDIT, from MIDI) */
 static void midi_note_event(uint32_t ch, uint32_t note, uint32_t vel)
 {
-    if (midi_ev_src == 1u && sa_midi_ours(ch))     /* (Overfall FM: its own notes coming back over USB, a DAW's thru:  */
-        return;                                    /* not played again; the TRS input always taken) */
-    if (sa_midi_edit(note, vel)) return;           /* (Overfall FM: EDIT takes it, as a key) */
-    if (sa_midi_in_note(note, vel)) return;        /* (Overfall FM: the track picked plays it, REC takes it) */
+    if (midi_ev_src == 1u && vel && sa_midi_echo(ch, note))   /* (Overfall FM: its own note coming back over USB, a DAW's */
+        return;                                    /* thru: not played again; the TRS input always taken) */
+    if (!vel && sa_midi_in_note(ch, note, 0)) return;   /* (a note played here: its release, wherever EDIT is) */
+    if ((!vel || !sa_midi_away(ch)) && sa_midi_edit(note, vel)) return;   /* (Overfall FM: EDIT takes it, as a key) */
+    if (vel && sa_midi_in_note(ch, note, vel)) return;   /* (Overfall FM: its track plays it, REC takes it) */
     midi_channel_t *c = midi_channel(ch);
     uint32_t id = midi_notes[ch][note] & 0x7Fu;
     sa_midi_rec(vel ? (uint32_t)trk_index(midi_track(ch)) : (id ? id - 1u : 255u), note, vel);   /* (REC: into the track) */
@@ -398,10 +402,27 @@ static volatile uint8_t *const mpc_io;
  * (realtime and clock are handled in events_block, SysEx never reaches here). With ROUT CH1-4 channels
  * 5..16 are ignored entirely (with CH5-8 .. CH13-16 every channel outside the block): notes, bend, CCs (CC1/11/64, RPN, and the CC120/121/123 panic and reset),
  * channel aftertouch, Program Change, so they stay free for other instruments. */
+/* (Overfall FM) bend, wheel, pressure and expression go to the channel's track; another one since: they let go of the last */
+static int midi_wheels_to(uint32_t ch)
+{
+    static uint8_t was[16];                        /* the part + 1 */
+    int p = sa_midi_part(ch);
+    uint32_t now = p >= 0 && p < (int)NPART ? (uint32_t)p + 1u : 0u, w = was[ch];
+    if (w && w != now) {
+        midi_bend_target[w - 1u] = 0;
+        trk[w - 1u].mw = trk[w - 1u].at = trk[w - 1u].ex_off = 0;
+    }
+    was[ch] = (uint8_t)now;
+    return now != 0;
+}
 static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
     if (st == 0x90u || st == 0x80u)
         midi_note_event(ch, d1, st == 0x90u ? d2 : 0);
+    else if (st == 0xB0u && sa_midi_in_cc(ch, d1, d2))
+        return;                                    /* (Overfall FM: the pedal, all notes off) */
+    else if (!midi_wheels_to(ch))
+        return;                                    /* (ARP, SFX, nothing picked: no bend or wheel to move) */
     else if (st == 0xE0u) {
         midi_channel(ch)->bend = (int16_t)((int32_t)(d1 | (d2 << 7)) - 8192);
         midi_expression_channel(ch);

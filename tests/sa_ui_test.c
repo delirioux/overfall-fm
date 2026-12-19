@@ -98,7 +98,11 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 /* (the firmware's glue, sa_fw.c, is not in this test: what the shared sources call of it, nothing) */
 static int sa_midi_ours(uint32_t ch) { (void)ch; return 0; }
 static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel) { (void)part; (void)note; (void)vel; }
-static int sa_midi_in_note(uint32_t note, uint32_t vel) { (void)note; (void)vel; return 0; }
+static int sa_midi_in_note(uint32_t ch, uint32_t note, uint32_t vel) { (void)ch; (void)note; (void)vel; return 0; }
+static int sa_midi_in_cc(uint32_t ch, uint32_t cc, uint32_t v) { (void)ch; (void)cc; (void)v; return 0; }
+static int sa_midi_echo(uint32_t ch, uint32_t note) { (void)ch; (void)note; return 0; }
+static int sa_midi_away(uint32_t ch) { (void)ch; return 0; }
+static int sa_midi_part(uint32_t ch) { (void)ch; return 0; }
 float sv_px_preset(int sound, int i)          /* (the glue's: here a value halfway, the synth not linked) */
 { int n; const sa_pxd *d = sa_px_list(sas_of_engine(sound), &n); return d && i >= 0 && i < n ? (d[i].lo + d[i].hi) * 0.5f : 0.0f; }
 static int sa_midi_edit(uint32_t note, uint32_t vel) { (void)note; (void)vel; return 0; }
@@ -1619,7 +1623,11 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, 5);
     CHECK(ui.midi_ch[1] == 5, "CHORD on 5");
     sv_knob(&ui, SV_K2, 5);
-    CHECK(ui.midi_ch[1] == 5 && ui.midi_ch[2] == 0, "KNOB 2: nothing (KNOB 1 the channel)");
+    CHECK(ui.midi_ch[1] == 5 && ui.midi_ch[2] == 0 && ui.midi_in[1] == 5, "KNOB 2: CHORDS IN on 5, OUT as it was");
+    sv_knob(&ui, SV_K_PRESETS, -1);
+    for (int k = 0; k < 5; ++k) sv_knob(&ui, SV_K2, 1);
+    CHECK(ui.midi_in[2] == 6 && ui.midi_in[1] == 5, "BASS IN: past 5, which CHORDS has (%d)", ui.midi_in[2]);
+    CHECK(sv_midi_fixed(&ui, 4) == SA_L_CHORD && sv_midi_fixed(&ui, 5) == SA_L_BASS && sv_midi_fixed(&ui, 0) == -1, "the channels' tracks");
     shot("20b_midi");
     press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MENU && ui.menu3, "HOME again: SYSTEM");

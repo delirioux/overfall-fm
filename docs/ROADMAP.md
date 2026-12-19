@@ -14,7 +14,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
   start page** (1 to 6 below)
 - **The picked track** on HOME: its lane two rows tall, the keys play it (stopped: try its sound)
 - **REC** (7 below): the keys or MIDI into the track, a bar's count-in, overdubbed bar after bar
-- **MENU:** MIDI OUT without its note log; SYSTEM: CORE 1 (Felucca's second core); DIAG: the load, its scope, PEAK, MISS
+- **MENU:** MIDI (OUT and IN, a channel each a track) without its note log; SYSTEM: CORE 1 (Felucca's second core); DIAG: the load, its scope, PEAK, MISS
 - **SOUND EDIT** (each engine's pages as Overfall's, the shapes drawn), **DRUM EDIT** on EDIT (after fm1-loom's steps),
   TYPE keeping each type's instrument, the instruments sorted by how they sound, one CHORDS track
 - **The CPU** (0.5): DIAG's BENCH (each engine's cost measured on the FM-1) and WORST (the busiest half: where in the

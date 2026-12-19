@@ -1283,10 +1283,11 @@ static int32_t midi_slot(uint32_t ch)      /* the track channel ch plays, -1 non
     return omni;
 }
 static int midi_in_block(uint32_t ch) { return midi_slot(ch) >= 0; }   /* ch is heard by a track (never with SEL) */
-static track_t *midi_track(uint32_t ch)          /* (Overfall FM: any channel plays the track picked, as the keys) */
+static int sa_midi_part(uint32_t ch);            /* (sa_fw.c: the part channel ch plays, -1 none) */
+static track_t *midi_track(uint32_t ch)          /* (Overfall FM: the channel's own track, or the one picked, as the keys) */
 {
-    (void)ch;
-    return TSEL;
+    int p = sa_midi_part(ch);
+    return p >= 0 && p < (int)NPART ? &trk[p] : TSEL;
 }
 static uint8_t midi_ev_src;                      /* the message being taken came by: 1 USB, 2 the TRS input */
 

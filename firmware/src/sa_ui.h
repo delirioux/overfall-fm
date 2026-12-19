@@ -141,6 +141,8 @@ typedef struct {
     uint8_t clock_in;                     /* (the glue: EXT, a clock coming in this last second) */
     uint8_t midi_ch[SA_PARTS];            /* MIDI: the channel each track sends on, by part (LEAD CHORD BASS DRUMS ARP SFX):
                                            * 0 OFF, 1..16 (the glue keeps them with the preferences) */
+    uint8_t midi_in[SA_PARTS];            /* (Overfall FM) MIDI IN, by part: 0 ANY (it plays while it is the track picked), 1..16
+                                           * that channel always plays it; a channel has one track at most */
     int midi_pick;                        /* (Overfall FM) MIDI OUT: the track picked (SA_TK_*, HOME's order) */
     int mixmute;                          /* GLO's page: 0 VOLUME, 1 MUTE, 2 SOLO, 3 STYLE, 4 LIVE, 5 SONG (GLO turns them);
                                            * (Overfall FM: 6, STYLE MIX, gone) */
@@ -262,6 +264,7 @@ void sv_init(sa_ui *u, sa_groove *g);
 void sv_knob(sa_ui *u, int knob, int delta);
 void sv_button(sa_ui *u, int button, bool down);
 int sv_midi_layer(sa_ui *u);                /* (MIDI IN: the layer a note plays, -1 none) */
+int sv_midi_fixed(const sa_ui *u, int ch);          /* the layer channel ch (0..15) always plays (MIDI's IN), -1 none */
 void sv_key(sa_ui *u, int note, bool down);
 bool sv_edit_midi(sa_ui *u, int note, bool down);   /* (Overfall FM) a MIDI note in on EDIT: as a key there; true: taken */
 void sv_tick(sa_ui *u, int ms);
