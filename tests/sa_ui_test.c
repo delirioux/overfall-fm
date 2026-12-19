@@ -624,6 +624,19 @@ int main(int argc, char **argv)
         shot("06e_bass_instr_kind");
         sv_knob(&ui, SV_K3, -20);
         sv_knob(&ui, SV_K2, -40);
+        {   /* a near twin: in the list only while a track has it */
+            int h = 0;
+            while (h < SAS_NSOUNDS && !(sas_hidden(h) && sas_of(h)->role == SAS_R_BASS)) ++h;
+            CHECK(h < SAS_NSOUNDS, "a bass is hidden");
+            for (int pass = 0; pass < 2; ++pass) {
+                int in = 0, m;
+                if (pass) sa_sound_now(&g, l, (uint16_t)h);
+                m = sv_ins_list(&ui, l, a);
+                for (int i = 0; i < m; ++i) in += a[i] == h;
+                CHECK(in == pass, "hidden %s: %d", sas_of(h)->name, in);
+            }
+            sa_sound_now(&g, l, (uint16_t)s0);
+        }
         CHECK(!ui.ins_kind && !ui.ins_mood && sv_ins_list(&ui, l, a) == all, "ANY again: all");
         sa_sound_now(&g, l, (uint16_t)s0);
         fx_to(SVP_HAND);
