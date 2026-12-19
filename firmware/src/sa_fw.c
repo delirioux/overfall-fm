@@ -129,14 +129,25 @@ OFS_FN static void sa_sound(void *ctx, const sa_event *e)   /* (Overfall FM, CPU
      * the kit's notes General MIDI's (PERC's own 82..87 as their GM ones) */
     sa_midi_note(p, e);
 }
+/* (Overfall FM) the notes just sent: one of them coming in over USB shortly after is its echo (a DAW's thru) */
+#define SA_MO_N 32u
+#define SA_MO_MS 150u
+static uint32_t sa_mo_ms[SA_MO_N];
+static uint16_t sa_mo_key[SA_MO_N];                          /* 0x8000 | channel << 7 | note; 0 none */
+static uint8_t sa_mo_w, sa_mo_mute;                          /* (mute: a note played in over USB is not sent back) */
 /* MIDI out: a track's note on its channel (by part); the drums' as General MIDI's */
 OFS_FN static void sa_midi_note(uint32_t p, const sa_event *e)
 {
     uint32_t ch = p < SA_PARTS ? sa_u.midi_ch[p] : 0u, note = e->note;
-    if (!ch) return;
+    if (!ch || sa_mo_mute) return;
     if (p == SA_PART_DRUMS && note >= 82u && note <= 87u) {
         static const uint8_t GM[6] = {54, 60, 76, 56, 69, 80};   /* TAMB BONGO WOOD COWBELL CABASA ZAP */
         note = GM[note - 82u];
+    }
+    if (e->on) {
+        uint32_t w = sa_mo_w++ % SA_MO_N;
+        sa_mo_key[w] = (uint16_t)(0x8000u | (ch - 1u) << 7 | (note & 127u));
+        sa_mo_ms[w] = fm1_ms;
     }
     uint32_t st = (e->on ? 0x90u : 0x80u) | (ch - 1u), cin = st >> 4;
     OFS_FAR(midi_out_event)(cin | st << 8 | note << 16 | (uint32_t)(e->on ? e->vel : 0u) << 24);
@@ -376,7 +387,7 @@ static void sa_audio_post(int32_t *out, uint32_t n)
                                                               * object; SAS1..SAS3 ones are not read) */
 #define SA_REC_MAGIC 0x32524153u                             /* "SAR2": 0.2..0.5's groove, moved into set 1 once */
 typedef struct { uint32_t magic, boots; uint8_t look, pad[3]; sv_song song; uint8_t midi_ch[4], midi_ok, snap, clock, play;
-                 uint8_t midi_ch2[2]; } sa_prefs;   /* (song, then MIDI: appended; midi_ch2 ARP's and SFX's, midi_ok 3) */
+                 uint8_t midi_ch2[2], midi_in[6]; } sa_prefs;   /* (song, then MIDI: appended, 0 in older ones; midi_ch2 ARP's and SFX's, midi_ok 3) */
 #define SA_PREFS_OLD 12u                                     /* (0.7's: no song) */
 typedef struct { uint32_t magic; uint16_t size, ver; sa_settings s; } sa_record;
 #define SA_SET_PER 2u                                        /* sets to an object (Overfall FM 0.6: two, a set's room
@@ -707,6 +718,7 @@ static void sa_prefs_save(void)
         sa_pref.song = sa_u.song;
         memcpy(sa_pref.midi_ch, sa_u.midi_ch, sizeof sa_pref.midi_ch);
         memcpy(sa_pref.midi_ch2, sa_u.midi_ch + 4, sizeof sa_pref.midi_ch2);
+        memcpy(sa_pref.midi_in, sa_u.midi_in, sizeof sa_pref.midi_in);
         sa_pref.snap = sa_g.snap;                            /* (0.8.37: was a pad byte, 0: OFF) */
         sa_pref.pad[0] = sa_u.loadm;                         /* (Overfall FM: the tracks' LOAD meters; 0: OFF) */
         sa_pref.pad[1] = (uint8_t)(sa_u.msg_s + 1u);         /* (MESSAGES' time + 1; 0: never set, 1.5 s) */
@@ -1546,6 +1558,7 @@ static void sa_fw_init(void)
         for (int k = 0; k < 4; ++k) sa_u.midi_ch[k] = (uint8_t)(sa_pref.midi_ch[k] > 16 ? 0 : sa_pref.midi_ch[k]);
     if (sa_pref.midi_ok == 3)
         for (int k = 0; k < 2; ++k) sa_u.midi_ch[4 + k] = (uint8_t)(sa_pref.midi_ch2[k] > 16 ? 0 : sa_pref.midi_ch2[k]);
+    for (int k = 0; k < SA_PARTS; ++k) sa_u.midi_in[k] = (uint8_t)(sa_pref.midi_in[k] > 16 ? 0 : sa_pref.midi_in[k]);
     sa_u.clock_ext = sa_pref.clock == 1;                     /* CLOCK as kept, INT by default */
     if (sa_pref.play & 0x80u) {                              /* (1.0.4) EVOLVE as it was at power-off */
         sa_g.s.evolve = (uint8_t)(((sa_pref.play >> 2) & 3u) % SA_EVOLVES);
@@ -1964,7 +1977,7 @@ static void sa_demo(void)
     }
 }
 
-/* MIDI in: a note on a channel Overfall FM sends a layer on is its own coming back (a DAW echoing what it gets): dropped */
+/* MIDI in over USB: CC7, 10, 74 on a channel Overfall FM sends a layer on are its own coming back: dropped */
 static int sa_midi_ours(uint32_t ch)
 {
     for (int k = 0; k < SA_PARTS; ++k)
@@ -1991,20 +2004,97 @@ static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel)
     if (layer >= 0) sa_rec_note(&sa_g, layer, (int)note, (int)vel, vel != 0);
 }
 
-/* (Overfall FM) MIDI IN, a note: on the track picked, as the keys (the layer it started on gets its off), and REC takes
- * it. 1: taken; 0 with nothing picked (Felucca's path, then: nothing it routes plays) */
-static int8_t sa_midi_held[128];                             /* the layer + 1 a note sounds on */
-static int sa_midi_in_note(uint32_t note, uint32_t vel)
+/* (Overfall FM) a note in over USB that was just sent: its echo, once */
+static int sa_midi_echo(uint32_t ch, uint32_t note)
 {
-    if (!sa_u.g || note > 127u) return 0;
-    int layer = vel ? sv_midi_layer(&sa_u) : sa_midi_held[note] - 1;
-    if (layer < 0 || layer >= SA_LAYERS) return vel ? 0 : 1;
-    const sa_code *c = &sa_g.s.code[layer];
-    if (vel && sa_midi_held[note]) sa_midi_play(&sa_g, sa_midi_held[note] - 1, (int)note, 0);   /* (pressed again) */
-    sa_midi_held[note] = (int8_t)(vel ? layer + 1 : 0);
+    uint32_t key = 0x8000u | ch << 7 | note;
+    for (uint32_t k = 0; k < SA_MO_N; ++k)
+        if (sa_mo_key[k] == key && fm1_ms - sa_mo_ms[k] < SA_MO_MS) {
+            sa_mo_key[k] = 0;
+            return 1;
+        }
+    return 0;
+}
+
+/* (Overfall FM) MIDI IN: a channel with a track of its own (MENU > MIDI, IN) plays that one, any other the track picked.
+ * A note keeps the layer it started on, whatever is picked since, till its key is up and its channel's pedal too */
+enum { SA_MH_KEY = 1, SA_MH_PEDAL };
+typedef struct { uint8_t st, ch, note, layer; } sa_mheld;    /* st 0: free; layer bit 7: came over USB */
+static sa_mheld sa_mh[32];
+static uint16_t sa_midi_ped;                                 /* the pedal, a bit a channel */
+static uint8_t sa_mh_next;                                   /* (all taken: the next to go) */
+static int sa_midi_layer_of(uint32_t ch)
+{
+    if (!sa_u.g) return -1;
+    int f = sv_midi_fixed(&sa_u, (int)ch);
+    return f >= 0 ? f : sv_midi_layer(&sa_u);
+}
+static int sa_layer_part(int l)
+{
+    if (l < 0 || l >= SA_LAYERS) return -1;
+    return sa_g.s.code[l].type == SA_T_DRUM ? SA_PART_DRUMS : sa_g.s.code[l].type == SA_T_SYNTH ? (int)sa_g.s.code[l].part : -1;
+}
+static int sa_midi_part(uint32_t ch) { return sa_layer_part(sa_midi_layer_of(ch)); }
+/* the channel's own track is not the one EDIT is open on: its notes play, EDIT does not take them */
+static int sa_midi_away(uint32_t ch)
+{
+    return sa_u.g && sv_midi_fixed(&sa_u, (int)ch) >= 0 && sa_midi_part(ch) != sa_layer_part(sv_midi_layer(&sa_u));
+}
+static void sa_midi_send(int layer, int by_usb, uint32_t note, uint32_t vel)
+{
+    sa_mo_mute = (uint8_t)by_usb;
     sa_midi_play(&sa_g, layer, (int)note, (int)vel);
-    sa_midi_rec(c->type == SA_T_DRUM ? SA_PART_DRUMS : c->part, note, vel);   /* (REC: into the track) */
+    sa_mo_mute = 0;
+    int p = sa_layer_part(layer);
+    if (p >= 0) sa_midi_rec((uint32_t)p, note, vel);         /* (REC: into the track) */
+}
+static void sa_mh_off(sa_mheld *h)
+{
+    if (h->st) sa_midi_send(h->layer & 127, h->layer >> 7, h->note, 0);
+    h->st = 0;
+}
+/* a note: 1 taken; 0 with nothing picked, or the release of one not played here */
+static int sa_midi_in_note(uint32_t ch, uint32_t note, uint32_t vel)
+{
+    sa_mheld *h = 0, *fr = 0;
+    if (!sa_u.g || note > 127u || ch > 15u) return 0;
+    for (uint32_t k = 0; k < 32u; ++k) {
+        if (!sa_mh[k].st) { if (!fr) fr = &sa_mh[k]; }
+        else if (sa_mh[k].ch == ch && sa_mh[k].note == note) h = &sa_mh[k];
+    }
+    if (!vel) {
+        if (!h) return 0;
+        if (sa_midi_ped >> ch & 1u) h->st = SA_MH_PEDAL;
+        else sa_mh_off(h);
+        return 1;
+    }
+    int layer = sa_midi_layer_of(ch);
+    if (h) { sa_mh_off(h); fr = h; }                         /* (pressed again) */
+    if (layer < 0 || layer >= SA_LAYERS) return 0;
+    if (!fr) { fr = &sa_mh[sa_mh_next++ % 32u]; sa_mh_off(fr); }
+    int by_usb = midi_ev_src == 1u;
+    fr->st = SA_MH_KEY;
+    fr->ch = (uint8_t)ch;
+    fr->note = (uint8_t)note;
+    fr->layer = (uint8_t)(layer | by_usb << 7);
+    sa_midi_send(layer, by_usb, note, vel);
     return 1;
+}
+/* a controller: the pedal (64), all sound off (120), reset (121), all notes off (123: the keys', the pedal keeps its own);
+ * 1: taken (123: Felucca's would end the groove's notes on the track too) */
+static int sa_midi_in_cc(uint32_t ch, uint32_t cc, uint32_t v)
+{
+    uint16_t bit = (uint16_t)(1u << ch);
+    if (cc == 64u && v >= 64u) { sa_midi_ped |= bit; return 1; }
+    if (cc != 64u && cc != 120u && cc != 121u && cc != 123u) return 0;
+    if (cc != 123u) sa_midi_ped &= (uint16_t)~bit;
+    for (uint32_t k = 0; k < 32u; ++k) {
+        sa_mheld *h = &sa_mh[k];
+        if (!h->st || h->ch != ch) continue;
+        if (cc == 123u && (sa_midi_ped & bit)) h->st = SA_MH_PEDAL;
+        else if (cc == 120u || cc == 123u || h->st == SA_MH_PEDAL) sa_mh_off(h);
+    }
+    return cc == 64u || cc == 123u;
 }
 
 /* ---- MOVES: the UI's held moves onto Felucca's PERFORM effects (perform.c) and the groove ---- */
@@ -2276,6 +2366,7 @@ static void sa_frame(void)
         if (sa_g.s.look != sa_pref_look || memcmp(&sa_u.song, &sa_pref.song, sizeof sa_u.song) ||
             memcmp(sa_u.midi_ch, sa_pref.midi_ch, sizeof sa_pref.midi_ch) ||
             memcmp(sa_u.midi_ch + 4, sa_pref.midi_ch2, sizeof sa_pref.midi_ch2) || sa_pref.midi_ok != 3 ||
+            memcmp(sa_u.midi_in, sa_pref.midi_in, sizeof sa_pref.midi_in) ||
             sa_g.snap != (sa_pref.snap == 1) ||
             sa_u.clock_ext != (sa_pref.clock == 1) || sa_play_bits() != sa_pref.play || sa_demo_byte() != sa_pref.pad[2])
             sa_prefs_save();

@@ -126,7 +126,7 @@ once you stop; a load stops the band (PLAY plays it). Two copies of each: a powe
 
 | Button | Tap | Held |
 | --- | --- | --- |
-| HOME | the tracks; on a GROOVE page: back to the tracks | the start page; then HOME: MENU, MIDI OUT, SYSTEM, DIAG |
+| HOME | the tracks; on a GROOVE page: back to the tracks | the start page; then HOME: MENU, MIDI, SYSTEM, DIAG |
 | PRESETS | the next track | |
 | FX | the track's next page; on HOME: opens the track picked (the GROOVE: its pages, ADD TRACK the last) | on HOME, a track's row: arms DELETE (SEQ deletes it) |
 | GLO | the MIXER (a column per track, PRESETS picks a track: KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO), STYLE, LIVE, then PATTERNS (KNOB 1 picks a pattern, KNOB 2 the ACTION: PLAY, SAVE, CLEAR, SONG, COMPOSE; SEQ does it) and CHAIN (the patterns in order, each for its bars) | |
@@ -165,7 +165,7 @@ from any of them and opens HOME on it, playing from PLAY. COMPOSE has the same s
 
 **MENU** (HOME held: the start page, HOME again: MENU): COLOR (four of them for colour blindness: PROTAN,
    DEUTAN, TRITAN, MONO), LOOK, SNAP, CLOCK, the version and the build;
-HOME again: MIDI OUT (every track with its channel: PRESETS picks, KNOB 1 the channel; ARP 4 and SFX 5 out of the box. MIDI in, on any channel, plays the track picked on HOME or open, as the keys do; over USB the notes on these channels are left alone, a DAW sending them back; by the TRS input every note is taken); again: SYSTEM (CORE 1: the second core, core 0 runs the rest; ON out of the box, a change from the next power-on; MSG: how long a message stays on the screen, 1 to 5 s); again: DIAG (KNOB 1 ON or OFF, OFF out of the box: the measuring costs CPU. ON: the CPU in the header, each track's share of it on HOME in place of its level, and this page: a load scope (about 9 s: each column the worst half of 46 ms, lines at 70 % and 100 %), PEAK, the worst half of the last second, a crack over 100 %; each core's load now and its highest; BLOCK or SHED; MISS, the halves not done in time). Under load (the voices' gate, 70 %, or a MISS in the last second) the screen draws ten times a second at most: the audio first. HOME again: CREDITS, who it is built on, rolling up the screen.
+HOME again: MIDI (every track with its channels: PRESETS picks; KNOB 1 OUT, the one it sends on, ARP 4 and SFX 5 out of the box; KNOB 2 IN: ANY, MIDI in plays the track picked on HOME or open, as the keys do, or a channel that always plays this track, whatever is picked. The sustain pedal holds a note on the track it started on; bend and the wheel go to the channel's track. A note the FM-1 just sent that comes back over USB, a DAW's thru, is not played again); again: SYSTEM (CORE 1: the second core, core 0 runs the rest; ON out of the box, a change from the next power-on; MSG: how long a message stays on the screen, 1 to 5 s); again: DIAG (KNOB 1 ON or OFF, OFF out of the box: the measuring costs CPU. ON: the CPU in the header, each track's share of it on HOME in place of its level, and this page: a load scope (about 9 s: each column the worst half of 46 ms, lines at 70 % and 100 %), PEAK, the worst half of the last second, a crack over 100 %; each core's load now and its highest; BLOCK or SHED; MISS, the halves not done in time). Under load (the voices' gate, 70 %, or a MISS in the last second) the screen draws ten times a second at most: the audio first. HOME again: CREDITS, who it is built on, rolling up the screen.
 
 ## Credits
 
