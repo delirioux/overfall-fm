@@ -95,7 +95,8 @@ The brass, the winds and the solo strings play like players: they slide into a n
 only when you hold it. Over MIDI, brass and winds get brighter as you play harder. They play one note at a time
 (HARMONICA excepted).
 
-**SPACE** puts the track somewhere around you: ANGLE, DIST, and MOVE with its SPEED to let it travel. Use headphones.
+**SPACE** puts the track somewhere around you: ANGLE, DIST, and MOVE with its SPEED to let it travel. A track you add
+starts in the middle; a composed groove spreads its band out. Use headphones.
 **PUMP** ducks the track under the kick. **FEEL** holds what makes it human: ENERGY, SWING, GROOVE, BRIGHT and more, only
 the ones that track responds to.
 
