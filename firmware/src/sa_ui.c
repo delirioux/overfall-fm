@@ -2057,9 +2057,9 @@ static void sv_panel_home(sa_ui *u)
         }
     } else {
         char t[40], b[8];
-        if (sel == 0) cv_rrect(6, 3, 228, 28, 3, raise, T_SURF);
-        cv_rect(8, 5, 3, 24, T_ACCENT);
-        cv_free_text(16, 4, &AF_M, SAS_STYLE[s->style % SAS_NSTYLES].name, T_ACCENT, sel == 0 ? raise : T_SURF, 150);
+        if (sel == 0) cv_rrect(6, 1, 228, 31, 3, raise, T_SURF);
+        cv_rect(8, 4, 3, 25, T_ACCENT);
+        cv_free_text(16, 2, &AF_M, SAS_STYLE[s->style % SAS_NSTYLES].name, T_ACCENT, sel == 0 ? raise : T_SURF, 150);
         sv_cpy(t, sa_note_name(s->harm.key), sizeof t);
         sv_cat(t, " ", sizeof t);
         sv_cat(t, sa_scale_name(s->harm.scale), sizeof t);
@@ -2067,12 +2067,12 @@ static void sv_panel_home(sa_ui *u)
         sv_fmt_int(b, s->bpm);
         sv_cat(t, b, sizeof t);
         sv_cat(t, " BPM", sizeof t);
-        cv_free_text(16, 20, &AF_S, t, T_MID, sel == 0 ? raise : T_SURF, 150);
+        cv_free_text(16, 17, &AF_S, t, T_MID, sel == 0 ? raise : T_SURF, 150);
         if (g->playing) {
             sv_cpy(t, "BAR ", sizeof t);
             sv_fmt_int(b, g->bar + 1);
             sv_cat(t, b, sizeof t);
-            cv_text_r(230, 20, &AF_S, t, T_MID, sel == 0 ? raise : T_SURF);
+            cv_text_r(230, 17, &AF_S, t, T_MID, sel == 0 ? raise : T_SURF);
         }
     }
     /* the tracks the groove has (DRUMS BASS CHORDS LEAD ARP SFX), then TRACKS; four rows at a time, the picked one in
