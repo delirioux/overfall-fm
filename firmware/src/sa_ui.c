@@ -333,8 +333,37 @@ static void sv_drum_sync(sa_ui *u)               /* the row picked: its slot */
 /* (Overfall FM) a FEEL setting the composer, for this track's ROLE, makes no difference a listener hears with
  * (tools/sa_sweep.c: under -30 dB on the mix, the part written again): not shown there (shown on the tracks where it
  * is heard). PAD's composer goes by none of DENSITY, ENERGY, SWING, CMPLX, MOOD */
+/* (0.7) does SOUND's knob (SA_KN_CUT RESO ENV) or SOUND EDIT's parameter i do anything on layer l's sound as it is now? */
+static bool sv_kn_on(const sa_settings *s, int l, int i)
+{
+    const sa_code *c = &s->code[sv_clampi(l, 0, SA_LAYERS - 1)];
+    int k = SA_PX_SLOT(c->part), e = sas_of_engine(c->sound), nd = 0;
+    if (c->type != SA_T_SYNTH || e < 0) return true;
+    const sa_pxd *d = sa_px_list(e, &nd);
+    /* (asked many times a frame: the values worked out once, till the sound or an edit changes) */
+    static float v[SA_PX_N] __attribute__((section(".pool")));
+    static uint8_t ed[SA_PX_N] __attribute__((section(".pool")));
+    static int was;                                /* (the sound + 1) */
+    bool same = was == c->sound + 1;
+    for (int j = 0; j < SA_PX_N; ++j) {
+        uint8_t b = k >= 0 && j < nd && s->px[k].snd == c->sound ? s->px[k].v[j] : 0;
+        if (same && ed[j] == b) continue;
+        ed[j] = b;
+        v[j] = j >= nd ? 0.0f : b ? sa_px_val(&d[j], b) : sv_px_preset(c->sound, j);
+    }
+    was = c->sound + 1;
+    return sa_px_on(e, v, s->live[sv_clampi(l, 0, SA_LAYERS - 1)].env, i);
+}
+static bool sv_px_row_on(const sa_settings *s, int l, const sa_pxrow *r)   /* a page of SOUND EDIT: any knob on it */
+{
+    for (int j = 0; j < 4; ++j) if (r->p[j] >= 0 && sv_kn_on(s, l, r->p[j])) return true;
+    return false;
+}
 static bool sv_feel_heard(const sa_settings *s, int part, int f)
 {
+    if (f == SA_FL_BRIGHT && part != SA_PART_DRUMS)      /* (a bell, a mallet: nothing to brighten) */
+        for (int l = 0; l < SA_LAYERS; ++l)
+            if (s->code[l].type == SA_T_SYNTH && s->code[l].part == part) return sv_kn_on(s, l, SA_KN_CUT);
     int ro = part == SA_PART_DRUMS ? -1 : sa_role(s, part);
     switch (f) {
     case SA_FL_DENSITY: return ro != SA_RO_ARP && ro != SA_RO_PAD;
@@ -391,8 +420,9 @@ static int sv_pages(const sa_ui *u, int *p)
     }
     if (u->sedit) {                                /* (Overfall FM) SOUND EDIT: the engine's own pages only */
         int nr = 0;
-        sa_px_rows(sv_px_eng(u), &nr);
-        for (int r = 0; r < nr && r < 6; ++r) p[n++] = SVP_PX0 + r;
+        const sa_pxrow *q = sa_px_rows(sv_px_eng(u), &nr);
+        for (int r = 0; r < nr && r < 6; ++r)
+            if (sv_px_row_on(&u->g->s, u->layer, &q[r])) p[n++] = SVP_PX0 + r;   /* (none of its knobs doing anything: no page) */
         if (n) return n;
     }
     p[n++] = SVP_TRACK;
@@ -583,7 +613,7 @@ static void sv_px_cards(sa_ui *u, int row, sv_card *c)
     int snd = u->g->s.code[sv_clampi(u->layer, 0, SA_LAYERS - 1)].sound;
     for (int j = 0; j < 4; ++j) {
         int i = r && row < nr ? r[row].p[j] : -1;
-        if (i < 0 || i >= nd) { sv_card_off(&c[j]); continue; }
+        if (i < 0 || i >= nd || !sv_kn_on(&u->g->s, u->layer, i)) { sv_card_off(&c[j]); continue; }
         char t[16];
         int b = sv_px_b(u, i), top = sa_px_top(&d[i]);
         float f = b ? sa_px_val(&d[i], b) : sv_px_preset(snd, i);
@@ -599,7 +629,7 @@ static void sv_px_turn(sa_ui *u, int row, int j, int dd)
     const sa_pxd *d = sa_px_list(e, &nd);
     const sa_pxrow *r = sa_px_rows(e, &nr);
     int i = r && row < nr && j >= 0 && j < 4 ? r[row].p[j] : -1;
-    if (i < 0 || i >= nd) return;
+    if (i < 0 || i >= nd || !sv_kn_on(&u->g->s, u->layer, i)) return;
     sa_settings *s = &u->g->s;
     sa_code *c = &s->code[sv_clampi(u->layer, 0, SA_LAYERS - 1)];
     int k = SA_PX_SLOT(c->part);
@@ -970,8 +1000,8 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_num(&c[3], "ENV", v->env, 0, 100);
             if (lc->part == SA_PART_ARP || lc->part == SA_PART_SFX) sv_card_off(&c[2]);   /* (ARP's, SFX's voices: no DRIVE
                                                     * on them, Felucca's insert not in their path) */
-            if (sas_of_engine(lc->sound) == 4) { sv_card_off(&c[1]); sv_card_off(&c[3]); }   /* (Overfall's tape keys: no
-                                                    * filter, no RESO, no ENV) */
+            for (int k = 0; k < 4; ++k)            /* (only what this sound hears: a bell has no CUTOFF RESO ENV) */
+                if (k != 2 && !sv_kn_on(s, l, k == 0 ? SA_KN_CUT : k == 1 ? SA_KN_RESO : SA_KN_ENV)) sv_card_off(&c[k]);
         }
         break;
     case SVP_ARP: {
@@ -2504,6 +2534,7 @@ static void sv_px_char(const sa_ui *u, int hot)
     static const char *const N[2] = {"DETUNE", "NOISE"};
     int w1 = sv_clampi((int)(sv_px_v(u, 0) + 0.5f), 0, 3);
     for (int k = 0; k < 2; ++k) {
+        if (!sv_kn_on(&u->g->s, u->layer, 4 + k)) continue;
         int32_t x = 4 + k * 117;
         bool lit = hot == k;
         uint16_t c = lit ? T_ACCENT : T_THEME;
@@ -2650,7 +2681,7 @@ static void sv_px_knobs(const sa_ui *u, const sa_pxd *d, int nd, const sa_pxrow 
 {
     for (int j = 0; j < 4; ++j) {
         int i = r->p[j];
-        if (i < 0 || i >= nd) continue;
+        if (i < 0 || i >= nd || !sv_kn_on(&u->g->s, u->layer, i)) continue;
         int32_t cx = 30 + j * 60, cy = 60;
         float f = sv_px_pos(u, i);
         bool lit = hot == j;
@@ -2667,25 +2698,29 @@ static void sv_px_knobs(const sa_ui *u, const sa_pxd *d, int nd, const sa_pxrow 
     }
 }
 /* the pages as a chain, the one shown lit (short names: they always fit) */
-static void sv_px_map(const sa_pxrow *r, int nr, int row)
+static void sv_px_map(const sa_ui *u, const sa_pxrow *r, int nr, int row)
 {
-    if (nr < 1) return;
-    int32_t gap = 7, w = (236 - gap * (nr - 1)) / nr, x = 2;
+    int on = 0, n = 0, was = -1;
+    for (int k = 0; k < nr; ++k) if (sv_px_row_on(&u->g->s, u->layer, &r[k])) { on |= 1 << k; ++n; }
+    if (n < 1) return;
+    int32_t gap = 7, w = (236 - gap * (n - 1)) / n, x = 2;
     for (int k = 0; k < nr; ++k) {
+        if (!((on >> k) & 1)) continue;
         const char *t = r[k].title;
         const char *sh = sv_streq(t, "CHARACTER") ? "CHAR" : sv_streq(t, "FILTER ENV") ? "F ENV" :
                          sv_streq(t, "AMP ENV") ? "AMP" : sv_streq(t, "SUSTAINS") ? "SUST" : sv_streq(t, "ENVELOPE") ? "ENV" :
                          sv_streq(t, "RATIOS") ? "RATIO" : sv_streq(t, "LEVELS") ? "LEVEL" : sv_streq(t, "DECAYS") ? "DECAY" :
                          sv_streq(t, "POSITION") ? "POS" : t;
         bool sel = k == row;
-        if (k) {
-            uint16_t ac = sel || k - 1 == row ? T_THEME : T_LINE;
+        if (was >= 0) {
+            uint16_t ac = sel || was == row ? T_THEME : T_LINE;
             cv_line(x - 5, 4, x - 2, 8, ac);
             cv_line(x - 5, 12, x - 2, 8, ac);
         }
         cv_rrect(x, 2, w, 13, 6, sel ? T_THEME : ux_mix(T_SURF, T_TEXT, 14), T_SURF);
         cv_text_in(x, 3, w, &AF_S, sh, sel ? T_SURF : T_DIM, sel ? T_THEME : ux_mix(T_SURF, T_TEXT, 14));
         x += w + gap;
+        was = k;
     }
 }
 static void sv_panel_px(sa_ui *u, int row)
@@ -2697,7 +2732,7 @@ static void sv_panel_px(sa_ui *u, int row)
     const sa_code *c = &u->g->s.code[sv_clampi(u->layer, 0, SA_LAYERS - 1)];
     char t[40], a[8];
     for (int i = 0; i < nd; ++i) ne += sv_px_b(u, i) != 0;
-    sv_px_map(r, nr, row);
+    sv_px_map(u, r, nr, row);
     sv_cpy(t, e >= 0 && e < 5 ? EN[e] : "", sizeof t);   /* (under it: the engine, the sound; lit: edited) */
     cv_text_on(6, 108, &AF_S, t, T_DIM, T_SURF);
     cv_free_text(84, 108, &AF_S, sas_of(c->sound)->name, ne ? T_ACCENT : T_MID, T_SURF, 150);
@@ -2724,6 +2759,7 @@ static void sv_panel_px(sa_ui *u, int row)
         sv_fm_algo((int)(sv_px_v(u, 0) + 0.5f), sv_px_pos(u, 1), lv, ra, hot);
     } else if (e == 1 && (row == 3 || row == 4)) { /* FM: DECAYS, SUSTAINS: each operator's own envelope */
         for (int k = 0; k < 4; ++k) {
+            if (!sv_kn_on(&u->g->s, u->layer, 15 + k)) continue;   /* (an operator not heard) */
             float dc = sv_px_pos(u, 11 + k), su = sv_px_pos(u, 15 + k);
             sv_env_draw(10 + k * 56, 32, 48, 56, 0.0f, dc, su, 0.15f, k == hot ? (row == 3 ? 1 : 2) : -1, true, true, true);
             sv_cpy(t, "OP ", sizeof t);
@@ -3904,6 +3940,7 @@ typedef struct {
     uint8_t ar[SA_LAYERS][4], dv, dm, gl[16];
     uint8_t sp[SA_PARTS][sizeof ((sa_settings *)0)->sp[0]], pl[SA_SYNTHS][sizeof ((sa_settings *)0)->pl[0]];
     int8_t fl[SA_PARTS][8], tr[SA_SYNTHS];
+    uint8_t efv[SA_EFP][3], gld[SA_SYNTHS];        /* (0.7) EFFECT's knobs, GLIDE */
 } sv_snap;
 static void sv_snap_glob(const sa_settings *s, uint8_t *gl)
 {
@@ -3920,6 +3957,8 @@ static void sv_snap_take(const sa_settings *s, sv_snap *w)
     memcpy(w->pl, s->pl, sizeof w->pl);
     memcpy(w->fl, s->fl, sizeof w->fl);
     memcpy(w->tr, s->trans, sizeof w->tr);
+    memcpy(w->efv, s->efv, sizeof w->efv);
+    memcpy(w->gld, s->glide, sizeof w->gld);
     for (int l = 0; l < SA_LAYERS; ++l) memcpy(w->ar[l], &s->code[l].amode, 4);
     w->dv = s->dvol;
     w->dm = s->dmute;
@@ -3936,6 +3975,8 @@ static void sv_snap_note(sa_ui *u, const sv_snap *w)
             u->mix_chg |= (uint16_t)(1u << l);
     for (int p = 0; p < SA_PARTS; ++p) {           /* (its part's: SPACE, PUMP, FEEL, TRANSPOSE) */
         bool ch = memcmp(w->sp[p], &s->sp[p], sizeof w->sp[p]) || memcmp(w->fl[p], s->fl[p], sizeof w->fl[p]) ||
+                  (p < SA_EFP && memcmp(w->efv[p], s->efv[p], sizeof w->efv[p])) ||
+                  (p < SA_SYNTHS && w->gld[p] != s->glide[p]) ||
                   (p < SA_SYNTHS && (memcmp(w->pl[p], &s->pl[p], sizeof w->pl[p]) || w->tr[p] != s->trans[p]));
         int l = p == SA_PART_DRUMS ? -1 : sa_part_layer(p);
         if (ch) u->mix_chg |= (uint16_t)(l < 0 ? 0x8000u : 1u << l);
@@ -4399,6 +4440,9 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             else if (i == 2) SV_ADJ(v->level, 2, 0, 100);
             else if (i == 3) sv_beat_turn(u, false, d);   /* (Overfall's) BEAT (SEQ held: another take) */
         } else {
+            int pt = sv_live(u)->part;
+            if (i == 2 ? pt == SA_PART_ARP || pt == SA_PART_SFX :
+                !sv_kn_on(s, u->layer, i == 0 ? SA_KN_CUT : i == 1 ? SA_KN_RESO : SA_KN_ENV)) break;   /* (its card is off) */
             uint8_t *f = i == 0 ? &v->cut : i == 1 ? &v->reso : i == 2 ? &v->drive : &v->env;
             SV_ADJ(*f, 2, 0, 100);
         }

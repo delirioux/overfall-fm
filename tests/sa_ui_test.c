@@ -520,6 +520,18 @@ int main(int argc, char **argv)
         shot("07e_an_osc");
         press(SV_B_FX);
         shot("07f_an_char");
+        {   /* a knob that does nothing is not shown */
+            float an[SA_PX_N] = {0}, fm[SA_PX_N] = {0}, pm[SA_PX_N] = {4};
+            CHECK(!sa_px_on(0, an, 50, 1) && !sa_px_on(0, an, 50, 4) && !sa_px_on(0, an, 50, 11) && sa_px_on(0, an, 50, 2) &&
+                  sa_px_on(0, an, 80, 11), "ANALOG: BLEND 0: no WAVE 2, DETUNE; no sweep: no FILTER ENV");
+            an[2] = 0.5f; an[17] = 1.0f;
+            CHECK(sa_px_on(0, an, 50, 1) && !sa_px_on(0, an, 50, 16), "BLEND up: WAVE 2; SUSTAIN 100 %: no DECAY");
+            CHECK(!sa_px_on(2, pm, 50, SA_KN_CUT) && !sa_px_on(2, pm, 50, SA_KN_RESO) && !sa_px_on(2, pm, 50, SA_KN_ENV) &&
+                  !sa_px_on(2, pm, 50, 2) && sa_px_on(2, pm, 50, 1), "a BELL: no CUTOFF RESO ENV BODY");
+            fm[7] = fm[8] = 1.0f; fm[16] = 1.0f;
+            CHECK(!sa_px_on(1, fm, 50, SA_KN_ENV) && sa_px_on(1, fm, 50, SA_KN_RESO) && !sa_px_on(1, fm, 50, 5) &&
+                  sa_px_on(1, fm, 50, 9) && !sa_px_on(1, fm, 50, 10), "FM: ENV only where a modulator falls; OP 3, 4 silent");
+        }
         press(SV_B_FX);
         sv_knob(&ui, SV_K2, 30);                   /* (RES up: the peak) */
         shot("07g_an_filter");

@@ -96,6 +96,61 @@ static inline const sa_pxrow *sa_px_rows(int e, int *n)
     default: *n = 0; return 0;
     }
 }
+/* (0.7) does a knob do anything on this sound? One that does not is not shown. v: the engine's parameters as they are
+ * now; i: one of them, or SOUND's CUTOFF RESO ENV; env: SOUND's ENV. Measured: every sound, each knob at both ends */
+enum { SA_KN_CUT = -1, SA_KN_RESO = -2, SA_KN_ENV = -3 };
+static inline bool sa_px_on(int e, const float *v, int env, int i)
+{
+#define PX_UP(x) ((x) > 0.002f)
+#define PX_FALLS(x) ((x) < 0.998f)                   /* (a SUSTAIN at 100 %: no DECAY to hear) */
+    switch (e) {
+    case 0:                                          /* ANALOG: BLEND 0: no second oscillator; ENV>F 0: no sweep */
+        if (i == 6) return false;                    /* (GLIDE: the track's) */
+        if (i == 1 || i == 3 || i == 4) return PX_UP(v[2]);
+        if (i >= 11 && i <= 14) return (PX_UP(v[10]) || env > 50) && (i != 12 || PX_FALLS(v[13]));
+        return i != 16 || PX_FALLS(v[17]);
+    case 1: {                                        /* FM: an operator at LEVEL 0, or only into one at 0: silent */
+        const float *l = v + 7;
+        int a = (int)(v[0] + 0.5f);
+        bool r[4] = {true, a != 0 || PX_UP(l[0]), a != 0 || PX_UP(l[1]), true}, on[4];
+        if (a == 0) r[3] = PX_UP(l[1]) && PX_UP(l[2]);
+        if (a == 1) { r[1] = PX_UP(l[0]); r[3] = PX_UP(l[2]); }
+        bool mod = false, falls = false;
+        for (int k = 0; k < 4; ++k) {
+            on[k] = r[k] && PX_UP(l[k]);
+            if (k) { mod = mod || on[k]; falls = falls || (on[k] && PX_FALLS(v[15 + k])); }
+        }
+        if (i == SA_KN_ENV) return falls;
+        if (i < 0 || i == 2) return mod;
+        if (i == 1) return on[3];
+        if (i >= 3 && i <= 6) return on[i - 3];
+        if (i >= 7 && i <= 10) return r[i - 7];
+        if (i >= 11 && i <= 14) return on[i - 11] && PX_FALLS(v[i + 4]);
+        if (i >= 15 && i <= 18) return on[i - 15];
+        return true;
+    }
+    case 2: {                                        /* PHYSICAL, by MODEL: a bit a knob that does nothing */
+        enum { BO = 1 << 2, DE = 1 << 4, VI = 1 << 5, RI = 1 << 6, RL = 1 << 7, CU = 1 << 8, RE = 1 << 9, EN = 1 << 10,
+               MODAL = BO | CU | RE | EN };
+        static const uint16_t NOT[17] = {
+            DE | VI, BO | DE | RI | RE, MODAL, MODAL, MODAL, MODAL,   /* STRING BLOWN MARIMBA VIBES BELL KALIMBA */
+            DE | VI | RI | RE | EN, VI | RL | RE | EN,       /* RAIN DROPS */
+            DE | VI | RI | RE | EN, DE | VI | RE | EN,       /* FALLS THUNDER */
+            MODAL | VI | RL, MODAL, MODAL, MODAL,            /* SLEIGH HANDBELL CHURCH CELESTA */
+            BO | DE | VI, DE | VI, DE | VI | RE};            /* E-GUITAR, AMP GUITAR, SCRATCH */
+        int t = (int)(v[0] + 0.5f), b = i >= 0 ? i : 7 - i;
+        return t < 0 || t > 16 || !((NOT[t] >> b) & 1);
+    }
+    case 3:                                          /* WAVETABLE: DEPTH 0: no LFO; neither SWEEP nor ENV>F: no TIME */
+        if (i == 5) return PX_UP(v[6]);
+        if (i == 4) return PX_UP(v[3]) || PX_UP(-v[3]) || PX_UP(v[9]) || env > 50;
+        return i != 11 || PX_FALLS(v[12]);
+    case 4: return i != SA_KN_RESO && i != SA_KN_ENV;   /* TAPE: no filter */
+    default: return true;
+    }
+#undef PX_UP
+#undef PX_FALLS
+}
 _Static_assert(PX_LEN(PXD_FM) <= SA_PX_N && PX_LEN(PXD_AN) <= SA_PX_N, "the edits' bytes");
 
 /* a byte's value (1..255; the curve by unit) and the byte nearest a value */
