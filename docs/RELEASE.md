@@ -9,6 +9,8 @@
 - **STYLE on the GROOVE:** FX, KNOB 1. Your tracks stay; what you add or GENERATE follows the new style. PARTS comes
   before SPACE now.
 - **A track you add** starts in the middle (ANGLE 0), without the effect or movement of one you deleted before.
+- **GLIDE** (portamento) on BASS, LEAD and PLUCK tracks: MANUAL, KNOB 4, for any instrument; MIDI controllers 5 and 65.
+  SOUND EDIT's GLIDE, which never did anything, is gone.
 - **MIDI in:** any channel plays the track you picked, over USB too; or give a track a channel of its own (MENU > MIDI,
   IN). The sustain pedal works. Pitch bend and the mod wheel go to the track you play, they always went to LEAD.
   Notes that come in over USB are no longer sent out again.

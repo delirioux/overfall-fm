@@ -846,6 +846,15 @@ static inline void sas_synth(track_t *t, const sas_sound *snd, const sas_base *b
     else if (snd->voice >= 0)
         t->p[P_VOICE] = (int16_t)(snd->voice == SAS_UNISON ? V_UNISON : snd->voice == SAS_LEGATO ? V_LEGATO
                                   : snd->voice == SAS_MONO ? V_MONO : V_POLY);
+    t->p[P_GLMODE] = 0;
+    if (s->glide[part % SA_SYNTHS] && sa_glides(s, part)) {   /* (Overfall FM) GLIDE: one note at a time, each sliding from the
+                                                     * one before, the same time however far: 16 ms .. 1 s */
+        t->p[P_VOICE] = V_MONO;
+        t->p[P_GLMODE] = 1;
+        t->p[P_GLIDE] = (int16_t)(12 + s->glide[part] * 93 / 100);
+    } else if (snd->glide < 0) {
+        t->p[P_GLIDE] = 0;                           /* (the sound's own: above) */
+    }
     static const uint8_t REV[SAS_ROLES] = {6, 30, 55, 35, 45}, DLY[SAS_ROLES] = {0, 20, 15, 30, 25},
                          WIDE[SAS_ROLES] = {0, 40, 80, 20, 60};
     /* SPACE's REVERB DELAY WIDTH: 70 the sound's own, 0 none, 100 about half as much again */

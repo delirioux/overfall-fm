@@ -2097,6 +2097,17 @@ static int sa_midi_in_cc(uint32_t ch, uint32_t cc, uint32_t v)
 {
     uint16_t bit = (uint16_t)(1u << ch);
     if (cc == 64u && v >= 64u) { sa_midi_ped |= bit; return 1; }
+    if (cc == 5u || cc == 65u) {                             /* portamento: its time, the switch: the track's GLIDE */
+        static uint8_t was[SA_SYNTHS];
+        int p = sa_midi_part(ch);
+        if (p < 0 || p >= SA_SYNTHS || !sa_glides(&sa_g.s, p)) return 1;
+        uint8_t *gl = &sa_g.s.glide[p], to = *gl;
+        if (cc == 5u) to = (uint8_t)(v * 100u / 127u);
+        else if (v >= 64u) to = *gl ? *gl : was[p] ? was[p] : 40u;
+        else { if (*gl) was[p] = *gl; to = 0; }
+        if (to != *gl) { *gl = to; sa_u.changed = true; sa_u.force = true; }
+        return 1;
+    }
     if (cc != 64u && cc != 120u && cc != 121u && cc != 123u) return 0;
     if (cc != 123u) sa_midi_ped &= (uint16_t)~bit;
     for (uint32_t k = 0; k < 32u; ++k) {

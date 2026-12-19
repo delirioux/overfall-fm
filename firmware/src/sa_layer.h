@@ -229,6 +229,8 @@ typedef struct {
     /* (Overfall FM) DRUM EDIT's KIT: each drum row's own TUNE (semitones), TONE and DECAY over the kit's, a signed nibble
      * each (-8..7; TONE and DECAY six steps a unit): row r's at nibbles 3r, 3r+1, 3r+2 (the room the sets have left) */
     uint8_t dk[11];
+    uint8_t glide[SA_SYNTHS], gpad;                 /* (0.7) GLIDE by part, LEAD CHORD BASS: 0 OFF, 1..100 (one note at a
+                                                     * time, sliding: up to a second); a shorter set: 0 */
 } sa_settings;
 static inline int sa_dk(const sa_settings *s, int r, int w) { int n = r * 3 + w; return (((s->dk[n >> 1] >> ((n & 1) * 4)) & 15) ^ 8) - 8; }
 static inline void sa_dk_set(sa_settings *s, int r, int w, int v)
@@ -250,6 +252,13 @@ static inline int sa_role(const sa_settings *s, int p)
 {
     int r = (unsigned)p < SA_PARTS && p != SA_PART_DRUMS ? s->sp[p].pad[0] : 0;
     return r > SA_RO_AUTO && r < SA_ROS ? r : sa_role_def(p);
+}
+/* (Overfall FM) GLIDE: on a synth track of one line (BASS LEAD PLUCK; chords need their notes at once) */
+static inline bool sa_glides(const sa_settings *s, int p)
+{
+    if ((unsigned)p >= SA_SYNTHS) return false;
+    int r = sa_role(s, p);
+    return r == SA_RO_BASS || r == SA_RO_LEAD || r == SA_RO_PLUCK;
 }
 /* (Overfall FM) EFFECT, one a track (LEAD CHORD BASS DRUMS: Felucca's insert, its types in its order; ARP, SFX play outside
  * it). Kept in sp[part].pad[1] */
