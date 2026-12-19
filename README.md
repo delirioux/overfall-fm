@@ -14,7 +14,7 @@ music with it.
 It brings [Overfall](https://github.com/delirioux/overfall)'s instruments, styles and workflow to the FM-1, on top of
 [Felucca](https://github.com/hugelton/Felucca), built on the experience of [Sardine](https://github.com/delirioux/sardine).
 
-> **Status:** 0.6.1. The test build follows the dev branch: it changes often and is not a release.
+> **Status:** 0.7. The test build follows the dev branch: it changes often and is not a release.
 
 ## Try it
 
@@ -24,7 +24,7 @@ It brings [Overfall](https://github.com/delirioux/overfall)'s instruments, style
 - The test build: [try it](https://delirioux.github.io/overfall-fm/dev/try/) or
   [install it](https://delirioux.github.io/overfall-fm/dev/install/).
 
-The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/). What comes next is on the [roadmap](docs/ROADMAP.md).
+How it all works: the [manual](docs/MANUAL.md). The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/). What comes next is on the [roadmap](docs/ROADMAP.md).
 
 ## What it does
 
@@ -49,7 +49,8 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
    **FREEZE** stops everything that moves on by itself (EVOLVE, ARC, CHAIN, LIVE's builds; INTRO plays all in) so
    the groove stays put while you work on it: on by itself while EDIT, DRUM EDIT or SOUND EDIT is open, and by hand
    on HOME, FX twice, KNOB 4. "FREEZE" shows in the top bar; the settings are kept.
-6. **Record from the keys:** REC records what you play on the keys or over MIDI into a track.
+6. **Record from the keys:** REC records what you play on the keys or over MIDI into a track. Forgot REC? SAVE held, CATCH, puts
+   the last bar you played along into its track. SCL held is UNDO.
 7. **Step editing:** EDIT opens a page per track, and one per drum of the kit (PRESETS turns through them). A drum: the
    16 lowest keys are the steps. A synth track: KNOB 1 picks the step, the key is the note (the chord's notes half lit).
    A key: the shortest note; again: a sixteenth longer, up to the bar's end; held: off. MIDI in works the same.
@@ -62,7 +63,7 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
    (MAJ MIN 7 MAJ7 MIN7 DIM SUS2 SUS4, the nearest), e.g. F A C E: Fmaj7.
    EDIT is live: every change is in the loop at once. KNOB 1 STEP, KNOB 2 LENGTH (drums: ROLL, a hit split in X2 X3 X4 X6), KNOB 4 FILL on every EDIT page;
    FILL's CURR takes the track back to how EDIT found it (the cancel), SEQ is done.
-8. **Overfall's instruments and styles:** Overfall's own synths (analog, FM, physical models, wavetables, the tape keyboard) with its 389 instruments and its 16 drum kits; its 27 styles, from house to nu-metal, melodic EDM and trap, and two of its own: CINEMATIC (wide chords, a few drums) and SCIFI (slow and dark: a deep drone, chords, a second pad and an arp, no drums), plus 14 more club styles, on Overfall's instruments too. Every synth voice runs from RAM (Felucca's own synth engines retired; a groove saved with one of their instruments gets its role's first instrument).
+8. **Overfall's instruments and styles:** Overfall's own synths (analog, FM, physical models, wavetables, the tape keyboard) with its 389 instruments and its 16 drum kits, and an orchestra of 31 made for the FM-1 (brass, winds, solo strings, mallets, an organ: they slide into a note, open up, and start their vibrato when held); its 27 styles, from house to nu-metal, melodic EDM and trap, and two of its own: CINEMATIC (wide chords, a few drums) and SCIFI (slow and dark: a deep drone, chords, a second pad and an arp, no drums), plus 14 more club styles, on Overfall's instruments too. Every synth voice runs from RAM (Felucca's own synth engines retired; a groove saved with one of their instruments gets its role's first instrument).
 9. **Siren Space:** every track has its own place around you, on its SPACE page: ANGLE (round and round, past +180 to
    -175), DIST, SPEED (16 BARS to 1/8 BAR, 4 BARS at first) and MOVE (STILL, ORBIT, SWAY, FLY-BY); the GROOVE's SPACE
    page: CUES, how strong the cues are (at 0 plain panning).
@@ -87,7 +88,7 @@ When it gets too busy, **LIFEGUARD** steps in. It would rather drop a note than 
 
 0. **Tails you can't hear:** a release ends once its real level (envelope, velocity and the track's LEVEL) drops
    under −66 dB, and sooner the busier it gets: −60 dB from 50 % load, −54 dB from 65 %, −48 dB from 80 %. A busy
-   groove hides more. A track muted with its black key stops its voices once faded out and starts no new
+   groove hides more. A muted track stops its voices once faded out and starts no new
    notes; unmuted, it comes back on its next note. Nothing audible changes, so this step has no dot.
 1. **Before a note:** a load model, with each engine's cost as measured on the FM-1 (MENU > DIAG > BENCH), adds up
    what sounds and what the new note would add. Over 80 % (68 % in a half with a bar line, which has work of its own),
@@ -130,11 +131,11 @@ once you stop; a load stops the band (PLAY plays it). Two copies of each: a powe
 | PRESETS | the next track | |
 | FX | the track's next page; on HOME: opens the track picked (the GROOVE: its pages, ADD TRACK the last) | on HOME, a track's row: arms DELETE (SEQ deletes it) |
 | GLO | the MIXER (a column per track, PRESETS picks a track: KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO), STYLE, LIVE, then PATTERNS (KNOB 1 picks a pattern, KNOB 2 the ACTION: PLAY, SAVE, CLEAR, SONG, COMPOSE; SEQ does it) and CHAIN (the patterns in order, each for its bars) | |
-| SCL | the key, the scale (MINOR, MAJOR, DORIAN, PHRYGIAN, LYDIAN) and the chords: OFF (no progression: a new empty groove's), a progression, or MY CHORDS; on MY CHORDS SCL again: its chords (KNOB 1 which, 2 ROOT or a key, 3 TYPE: MAJ MIN 7 MAJ7 MIN7 DIM SUS2 SUS4 AUG 6 MIN6 9 MIN9 ADD9 7SUS4 M7B5, 4 COUNT up to 8); SCL again: CHORD (TRIADS, 7THS, 9THS), at once | |
+| SCL | the key, the scale (MINOR, MAJOR, DORIAN, PHRYGIAN, LYDIAN) and the chords: OFF (no progression: a new empty groove's), a progression, or MY CHORDS; on MY CHORDS SCL again: its chords (KNOB 1 which, 2 ROOT or a key, 3 TYPE: MAJ MIN 7 MAJ7 MIN7 DIM SUS2 SUS4 AUG 6 MIN6 9 MIN9 ADD9 7SUS4 M7B5, 4 COUNT up to 8); SCL again: CHORD (TRIADS, 7THS, 9THS), at once | UNDO: the groove before your last change, from the next bar; again: forward |
 | SELECT | the tempo, from any page | |
 | ALGORITHM | | |
 | SEQ | enter: drops what waits on the next bar; on a page, its own (START, ADD TRACK, DELETE, PATTERNS, EDIT: done) | GENERATE: the track picked or open written new by the composer, from the next bar (the GROOVE: new chords and every track) |
-| SAVE | SESSIONS (KNOB 1 or PRESETS picks, SEQ saves the whole groove); again: PATTERNS on STORE (KNOB 1 picks 1–8, SEQ stores the band exactly as it sounds); again: SESSIONS | |
+| SAVE | SESSIONS (KNOB 1 or PRESETS picks, SEQ saves the whole groove); again: PATTERNS on STORE (KNOB 1 picks 1–8, SEQ stores the band exactly as it sounds); again: SESSIONS | CATCH: the last bar played along, REC off, into its track (a line in its place, drums onto the beat) |
 | EDIT | the step editor: a page per track, per drum (PRESETS through them) | tape stop |
 | REC | records the keys or MIDI into the track picked (HOME) or open: a bar's count-in, then bar after bar until REC again (EDIT writes steps) | wobble |
 | ENV | ADD TRACK: opens it (again: closes it; one CHORDS track, as one ARP: a chord costs the FM-1 the most) | fill |

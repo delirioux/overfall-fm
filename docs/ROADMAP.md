@@ -29,19 +29,19 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
   busy, a muted track stops its voices); THE DEMO carried on by CONTINUE LAST GROOVE
 - **0.6.1:** EVOLVE keeps each track's instrument and every turn changes something; AMBIENT without drums, its chords
   held (SCIFI's and CINEMATIC's too); no silent INTRO without drums; SCIFI's drone through the breaks
+- **0.7:** EFFECT, one a track; UNDO and CATCH; the orchestra (31 instruments); MIDI IN with a channel a track, the
+  sustain pedal, bend on the track played; the Trugschluss in a song; looks for colour blindness; the manual
 
 ## Next
 
-1. **The test plan** (docs/testplan.md) on the FM-1, 0.6's new parts in it: the pause, the CHAIN after a reload,
-   DRUM EDIT, MODE and MY CHORDS, FREEZE, CINEMATIC and SCIFI, CORE 1 OFF (0.5.1: THE DEMO through with DIAG on, MISS 0).
-2. **EFFECT** (one a track, on dev): its load on the FM-1, all four at once with DIAG on.
-3. **The rest of Overfall's track and GLO pages.**
-4. **Docs:** the manual; then 1.0.
+1. **The test plan** (docs/testplan.md) on the FM-1.
+2. **REC's settings** (quantise, length, the count-in) and perhaps an LFO a track, as Overfall's.
+3. Then 1.0.
 
 After 1.0, if the CPU allows: **eight tracks** (Felucca's four parts stay; each track more is voices LIFEGUARD has to
 make room for).
 
-Done of the first list (0.1, 0.5, 0.5.1, 0.6, 0.6.1; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
+Done of the first list (0.1, 0.5, 0.5.1, 0.6, 0.6.1, 0.7; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
 STEP with time signatures, the start page, REC, LIVE and the held moves, the cheat sheet.
 
 ## Overfall's instruments and styles (in)
