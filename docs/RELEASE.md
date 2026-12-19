@@ -9,6 +9,12 @@
 - **STYLE on the GROOVE:** FX, KNOB 1. Your tracks stay; what you add or GENERATE follows the new style. PARTS comes
   before SPACE now.
 - **A track you add** starts in the middle (ANGLE 0), without the effect or movement of one you deleted before.
+- **INSTRUMENT**, a new page after TRACK: the list by KIND and MOOD. TYPE, on MANUAL, is gone: one click there changed the
+  instrument.
+- **Reworked instruments:** GRAND PIANO and PIANO have struck strings (a new PHYSICAL model, PIANO); CLARINET more reed and
+  a slow tremolo; FLUTE breath and a chiff; BRASS LEAD and HORNS a french horn's start; GOSPEL and GOSPEL ORGAN two more
+  drawbars and a rotor that spins up as you hold; CELESTA a touch of bell; DROPLETS falls on the note you play.
+  DISCO STRINGS is a bowed section, the hair heard; what it was is now COSMO BRASS.
 - **GLIDE** (portamento) on BASS, LEAD and PLUCK tracks: MANUAL, KNOB 4, for any instrument; MIDI controllers 5 and 65.
   SOUND EDIT's GLIDE, which never did anything, is gone.
 - **Only knobs that do something:** CUTOFF, RESO and ENV are hidden where the instrument has nothing for them (bells,

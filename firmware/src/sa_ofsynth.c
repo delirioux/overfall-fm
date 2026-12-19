@@ -201,8 +201,8 @@ typedef struct {
     float ratio[4], level[4], decay[4], sustain[4], feedback, attack, release, vel_bright;
 } ofs_fm;
 enum { OPM_STRING, OPM_BLOWN, OPM_MARIMBA, OPM_VIBES, OPM_BELL, OPM_KALIMBA, OPM_RAIN, OPM_DROPS, OPM_FALLS, OPM_THUNDER,
-       OPM_SLEIGH, OPM_HANDBELL, OPM_CHURCH, OPM_CELESTA, OPM_EGTR, OPM_DGTR, OPM_SCRATCH, OPM_COUNT };
-OFS_FN static inline int opm_str(int t) { return t == OPM_STRING || t == OPM_EGTR || t == OPM_DGTR; }
+       OPM_SLEIGH, OPM_HANDBELL, OPM_CHURCH, OPM_CELESTA, OPM_EGTR, OPM_DGTR, OPM_SCRATCH, OPM_PIANO, OPM_COUNT };
+OFS_FN static inline int opm_str(int t) { return t == OPM_STRING || t == OPM_EGTR || t == OPM_DGTR || t == OPM_PIANO; }
 OFS_FN static inline int opm_nature(int t) { return t >= OPM_RAIN && t <= OPM_THUNDER; }
 typedef struct { uint8_t type; float decay, bright, body, hard, detune, release, vib; } ofs_pm;
 typedef struct {
@@ -280,7 +280,27 @@ static const ofs_x OFS_X[] = {
     {0, 0, 0, 0, 0, 0},  /* GAMELAN */
     {8, 45, 40, 0, 50, 600},  /* GLASS CHOIR */
     {0, 0, 0, 0, 0, 0},  /* SOLID BASS */
+    {0, 0, 0, 0, 0, 0},  /* COSMO BRASS */
 };
+/* (0.7) the same for sounds that are not last, by their place in the list, and what the orchestra's rows have no room for:
+ * trm a tremolo (%, at the vibrato's rate and after), air the breath in the held note, chf the chiff it starts with (a
+ * breath on its octave, gone in 60 ms), rot an organ's rotor (cents; slow, held longer than after it spins up), r1 r2 two
+ * more drawbars (16ths of the note), lay how loud; fal: instead a struck layer (a piano's other strings,
+ * a hair sharp; a bell), half as loud after so many 0.1 s (at C4: longer below, shorter above) */
+typedef struct { uint16_t pid; ofs_x x; uint8_t trm, air, chf, rot, r1, r2, lay, fal; } ofs_xp;
+static const ofs_xp OFS_XP[] = {
+    {32, {4, 48, 40, -12, 0, 60}, 0, 14, 60, 0, 0, 0, 0, 0},    /* FLUTE: air, a traverso's start */
+    {58, {0, 0, 0, 0, 0, 0}, 0, 0, 0, 0, 44, 86, 10, 5},         /* CELESTA: a touch of bell */
+    {63, {0, 0, 0, 0, 0, 0}, 0, 0, 55, 0, 16, 32, 40, 11},        /* GRAND PIANO: the hammer's knock, its strings */
+    {90, {3, 36, 45, 10, 45, 50}, 32, 4, 10, 0, 0, 0, 0, 0},       /* CLARINET: the reed's slow tremolo, held */
+    {125, {0, 0, 70, 0, 0, 0}, 0, 0, 0, 15, 48, 128, 30, 0},      /* GOSPEL ORGAN: 2 2/3' and 1', the rotor */
+    {144, {9, 50, 45, 42, 85, 210}, 0, 0, 8, 0, 0, 0, 0, 0},       /* BRASS LEAD: a french horn's start */
+    {403, {0, 0, 0, 0, 0, 0}, 0, 0, 40, 0, 16, 32, 30, 9},        /* PIANO */
+    {409, {4, 45, 60, 30, 62, 130}, 0, 0, 6, 0, 0, 0, 0, 0},       /* HORNS: french horns */
+    {412, {0, 0, 70, 0, 0, 0}, 0, 0, 0, 15, 48, 128, 30, 0},      /* GOSPEL */
+    {504, {13, 58, 16, 14, 25, 70}, 0, 30, 45, 0, 0, 0, 0, 0},   /* DISCO STRINGS: the bows' hair, the bite, vibrato */
+};
+#define OFS_NXP ((int)(sizeof OFS_XP / sizeof OFS_XP[0]))
 #define OFS_XBASE (OFS_NPATCH - (int)(sizeof OFS_X / sizeof OFS_X[0]))
 _Static_assert(sizeof OFS_TRIM == OFS_NPATCH, "a trim per sound: run tests/sa_ofsynth_test.c --trims");
 
@@ -303,6 +323,9 @@ typedef struct {
     float hy;                                     /* (Overfall FM) at half rate: the last sample computed (between) */
     union { int16_t s[OFS_PN]; float f[OFS_PN / 2]; } b;   /* the string's or the pipe's line; nature's state */
 } ofs_voice_t;
+/* OFS_XP's state, where the engine has none of its own: FM's operators' phases elsewhere, PHYSICAL's modes in FM */
+#define OFS_XQ(o, e) ((e) == OFE_FM ? (o)->mg : (o)->oph)
+#define OFS_XQG(o, e) ((e) == OFE_FM ? &(o)->md[0][0] : &(o)->oenv[0])
 ENG_MEM_FITS("OVERFALL", sizeof(ofs_voice_t) * OFS_POLY);
 #define OFS_NP (NPART + 2)                       /* (Overfall FM: Felucca's parts, then ARP and SFX, the side's) */
 static uint32_t ofs_clock[OFS_NP];                /* samples, a part's (REELTAPE's springs: differences only, so a wrap
@@ -600,8 +623,8 @@ OFS_FN static void ont_on(ofs_voice_t *v, const ofs_pm *p, int fresh)
     }
     if (p->type == OPM_THUNDER) ont_roll(v, s, p);
     if (p->type == OPM_DROPS)
-        ont_drop(b, v->freq * 4.0f * vd_exp2((ont_u(v) - 0.5f) * p->detune * 0.2f), vd_clamp(p->decay * 0.02f, 0.004f, 0.3f),
-                0.6f + 0.4f * v->vel, 1.2f + 0.6f * p->bright);
+        ont_drop(b, v->freq * 1.96f * vd_exp2((ont_u(v) - 0.5f) * p->detune * 0.02f), vd_clamp(p->decay * 0.02f, 0.004f, 0.3f),
+                0.6f + 0.4f * v->vel, 1.03f + 0.06f * p->bright);
 }
 OFS_FN static void ont_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, int n)
 {
@@ -615,9 +638,16 @@ OFS_FN static void ont_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
     float rate = 0.0f, ctau = 0.004f;
     switch (p->type) {
     case OPM_RAIN: rate = 30.0f + 900.0f * hard * vd_sqrt(hard); break;
-    case OPM_DROPS: rate = 0.4f + 10.0f * hard * hard; ctau = vd_clamp(p->decay * 0.02f, 0.004f, 0.3f); break;
+    case OPM_DROPS: s[NS_GUST] -= (float)n * inv; ctau = vd_clamp(p->decay * 0.02f, 0.004f, 0.3f); break;
     case OPM_FALLS: rate = 60.0f + 400.0f * hard; break;
     default: break;
+    }
+    if (p->type == OPM_DROPS && s[NS_GUST] <= 0.0f && v->amp.stage != 3) {   /* (0.7) held: more drops, softer, evenly, on the note
+                                                    * or its octave (they fell anywhere, up to a fifth off) */
+        float u = ont_u(v);
+        s[NS_GUST] = (0.94f + 0.12f * ont_u(v)) / (0.4f + 10.0f * hard * hard);
+        ont_drop(b, pf * (u < 0.6f ? 1.96f : 3.92f) * vd_exp2((ont_u(v) - 0.5f) * p->detune * 0.02f), ctau, 0.3f + 0.25f * ont_u(v),
+                 1.03f + 0.06f * p->bright);
     }
     float pdrop = rate * inv;
     float c_lp_low = NT_LP(160.0f * kt), c_m = NT_LP(0.8f), c_g = NT_LP(0.3f);
@@ -629,8 +659,7 @@ OFS_FN static void ont_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
         if (pdrop > 0.0f && a > 0.001f && ont_u(v) < pdrop) {
             float u = ont_u(v);
             if (p->type == OPM_RAIN) ont_drop(b, (1500.0f + 4500.0f * u * u) * kt * (0.7f + 0.6f * bright), 0.002f + 0.006f * ont_u(v), 0.08f + 0.3f * u * u * u, 1.3f);
-            else if (p->type == OPM_FALLS) ont_drop(b, (300.0f + 1700.0f * u * u) * kt, 0.008f + 0.012f * ont_u(v), 0.05f + 0.1f * ont_u(v), 1.4f);
-            else ont_drop(b, pf * 4.0f * vd_exp2((u - 0.5f) * p->detune * 0.2f), ctau * (0.7f + 0.6f * ont_u(v)), 0.35f + 0.65f * ont_u(v), 1.2f + 0.6f * bright);
+            else ont_drop(b, (300.0f + 1700.0f * u * u) * kt, 0.008f + 0.012f * ont_u(v), 0.05f + 0.1f * ont_u(v), 1.4f);
         }
         float dsum = 0.0f;
         for (int k = 0; k < 8; k++) {
@@ -727,6 +756,23 @@ OFS_FN static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
         int n = (int)len;
         float lp = 0.0f, b = 0.15f + 0.8f * p->bright * (0.5f + 0.5f * v->vel);
         for (int i = 0; i < OFS_PN; i++) v->b.s[i] = 0;
+        if (p->type == OPM_PIANO) {               /* a felt hammer an eighth down the string: a short push, shorter the harder
+                                                   * and the higher; the same each time (a pluck's noise is not) */
+            float w = (0.0026f - 0.0016f * p->hard) * (1.5f - 0.9f * v->vel) * vd_sqrt(vd_sqrt(261.63f / f)) * OFS_SR, sum = 0.0f;
+            if (w > 0.8f * (float)n) w = 0.8f * (float)n;
+            if (w < 3.0f) w = 3.0f;
+            int e = n / 8 < 1 ? 1 : n / 8;
+            for (int k = 0; k < 2; k++)            /* (the push, and back from the near end turned over) */
+                for (int i = 0; i < (int)w; i++) {
+                    float h = vd_sin((float)i / w * 0.5f);
+                    int at = (i + k * e) % n;
+                    v->b.s[at] = (int16_t)((float)v->b.s[at] + (k ? -9000.0f : 9000.0f) * h);
+                }
+            for (int i = 0; i < n; i++) sum += (float)v->b.s[i];
+            for (int i = 0; i < n; i++) v->b.s[i] = (int16_t)((float)v->b.s[i] - sum / (float)n);
+            v->pm_w = n;
+            return;
+        }
         for (int i = 0; i < n; i++) {             /* (at half scale: the pick's comb below adds up to 0.8 more) */
             lp += (vd_noise_next(&v->nz) - lp) * b;
             v->b.s[i] = (int16_t)vd_clamp(lp * OPM_Q * 0.5f, -32767.0f, 32767.0f);
@@ -767,6 +813,11 @@ OFS_FN static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
     }
 }
 
+OFS_FN static inline float opm_pk(float bright, float f)   /* a piano string's damping: less of it high up, or it stops dead */
+{
+    float k = 0.55f - 0.52f * bright;
+    return 1.0f - (f > 523.0f ? k * 523.0f / f : k);
+}
 OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, int n)
 {
     if (v->pm_type != p->type) { v->active = 0; return; }
@@ -779,9 +830,15 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
         if (len > OFS_PN - 4) len = OFS_PN - 4;
         if (len < 2) len = 2;
         v->pm_len = len;
-        g = of_pole(-6.9078f / (p->decay * vd_exp2(ofs_mr * 1.5f) * pf));   /* (RESO: the ring, longer or shorter) */
+        float dk = p->decay;
+        if (p->type == OPM_PIANO) {                /* (in tune with its loop's filter; the bass rings longer) */
+            float k = opm_pk(bright, pf);
+            v->pm_len = len = len + 0.5f - (1.0f - k) / k;
+            dk *= vd_sqrt(261.63f / pf);
+        }
+        g = of_pole(-6.9078f / (dk * vd_exp2(ofs_mr * 1.5f) * pf));   /* (RESO: the ring, longer or shorter) */
     }
-    float lpk = 0.2f + 0.75f * bright;
+    float lpk = p->type == OPM_PIANO ? opm_pk(bright, pf) : 0.2f + 0.75f * bright;
     float vib = p->vib > 0.0f ? p->vib : 0.0f;
     const float iq = 1.0f / OPM_Q;
     float s_spd = 0.0f, s_brv = 0.0f, s_fan = 0.0f;   /* (Overfall FM, CPU) the slow wobbles' sines: one each 8 samples */
@@ -908,7 +965,11 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
     if (!v->amp.stage) v->active = 0;
     if (opm_str(p->type) && v->pm_t == 0.0f) {         /* a string stops on its own: when its loop is silent */
         int32_t e = 0;
-        for (int k = 0; k < 64; k++) { int32_t q = buf[(v->pm_w + OFS_PN - 1 - k) % OFS_PN]; e += q < 0 ? -q : q; }
+        int lp = (int)v->pm_len;         /* (all round the loop: a hammer's push is short, the rest of it still) */
+        for (int k = 0; k < 64; k++) {
+            int32_t q = buf[(v->pm_w + OFS_PN - 1 - k * lp / 64) % OFS_PN];
+            e += q < 0 ? -q : q;
+        }
         if (e < 8) v->active = 0;
     }
 }
@@ -1106,6 +1167,22 @@ OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int par
     case OFE_WT: owt_on(o, &pp->p.wt, sounding); break;
     default: ome_on(o, &pp->p.me, part, sounding); break;
     }
+    if (!sounding)                                 /* (OFS_XP's rotor, its speed, the layer's two phases; the gain) */
+        for (int i = 0; i < OFS_NXP; i++)
+            if (OFS_XP[i].pid == pid) {
+                float *q = OFS_XQ(o, pp->engine);
+                q[0] = q[2] = q[3] = 0.0f;
+                q[1] = 0.8f; *OFS_XQG(o, pp->engine) = 1.0f;
+                if (pp->engine != OFE_AN) o->flt.ic1 = o->flt.ic2 = 0.0f;
+                if (pp->engine == OFE_PM && pp->p.pm.type == OPM_BLOWN) {   /* (the pipe speaks sooner: its note in it, softly) */
+                    vd_env_set(&o->amp, 0.022f, 0.1f, 1.0f, pp->p.pm.release, OFS_SR);
+                    vd_env_gate(&o->amp, 1);
+                    for (int k = 0; k < OPM_BORE; k++) {
+                        float ph = (float)k * o->freq / OFS_SR;
+                        o->b.s[k] = (int16_t)(1100.0f * vd_sin(ph - (float)(int)ph));
+                    }
+                }
+            }
     o->active = 1;
 }
 
@@ -1126,17 +1203,32 @@ OFS_FN static void ofs_run(ofs_voice_t *o, const ofs_patch *pp, int part, float 
     int half = part >= 0 && part < 6 && ofs_half[part];
     float f0 = o->freq;
     ofs_xd = 1.0f;
-    if (o->pid >= OFS_XBASE) {                    /* (the orchestra's playing, a block at a time) */
-        const ofs_x *x = &OFS_X[o->pid - OFS_XBASE];
+    const ofs_xp *xp = 0;
+    float *q = OFS_XQ(o, pp->engine), *qg = OFS_XQG(o, pp->engine);
+    float t[CTL], *mix = y, gain = 1.0f;
+    for (int i = 0; i < OFS_NXP; i++) if (OFS_XP[i].pid == o->pid) xp = &OFS_XP[i];
+    if (xp && n <= CTL) { for (int i = 0; i < n; i++) t[i] = 0.0f; y = t; }   /* (on its own: y may hold other voices) */
+    else xp = 0;
+    if (xp || o->pid >= OFS_XBASE) {              /* (the orchestra's playing, a block at a time) */
+        const ofs_x *x = xp ? &xp->x : &OFS_X[o->pid - OFS_XBASE];
         float dt = (float)n / OFS_SR, on = 0.0f, s = 0.0f;
         if (o->xt * 1000.0f < (float)x->in) { on = 1.0f - o->xt * 1000.0f / (float)x->in; on *= on; }
         float w = vd_clamp((o->xt - (float)x->after * 0.01f) * 2.0f, 0.0f, 1.0f);
         if (x->vib && w > 0.0f) {
-            s = vd_sin(o->xp) * w * (float)x->vib;
+            s = vd_sin(o->xp) * w;
+            if (xp) gain = 1.0f - (float)xp->trm * 0.005f * (w + s);
+            s *= (float)x->vib;
             o->xp += (float)x->rate * 0.1f * dt;
             if (o->xp >= 1.0f) o->xp -= 1.0f;
         }
         if (o->xt < 60.0f) o->xt += dt;
+        if (xp && xp->rot) {                       /* the rotor: its pitch and its loudness a quarter turn apart */
+            q[1] += ((w > 0.0f ? 6.7f : 0.8f) - q[1]) * dt * 1.6f;
+            q[0] += q[1] * dt;
+            if (q[0] >= 1.0f) q[0] -= 1.0f;
+            s = vd_sin(q[0]) * (float)xp->rot;
+            gain = 1.0f - 0.2f * (1.0f + vd_sin(q[0] + 0.25f)) * (0.5f + 0.5f * w);
+        }
         o->freq = f0 * (1.0f + (s - (float)x->scoop * on) * 0.00057762f);   /* (a cent: ln 2 / 1200) */
         ofs_xd = 1.0f - (float)x->dull * 0.01f * on;
         fb = vd_clamp(fb + s * 0.006f, 0.0f, 1.0f);
@@ -1148,6 +1240,39 @@ OFS_FN static void ofs_run(ofs_voice_t *o, const ofs_patch *pp, int part, float 
     case OFE_PM: opm_render(o, &pp->p.pm, fb, y, n); break;
     case OFE_WT: owt_render(o, &pp->p.wt, fb, y, n, half); break;
     default: ome_render(o, &pp->p.me, part, fb, y, n); break;
+    }
+    if (xp) {
+        float a = o->amp.level * o->vel, g = *qg, dg = (gain - g) / (float)n, ch = o->xt < 0.4f ? vd_exp2(-o->xt * 32.0f) : 0.0f;
+        float br = ((float)xp->air * a + (float)xp->chf * ch * o->vel * (o->held ? 1.0f : 0.0f)) * 0.01f;
+        float l2 = xp->fal ? 0.25f : 0.5f, la = (float)xp->lay * 0.004f * a, d1 = o->freq * (float)xp->r1 * 0.0625f / OFS_SR, d2 = o->freq * (float)xp->r2 * 0.0625f / OFS_SR;
+        if (d2 > 0.4f) d2 *= 0.5f;                 /* (1' past hearing: folds back an octave, as an organ's) */
+        if (xp->fal) {                             /* (a piano: the knock low, the strings dying away) */
+            la *= vd_exp2(-o->xt * 10.0f / (float)xp->fal * vd_sqrt(o->freq / 261.63f));
+            d1 *= 1.0011f; d2 *= 1.0016f;
+        }
+        const bool bow = pp->engine == OFE_AN;     /* (its filter is its own: a band by two poles; the hair's rasp goes with
+                                                    * the string's saw, gripping and slipping) */
+        if (br > 0.0005f && !bow) vd_svf_set(&o->fc, xp->fal ? 190.0f : o->freq * 2.0f, 0.9f + (xp->fal ? 0.0f : 4.0f * ch), OFS_SR);
+        const float dgr = o->freq / OFS_SR;
+        for (int i = 0; i < n; i++) {
+            float z = t[i];
+            if (br > 0.0005f && bow) {
+                o->pm_lp += (vd_noise_next(&o->nz) - o->pm_lp) * 0.6f;
+                o->pm_lp2 += (o->pm_lp - o->pm_lp2) * 0.22f;
+                float gr = o->ph1 + dgr * (float)i;
+                gr -= (float)(int)gr;
+                z += (o->pm_lp - o->pm_lp2) * br * (0.25f + 1.5f * gr * gr);
+            } else if (br > 0.0005f) z += vd_svf_tick(&o->flt, &o->fc, vd_noise_next(&o->nz)).bp * br;
+            if (la > 0.0f) {
+                z += (vd_sin(q[2]) + l2 * vd_sin(q[3])) * la;
+                q[2] += d1; if (q[2] >= 1.0f) q[2] -= 1.0f;
+                q[3] += d2; if (q[3] >= 1.0f) q[3] -= 1.0f;
+                if (xp->rot) z = vd_tanh(z * 2.2f) * 0.5f;   /* (the valve amp, warm) */
+            }
+            g += dg;
+            mix[i] += z * g;
+        }
+        *qg = gain;
     }
     o->freq = f0;
 }

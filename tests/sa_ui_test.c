@@ -607,22 +607,28 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, -1);
     CHECK(!g.s.live[SA_L_BASS].hand, "MANUAL OFF");
     shot("06c_bass_manual_off");
-    {   /* (Overfall FM) TYPE away and back: the track's sound of that type again, both ways (CHORDS: a bass takes only BASS) */
-        int ly = ui.layer;
-        ui.layer = SA_L_CHORD;
-        int s0 = g.s.code[SA_L_CHORD].sound, dd = 1;
-        sv_sound_turn(&ui, 0, dd);
-        if (g.s.code[SA_L_CHORD].sound == s0) sv_sound_turn(&ui, 0, dd = -1);   /* (the last type: the other way) */
-        int s1 = g.s.code[SA_L_CHORD].sound;
-        CHECK(sas_of(s1)->role != sas_of(s0)->role, "TYPE: another type (%d %d)", s0, s1);
-        sv_sound_turn(&ui, 1, 1);                  /* (another sound of that type) */
-        int s2 = g.s.code[SA_L_CHORD].sound;
-        sv_sound_turn(&ui, 0, -dd);
-        CHECK(g.s.code[SA_L_CHORD].sound == s0, "TYPE back: the sound it had (%d %d)", g.s.code[SA_L_CHORD].sound, s0);
-        sv_sound_turn(&ui, 0, dd);
-        CHECK(g.s.code[SA_L_CHORD].sound == s2, "TYPE again: that type's sound it had (%d %d %d)", g.s.code[SA_L_CHORD].sound, s1, s2);
-        sv_sound_turn(&ui, 0, -dd);
-        ui.layer = ly;
+    {   /* (0.7) INSTRUMENT: KIND and MOOD narrow the list, the instrument stays till INSTR turns */
+        fx_to(SVP_INSTR);
+        int l = ui.layer, s0 = g.s.code[l].sound, n, all, kd, md;
+        uint16_t a[SAS_NSOUNDS];
+        all = sv_ins_list(&ui, l, a);
+        shot("06d_bass_instr");
+        sv_knob(&ui, SV_K2, 1);
+        n = sv_ins_now(&ui, l, a, &kd, &md);
+        CHECK(kd > 0 && n > 0 && n < all && g.s.code[l].sound == s0, "KIND: fewer, the same instrument (%d of %d)", n, all);
+        sv_knob(&ui, SV_K3, 1);
+        n = sv_ins_now(&ui, l, a, &kd, &md);
+        CHECK(md > 0 && n > 0 && g.s.code[l].sound == s0, "MOOD too (%d)", n);
+        sv_knob(&ui, SV_K1, 1);
+        CHECK(sas_kind(g.s.code[l].sound) == kd && sas_mood(g.s.code[l].sound) == md, "INSTR: one of them");
+        shot("06e_bass_instr_kind");
+        sv_knob(&ui, SV_K3, -20);
+        sv_knob(&ui, SV_K2, -40);
+        CHECK(!ui.ins_kind && !ui.ins_mood && sv_ins_list(&ui, l, a) == all, "ANY again: all");
+        sa_sound_now(&g, l, (uint16_t)s0);
+        fx_to(SVP_HAND);
+        sv_knob(&ui, SV_K2, 1);
+        CHECK(g.s.code[l].sound == s0, "MANUAL's KNOB 2: nothing (TYPE gone)");
     }
     fx_to(SVP_ARP);
     CHECK(sv_page_now(&ui) == SVP_ARP && g.ed[SA_L_BASS].amode == SA_AR_OFF, "FX: ARP on BASS too, OFF");
