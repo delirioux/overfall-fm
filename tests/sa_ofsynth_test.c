@@ -61,6 +61,7 @@ int main(int argc, char **argv)
 #include "../firmware/src/sa_ofsounds.inc"
 #define OFSX(n, ...) n,
 #include "../firmware/src/sa_ofsounds_port.inc"
+#include "../firmware/src/sa_ofsounds_orch.inc"
 #undef OFSX
 #undef OFS
     };

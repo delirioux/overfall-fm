@@ -220,6 +220,7 @@ static const sas_sound SAS_SOUND[] = {
 #define OFSX(n, r, v, gl, vb, w, rv, dl, ...) {(n), (r), (uint8_t)SAS_OF, 0, 0, (int8_t)(gl), (int8_t)(v), 0, 0, 1, -1, 0, \
                                                (w), (rv), (dl), (vb), 0, (uint16_t)(__COUNTER__ - SAS_OFS_BASE - 1)},
 #include "sa_ofsounds_port.inc"
+#include "sa_ofsounds_orch.inc"   /* (the orchestra) */
 #undef OFSX
 #undef OFS
 };
@@ -320,6 +321,7 @@ static const uint8_t SAS_OF_PHYS[] = {
 #include "sa_ofsounds.inc"
 #define OFSX(n, r, v, gl, vb, w, rv, dl, ...) OFS(n, r, __VA_ARGS__)
 #include "sa_ofsounds_port.inc"   /* (Sardine's sounds as OVERFALL patches) */
+#include "sa_ofsounds_orch.inc"   /* (the orchestra) */
 #undef OFSX
 #undef OFS
 };
@@ -335,6 +337,7 @@ static const uint8_t SAS_OF_ENG[] = {
 #include "sa_ofsounds.inc"
 #define OFSX(n, r, v, gl, vb, w, rv, dl, ...) OFS(n, r, __VA_ARGS__)
 #include "sa_ofsounds_port.inc"   /* (Sardine's sounds as OVERFALL patches) */
+#include "sa_ofsounds_orch.inc"   /* (the orchestra) */
 #undef OFSX
 #undef OFS
 };
