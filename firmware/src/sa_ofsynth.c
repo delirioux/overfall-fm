@@ -235,6 +235,7 @@ static const ofs_patch OFS_PATCH[] = {
 #include "sa_ofsounds.inc"
 #define OFSX(n, r, v, gl, vb, w, rv, dl, ...) OFS(n, r, __VA_ARGS__)
 #include "sa_ofsounds_port.inc"   /* (Sardine's sounds as OVERFALL patches) */
+#include "sa_ofsounds_orch.inc"   /* (the orchestra) */
 #undef OFSX
 };
 #undef OFS
@@ -243,6 +244,44 @@ static const ofs_patch OFS_PATCH[] = {
 static const int8_t OFS_TRIM[] = {
 #include "sa_oftrim.inc"
 };
+/* (Overfall FM) how the orchestra plays, its sounds being the last ones: the vibrato (cents, its rate in 0.1 Hz, in after
+ * so many 10 ms, full half a second on; the brightness goes with it), the slide into the note (cents from below, - from
+ * above) and how much duller it starts (%), both gone after so many ms */
+typedef struct { uint8_t vib, rate, after; int8_t scoop; uint8_t dull; uint16_t in; } ofs_x;
+static const ofs_x OFS_X[] = {
+    {13, 53, 38, 38, 62, 70},  /* TRUMPET */
+    {11, 55, 38, 30, 45, 60},  /* MUTED TRUMPET */
+    {12, 48, 45, 55, 62, 95},  /* TROMBONE */
+    {6, 46, 60, 25, 55, 110},  /* FRENCH HORN */
+    {5, 45, 60, 25, 55, 90},  /* TUBA */
+    {14, 57, 25, 12, 40, 40},  /* PICCOLO */
+    {9, 50, 35, 18, 40, 40},  /* RECORDER */
+    {12, 54, 30, 15, 35, 55},  /* OBOE */
+    {11, 50, 35, 15, 35, 65},  /* ENGLISH HORN */
+    {8, 48, 40, 15, 35, 60},  /* BASSOON */
+    {5, 48, 50, 12, 45, 60},  /* BASS CLARINET */
+    {15, 50, 28, 45, 45, 75},  /* SAXOPHONE */
+    {17, 58, 22, 18, 30, 90},  /* SOLO VIOLIN */
+    {15, 55, 25, 18, 30, 100},  /* VIOLA */
+    {14, 52, 28, 18, 30, 110},  /* CELLO */
+    {8, 48, 35, 15, 30, 110},  /* CONTRABASS */
+    {0, 0, 0, 0, 0, 0},  /* PIZZICATO */
+    {0, 0, 0, 0, 0, 0},  /* XYLOPHONE */
+    {0, 0, 0, 0, 0, 0},  /* GLOCKENSPIEL */
+    {0, 0, 0, -28, 0, 90},  /* TIMPANI */
+    {0, 0, 0, 0, 0, 0},  /* TUBULAR BELLS */
+    {0, 0, 0, 0, 45, 60},  /* PIPE ORGAN */
+    {0, 0, 0, 0, 0, 0},  /* LUTE */
+    {0, 0, 0, 0, 0, 0},  /* CLASSIC GUITAR */
+    {0, 0, 0, -14, 0, 50},  /* STEEL DRUM */
+    {10, 56, 12, 20, 40, 60},  /* HARMONICA */
+    {0, 0, 0, 0, 30, 70},  /* ACCORDION */
+    {0, 0, 0, -22, 0, 120},  /* SITAR */
+    {0, 0, 0, 0, 0, 0},  /* GAMELAN */
+    {8, 45, 40, 0, 50, 600},  /* GLASS CHOIR */
+    {0, 0, 0, 0, 0, 0},  /* SOLID BASS */
+};
+#define OFS_XBASE (OFS_NPATCH - (int)(sizeof OFS_X / sizeof OFS_X[0]))
 _Static_assert(sizeof OFS_TRIM == OFS_NPATCH, "a trim per sound: run tests/sa_ofsynth_test.c --trims");
 
 /* ---- a voice (Overfall's of_voice, without the sample and the grains) ---- */
@@ -260,6 +299,7 @@ typedef struct {
     int16_t pid;                                  /* the patch it plays (another one: it ends) */
     uint8_t kill;                                 /* (the side's, dropped under load: the blocks left of its fade, OFS_KILL) */
     float gain;                                   /* its trim */
+    float xt, xp;                                 /* (OFS_X: how long it sounds, s; its vibrato's phase) */
     float hy;                                     /* (Overfall FM) at half rate: the last sample computed (between) */
     union { int16_t s[OFS_PN]; float f[OFS_PN / 2]; } b;   /* the string's or the pipe's line; nature's state */
 } ofs_voice_t;
@@ -455,11 +495,12 @@ OFS_FN static void oan_render(ofs_voice_t *v, const ofs_an *p, float fb, float *
     if (!v->amp.stage) v->active = 0;
 }
 
+static float ofs_xd = 1.0f;                       /* (OFS_X) the modulators' depth now: duller as the note starts */
 /* ---- FM (of_synth.h) ---- */
 OFS_FN static void ofm_render(ofs_voice_t *v, const ofs_fm *p, float fb, float *out, int n)
 {
     float bright = 0.4f + 1.2f * vd_clamp(fb, 0.0f, 1.2f);
-    float depth = bright * (1.0f - p->vel_bright + p->vel_bright * v->vel) * vd_exp2(ofs_mr);   /* (RESO: the edge,
+    float depth = bright * (1.0f - p->vel_bright + p->vel_bright * v->vel) * vd_exp2(ofs_mr) * ofs_xd;   /* (RESO: the edge,
                                                   * the modulators deeper or shallower, with the feedback) */
     float dts[4], dc[4];
     const float fbk = vd_clamp(p->feedback * (1.0f + ofs_mr) + (ofs_mr > 0.0f ? ofs_mr * 0.6f : 0.0f), 0.0f, 1.5f);
@@ -1041,6 +1082,7 @@ OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int par
     o->held = 1;
     o->age = ++ofs_ages;
     o->pid = (int16_t)pid;
+    o->xt = o->xp = 0.0f;
     o->gain = OFS_TRIMS ? vd_exp2((float)OFS_TRIM[pid] * (0.5f / 6.0206f)) : 1.0f;
     if (!o->nz.s) o->nz.s = 0x1234567u + o->age * 7919u;
     switch (pp->engine) {
@@ -1081,6 +1123,24 @@ OFS_FN static int ofs_done(track_t *t, voice_t *v)
 OFS_FN static void ofs_run(ofs_voice_t *o, const ofs_patch *pp, int part, float fb, float *y, int n)
 {
     int half = part >= 0 && part < 6 && ofs_half[part];
+    float f0 = o->freq;
+    ofs_xd = 1.0f;
+    if (o->pid >= OFS_XBASE) {                    /* (the orchestra's playing, a block at a time) */
+        const ofs_x *x = &OFS_X[o->pid - OFS_XBASE];
+        float dt = (float)n / OFS_SR, on = 0.0f, s = 0.0f;
+        if (o->xt * 1000.0f < (float)x->in) { on = 1.0f - o->xt * 1000.0f / (float)x->in; on *= on; }
+        float w = vd_clamp((o->xt - (float)x->after * 0.01f) * 2.0f, 0.0f, 1.0f);
+        if (x->vib && w > 0.0f) {
+            s = vd_sin(o->xp) * w * (float)x->vib;
+            o->xp += (float)x->rate * 0.1f * dt;
+            if (o->xp >= 1.0f) o->xp -= 1.0f;
+        }
+        if (o->xt < 60.0f) o->xt += dt;
+        o->freq = f0 * (1.0f + (s - (float)x->scoop * on) * 0.00057762f);   /* (a cent: ln 2 / 1200) */
+        ofs_xd = 1.0f - (float)x->dull * 0.01f * on;
+        fb = vd_clamp(fb + s * 0.006f, 0.0f, 1.0f);
+        if (pp->engine != OFE_FM) fb *= 0.5f + 0.5f * ofs_xd;
+    }
     switch (pp->engine) {
     case OFE_AN: oan_render(o, &pp->p.an, fb, y, n, half); break;
     case OFE_FM: ofm_render(o, &pp->p.fm, fb, y, n); break;
@@ -1088,6 +1148,7 @@ OFS_FN static void ofs_run(ofs_voice_t *o, const ofs_patch *pp, int part, float 
     case OFE_WT: owt_render(o, &pp->p.wt, fb, y, n, half); break;
     default: ome_render(o, &pp->p.me, part, fb, y, n); break;
     }
+    o->freq = f0;
 }
 
 OFS_FN static void ofs_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
