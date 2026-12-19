@@ -827,6 +827,17 @@ static void sa_song_sections(const sa_settings *base, uint32_t seed)
 static void sa_set_do(int act, int k)
 {
     char m[32];
+    if (act == SV_SA_UNDO) {                                 /* (Overfall FM) SCL held: the groove before your last change */
+        if (!sv_un_take(&sa_u, &sa_next)) { sv_msg(&sa_u, "NOTHING TO UNDO"); return; }
+        fm1_irq_off();
+        sa_g.set_keep = false;
+        sa_set_arm(&sa_g, &sa_next);
+        sa_u.arm_chain = false;
+        fm1_irq_on();
+        sv_msg(&sa_u, sa_g.playing ? "UNDO: ON THE 1" : "UNDONE");   /* (not "changed": UNDO again goes forward) */
+        sa_u.force = true;
+        return;
+    }
     if (act != SV_SA_STYLE && act != SV_SA_LIVE) k = k < 0 ? 0 : k >= SV_SLOTS ? SV_SLOTS - 1 : k;
     else k = 0;
     sv_cpy(m, "PATTERN ", sizeof m);
@@ -2271,7 +2282,7 @@ static void sa_frame(void)
     if (sa_u.req_act >= 0) {
         int act = sa_u.req_act;
         if (act == SV_SA_DEMO) sa_demo_start();
-        else { sa_dm.on = false; sa_set_do(sa_u.req_act, sa_u.req_slot); }
+        else { if (act != SV_SA_UNDO) sa_dm.on = false; sa_set_do(sa_u.req_act, sa_u.req_slot); }
         sa_u.req_act = -1;
         if (act == SV_SA_STYLE || act == SV_SA_LIVE || act == SV_SA_COMPOSE || act == SV_SA_EMPTY || act == SV_SA_SONG)
             sa_u.restart = 1;                                /* (a new groove: the old one gone first) */

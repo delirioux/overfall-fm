@@ -1475,6 +1475,33 @@ int main(int argc, char **argv)
     ui.sets[0] = (sv_set_info){1, 126, 9, SA_SC_MINOR, SA_KIT_TECH, 3, {0, 1, (uint8_t)(SAS_NSOUNDS - 1)}, 0};
     ui.sets[1] = (sv_set_info){0, 0, 0, 0, 0, 0, {0, 0, 0}, 1};
     ui.sets[SV_LAST] = (sv_set_info){1, 128, 5, SA_SC_MINOR, SA_KIT_HOUSE, 2, {2, 4, 0}, 0};
+    {   /* UNDO (SCL held): the groove before the last gesture; again: forward */
+        sa_settings was, now, u2;
+        sv_tick(&ui, 2000);
+        press(SV_B_HOME);
+        sv_tick(&ui, 2000);
+        ui.changed = false;
+        was = g.s;
+        sv_knob(&ui, SV_K_SELECT, 3);
+        sv_tick(&ui, 100);
+        sv_knob(&ui, SV_K_SELECT, 4);
+        ui.changed = false;
+        now = g.s;
+        int pg = ui.page;
+        sv_button(&ui, SV_B_SCL, true);
+        sv_tick(&ui, 1100);
+        sv_button(&ui, SV_B_SCL, false);
+        CHECK(ui.req_act == SV_SA_UNDO && ui.page == pg, "SCL held: UNDO, no page opened");
+        ui.req_act = -1;
+        CHECK(sv_un_take(&ui, &u2) && u2.bpm == was.bpm && now.bpm == was.bpm + 7, "UNDO: both turns back (%d, %d)", u2.bpm, was.bpm);
+        g.s = u2;
+        CHECK(sv_un_take(&ui, &u2) && u2.bpm == now.bpm, "UNDO again: forward (%d)", u2.bpm);
+        g.s = was;
+        sv_button(&ui, SV_B_SAVE, true);
+        sv_tick(&ui, 1100);
+        sv_button(&ui, SV_B_SAVE, false);
+        CHECK(ui.page == pg, "SAVE held: CATCH, no page opened");
+    }
     /* (Overfall FM) SAVE: the band into the pattern picked (1 at first), from any page */
     press(SV_B_SAVE);
     CHECK(ui.page == SV_PG_MENU && ui.menu4 && !ui.ss_start && ui.ss_act == 1 && sv_page_button(&ui) == SV_B_SAVE,

@@ -1745,6 +1745,7 @@ void sa_init(sa_groove *g, float sample_rate)
 {
     memset(g, 0, sizeof *g);
     g->trug[0] = g->trug[1] = SA_NO_TRUG;
+    for (int k = 0; k < SA_CATCH; ++k) g->ca[k].bar = -1;
     g->fade_gain = 1.0f;
     g->sr = sample_rate;
     sa_defaults(&g->s);
@@ -2036,6 +2037,7 @@ static void set_now(sa_groove *g)
     g->set_keep = false;
     sa_settings_fix(&g->s);
     memset(g->arp_i, 0, sizeof g->arp_i);
+    for (int k = 0; k < SA_CATCH; ++k) g->ca[k].bar = -1;   /* (CATCH: played over another groove) */
     build_setup(g);
     sa_edit_reset(g);
     g->sound_sig++;
@@ -3483,8 +3485,68 @@ bool sa_step_nudge(sa_groove *g, int l, int st, int d) { bool r = sa_step_bits_i
 void sa_step_len(sa_groove *g, int l, int st, int d) { sa_step_len_i(g, l, st, d); user_touch(g, l, st); }
 void sa_step_turn(sa_groove *g, int l, int st, int d) { sa_step_turn_i(g, l, st, d); user_touch(g, l, st); }
 
+/* CATCH: the bar (by the nearest sixteenth) a key went down in */
+static int catch_bar(const sa_groove *g, int i, int n)
+{
+    return g->ca[i].bar + ((g->ca[i].tick + SA_TPS / 2) / SA_TPS >= n ? 1 : 0);
+}
+int sa_catch(sa_groove *g, int *layer)
+{
+    if (g->rec_state != SA_REC_OFF) return SA_CATCH_NONE;
+    int n = sa_meter_steps(g->s.meter), last = -1, at = 0, best = -1, most = 0;
+    if (n < 1 || n > 16) n = 16;
+    for (int i = 0; i < SA_CATCH; ++i) {           /* the last key down: its track, its bar */
+        int k = (g->ca_w + SA_CATCH - 1 - i) % SA_CATCH;
+        if (g->ca[k].vel && g->ca[k].bar >= 0) { last = g->ca[k].layer; at = catch_bar(g, k, n); break; }
+    }
+    if (last < 0) return g->playing ? SA_CATCH_NONE : SA_CATCH_STOPPED;
+    bool dr = g->s.code[last].type == SA_T_DRUM;
+    for (int b = at; b >= at - 1; --b) {           /* that bar or the one before: the fuller one (the last just begun) */
+        int c = 0;
+        for (int k = 0; k < SA_CATCH; ++k)
+            if (g->ca[k].vel && g->ca[k].bar >= 0 && catch_bar(g, k, n) == b &&
+                (dr ? g->ca[k].layer >= SA_L_DRUM0 && g->ca[k].layer < SA_L_ARP : g->ca[k].layer == last)) c++;
+        if (c > most) { most = c; best = b; }
+    }
+    if (!most || g->s.code[last].type == SA_T_NONE) return SA_CATCH_NONE;
+    if (!dr) {                                     /* (the drums: onto the beat; a line: in its place) */
+        if (!g->s.code[last].own) sa_own_make(g, &g->s.code[last]);
+        rec_clear(&g->s.code[last]);
+        g->ed[last] = g->s.code[last];
+    }
+    for (int l = 0; l < SA_LAYERS; ++l) memset(g->rec_step[l], -1, sizeof g->rec_step[l]);
+    int tick = g->tick, was = g->rec_layer;
+    bool all = g->rec_all;
+    g->rec_state = SA_REC_ON;
+    g->rec_all = dr;
+    g->rec_layer = (int8_t)(dr ? SA_L_DRUM0 : last);
+    for (int i = 0; i < SA_CATCH; ++i) {           /* as REC takes them: in their order, at their times */
+        int k = (g->ca_w + i) % SA_CATCH;
+        if (g->ca[k].bar < 0 || (g->ca[k].vel && catch_bar(g, k, n) != best)) continue;
+        g->tick = g->ca[k].tick;
+        sa_rec_note(g, g->ca[k].layer, g->ca[k].note, g->ca[k].vel, g->ca[k].vel != 0);
+    }
+    g->rec_state = SA_REC_OFF;
+    g->rec_all = all;
+    g->rec_layer = (int8_t)was;
+    g->tick = tick;
+    for (int k = 0; k < SA_CATCH; ++k) g->ca[k].bar = -1;   /* (caught) */
+    sa_evolve_stale(g);
+    if (layer) *layer = last;
+    return SA_CATCH_DONE;
+}
+
 void sa_rec_note(sa_groove *g, int layer, int note, int vel, bool down)
 {
+    if (g->rec_state == SA_REC_OFF && g->playing && g->bar >= 0 && layer >= 0 && layer < SA_LAYERS && note >= 0 && note <= 127) {
+        int k = g->ca_w;                           /* (CATCH: kept as played) */
+        g->ca[k].bar = (int16_t)(g->bar & 0x7FFF);
+        g->ca[k].tick = (uint16_t)(g->tick < 0 ? 0 : g->tick);
+        g->ca[k].layer = (uint8_t)layer;
+        g->ca[k].note = (uint8_t)note;
+        g->ca[k].vel = (uint8_t)(down ? clampi(vel, 1, 127) : 0);
+        g->ca_w = (uint8_t)((k + 1) % SA_CATCH);
+    }
     if (g->rec_state != SA_REC_ON || layer < 0 || layer >= SA_LAYERS || note < 0 || note > 127) return;
     if (layer != g->rec_layer && !(g->rec_all && layer >= SA_L_DRUM0 && layer < SA_L_ARP)) return;
     int n = sa_meter_steps(g->s.meter);
