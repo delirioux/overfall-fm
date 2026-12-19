@@ -421,6 +421,40 @@ int main(void)
         sa_play(&g, false);
     }
 
+    /* the Trugschluss: a section's last four bars V7, vi or bVI, IV, V7, then home; once, in every scale and progression
+     * (CHORDS OFF too); none in FREEZE or with MY CHORDS; ARC's cadence not with CHORDS OFF */
+    for (int sc = 0; sc < SA_SCALES; ++sc)
+        for (int pr = 0; pr < SA_PROGS; ++pr) {
+            sa_init(&g, SR);
+            sa_set_sound(&g, snd, 0);
+            g.s.harm.key = 0, g.s.harm.scale = (uint8_t)sc, g.s.harm.prog = (uint8_t)pr, g.s.harm.bars = (uint8_t)(pr % 2 ? 4 : 1);
+            sa_edit_reset(&g);
+            g.trug[1] = 4;
+            sa_play(&g, true);
+            int root[9] = {0}, third[9] = {0}, last = -1;
+            for (int k = 0; k < 20000 && g.bar < 9; ++k) {
+                sa_process(&g, 128);
+                if (g.bar != last && g.bar >= 0 && g.bar < 9) last = g.bar;
+                if (last >= 0 && g.bar == last) root[last] = g.chord_pc[0], third[last] = (g.chord_pc[1] + 12 - g.chord_pc[0]) % 12;
+            }
+            CHECK(root[4] == 7 && third[4] == 4 && root[7] == 7 && third[7] == 4, "Trugschluss: V7 (%d %d: %d %d)", sc, pr, root[4], root[7]);
+            CHECK(root[5] == (sc < 3 ? 8 : 9) && third[5] == (sc < 3 ? 4 : 3), "Trugschluss: vi (%d %d: %d %d)", sc, pr, root[5], third[5]);
+            CHECK(root[6] == (sc == 4 ? 2 : 5), "Trugschluss: IV (%d %d: %d)", sc, pr, root[6]);
+            CHECK(root[8] == 0, "Trugschluss: home after (%d %d: %d)", sc, pr, root[8]);
+            sa_play(&g, false);
+        }
+    for (int k = 0; k < 2; ++k) {
+        sa_init(&g, SR);
+        sa_set_sound(&g, snd, 0);
+        g.s.harm.key = 0, g.s.harm.prog = 0;
+        if (k) g.s.arc = 1; else g.trug[1] = 1, g.freeze = 1;
+        sa_play(&g, true);
+        int off = 0;
+        for (int b = 0; b < (k ? 35 : 6); ++b) { run_bars(&g, 1); off += g.chord_pc[0] != 0; }
+        CHECK(off == 0, "%s: one chord (%d bars off it)", k ? "CHORDS OFF with ARC" : "FREEZE, no Trugschluss", off);
+        sa_play(&g, false);
+    }
+
     /* a drone BASS (SCIFI's): in through ARC's break, the drums out; BREAK by hand takes it out */
     sa_init(&g, SR);
     sa_set_sound(&g, snd, 0);

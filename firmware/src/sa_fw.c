@@ -782,6 +782,11 @@ static void sa_song_sections(const sa_settings *base, uint32_t seed)
     int tk = sas_trk_of(SAS_STYLE[base->style % SAS_NSTYLES].name);
     bool hold = tk >= 0 && SAS_TRK[tk].hold;             /* (SCIFI: its drone under the INTRO and the BREAK too) */
     uint8_t chorus_prog = (uint8_t)((base->harm.prog + 3u) % SA_PROGS);
+    /* the Trugschluss, one a song at most: 75 % the BREAK (before the last CHORUS), else 50 % the last CHORUS (before the
+     * OUTRO); with CHORD or ARP to carry it */
+    uint32_t h = (seed ^ seed >> 15) * 0x2C1B3C6Du;
+    h ^= h >> 12;
+    int trug = !(tracks & 0x14u) ? -1 : h % 100u < 75u ? 3 : (h >> 16) % 100u < 50u ? 2 : -1;
     for (int i = 0; i < 5; ++i) {
         sa_settings *sec = &sa_bank[i];
         *sec = *base;
@@ -796,6 +801,7 @@ static void sa_song_sections(const sa_settings *base, uint32_t seed)
         if (i == 0 || i == 4) { sec->live[SA_L_LEAD].mute = 1; sec->live[SA_L_BASS].mute = i == 0 && !hold; }
         if (i == 3) { sec->dmute = 1; if (!hold) sec->live[SA_L_BASS].mute = 1; }
         sec->pad[0] &= (uint8_t)~1u;                     /* (TEMPO SAME: the song's) */
+        SA_TRUG_SET(sec, i == trug);
         sa_bank_ok[i] = 1;
         sa_bank_dirty |= (uint16_t)(1u << i);
         sa_set_info_of(i, sec);
@@ -1666,8 +1672,20 @@ static void sa_instr_carry(void)
         if (k >= 0) sa_bank_dirty |= (uint16_t)(1u << k);
     }
 }
+/* (Overfall FM) the Trugschluss of CHAIN step st, the section over at bar end: its pattern's last time in the CHAIN */
+static void sa_trug_push(int st, int end)
+{
+    int k = sa_u.song.set[st], at = end - 4;
+    if (k < 1 || k > SV_SETS || !sa_bank_ok[k - 1] || !SA_TRUG(&sa_bank[k - 1])) at = SA_NO_TRUG;
+    for (int j = st + 1; j < SV_STEPS; ++j) if (sa_u.song.set[j] == k) at = SA_NO_TRUG;
+    if (at <= sa_g.bar) at = SA_NO_TRUG;                     /* (begun already: not from its middle) */
+    sa_g.trug[0] = sa_g.trug[1];
+    sa_g.trug[1] = at;
+}
 static void sa_song(void)
 {
+    if (!sa_u.song.on || !sa_g.playing || sa_g.freeze)       /* (FREEZE: the section goes on, its end unknown) */
+        if (!sa_g.paused) sa_g.trug[0] = sa_g.trug[1] = SA_NO_TRUG;
     if (!sa_u.song.on) {
         sa_u.song_step = -1;
         sa_song_primed = false;
@@ -1701,6 +1719,7 @@ static void sa_song(void)
             sa_song_arm(f);
             sa_song_end = bar + 1 + sv_song_bars(sa_u.song.bars[f]);
         }
+        sa_trug_push(f, sa_song_end);
         sa_song_primed = false;
         sa_song_next = -1;
         return;
@@ -1710,6 +1729,7 @@ static void sa_song(void)
         if (n < 0) return;
         if (sa_u.song.set[n] != sa_u.song.set[sa_u.song_step] || n != sa_u.song_step) sa_song_arm(n);
         sa_song_next = n;
+        sa_trug_push(n, sa_song_end + sv_song_bars(sa_u.song.bars[n]));
     }
     if (sa_song_next >= 0 && bar >= sa_song_end) {
         sa_u.song_step = sa_song_next;

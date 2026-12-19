@@ -608,11 +608,33 @@ static void chord_of_bar(sa_groove *g, int bar)
     }
     int i = (bar < 0 ? 0 : bar / bars) % PROG[p].n;
     int d = PROG[p].deg[i], sc = clampi(h->scale, 0, SA_SCALES - 1);
+    bool tg = false;
+    for (int k = 0; k < 2 && !tg && !g->freeze; ++k) {   /* (Overfall FM) a song section's last four bars: V7, vi (minor: bVI,
+                                                    * dorian's borrowed, its own being diminished), IV, V7; the next
+                                                    * section home, as long as a chord lasts */
+        int x = bar - g->trug[k];
+        if (g->trug[k] < 0 || x < 0) continue;
+        if (x >= 4) {
+            if (bar / bars == (g->trug[k] + 4) / bars) d = 0, tg = true;
+            continue;
+        }
+        tg = true;
+        bool flat6 = x == 1 && (SCALE[sc][2] - SCALE[sc][5] + 12) % 12 == 6;
+        if (x == 2) { d = 3; continue; }
+        if (x == 1 && !flat6) { d = 5; continue; }
+        static const uint8_t V7[4] = {0, 4, 7, 10}, MAJ7[4] = {0, 4, 7, 11};
+        int r = (h->key + (flat6 ? 8 : SCALE[sc][4])) % 12;
+        for (int t = 0; t < 4; ++t) g->chord_pc[t] = (uint8_t)((r + (flat6 ? MAJ7 : V7)[t]) % 12);
+        g->chord_deg = flat6 ? 3 : 4;              /* (bVI: a melody's steps as on the IV, major too) */
+        cpy(g->chord_name, sa_note_name(g->chord_pc[0]), sizeof g->chord_name);
+        if (!flat6) cat(g->chord_name, "7", sizeof g->chord_name);
+        return;
+    }
     {   /* (Overfall FM) ARC's cadence: the build's last bar the dominant, major with its seventh (in minor too: the
          * leading tone), V7; the drop after it home to i, or, every other cycle, the deceptive cadence (Trugschluss):
          * VI, then i the bar after; the progression on from there */
         int n = sa_intro_bars(g->s.intro), len = sa_arc_bars(g->s.arc), b = bar < 0 ? 0 : bar;
-        if (len >= 4 && b >= n && !g->freeze) {
+        if (len >= 4 && b >= n && !g->freeze && PROG[p].n > 1 && !tg) {   /* (CHORDS OFF: one chord, no cadence) */
             int q = (b - n) % len, c = (b - n) / len;
             if (q == len - 1) {
                 int r = (h->key + SCALE[sc][4]) % 12;
@@ -1722,6 +1744,7 @@ void sa_random(sa_settings *s, uint32_t seed, const sa_pool *p)
 void sa_init(sa_groove *g, float sample_rate)
 {
     memset(g, 0, sizeof *g);
+    g->trug[0] = g->trug[1] = SA_NO_TRUG;
     g->fade_gain = 1.0f;
     g->sr = sample_rate;
     sa_defaults(&g->s);
