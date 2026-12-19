@@ -27,6 +27,8 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 - **0.6:** chords of your own (EDIT's MODE NOTE or CHORD, a step's own chord, CHORDS OFF, MY CHORDS); CINEMATIC and
   SCIFI, a style's own tracks; FREEZE while editing; LIFEGUARD's colours and its step 0 (quiet tails end sooner when
   busy, a muted track stops its voices); THE DEMO carried on by CONTINUE LAST GROOVE
+- **0.6.1:** EVOLVE keeps each track's instrument and every turn changes something; AMBIENT without drums, its chords
+  held (SCIFI's and CINEMATIC's too); no silent INTRO without drums; SCIFI's drone through the breaks
 
 ## Next
 
@@ -40,7 +42,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 After 1.0, if the CPU allows: **eight tracks** (Felucca's four parts stay; each track more is voices LIFEGUARD has to
 make room for).
 
-Done of the first list (0.1, 0.5, 0.5.1, 0.6; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
+Done of the first list (0.1, 0.5, 0.5.1, 0.6, 0.6.1; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
 STEP with time signatures, the start page, REC, LIVE and the held moves, the cheat sheet.
 
 ## Overfall's instruments and styles (in)
