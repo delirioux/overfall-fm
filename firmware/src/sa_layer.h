@@ -385,6 +385,8 @@ typedef struct {
      * groove in (set_now), SA_START_* */
     uint16_t build_out;
     uint8_t build_order[SA_LAYERS], build_n, build_auto, build_cue;
+    int32_t trug[2];                                /* (Overfall FM) the bar a section's V vi IV V starts on, the one
+                                                     * before's and this one's (SA_NO_TRUG: none): the CHAIN's */
     uint8_t freeze;                                 /* (Overfall FM) FREEZE: the groove as it is, nothing moves on by
                                                      * itself (no EVOLVE, ARC, LIVE's builds, CHAIN; INTRO all in); 1 the
                                                      * card, 2 an edit page open. Not saved; the settings untouched */
@@ -484,6 +486,10 @@ enum { SA_BS_AUTO, SA_BS_OFFBEAT, SA_BS_OCTAVE, SA_BS_ROLL, SA_BS_TUMBAO, SA_BS_
 #define SA_CHELD(s) ((s)->pad[0] & 2u)
 #define SA_CHELD_SET(s, on) ((s)->pad[0] = (uint8_t)(((s)->pad[0] & ~2u) | ((on) ? 2u : 0u)))
 /* the style's BASS a drone: ARC's break leaves it in (SCIFI); BREAK by hand takes it out */
+/* a song's Trugschluss (the deceptive cadence): this pattern's last time in the CHAIN ends V vi IV V, then home */
+#define SA_TRUG(s) ((s)->pad[0] & 8u)
+#define SA_TRUG_SET(s, on) ((s)->pad[0] = (uint8_t)(((s)->pad[0] & ~8u) | ((on) ? 8u : 0u)))
+#define SA_NO_TRUG (-1000)
 #define SA_BHOLD(s) ((s)->pad[0] & 4u)
 #define SA_BHOLD_SET(s, on) ((s)->pad[0] = (uint8_t)(((s)->pad[0] & ~4u) | ((on) ? 4u : 0u)))
 #define SA_BEAT_SET(s, ds, bs) ((s)->pad[1] = (uint8_t)(((ds) % SA_DSS) | ((bs) % SA_BSS) << 4))

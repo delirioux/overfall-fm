@@ -614,6 +614,7 @@ static inline void sas_style_apply(sa_settings *s, int st, uint32_t seed, const 
     uint32_t r = seed * 2246822519u + 0x165667B1u;
 #define SAS_R(n) ((int)((r = r * 1664525u + 1013904223u) >> 16) % (n))
     sa_random(s, seed, pool);
+    SA_TRUG_SET(s, false);
     SA_BHOLD_SET(s, tk >= 0 && SAS_TRK[tk].hold);
     SA_CHELD_SET(s, tk >= 0 && SAS_TRK[tk].held);       /* (its chords held: EVOLVE's and GENERATE's too) */
     for (int p = 0; p < SA_PARTS; ++p) sa_role_set(s, p, SA_RO_AUTO);   /* (a new groove: each slot its own ROLE) */
