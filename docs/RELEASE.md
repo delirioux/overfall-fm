@@ -1,3 +1,19 @@
+# Overfall FM 0.6.1
+
+- **EVOLVE keeps each track's instrument:** its turn, written ahead, could bring back the instrument of the groove
+  before, or the one you had just changed.
+- **EVOLVE always changes something:** many turns wrote the same part again (a sustained bass, a held ARP). It now
+  writes until the notes differ, or gives the turn to another track.
+- **AMBIENT** has no drums and always its chords, as it says: NO BEAT, LONG TAILS.
+- **Held chords** in AMBIENT, SCIFI and CINEMATIC: a bar or two halves, no stabs, also when EVOLVE or GENERATE writes
+  them. DENSITY up: halves more often.
+- **INTRO without drums** starts at once, with the bass, or the chords when there is no bass. It was silent for its
+  first half.
+- **SCIFI's drone** plays on through a STEP BY STEP song's intro and break, and through ARC's break. BREAK by hand
+  still takes it out.
+
+Grooves and patterns you saved keep their parts: pick the style again for its new tracks, chords and drone.
+
 # Overfall FM 0.6
 
 - **Chords of your own:** EDIT's MODE on every synth track but BASS and LEAD: CHORD follows the progression (the
