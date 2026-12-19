@@ -728,6 +728,38 @@ static inline int16_t sas_clamp(int v, int lo, int hi) { return (int16_t)(v < lo
 static inline int16_t sas_around(int v, int knob) { return sas_clamp(v + (knob - 50) * 127 / 100, 0, 127); }
 
 /* the drum part's track from the kit and the cards (main loop, the audio held off) */
+/* (Overfall FM) EFFECT: Felucca's insert (fx.c) from DEPTH, TONE or SPEED, and MIX. DEPTH is the drive (its level taken
+ * back as it goes up), CRUSH's bits and rate, the sweep's depth and feedback */
+static inline void sas_effect(track_t *t, const sa_settings *s, int p)
+{
+    int e = sa_ef(s, p);
+    t->p[P_ITYPE] = (int16_t)e;
+    if (!e) return;
+    int a = s->efv[p][0], tn = s->efv[p][1], mx = s->efv[p][2];
+    int ia, ib, ic;
+    if (e <= SA_EF_FUZZ) {
+        ia = a * 127 / 100;
+        ib = 50 + tn * 77 / 100;
+        static const int8_t DN[4][6] = {{0, 4, 14, 22, 27, 30}, {0, 4, 14, 22, 27, 30},   /* (its level back, 0.5 dB a step: */
+                                        {6, 12, 20, 25, 27, 29}, {-6, 0, 10, 17, 22, 24}};   /* measured on saws and chords) */
+        const int8_t *d = DN[e - 1];
+        int k = a >= 100 ? 4 : a / 20;
+        ic = sas_clamp(112 - (d[k] + (d[k + 1] - d[k]) * (a - k * 20) / 20), 0, 127);
+    } else if (e == SA_EF_CRUSH) {
+        ia = 112 - a * 80 / 100;                   /* 14 .. 4 bits */
+        ib = 127 - a * 80 / 100;                   /* 44.1 .. 2.2 kHz */
+        ic = 50 + tn * 77 / 100;
+    } else {
+        ia = 8 + tn * 77 / 100;                    /* 0.08 .. 4 Hz */
+        ib = a * 127 / 100;
+        ic = e == SA_EF_CHORUS ? a * 40 / 100 : 30 + a * 60 / 100;
+    }
+    t->p[P_IA] = (int16_t)ia;
+    t->p[P_IB] = (int16_t)ib;
+    t->p[P_IC] = (int16_t)ic;
+    t->p[P_IMIX] = (int16_t)(mx * 127 / 100);
+}
+
 static inline void sas_drums(track_t *t, const sa_settings *s, bool tilt)
 {
     const uint8_t *k = SAS_KIT[s->kit % SA_KITS];
@@ -745,7 +777,7 @@ static inline void sas_drums(track_t *t, const sa_settings *s, bool tilt)
     t->p[P_LEVEL] = s->dmute ? 0 : sas_clamp(110 * s->dvol / 80, 0, 127);   /* (the MIXER's DRUMS) */
     t->p[P_VOICE] = V_POLY;
     t->p[P_DIST] = 0;
-    t->p[P_ITYPE] = 0;
+    sas_effect(t, s, 3);
     t->p[P_PAN] = 0;
     t->p[P_REV] = sas_clamp(10 * s->reverb / 70, 0, 127);
     t->p[P_DLY] = 0;
@@ -803,7 +835,7 @@ static inline void sas_synth(track_t *t, const sas_sound *snd, const sas_base *b
     t->p[P_M2SRC] = MS_EXPR;
     t->p[P_M2DST] = MD_AMP;
     t->p[P_M2AMT] = 64;
-    t->p[P_ITYPE] = 0;                           /* (P_PAN: each block, sas_block, the layer's panning) */
+    sas_effect(t, s, part);                      /* (P_PAN: each block, sas_block, the layer's panning) */
     if (snd->engine == SAS_SAMPLE) {             /* the piano: its velocity (the SAMPLE engine has none of its own) */
         t->p[P_M4SRC] = MS_VEL;
         t->p[P_M4DST] = MD_AMP;

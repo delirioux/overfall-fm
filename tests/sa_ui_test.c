@@ -603,6 +603,43 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, -18);
     sv_knob(&ui, SV_K2, -20);
     sv_knob(&ui, SV_K3, -10);
+    {   /* EFFECT: only the knobs that do something are shown, and only those turn anything */
+        fx_to(SVP_EFFECT);
+        sv_card cc[4];
+        sv_cards_of(&ui, cc);
+        CHECK(sv_page_now(&ui) == SVP_EFFECT && !cc[0].off && cc[1].off && cc[2].off && cc[3].off, "EFFECT OFF: KNOB 1 alone");
+        shot("07_bass_effect_off");
+        sv_knob(&ui, SV_K2, 5);
+        sv_knob(&ui, SV_K4, 5);
+        CHECK(!g.s.efv[SA_L_BASS][0] && !g.s.efv[SA_L_BASS][2], "EFFECT OFF: the hidden knobs turn nothing");
+        static const char *const SH[SA_EFS] = {0, "soft", "hard", "fold", "fuzz", "crush", "phaser", "flanger", "chorus"};
+        for (int k = 1; k < SA_EFS; ++k) {
+            sv_knob(&ui, SV_K1, 1);
+            sv_cards_of(&ui, cc);
+            CHECK(sa_ef(&g.s, SA_L_BASS) == k && !cc[1].off && !cc[2].off && !cc[3].off && g.s.efv[SA_L_BASS][2] == 100 &&
+                  !strcmp(cc[2].label, k >= SA_EF_PHASER ? "SPEED" : "TONE"), "EFFECT %s: its knobs, heard at once", SH[k]);
+            char nm[40];
+            snprintf(nm, sizeof nm, "07_bass_effect_%s", SH[k]);
+            shot(nm);
+            if (k == SA_EF_SOFT) {
+                sv_knob(&ui, SV_K2, 10);
+                sv_knob(&ui, SV_K1, 1);
+                CHECK(g.s.efv[SA_L_BASS][0] == 65, "EFFECT: SOFT to HARD, DEPTH kept (%d)", g.s.efv[SA_L_BASS][0]);
+                sv_knob(&ui, SV_K1, -1);
+            }
+        }
+        sv_knob(&ui, SV_K4, -60);
+        sv_cards_of(&ui, cc);
+        CHECK(cc[1].off && cc[2].off && !cc[3].off, "EFFECT, MIX 0: MIX alone beside it");
+        sa_settings f = g.s;
+        f.sp[SA_PART_ARP].pad[1] = 3;
+        f.sp[SA_L_LEAD].pad[1] = 200;
+        sa_settings_fix(&f);
+        CHECK(sa_ef(&f, SA_L_BASS) == SA_EF_CHORUS && !f.sp[SA_PART_ARP].pad[1] && !f.sp[SA_L_LEAD].pad[1],
+              "EFFECT: kept by the load's check, one past the list OFF");
+        sv_knob(&ui, SV_K1, -20);
+        CHECK(sa_ef(&g.s, SA_L_BASS) == SA_EF_OFF, "EFFECT: OFF again");
+    }
     fx_to(SVP_PUMP);
     CHECK(sv_page_now(&ui) == SVP_PUMP && g.s.pl[SA_L_BASS].depth == 50, "FX: PUMP, BASS at 50 %% (%d, %s)",
           g.s.pl[SA_L_BASS].depth, sas_of(g.s.code[SA_L_BASS].sound)->name);

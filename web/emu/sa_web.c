@@ -501,7 +501,6 @@ EXPORT void web_test_solo(uint32_t slot, uint32_t sound, uint32_t pat)
     }
     (void)pat;
     sa_g.build_out = 0;
-    sa_g.s.patb[slot] = 0;
     sa_sound_now(&sa_g, (int)slot, (int)sound);
 }
 /* (the mix levels, tools/sa_mix_levels.mjs) a style's groove, every track composed, no intro or EVOLVE; the layers
@@ -536,7 +535,7 @@ EXPORT uint32_t web_da_bpm_set(uint32_t b) { sa_g.s.bpm = (uint8_t)b; return sa_
 /* (the test: MIDI OUT) a host on the USB, and what went out to it, a USB-MIDI packet at a time (0: none) */
 EXPORT void web_usb_host(uint32_t on) { usb.config = (uint8_t)(on ? 1u : 0u); if (on) midi_links++; }
 EXPORT uint32_t web_midi_out_next(void) { return mo_r == mo_w ? 0u : midi_out_q[mo_r++ % MQ]; }
-EXPORT uint32_t web_da_partb(void) { return sv_hashb(sv_hashb(2166136261u, sa_g.s.patb, sizeof sa_g.s.patb), &sa_g.s.chx, 1); }
+EXPORT uint32_t web_da_partb(void) { return sv_hashb(2166136261u, &sa_g.s.chx, 1); }
 EXPORT int32_t web_kick_semi(void) { return drum_lane_ov[SA_PART_DRUMS][0].semi; }   /* (the test: the kick's tuning) */
 EXPORT const char *web_kit_name(uint32_t k) { return sa_kit_name((int)(k % SA_KITS)); }
 EXPORT const char *web_dvar_name(uint32_t row, uint32_t v) { return sa_dvar_name((int)row, (int)v); }
@@ -558,7 +557,6 @@ EXPORT void web_test_row(uint32_t row, uint32_t dv, uint32_t var, uint32_t pat)
         for (int i = 0; i < SA_MODS; ++i) cs[k]->mod[i].type = SA_M_OFF;
     }
     sa_g.build_out = 0;
-    sa_g.s.patb[slot] = 0;
     sa_g.s.live[slot].cut = 100;
 }
 EXPORT uint32_t web_scopes_on(void) { uint32_t m = 0; for (int p = 0; p < 4; ++p) m |= (uint32_t)(sa_u.scope_on[p] != 0) << p; return m; }   /* (0.8.47) HOME's VIEW */

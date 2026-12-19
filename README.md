@@ -34,12 +34,13 @@ The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-
    chord arpeggiated: UP, DOWN, UP-DN, DN-UP, CONVRG, DIVRG, RANDOM, THUMB, PINKY, STRUM, 2+1 and 3+1, two or three
    notes at once then one) and SFX (risers, impacts, textures, by hand only: the composer never adds it). An empty
    groove has none; a generated one only some. Each has its own instrument, pages, level, mute and solo. A synth track's FX pages: TRACK, SOUND (CUTOFF,
-   RESO, DRIVE, ENV), ARP, GATE, SPACE, PUMP, FEEL, FEEL 2, MANUAL. Its instrument's fine-tuning is SOUND EDIT: SEQ on SOUND,
+   RESO, DRIVE, ENV), EFFECT, ARP, GATE, SPACE, PUMP, FEEL, FEEL 2, MANUAL. Its instrument's fine-tuning is SOUND EDIT: SEQ on SOUND,
    then FX turns the engine's pages, as Overfall's (FM: ALGO, RATIOS, LEVELS, DECAYS, SUSTAINS, AMP, OP 1 to OP 4 on the
    knobs; ANALOG: OSC, CHARACTER, FILTER, FILTER ENV, AMP ENV; PHYSICAL, WAVETABLE and TAPE theirs), HOME back to SOUND.
    Drawn: the envelopes' shapes (the stage turned lit), FM's operators and who modulates whom (ALGO: CHAIN, 2 PAIRS,
    3 TO 1, 1 TO 3), a bar or an envelope each. At once, the edited cards lit; the edits stay with that instrument on that track, in the pattern and the session. A
-   setting that does nothing on a track is hidden. DRUM EDIT (after fm1-loom's steps): EDIT on DRUMS (again: out); the white
+   setting that does nothing on a track is hidden. EFFECT, on LEAD, CHORDS, BASS and DRUMS: one a track, SOFT, HARD, FOLD, FUZZ, CRUSH,
+   PHASER, FLANGE or CHORUS, its DEPTH, TONE (the moving ones: SPEED) and MIX, drawn as you turn. DRUM EDIT (after fm1-loom's steps): EDIT on DRUMS (again: out); the white
    keys the 16 steps (a tap a hit on or off; held, its tricks on the knobs: ACCENT, CHANCE 100 to 25 %, ROLL, NUDGE),
    the black keys the drums (KICK first: picked and heard); KNOB 1 the drum, 2 SOLO, 4 FILL; STEPS shows two rows of eight, the drum's hits filled, the
    others' a tick; FX: KIT, the drum's own TUNE, TONE, DECAY and its LEVEL; HOME back.

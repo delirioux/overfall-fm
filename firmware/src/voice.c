@@ -128,6 +128,9 @@ static uint8_t lm_eng[NPART + 2];                       /* each part's engine (L
 /* (DIAG's BENCH on one core, the cases clean: a voice of each engine, the first one's track; a drum ringing) */
 static const uint8_t LM_VOICE[LM_N] = {49, 54, 40, 37, 50, 80};
 static const uint8_t LM_PART[LM_N] = {45, 58, 79, 78, 83, 0};
+/* a track's EFFECT by P_ITYPE (the emulator's instructions at 0.21 % a thousand a half, and a tenth more: it runs from
+ * the flash; not yet BENCHed on the FM-1) */
+static const uint8_t LM_EF[16] = {0, 34, 30, 30, 32, 20, 38, 34, 36};
 #define LM_BASE 88u                                     /* nothing sounding: the mix, the reverb, Siren Space empty */
 #define LM_MULTI 54u                                    /* each track more with two or more at once (AN 12: 97 %, not
                                                          * three times AN 4's) */
@@ -144,10 +147,11 @@ OFS_FN static uint32_t lm_load2(int add, int c1)               /* the load, with
 {
     uint32_t pc[NPART + 2], np = 0, sum = 0;
     for (int p = 0; p < NPART + 2; ++p) {
-        uint32_t n = p == add, e;
+        uint32_t n = p == add, e, ef = 0;
         if (p < NPART) {
             for (int i = 0; i < NVOICE; ++i) n += trk[p].v[i].active && trk[p].v[i].stage != 4u;
             e = trk[p].engine == ENGI_DRUM ? LM_DR : lm_eng[p] % LM_N;
+            ef = LM_EF[trk[p].p[P_ITYPE] & 15];
         } else {                                        /* ARP, SFX: Overfall's voices of their own */
             const ofs_voice_t *v = &ofs_side_v[p > NPART ? OFS_SIDE_N[0] : 0];
             for (int i = 0; i < OFS_SIDE_N[p - NPART]; ++i) n += v[i].active && !v[i].kill;
@@ -155,10 +159,10 @@ OFS_FN static uint32_t lm_load2(int add, int c1)               /* the load, with
         }
         uint32_t vc = LM_VOICE[e];
         if (p < 3 && ofs_half[p] && (e == LM_AN || e == LM_WT)) vc = vc * 55u / 100u;   /* (half rate: BASS, PAD) */
-        pc[p] = n ? LM_PART[e] + n * vc : 0u;
+        pc[p] = n ? LM_PART[e] + ef + n * vc : 0u;
         if (add < 0) {                                  /* (the half's own: what one voice more costs each part) */
             lm_vc[p] = (uint16_t)vc;
-            lm_mc[p] = (uint16_t)(n ? vc : vc + LM_PART[e] + LM_MULTI);
+            lm_mc[p] = (uint16_t)(n ? vc : vc + LM_PART[e] + ef + LM_MULTI);
         }
         np += n != 0;
     }

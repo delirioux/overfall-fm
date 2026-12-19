@@ -204,9 +204,10 @@ typedef struct {
     uint8_t mreso;                                  /* 0.7: HOME's RESO, on the whole mix's filter (each synth layer's) */
     uint8_t style, intro, arc;                      /* 0.7: the STYLE last dropped; INTRO 0 OFF, 1..3 4 8 16 bars; ARC 0 OFF,
                                                      * 1..3 a cycle of 16 32 64 bars */
-    /* (Overfall FM) reserved, kept 0 (and phrase 1) for the saves' layout: PART A/B's patterns and progression, its
-     * A/B, PHRASE */
-    uint8_t patb[SA_LAYERS];
+    uint8_t efv[4][3];                              /* (Overfall FM) EFFECT on LEAD CHORD BASS DRUMS (by part): DEPTH, TONE
+                                                     * (the moving ones: SPEED), MIX, 0..100; which: SA_EF (in PART A/B's
+                                                     * room, always 0 in older saves) */
+    /* (Overfall FM) phrase (1), abauto (0): reserved for the saves' layout, PART A/B's and PHRASE's */
     uint8_t chx, phrase, abauto;                    /* (Overfall FM) chx: the chords' notes, SA_CX_* (was PART B's
                                                      * progression, kept 0: TRIADS) */
     uint8_t evolve;                                 /* EVOLVE: 0 OFF, 1 LIGHT, 2 MORE (a track or two new every 4 bars) */
@@ -248,6 +249,23 @@ static inline int sa_role(const sa_settings *s, int p)
 {
     int r = (unsigned)p < SA_PARTS && p != SA_PART_DRUMS ? s->sp[p].pad[0] : 0;
     return r > SA_RO_AUTO && r < SA_ROS ? r : sa_role_def(p);
+}
+/* (Overfall FM) EFFECT, one a track (LEAD CHORD BASS DRUMS: Felucca's insert, its types in its order; ARP, SFX play outside
+ * it). Kept in sp[part].pad[1] */
+enum { SA_EF_OFF, SA_EF_SOFT, SA_EF_HARD, SA_EF_FOLD, SA_EF_FUZZ, SA_EF_CRUSH, SA_EF_PHASER, SA_EF_FLANGER, SA_EF_CHORUS, SA_EFS };
+enum { SA_EFP = 4 };                                /* the parts that have one: 0..3 */
+static inline int sa_ef(const sa_settings *s, int p) { return (unsigned)p < SA_EFP && s->sp[p].pad[1] < SA_EFS ? s->sp[p].pad[1] : 0; }
+static inline int sa_ef_family(int e) { return e <= SA_EF_FUZZ ? 1 : e == SA_EF_CRUSH ? 2 : 3; }
+/* another effect: its family's starting values when it has none yet or comes from another family, else as they are */
+static inline void sa_ef_set(sa_settings *s, int p, int e)
+{
+    static const uint8_t DEF[3][3] = {{45, 65, 100}, {45, 80, 100}, {60, 40, 100}};
+    if ((unsigned)p >= SA_EFP || e < 0 || e >= SA_EFS) return;
+    int was = sa_ef(s, p);
+    uint8_t *v = s->efv[p];
+    if (e && (!(v[0] | v[1] | v[2]) || sa_ef_family(was) != sa_ef_family(e)))
+        for (int i = 0; i < 3; ++i) v[i] = DEF[sa_ef_family(e) - 1][i];
+    s->sp[p].pad[1] = (uint8_t)e;
 }
 static inline void sa_role_set(sa_settings *s, int p, int r)
 {
