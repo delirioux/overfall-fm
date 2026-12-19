@@ -1,3 +1,21 @@
+# Overfall FM 0.7
+
+- **EFFECT:** one on each of LEAD, CHORDS, BASS and DRUMS: SOFT, HARD, FOLD, FUZZ, CRUSH, PHASER, FLANGE or CHORUS. Four
+  knobs, and a picture of what they do. One FX tap after SOUND.
+- **An orchestra:** 31 new instruments, among them a trumpet, horns, winds, solo strings, mallets and a pipe organ. They
+  slide into a note, open up, and start their vibrato when you hold it.
+- **UNDO:** hold SCL. Again: forward.
+- **CATCH:** forgot REC? Hold SAVE: the last bar you played along goes into the track.
+- **MIDI in:** any channel plays the track you picked, over USB too; or give a track a channel of its own (MENU > MIDI,
+  IN). The sustain pedal works. Pitch bend and the mod wheel go to the track you play, they always went to LEAD.
+  Notes that come in over USB are no longer sent out again.
+- **Songs** (COMPOSE, A SONG) mostly hold one deceptive cadence now: V vi IV V before or in the last chorus, then home.
+- **Looks for colour blindness:** PROTAN, DEUTAN, TRITAN and MONO, under MENU > COLOR.
+- **Fixed:** 24 tape instruments fell silent when held longer than 8 seconds. With CHORDS OFF, ARC stays on one chord.
+- **A manual:** docs/MANUAL.md.
+
+Your sessions and patterns load as before. A song you wrote earlier does not get the new cadence: write a new one.
+
 # Overfall FM 0.6.1
 
 - **EVOLVE keeps each track's instrument:** its turn, written ahead, could bring back the instrument of the groove
