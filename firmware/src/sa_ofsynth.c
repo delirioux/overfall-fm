@@ -320,6 +320,7 @@ OFS_FN static ofs_voice_t *ofs_voice_of(track_t *t, voice_t *v)
 /* ---- (Overfall FM) a track's sound edited (sa_px.h): its patch copied and changed, kept per slot (the three synth
  * tracks, then ARP and SFX); the glue sets it, the voices of that slot playing that patch take it ---- */
 #include <stddef.h>
+#include <stdbool.h>
 #include "sa_px.h"
 #define OFS_PXO(f) ((uint16_t)offsetof(ofs_patch, f))
 #define OFS_PXB 0x8000u                                /* (a byte field: an enum) */

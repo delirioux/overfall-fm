@@ -1662,9 +1662,7 @@ static void sa_instr_carry(void)
         for (int l = 0; l < SA_LAYERS; ++l) {                /* (a track's settings too: its mixer (LEVEL, MUTE, CUT ..),
                                                               * GATE, arpeggiator, its part's SPACE, PUMP, FEEL) */
             if (!((mx >> l) & 1u)) continue;
-            uint8_t h = t->live[l].hand;
-            t->live[l] = sa_g.s.live[l];
-            t->live[l].hand = h;
+            t->live[l] = sa_g.s.live[l];                     /* (MANUAL with it: it went off at the next section) */
             t->gate[l] = sa_g.s.gate[l];
             t->pan[l] = sa_g.s.pan[l];
             if (t->code[l].type == sa_g.s.code[l].type) memcpy(&t->code[l].amode, &sa_g.s.code[l].amode, 4);
@@ -1672,7 +1670,8 @@ static void sa_instr_carry(void)
             if (sa_g.s.code[l].type == SA_T_SYNTH && p < SA_PARTS) {
                 t->sp[p] = sa_g.s.sp[p];
                 memcpy(t->fl[p], sa_g.s.fl[p], sizeof t->fl[p]);
-                if (p < SA_SYNTHS) { t->pl[p] = sa_g.s.pl[p]; t->trans[p] = sa_g.s.trans[p]; }
+                if (p < SA_SYNTHS) { t->pl[p] = sa_g.s.pl[p]; t->trans[p] = sa_g.s.trans[p]; t->glide[p] = sa_g.s.glide[p]; }
+                if (p < SA_EFP) memcpy(t->efv[p], sa_g.s.efv[p], sizeof t->efv[p]);
             }
         }
         if (hm & 1u) t->harm.key = sa_g.s.harm.key;          /* (the KEY page's, each as you changed it: the song in it) */
@@ -1691,6 +1690,7 @@ static void sa_instr_carry(void)
             t->dmute = sa_g.s.dmute;
             t->sp[SA_PART_DRUMS] = sa_g.s.sp[SA_PART_DRUMS];
             memcpy(t->fl[SA_PART_DRUMS], sa_g.s.fl[SA_PART_DRUMS], sizeof t->fl[0]);
+            memcpy(t->efv[SA_PART_DRUMS], sa_g.s.efv[SA_PART_DRUMS], sizeof t->efv[0]);
         }
         fm1_irq_on();
         if (k >= 0) sa_bank_dirty |= (uint16_t)(1u << k);
