@@ -11,6 +11,11 @@ you did and what happened.
 - [ ] **MIDI:** a keyboard over USB on channel 1. A chord, the pedal down, another track picked, the pedal up: nothing
       hangs. Pitch bend on BASS and on LEAD. A track with an IN channel plays whatever is picked.
 - [ ] **The orchestra:** TRUMPET, OBOE, SOLO VIOLIN, TIMPANI, PIPE ORGAN, CLASSIC GUITAR: recognisable, none far too loud.
+- [ ] **The reworked ones:** GRAND PIANO, FULL ORGAN, GOSPEL ORGAN, DISCO STRINGS, DRONE, E-PIANO: chords of five with the
+      groove playing, MISS stays 0; none far too loud.
+- [ ] **INSTRUMENT:** KIND and MOOD change only the list; KNOB 1 goes through it, each one heard.
+- [ ] **GLIDE:** MANUAL, KNOB 4 on BASS and on LEAD with TRUMPET, over MIDI too (controllers 5, 65). In a song it stays
+      at the next section, as EFFECT and MANUAL do.
 - [ ] **UNDO and CATCH:** while playing, play a line along, hold SAVE, hold SCL, hold SCL again.
 - [ ] **A song:** COMPOSE, A SONG, from start to end: every change on the bar line, no crack.
 - [ ] **Power:** an EFFECT, an IN channel and a COLOR set; stopped, a few seconds, off and on: all three back.
