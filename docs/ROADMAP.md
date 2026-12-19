@@ -36,8 +36,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
    DRUM EDIT, MODE and MY CHORDS, FREEZE, CINEMATIC and SCIFI, CORE 1 OFF (0.5.1: THE DEMO through with DIAG on, MISS 0).
 2. **EFFECT** (one a track, on dev): its load on the FM-1, all four at once with DIAG on.
 3. **The rest of Overfall's track and GLO pages.**
-4. **More of Overfall's FM instruments.**
-5. **Docs:** the manual; then 1.0.
+4. **Docs:** the manual; then 1.0.
 
 After 1.0, if the CPU allows: **eight tracks** (Felucca's four parts stay; each track more is voices LIFEGUARD has to
 make room for).
@@ -50,7 +49,7 @@ STEP with time signatures, the start page, REC, LIVE and the held moves, the che
 - Overfall's synth engines on the FM-1 as one Felucca engine, OVERFALL (`sa_ofsynth.c`): ANALOG, FM, PHYS, WAVE and
   REELTAPE, Overfall's own code; GRAIN (it needs Overfall's sources and samples) as WAVE pads close to it
 - Overfall's 389 instruments (its built-in ones, the SOUND page's hundred, the made library), each at one loudness
-  (measured trims); Sardine's instruments and Felucca's synth engines retired (0.2)
+  (measured trims), the list checked against Overfall 1.2.3: all in; Sardine's instruments and Felucca's synth engines retired (0.2)
 - Overfall's 25 styles first (SURPRISE ME rolls one of the others), then 14 of Sardine's club styles Overfall has none like
 - The audio from RAM (0.2): the engines, the effects, Siren Space, each part's voice loop; the cracks under heavy
   load measured on the FM-1 and gone (0.5: the sequencer from RAM, LIFEGUARD)
