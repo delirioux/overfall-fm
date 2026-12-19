@@ -220,6 +220,17 @@ static const char *const SV_RO_NAME[SA_ROS] = {"", "BASS", "CHORDS", "PAD", "LEA
 #define SV_ADDS SA_ROS                            /* ADD TRACK's rows: DRUMS, then each ROLE (SA_RO_BASS ..) */
 static int sv_add_slot(const sa_ui *u, int a);
 static const uint16_t SV_RO_COL[SA_ROS] = {0xC3C6u, 0xC1C7u, 0x2D33u, 0x6B5Du, 0x4D2Bu, 0xED45u, 0x92DBu, 0x5D5Cu};
+/* ... and on the looks for colour blindness (PROTAN DEUTAN TRITAN, 31 apart or more as each sees them; MONO greys) */
+static const uint16_t SV_RO_CB[4][SA_ROS] = {
+    {0xA300u, 0xC208u, 0x2514u, 0x431Cu, 0x6610u, 0xE608u, 0xC010u, 0x451Cu},
+    {0xE710u, 0xC104u, 0x6618u, 0x631Cu, 0x6610u, 0xE500u, 0x630Cu, 0x651Cu},
+    {0xE408u, 0xC104u, 0x671Cu, 0x8318u, 0xA60Cu, 0xE608u, 0xC21Cu, 0x4414u},
+    {0xFFDFu, 0x6B4Du, 0xB596u, 0x8C51u, 0xDEDBu, 0xC618u, 0x9CD3u, 0x7BCFu}};
+static uint16_t sv_ro_col(const sa_ui *u, int r)
+{
+    uint32_t p = u->g->s.palette % NPALETTES;
+    return p >= UI_CVD_INDEX && p - UI_CVD_INDEX < 4u ? SV_RO_CB[p - UI_CVD_INDEX][r] : SV_RO_COL[r];
+}
 static int sv_view_part(int v)                     /* a view's part (-1: HOME, TRACKS) */
 {
     return v == SV_V_LEAD ? 0 : v == SV_V_CHORD ? 1 : v == SV_V_BASS ? 2 : v == SV_V_DRUMS ? SA_PART_DRUMS :
@@ -231,7 +242,7 @@ static const char *sv_pname(const sa_ui *u, int p)
 }
 static uint16_t sv_pcol(const sa_ui *u, int p)
 {
-    return p == SA_PART_DRUMS || (unsigned)p >= SA_PARTS ? SV_RO_COL[0] : SV_RO_COL[sa_role(&u->g->s, p)];
+    return p == SA_PART_DRUMS || (unsigned)p >= SA_PARTS ? sv_ro_col(u, 0) : sv_ro_col(u, sa_role(&u->g->s, p));
 }
 static const char *sv_vname(const sa_ui *u, int v)
 {
@@ -842,7 +853,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         }
         {   /* Overfall's looks (tools/gen_ui_palettes.py), named short enough for the card */
             static const char *const LOOK[] = {"OVERFL", "DAY", "AMBER", "HI-CON", "NEON", "NIGHT", "DISCO", "LOVE", "XMAS",
-                                               "THEONE"};
+                                               "THEONE", "PROTAN", "DEUTAN", "TRITAN", "MONO"};
             uint32_t pi = s->palette % NPALETTES;
             sv_card_txt(&c[0], "COLOR", pi < sizeof LOOK / sizeof LOOK[0] ? LOOK[pi] : UI_PALETTES[pi].name, -1, false);
         }
@@ -1163,7 +1174,12 @@ static void sv_draw_head(sa_ui *u)
         static const uint16_t LG_COL[6] = {RGB(255, 220, 0), RGB(255, 220, 0), RGB(60, 150, 255), RGB(255, 120, 0),
                                            RGB(170, 80, 255), RGB(240, 40, 40)};   /* (yellow, blue, orange, purple; red a
                                                                                     * MISS) */
-        cv_rrect(116, SV_HEAD / 2 - 4, 8, 8, 4, LG_COL[u->busy_kind < 6 ? u->busy_kind : 5], T_BG);
+        static const char *const LG_CH[6] = {"H", "H", "T", "S", "C", "M"};   /* (HOLD TAILS SHED CUT MISS) */
+        int k = u->busy_kind < 6 ? u->busy_kind : 5;
+        if (u->g->s.palette % NPALETTES >= UI_CVD_INDEX)   /* (a look for colour blindness: its letter, no colour) */
+            cv_free_text(116, CAP_IN(S, SV_HEAD), &AF_S, LG_CH[k], T_ACCENT, T_BG, 14);
+        else
+            cv_rrect(116, SV_HEAD / 2 - 4, 8, 8, 4, LG_COL[k], T_BG);
     }
     {
         static const uint8_t BAT[5] = {ICON_X_BAT0, ICON_X_BAT1, ICON_X_BAT3, ICON_X_BAT4, ICON_X_BAT_CHG};
@@ -1819,7 +1835,7 @@ static void sv_panel_add(sa_ui *u)
         bool ok = sv_add_slot(u, a) >= 0, lit = a == k && ok;
         uint16_t bg = lit ? raise : T_SURF;
         if (lit) cv_rrect(6, y - 1, 228, 12, 3, raise, T_SURF);
-        cv_rect(10, y + 1, 3, 8, ok ? SV_RO_COL[a] : T_DIM);
+        cv_rect(10, y + 1, 3, 8, ok ? sv_ro_col(u, a) : T_DIM);
         cv_free_text(18, y, &AF_S, a ? SV_RO_NAME[a] : "DRUMS", !ok ? T_DIM : lit ? T_TEXT : T_MID, bg, 60);
         cv_free_text(80, y, &AF_S, ok ? WHAT[a] : a ? "NO ROOM: FIVE ARE IN" : "IN THE GROOVE", lit ? T_MID : T_DIM, bg, 150);
     }
@@ -4226,8 +4242,11 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             }
             return;
         }
-        if (i == 0) s->palette = (uint8_t)sv_wrap(s->palette + d, (int)NPALETTES);
-        else if (i == 1) s->look = (uint8_t)!s->look;
+        if (i == 0) {
+            static const char *const CB[] = {"FOR RED-BLIND EYES", "FOR GREEN-BLIND EYES", "FOR BLUE-BLIND EYES", "NO COLORS NEEDED"};
+            s->palette = (uint8_t)sv_wrap(s->palette + d, (int)NPALETTES);
+            if (s->palette >= UI_CVD_INDEX && s->palette - UI_CVD_INDEX < 4u) sv_msg(u, CB[s->palette - UI_CVD_INDEX]);
+        } else if (i == 1) s->look = (uint8_t)!s->look;
         else if (i == 2) {                         /* SNAP: the keys to the scale, or as pressed */
             u->g->snap = d > 0;
             sv_msg(u, u->g->snap ? "KEYS SNAP TO THE SCALE" : "KEYS AS PRESSED");
