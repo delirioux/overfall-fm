@@ -1435,9 +1435,10 @@ void sa_settings_fix(sa_settings *s)
         s->sp[i].depth = (uint8_t)clampi(s->sp[i].depth, 0, 100);
     }
     s->sp_amt = (int8_t)clampi(s->sp_amt, -80, 20);
-    s->abauto = 0;                                 /* (Overfall FM: PART A/B gone; abauto, patb reserved, 0; chx: KEY 2's CHORD) */
+    s->abauto = 0;                                 /* (Overfall FM: PART A/B gone; abauto reserved, 0; chx: KEY 2's CHORD) */
     s->chx = (uint8_t)clampi(s->chx, 0, SA_CXS - 1);
-    memset(s->patb, 0, sizeof s->patb);
+    for (int p = 0; p < SA_PARTS; ++p) s->sp[p].pad[1] = (uint8_t)sa_ef(s, p);   /* (an EFFECT past the list, or on ARP, SFX: OFF) */
+    for (int p = 0; p < SA_EFP; ++p) for (int i = 0; i < 3; ++i) s->efv[p][i] = (uint8_t)clampi(s->efv[p][i], 0, 100);
     s->meter = (uint8_t)(s->meter % SA_METERS);
     s->room_size = (int8_t)clampi(s->room_size, -50, 50);
     s->room_tone = (int8_t)clampi(s->room_tone, -50, 50);

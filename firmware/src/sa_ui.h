@@ -55,6 +55,7 @@ enum { SV_V_HOME, SV_V_LEAD, SV_V_CHORD, SV_V_BASS, SV_V_ARP, SV_V_SFX, SV_V_DRU
 enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KIT, SVP_3D, SVP_PUMP, SVP_HAND,
        SVP_TRACK, SVP_FEEL, SVP_FEEL2, SVP_SPACE, SVP_MOVE,
        SVP_DSTEPS, SVP_DKIT,                        /* (Overfall FM) DRUM EDIT's (SEQ on DRUMS' SOUND) */
+       SVP_EFFECT,                                 /* (Overfall FM) EFFECT: one a track, its picture */
        SVP_PX0 };                                   /* (Overfall FM) SVP_PX0 + r: SOUND's row r (sa_px.h), the sound's engine's */  /* (Overfall FM) TRACK: INSTR VOLUME TRANSPOSE VARIATION; FEEL's two pages */  /* a layer's pages (FX) */
 #define SV_KEY_LO 53                      /* F3: the FM-1's lowest key */
 #define SV_KEY_HI 79                      /* G5 */

@@ -353,6 +353,8 @@ static int sv_px_eng(const sa_ui *u)
     return sas_of_engine(c->sound);
 }
 #define SV_MAXPAGES 22                            /* (a track has 11 pages now: every array sv_pages fills is this long) */
+static const char *const SV_EF_NAME[SA_EFS] = {"OFF", "SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASER", "FLANGE", "CHORUS"};
+static int sv_ef_part(const sa_ui *u) { return u->view == SV_V_DRUMS ? SA_PART_DRUMS : sv_clampi(sv_live(u)->part, 0, SA_EFP - 1); }
 static int sv_pages(const sa_ui *u, int *p)
 {
     int n = 0, fls[8];
@@ -364,6 +366,7 @@ static int sv_pages(const sa_ui *u, int *p)
     if (u->view == SV_V_DRUMS) {
         p[n++] = SVP_HOME;
         p[n++] = SVP_KIT;                          /* (its SOUND; SEQ: DRUM EDIT) */
+        p[n++] = SVP_EFFECT;
         p[n++] = SVP_SPACE;                        /* (no MOVE: a kit's movement hardly heard, -21..-23 dB) */
         p[n++] = SVP_FEEL;
         if (sv_feel_list(u, fls) > 4) p[n++] = SVP_FEEL2;
@@ -378,6 +381,7 @@ static int sv_pages(const sa_ui *u, int *p)
     }
     p[n++] = SVP_TRACK;
     p[n++] = SVP_HOME;                             /* (SOUND; its engine's pages: SEQ, SOUND EDIT) */
+    if (sv_live(u)->part < SA_EFP) p[n++] = SVP_EFFECT;   /* (ARP, SFX: none, no page) */
     p[n++] = SVP_ARP;
     p[n++] = SVP_GATE;
     p[n++] = SVP_SPACE;                            /* (Overfall FM: Siren Space, in place of PAN and PAN 3D; one page:
@@ -403,9 +407,9 @@ static const char *sv_page_name(int pg)
         return r && pg - SVP_PX0 < nr ? r[pg - SVP_PX0].title : "SOUND";
     }
     static const char *const N[] = {"SOUND", "SOUND", "ARP", "PAN", "GATE", "MOD", "MIX", "SOUND", "PAN 3D", "PUMP",
-                                    "MANUAL", "TRACK", "FEEL", "FEEL 2", "SPACE", "MOVE", "STEPS", "KIT"};
+                                    "MANUAL", "TRACK", "FEEL", "FEEL 2", "SPACE", "MOVE", "STEPS", "KIT", "EFFECT"};
     if (sv_name_view == SV_V_DRUMS && pg == SVP_HOME) return "TRACK";
-    return N[sv_clampi(pg, 0, 17)];
+    return N[sv_clampi(pg, 0, 18)];
 }
 /* REC on a synth layer, off GATE: the steps take the cards and the panel */
 static bool sv_steps_on(const sa_ui *u)
@@ -977,6 +981,16 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         sv_card_num(&c[3], "SMOOTH", ge->smooth, 0, 100);
         c[3].pend = ge->smooth != gl->smooth;
         if (!ge->pat && !ge->own) for (int k = 1; k < 4; ++k) sv_card_off(&c[k]);   /* (GATE OFF: the rest not shown) */
+        break;
+    }
+    case SVP_EFFECT: {                             /* (Overfall FM) OFF: KNOB 1 alone, nothing else does anything */
+        int p = sv_ef_part(u), ef = sa_ef(s, p);
+        sv_card_txt(&c[0], "EFFECT", SV_EF_NAME[ef], ef * 1000 / (SA_EFS - 1), false);
+        sv_card_num(&c[1], "DEPTH", s->efv[p][0], 0, 100);
+        sv_card_num(&c[2], ef >= SA_EF_PHASER ? "SPEED" : "TONE", s->efv[p][1], 0, 100);
+        sv_card_num(&c[3], "MIX", s->efv[p][2], 0, 100);
+        if (!ef) for (int k = 1; k < 4; ++k) sv_card_off(&c[k]);
+        else if (!s->efv[p][2]) { sv_card_off(&c[1]); sv_card_off(&c[2]); }   /* (MIX 0: not heard) */
         break;
     }
     case SVP_PUMP: {
@@ -2730,6 +2744,111 @@ static void sv_panel_pump(sa_ui *u)
              master0 ? T_ACCENT : T_DIM);
 }
 
+/* (Overfall FM) EFFECT: what the knobs do to the sound, drawn (from the settings, not the audio: it moves while stopped
+ * too). Dim: the track as it is; bright: with the effect, MIX bringing it in */
+#define SV_EF_W 216
+#define SV_EF_P 108                                /* (the wave's period: two drawn, one worked out) */
+static float sv_ef_wave(float x) { return 0.75f * sv_sin1(x) + 0.25f * sv_sin1(2.0f * x); }
+static float sv_ef_abs(float x) { return x < 0.0f ? -x : x; }
+static void sv_panel_effect(sa_ui *u)
+{
+    static const char *const SAY[SA_EFS] = {"KNOB 1 PICKS ONE", "ROUNDED OFF: WARM", "CUT FLAT: EDGY", "FOLDED BACK: METALLIC",
+                                            "LOPSIDED: RAW", "IN STEPS: AN OLD SAMPLER", "DIPS SWEEPING THROUGH",
+                                            "A COMB SWEEPING: A JET", "A COPY DRIFTING: THICK"};
+    const sa_settings *s = &u->g->s;
+    int p = sv_ef_part(u), ef = sa_ef(s, p);
+    float a = (float)s->efv[p][0] * 0.01f, tn = (float)s->efv[p][1] * 0.01f, mx = (float)s->efv[p][2] * 0.01f;
+    const int32_t x0 = 12, mid = 61;
+    const float amp = 27.0f;
+    static int16_t w[SV_EF_P];                     /* (x 4096) */
+    sv_label(10, 100, SAY[ef], T_DIM);
+    if (!ef) mx = 0.0f;
+    float ph = 0.0f;
+    if (ef >= SA_EF_PHASER) {                      /* (SPEED: turns a frame, wrapped in whole numbers) */
+        uint32_t k = (uint32_t)(150.0f + 4200.0f * tn * tn);
+        ph = (float)((u->frame * k) & 0xFFFFu) / 65536.0f;
+    }
+    if (ef == SA_EF_PHASER || ef == SA_EF_FLANGER) {   /* the sound low to high: the line dips where the effect takes out */
+        int nd = ef == SA_EF_PHASER ? 2 : 5;
+        float sw = sv_sin1(ph) * a, dip = mx * (0.6f + 0.4f * a), half = ef == SA_EF_PHASER ? 13.0f : 7.0f;
+        int32_t py = 0;
+        cv_rect(x0, 38, SV_EF_W, 1, T_DIM);
+        for (int x = 0; x < SV_EF_W; ++x) {
+            float g = 1.0f;
+            for (int i = 0; i < nd; ++i) {
+                float c = ef == SA_EF_PHASER ? 72.0f + 72.0f * (float)i + 50.0f * sw : 36.0f * ((float)i + 1.0f) * (1.0f + 0.45f * sw);
+                float q = ((float)x - c) / half;
+                g *= 1.0f - dip / (1.0f + q * q);
+            }
+            int32_t y = 38 + (int32_t)((1.0f - g) * 52.0f);
+            if (x) cv_line_t(x0 + x - 1, py, x0 + x, y, T_ACCENT, 2);
+            py = y;
+        }
+        return;
+    }
+    float top = 0.0001f;
+    if (ef == SA_EF_CHORUS) {
+        float off = 0.04f + 0.16f * a * (0.5f + 0.5f * sv_sin1(ph));
+        for (int x = 0; x < SV_EF_P; ++x) w[x] = (int16_t)(4096.0f * sv_ef_wave((float)x / SV_EF_P + 1.0f - off));
+        top = 1.0f;
+    } else if (ef == SA_EF_CRUSH) {                /* steps in time and in height */
+        int hold = 2 + (int)(a * 16.0f);
+        float n = 8.0f - 6.0f * a, h = 0.0f;
+        for (int x = 0; x < SV_EF_P; ++x) {
+            if (x % hold == 0) {
+                float v = sv_ef_wave((float)x / SV_EF_P) * n;
+                h = (float)(int32_t)(v + (v < 0.0f ? -0.5f : 0.5f)) / n;
+            }
+            w[x] = (int16_t)(4096.0f * h);
+        }
+        top = 1.0f;
+    } else if (ef) {                               /* the shape of fx.c's curves */
+        float g = 0.4f * (1.0f + 11.8f * a * a);
+        for (int x = 0; x < SV_EF_P; ++x) {
+            float v = sv_ef_wave((float)x / SV_EF_P) * g, y;
+            float so = v > 3.0f ? 1.0f : v < -3.0f ? -1.0f : v * (27.0f + v * v) / (27.0f + 9.0f * v * v);   /* (tanh, near) */
+            if (ef == SA_EF_SOFT) y = so;
+            else if (ef == SA_EF_HARD) y = v > 0.73f ? 0.73f : v < -0.73f ? -0.73f : v;
+            else if (ef == SA_EF_FUZZ) y = v > 0.61f ? 0.61f : v > 0.0f ? v : 0.5f * so;
+            else {                                 /* FOLD: a triangle, up and back */
+                float q = (v + 0.5f) * 0.5f;
+                q -= (float)(int32_t)q;
+                if (q < 0.0f) q += 1.0f;
+                y = q < 0.5f ? 2.0f * q - 0.5f : 1.5f - 2.0f * q;
+            }
+            w[x] = (int16_t)(4096.0f * y);
+        }
+    }
+    if (ef && ef <= SA_EF_CRUSH) {                 /* TONE: the edges rounded (the first run round settles it) */
+        float k = ef == SA_EF_CRUSH ? 0.3f + 0.7f * tn : 0.08f + 0.92f * tn * tn, l1 = 0.0f, l2 = 0.0f, hi = 0.0f;
+        for (int x = 0; x < 2 * SV_EF_P; ++x) {
+            l1 += ((float)w[x % SV_EF_P] / 4096.0f - l1) * k;
+            l2 += (l1 - l2) * k;
+            if (x >= SV_EF_P) {
+                w[x - SV_EF_P] = (int16_t)(4096.0f * l2);
+                if (sv_ef_abs(l2) > hi) hi = sv_ef_abs(l2);
+            }
+        }
+        if (ef <= SA_EF_FUZZ && hi > top) top = hi;
+        if (ef == SA_EF_CRUSH) top = 1.0f;
+    }
+    int32_t pd = 0, pw = 0;
+    for (int x = 0; x < SV_EF_W; ++x) {
+        float dry = sv_ef_wave((float)x / SV_EF_P);
+        int32_t yd = mid - (int32_t)(dry * amp);
+        if (x) cv_line(x0 + x - 1, pd, x0 + x, yd, T_DIM);
+        pd = yd;
+    }
+    if (ef)
+        for (int x = 0; x < SV_EF_W; ++x) {
+            float dry = sv_ef_wave((float)x / SV_EF_P), wet = (float)w[x % SV_EF_P] / (4096.0f * top);
+            float v = ef == SA_EF_CHORUS ? wet * mx : dry + (wet - dry) * mx;   /* (CHORUS: the copy beside it, MIX its size) */
+            int32_t y = mid - (int32_t)(v * amp);
+            if (x) cv_line_t(x0 + x - 1, pw, x0 + x, y, T_ACCENT, 2);
+            pw = y;
+        }
+}
+
 static void sv_panel_hand(sa_ui *u)          /* (0.8.42) MANUAL: what it means */
 {
     bool on = u->g->s.live[sv_clampi(u->layer, 0, SA_LAYERS - 1)].hand;
@@ -2872,6 +2991,7 @@ static void sv_panel_layer(sa_ui *u)
     case SVP_TRACK: sv_panel_synth_home(u); break;   /* (Overfall FM) its pattern and its scope */
     case SVP_ARP: sv_panel_arp(u); break;
     case SVP_PUMP: sv_panel_pump(u); break;
+    case SVP_EFFECT: sv_panel_effect(u); break;
     case SVP_GATE: sv_panel_gate(u); break;
     case SVP_HAND: sv_panel_hand(u); break;
     default:                                       /* KIT */
@@ -4214,6 +4334,12 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         else if (i == 2) e->arange = (uint8_t)sv_clampi(e->arange + d, 1, 4);
         else SV_ADJ(e->agate, 5, 10, 100);
         break;
+    case SVP_EFFECT: {                             /* (at once; a knob not shown turns nothing) */
+        int p = sv_ef_part(u), ef = sa_ef(s, p);
+        if (i == 0) sa_ef_set(s, p, sv_clampi(ef + d, 0, SA_EFS - 1));
+        else if (ef && (i == 3 || s->efv[p][2])) SV_ADJ(s->efv[p][i - 1], 2, 0, 100);
+        break;
+    }
     case SVP_PUMP: {
         sa_pumpl *q = &s->pl[sv_clampi(e->part, 0, SA_SYNTHS - 1)];
         if (i == 0) SV_ADJ(q->depth, 5, 0, 100);

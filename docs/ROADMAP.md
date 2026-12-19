@@ -34,7 +34,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 
 1. **The test plan** (docs/testplan.md) on the FM-1, 0.6's new parts in it: the pause, the CHAIN after a reload,
    DRUM EDIT, MODE and MY CHORDS, FREEZE, CINEMATIC and SCIFI, CORE 1 OFF (0.5.1: THE DEMO through with DIAG on, MISS 0).
-2. **Overfall's pedals on each track** (below).
+2. **EFFECT** (one a track, on dev): its load on the FM-1, all four at once with DIAG on.
 3. **The rest of Overfall's track and GLO pages.**
 4. **More of Overfall's FM instruments.**
 5. **Docs:** the manual; then 1.0.
@@ -59,6 +59,6 @@ STEP with time signatures, the start page, REC, LIVE and the held moves, the che
 
 - More tracks: done in 0.2 (ARP and SFX on Overfall voices of their own, outside Felucca's four parts); a second of a
   kind would need another part
-- Overfall's pedals on each track's board (FX): FILTER, DRIVE, FUZZ, CHORUS, FLANGER, TAPE, CRUSH, TREMOLO, DELAY,
-  COMP, WAH, AMP, SPRING; two or three a track to start
+- An EFFECT on each track: in (Felucca's insert: one of eight, on LEAD CHORD BASS DRUMS), in place of Overfall's
+  pedalboard
 
