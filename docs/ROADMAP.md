@@ -16,7 +16,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 - **REC** (7 below): the keys or MIDI into the track, a bar's count-in, overdubbed bar after bar
 - **MENU:** MIDI (OUT and IN, a channel each a track) without its note log; SYSTEM: CORE 1 (Felucca's second core); DIAG: the load, its scope, PEAK, MISS
 - **SOUND EDIT** (each engine's pages as Overfall's, the shapes drawn), **DRUM EDIT** on EDIT (after fm1-loom's steps),
-  TYPE keeping each type's instrument, the instruments sorted by how they sound, one CHORDS track
+  the instruments sorted by how they sound, one CHORDS track
 - **The CPU** (0.5): DIAG's BENCH (each engine's cost measured on the FM-1) and WORST (the busiest half: where in the
   bar, and what it went on); the sequencer from RAM, each bar worked out ahead a slice at a time, a full 1 over two
   halves; BASS and PAD at half rate; Siren Space lighter (no height, four virtual speakers); the drums slimmed
@@ -30,7 +30,9 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 - **0.6.1:** EVOLVE keeps each track's instrument and every turn changes something; AMBIENT without drums, its chords
   held (SCIFI's and CINEMATIC's too); no silent INTRO without drums; SCIFI's drone through the breaks
 - **0.7:** EFFECT, one a track; UNDO and CATCH; the orchestra (31 instruments); MIDI IN with a channel a track, the
-  sustain pedal, bend on the track played; the Trugschluss in a song; looks for colour blindness; the manual
+  sustain pedal, bend on the track played; the Trugschluss in a song; looks for colour blindness; the manual; GLIDE;
+  the INSTRUMENT page (by KIND and MOOD), in TYPE's place; instruments reworked, doubles out of the lists; only knobs that
+  do something shown
 
 ## Next
 
