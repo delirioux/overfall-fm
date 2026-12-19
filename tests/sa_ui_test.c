@@ -215,7 +215,7 @@ int main(int argc, char **argv)
     sa_set_sound(&g, sound, 0);
     g.s.palette = (uint8_t)UI_SHOAL_INDEX;
     sv_init(&ui, &g);
-    CHECK(!strcmp(UI_PALETTES[UI_SHOAL_INDEX].name, "OVERFALL") && UI_SHOAL_INDEX == 0u && UI_NPALETTES == 10u, "OVERFALL is Overfall FM's palette, the first of Overfall's ten");
+    CHECK(!strcmp(UI_PALETTES[UI_SHOAL_INDEX].name, "OVERFALL") && UI_SHOAL_INDEX == 0u && UI_NPALETTES == 14u, "OVERFALL is Overfall FM's palette, the first of Overfall's ten");
     CHECK(SAS_NSOUNDS >= 60, "a ton of synth sounds (%d)", SAS_NSOUNDS);
     /* (Overfall FM) power-on: the start page; PRESETS picks, SEQ goes */
     CHECK(ui.page == SV_PG_START && ui.start_pick == 0, "power-on: the start page, CONTINUE LAST GROOVE first");

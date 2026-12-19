@@ -54,7 +54,19 @@ PALETTES = [
     ("ROMANTIC", (20, 7, 12), (255, 122, 156), (255, 239, 242), (255, 64, 96), (247, 197, 159)),
     ("CHRISTMAS", (6, 16, 8), (248, 112, 104), (251, 247, 238), (255, 138, 101), (244, 197, 66)),
     ("THEONE", (0, 0, 0), (0, 255, 65), (208, 255, 216), (232, 255, 232), (182, 255, 60)),
+    # colour blindness: values, the active thing, warnings and text far apart as each type sees them (CVD below); the
+    # looks with a letter for LIFEGUARD's dot (sa_ui.c, from UI_CVD_INDEX on)
+    ("PROTAN", (8, 10, 14), (70, 150, 255), (244, 246, 250), (255, 60, 60), (255, 214, 0)),
+    ("DEUTAN", (8, 10, 14), (90, 160, 255), (244, 246, 250), (240, 60, 90), (255, 214, 0)),
+    ("TRITAN", (8, 10, 14), (0, 200, 190), (244, 246, 250), (255, 50, 50), (255, 170, 60)),
+    ("MONO", (0, 0, 0), (160, 160, 160), (205, 205, 205), (122, 122, 122), (255, 255, 255)),   # (lightness alone)
 ]
+# what each type sees (Machado, Oliveira, Fernandes 2009, severity 1, linear RGB; MONO: the luminance), and the least
+# distance (CIE76) between THEME, ACCENT, REC and TEXT there
+CVD = {"PROTAN": (40, ((.152286, 1.052583, -.204868), (.114503, .786281, .099216), (-.003882, -.048116, 1.051998))),
+       "DEUTAN": (40, ((.367322, .860646, -.227968), (.280085, .672501, .047413), (-.011820, .042940, .968881))),
+       "TRITAN": (40, ((1.255528, -.076749, -.178779), (-.078411, .930809, .147602), (.004733, .691367, .303900))),
+       "MONO": (12, ((.2126, .7152, .0722),) * 3)}
 BW = None                          # (no black-and-white palette among Overfall's)
 BW_GREY = (82, 82, 82)             # MONO's one mid grey (RGB565 10/20/10): DIM LINE RAISE LANE
 # the 20 palettes of the earlier firmware (index order) -> the new palette
@@ -122,6 +134,15 @@ def contrast(a, b):
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
+def seen_lab(c565, m):
+    """a colour as a type sees it, in CIELAB"""
+    li = [v / 255 / 12.92 if v <= 10 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in from565(c565)]
+    s = [min(1.0, max(0.0, sum(a * b for a, b in zip(r, li)))) for r in m]
+    xyz = [sum(a * b for a, b in zip(r, s)) for r in ((.4339, .3762, .1899), (.2126, .7152, .0722), (.0177, .1095, .8728))]
+    f = [v ** (1 / 3) if v > 0.008856 else 7.787 * v + 16 / 116 for v in xyz]
+    return 116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])
+
+
 def derive(p):
     name, *cols = p
     c1, c2, c3, pri, sec = (to565(c, name == BW) for c in cols)
@@ -180,6 +201,14 @@ def main():
             c = contrast(d[f], d[b])
             if c < lim:
                 fails.append(f"{name}: {f}/{b} {c:.2f} < {lim} ({why})")
+        if name in CVD:
+            lim, m = CVD[name]
+            q = {k: seen_lab(d[k], m) for k in ("theme", "accent", "rec", "text")}
+            for i, x in enumerate(q):
+                for y in list(q)[i + 1:]:
+                    e = sum((u - v) ** 2 for u, v in zip(q[x], q[y])) ** 0.5
+                    if e < lim:
+                        fails.append(f"{name}: {x} and {y} too alike to this type: {e:.0f} < {lim}")
     if a.report:
         print(f"{'palette':8s} " + " ".join(f"{f}/{b}".ljust(12) for f, b, _, _ in CHECKS))
         for name, d in rows:
@@ -197,6 +226,7 @@ def main():
         out += ["};", f"#define UI_NPALETTES {len(PALETTES)}u",
                 "#define UI_GREY_INDEX 255u        /* (Overfall FM: no grayscale palette; src/gfx.c's GREY case never applies) */",
                 "#define UI_BW_INDEX 255u          /* (no black-and-white one: MONO's case never applies) */",
+                f"#define UI_CVD_INDEX {names.index('PROTAN')}u        /* the looks for colour blindness: from here on */",
                 "#define UI_FALLBACK_INDEX 0u      /* an unknown stored palette: OVERFALL */",
                 f"#define UI_SHOAL_INDEX {names.index('OVERFALL')}u      /* OVERFALL: Overfall FM's own, its default (the name kept from Sardine) */",
                 f"#define UI_BW_GREY 0x{to565(BW_GREY):04x}u          /* MONO's one grey: DIM LINE RAISE LANE */",
