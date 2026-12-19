@@ -24,18 +24,23 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
   line's tails, the voice budget, SHED, a deadline inside every half); a dot blinks while it works, its colour the step it took
 - **Cleaned up:** Felucca's song chain and the user sample slots off (some 14 KB of RAM back), Felucca's web editor out
   of the repo; ARC's WASH removed (no reverb throw on the build's last bar)
+- **0.6:** chords of your own (EDIT's MODE NOTE or CHORD, a step's own chord, CHORDS OFF, MY CHORDS); CINEMATIC and
+  SCIFI, a style's own tracks; FREEZE while editing; LIFEGUARD's colours and its step 0 (quiet tails end sooner when
+  busy, a muted track stops its voices); THE DEMO carried on by CONTINUE LAST GROOVE
 
 ## Next
 
-1. **The rest of the test plan** (docs/testplan.md) on the FM-1: the pause, the CHAIN after a reload, DRUM EDIT
-   (0.5.1: THE DEMO through with DIAG on, MISS 0).
-2. **Eight tracks**, as far as the CPU allows: each track more is voices LIFEGUARD has to make room for.
-3. **More of Overfall's FM instruments.**
-4. **Overfall's pedals on each track** (below).
-5. **The rest of Overfall's track and GLO pages.**
-6. **Docs:** the manual; then 1.0.
+1. **The test plan** (docs/testplan.md) on the FM-1, 0.6's new parts in it: the pause, the CHAIN after a reload,
+   DRUM EDIT, MODE and MY CHORDS, FREEZE, CINEMATIC and SCIFI, CORE 1 OFF (0.5.1: THE DEMO through with DIAG on, MISS 0).
+2. **Overfall's pedals on each track** (below).
+3. **The rest of Overfall's track and GLO pages.**
+4. **More of Overfall's FM instruments.**
+5. **Docs:** the manual; then 1.0.
 
-Done of the first list (0.1, 0.5, 0.5.1; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
+After 1.0, if the CPU allows: **eight tracks** (Felucca's four parts stay; each track more is voices LIFEGUARD has to
+make room for).
+
+Done of the first list (0.1, 0.5, 0.5.1, 0.6; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
 STEP with time signatures, the start page, REC, LIVE and the held moves, the cheat sheet.
 
 ## Overfall's instruments and styles (in)
