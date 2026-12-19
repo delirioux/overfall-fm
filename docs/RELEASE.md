@@ -15,6 +15,9 @@
   a slow tremolo; FLUTE breath and a chiff; BRASS LEAD and HORNS a french horn's start; GOSPEL and GOSPEL ORGAN two more
   drawbars and a rotor that spins up as you hold; CELESTA a touch of bell; DROPLETS falls on the note you play.
   DISCO STRINGS is a bowed section, the hair heard; what it was is now COSMO BRASS.
+- **Doubles gone:** every instrument compared with every other. Fifteen that shared another's sound have their own: DRONE,
+  BOWED, FRETLESS, SLAP, GROWL, ROBOT, VOX CHOP, ORGAN BASS, FULL ORGAN, TECH STAB, E-PIANO, WOW BASS, ROBOT CHOIR, STRING
+  LEAD, VIOLA. 43 that sound nearly the same as another are out of the lists; a saved groove that has one keeps it.
 - **GLIDE** (portamento) on BASS, LEAD and PLUCK tracks: MANUAL, KNOB 4, for any instrument; MIDI controllers 5 and 65.
   SOUND EDIT's GLIDE, which never did anything, is gone.
 - **Only knobs that do something:** CUTOFF, RESO and ENV are hidden where the instrument has nothing for them (bells,

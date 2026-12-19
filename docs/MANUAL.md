@@ -76,7 +76,7 @@ picks, SEQ loads it in place of yours.
 
 ## Sound
 
-Pick the instrument with **INSTR** on the TRACK page. There are 546, each track offering the ones that suit its role.
+Pick the instrument with **INSTR** on the TRACK page. There are 503, each track offering the ones that suit its role.
 
 Faster: FX once more, the **INSTRUMENT** page. KNOB 2 picks the KIND (SAW, ORGAN, PIANO, STRINGS, BRASS, WINDS, ..), KNOB 3
 the MOOD (DARK, WARM, BRIGHT, COLD, DREAMY, HARD), and KNOB 1 goes through what is left, each one heard at once. KIND and
