@@ -462,7 +462,7 @@ static float sv_snd_key(int k)
 }
 static const uint16_t *sv_snd_order(void)
 {
-    static uint16_t ord[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
+    static uint16_t ord[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1] __attribute__((section(".pool")));
     static bool ok;
     if (!ok) {
         float key[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];

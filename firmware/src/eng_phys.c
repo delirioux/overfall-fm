@@ -56,7 +56,7 @@ typedef struct {
     } u;
 } phys_slot_t;
 
-ENG_MEM_FITS("PHYS", sizeof(phys_slot_t) * PHYS_POLY);   /* (it sets ENG_MEM_PART) */
+/* (Overfall FM: retired, not in ENGINES: its state has no room in ENG_MEM) */
 
 static const char *const N_PHYS_MODEL[] = {"MODAL", "STRNG", "MEMB", "SYMP"};
 static const char *const N_PHYS_CHORD[] = {"OCT", "5TH", "4TH", "MAJ", "MIN", "SUS", "7TH", "ROOT", 0};
