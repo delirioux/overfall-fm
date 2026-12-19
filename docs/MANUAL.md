@@ -29,7 +29,8 @@ For version 0.7, on the M-VAVE FM-1. In a hurry? The [cheat sheet](https://delir
    that is UNDO.
 6. Like it? Press **SAVE**, pick a place with KNOB 1, press **SEQ**.
 
-To build from nothing instead, start with NEW EMPTY GROOVE and press **ENV** to add your first track.
+To build from nothing instead, start with NEW EMPTY GROOVE and turn its style with FX and KNOB 1 (it
+starts as HOUSE), and press **ENV** to add your first track.
 
 ## Finding your way
 
@@ -67,6 +68,11 @@ HOME shows the GROOVE on top and up to six tracks below it: DRUMS and five more.
 - **Open:** FX. FX again goes through its pages: TRACK, SOUND, EFFECT, ARP, GATE, SPACE, PUMP, FEEL, FEEL 2, MANUAL.
 - **Mute and solo:** GLO, the MIXER. PRESETS picks the track; KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO.
 - **Delete:** hold FX on its row, then SEQ within two seconds.
+
+**The style.** Pick the GROOVE, press FX, turn KNOB 1. Your tracks, their instruments, the key and the tempo stay as they
+are; every track you add and every part you GENERATE from then on follows the new style. Hold SEQ on the GROOVE to have
+the whole band written again in it. For a complete new groove with other instruments, use GLO's STYLE page instead: KNOB 1
+picks, SEQ loads it in place of yours.
 
 ## Sound
 
@@ -155,7 +161,7 @@ ACCENT, CHANCE, ROLL and NUDGE. FX opens KIT, with the drum's TUNE, TONE, DECAY 
   cycle of 16, 32 or 64 bars. With a chord progression on, the bar before the drop is a dominant, and every second drop
   lands somewhere unexpected before it comes home.
 - **FREEZE** stops all of this so you can work in peace. It switches itself on while you edit. By hand: HOME, the GROOVE,
-  FX twice, KNOB 4.
+  FX, KNOB 4.
 
 ## Playing live
 

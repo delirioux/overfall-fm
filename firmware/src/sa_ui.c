@@ -638,7 +638,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             }
             return;
         }
-        if (u->home2 == 1) {                       /* HOME, FX: SPACE, the whole mix's RESO; (Overfall FM) Siren
+        if (u->home2 == 1) {                       /* HOME, FX twice: SPACE, the whole mix's RESO; (Overfall FM) Siren
                                                     * Space's AMOUNT, the room's SIZE and TONE */
             sv_card_num(&c[0], "RESO", s->mreso, 0, 100);
             if (s->filter >= 100) sv_card_off(&c[0]);   /* (HOME's FILTER OPEN: its RESO not shown) */
@@ -647,9 +647,13 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_num(&c[3], "TONE", 50 + s->room_tone, 0, 100);
             return;
         }
-        if (u->home2 == 2) {                       /* HOME, FX twice: PARTS (0.8.32) */
+        if (u->home2 == 2) {                       /* HOME, FX: PARTS: STYLE METER EVOLVE FREEZE */
             static const char *const EV[SA_EVOLVES] = {"OFF", "LIGHT", "MORE"};
-            sv_card_off(&c[0]);                    /* (Overfall FM: PHRASE gone) */
+            {   /* (Overfall FM) STYLE: what is added and written next follows it, the tracks there stay */
+                int k = s->style % SAS_NSTYLES;
+                sv_card_txt(&c[0], "STYLE", SAS_STYLE[k].name, k * 1000 / (SAS_NSTYLES - 1), false);
+                c[0].name = true;
+            }
             sv_card_txt(&c[1], "METER", sa_meter_name(s->meter), s->meter * 1000 / (SA_METERS - 1), false);
             c[1].name = true;                      /* (Overfall FM: the time signature, from the next bar) */
             sv_card_txt(&c[2], "EVOLVE", EV[s->evolve % SA_EVOLVES], s->evolve * 500, false);
@@ -1236,7 +1240,7 @@ static void sv_draw_foot(sa_ui *u)
         sv_name_view = u->view; sv_name_eng = sv_px_eng(u);
         sv_cat(r, sv_page_name(pg[(sv_clampi(u->fx, 0, np - 1) + 1) % np]), sizeof r);
     } else if (u->page == SV_PG_MAIN) {
-        sv_cpy(r, u->home2 == 3 ? "HOME: BACK" : u->home2 == 4 ? "SEQ: ADD" : u->hsel > 0 ? "FX: OPEN" : u->home2 == 2 ? "FX: ADD TRACK" : u->home2 == 1 ? "FX: PARTS" : "FX: RESO", sizeof r);
+        sv_cpy(r, u->home2 == 3 ? "HOME: BACK" : u->home2 == 4 ? "SEQ: ADD" : u->hsel > 0 ? "FX: OPEN" : u->home2 == 1 ? "FX: ADD TRACK" : u->home2 == 2 ? "FX: SPACE" : "FX: STYLE", sizeof r);
     } else if (u->page == SV_PG_MIXER) {
         sv_cpy(r, u->mixmute == 5 ? "GLO: BACK" : u->mixmute == 4 ? (u->g->set_next && !u->arm_chain ? "IN ON THE 1" : u->g->playing && sa_build_peek(u->g) >= 0 ? "SEQ: NEXT IN" : "SEQ: SET IT UP") : u->mixmute == 3 ? (u->g->set_next && !u->arm_chain ? "IN ON THE 1" : "SEQ: A NEW GROOVE") : "GLO: STYLE", sizeof r);
     }
@@ -1885,8 +1889,8 @@ static void sv_panel_groove(sa_ui *u)
 {
     const sa_groove *g = u->g;
     const sa_settings *s = &g->s;
-    static const char *const TAB[3] = {"SPACE", "PARTS", "ADD TRACK"};
-    int at = u->home2 == 1 ? 0 : u->home2 == 2 ? 1 : 2;
+    static const char *const TAB[3] = {"PARTS", "SPACE", "ADD TRACK"};
+    int at = u->home2 == 2 ? 0 : u->home2 == 1 ? 1 : 2;
     for (int i = 0, x = 10; i < 3; ++i) {
         cv_text_on(x, 4, &AF_S, TAB[i], i == at ? T_ACCENT : T_DIM, T_SURF);
         x += (int)text_w(&AF_S, TAB[i]) + 12;
@@ -4106,9 +4110,21 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             return;
         }
         if (u->home2 == 2) {
-            if (i == 0) return;                    /* (Overfall FM: PHRASE gone) */
-
-            else if (i == 1) s->meter = (uint8_t)sv_clampi(s->meter + d, 0, SA_METERS - 1);
+            if (i == 0) {                          /* STYLE (past SURPRISE ME, which is none itself) */
+                int k = s->style;
+                for (int q = d < 0 ? -d : d; q > 0; --q) {
+                    int nx = k;
+                    do nx += d > 0 ? 1 : -1; while (nx >= 0 && nx < SAS_NSTYLES && !SAS_STYLE[nx].bass[0]);
+                    if (nx < 0 || nx >= SAS_NSTYLES) break;
+                    k = nx;
+                }
+                if (k == s->style) return;
+                SV_LOCK();
+                sas_style_set(s, k);
+                sa_evolve_stale(g);
+                SV_UNLOCK();
+                u->changed = true;
+            } else if (i == 1) s->meter = (uint8_t)sv_clampi(s->meter + d, 0, SA_METERS - 1);
             else if (i == 2) s->evolve = (uint8_t)sv_clampi(s->evolve + d, 0, SA_EVOLVES - 1);
             else if (d) g->freeze = (uint8_t)((g->freeze & ~1u) | (d > 0 ? 1u : 0u));   /* (Overfall FM) FREEZE */
             return;
@@ -4833,8 +4849,8 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             sv_view(u, sv_hview(u));
             break;
         }
-        if (u->page == SV_PG_MAIN) {               /* HOME, the GROOVE picked: its pages, SPACE and PARTS */
-            u->home2 = u->home2 == 2 ? 4 : u->home2 >= 3 ? 0 : u->home2 + 1;   /* (FILTER .. SPACE, PARTS, ADD TRACK;
+        if (u->page == SV_PG_MAIN) {               /* HOME, the GROOVE picked: its pages, PARTS and SPACE */
+            u->home2 = u->home2 == 0 ? 2 : u->home2 == 2 ? 1 : u->home2 == 1 ? 4 : 0;   /* (FILTER .., PARTS, SPACE, ADD TRACK;
                                                     * VIEW: back to FILTER FEEL PUMP SPACE) */
             if (u->home2 == 4) sv_tk_next(u, 0);
             u->force = true;

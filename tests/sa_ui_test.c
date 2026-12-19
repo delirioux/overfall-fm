@@ -311,7 +311,31 @@ int main(int argc, char **argv)
     CHECK(g.s.reverb == 60 && g.s.delay == 60, "SPACE: reverb and delay (%d %d)", g.s.reverb, g.s.delay);
     sv_knob(&ui, SV_K3, 5);
     CHECK(g.s.pump == 45, "PUMP (%d)", g.s.pump);
-    /* HOME, FX: RESO and WIDTH of the whole mix */
+    {   /* HOME, FX: PARTS, KNOB 1 STYLE: the tracks, their sounds, the key, the tempo stay; the composer's beat follows */
+        press(SV_B_FX);
+        CHECK(ui.home2 == 2, "HOME, FX: PARTS first");
+        sa_settings w = g.s;
+        bool sur = false;
+        for (int k = 0; k < SAS_NSTYLES; ++k) {
+            sv_knob(&ui, SV_K1, 1);
+            sur |= !SAS_STYLE[g.s.style].bass[0];
+        }
+        CHECK(g.s.style == SAS_NSTYLES - 1 && !sur, "STYLE: to the last, past SURPRISE ME (%d)", g.s.style);
+        CHECK(!memcmp(w.code, g.s.code, sizeof w.code) && w.bpm == g.s.bpm && w.kit == g.s.kit && !memcmp(&w.harm, &g.s.harm, sizeof w.harm),
+              "STYLE: the tracks, the kit, the key and the tempo as they were");
+        CHECK(SA_BHOLD(&g.s) && SA_CHELD(&g.s), "STYLE SCIFI: its drone and its held chords from here");
+        sv_knob(&ui, SV_K1, -100);
+        CHECK(g.s.style == 0 && !SA_BHOLD(&g.s), "STYLE: back to the first");
+        sa_settings e = w;
+        for (int l = 0; l < SA_LAYERS; ++l) { if (e.code[l].type == SA_T_DRUM) e.code[l].type = SA_T_NONE; e.code[l].pat = SA_PAT_OFF; e.code[l].own = 0; }
+        int tn = 0;
+        while (strcmp(SAS_STYLE[tn].name, "TECHNO")) tn++;
+        sas_style_set(&e, tn);
+        CHECK(!sa_tracks_of(&e) && e.kit == SAS_STYLE[tn].kit[0] && e.bpm == w.bpm, "STYLE on an empty groove: its kit waiting, still empty");
+        g.s = w;
+        sa_edit_reset(&g);
+    }
+    /* .. FX again: RESO and WIDTH of the whole mix */
     press(SV_B_FX);
     int reso0 = g.s.mreso;
     sv_knob(&ui, SV_K1, 20);
@@ -322,8 +346,9 @@ int main(int argc, char **argv)
     CHECK(ui.home2 && g.s.mreso == reso0 + 40, "HOME, FX: RESO, the FILTER closing (%d)", g.s.mreso);
     g.s.filter = (uint8_t)filt;
     shot("02c_home_reso");
-    press(SV_B_FX);                                /* (0.8.32) PARTS: PHRASE A/B EVOLVE */
-    CHECK(ui.home2 == 2, "FX again: HOME PARTS");
+    press(SV_B_HOME);
+    press(SV_B_FX);                                /* PARTS: STYLE METER EVOLVE FREEZE */
+    CHECK(ui.home2 == 2, "HOME, FX: PARTS");
     sv_knob(&ui, SV_K3, 2);
     CHECK(g.s.evolve == 2, "EVOLVE: MORE");
     shot("02d_home_parts");
@@ -331,8 +356,11 @@ int main(int argc, char **argv)
     CHECK(ui.page == SV_PG_MAIN && ui.home2 == 0, "(Overfall FM) HOME on a GROOVE page: back HOME");
     press(SV_B_FX);
     press(SV_B_FX);
-    CHECK(ui.home2 == 2, "...FX twice: GROOVE PARTS again");
+    CHECK(ui.home2 == 1, "...FX twice: GROOVE SPACE");
+    press(SV_B_HOME);
+    press(SV_B_FX);
     sv_knob(&ui, SV_K3, -2);
+    press(SV_B_FX);
     press(SV_B_FX);
     CHECK(ui.home2 == 4 && sv_add_on(&ui), "FX again: ADD TRACK, the GROOVE's last page");
     shot("02e_add_track");

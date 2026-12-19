@@ -596,6 +596,25 @@ static inline void sas_beat_set(sa_settings *s, const char *style)
     }
 }
 
+/* (Overfall FM) another style for the groove as it is: the tracks, their sounds, the key and the tempo stay; ADD TRACK and
+ * the composer follow it from here. No drums in: its kit; no track at all: its swing, pump and space too */
+static inline void sas_style_set(sa_settings *s, int st)
+{
+    const sas_style *y = &SAS_STYLE[(unsigned)st % SAS_NSTYLES];
+    int tk = sas_trk_of(y->name);
+    uint8_t in = sa_tracks_of(s);
+    s->style = (uint8_t)((unsigned)st % SAS_NSTYLES);
+    sas_beat_set(s, y->name);
+    SA_BHOLD_SET(s, tk >= 0 && SAS_TRK[tk].hold);
+    SA_CHELD_SET(s, tk >= 0 && SAS_TRK[tk].held);
+    if (!(in & 1u)) s->kit = y->kit[0];
+    if (!in) {
+        s->feel = y->feel;
+        s->pump = y->pump;
+        s->reverb = s->delay = y->space;
+    }
+}
+
 /* tracks: the tracks the groove gets (a bit a SA_TK_*), the others out */
 #ifndef SAS_TRAP_DVOL
 #define SAS_TRAP_DVOL 86
