@@ -514,7 +514,9 @@ static int sv_sounds_of(int role, uint16_t *out, int part)
     const uint16_t *ord = sv_snd_order();
     for (int o = 0; o < SAS_NSOUNDS; ++o) {
         int i = ord[o];
-        if (sas_of(i)->role == role && sas_fits_r(part, sv_roles_s ? sa_role(sv_roles_s, part) : sa_role_def(part), i))
+        bool in = !sas_hidden(i);                  /* (hidden: only while a track has it) */
+        for (int l = 0; l < SA_LAYERS && !in && sv_roles_s; ++l) in = sv_roles_s->code[l].type == SA_T_SYNTH && sv_roles_s->code[l].sound == i;
+        if (in && sas_of(i)->role == role && sas_fits_r(part, sv_roles_s ? sa_role(sv_roles_s, part) : sa_role_def(part), i))
             out[n++] = (uint16_t)i;
     }
     return n;

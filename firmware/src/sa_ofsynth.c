@@ -295,10 +295,21 @@ static const ofs_xp OFS_XP[] = {
     {90, {3, 36, 45, 10, 45, 50}, 32, 4, 10, 0, 0, 0, 0, 0},       /* CLARINET: the reed's slow tremolo, held */
     {125, {0, 0, 70, 0, 0, 0}, 0, 0, 0, 15, 48, 128, 30, 0},      /* GOSPEL ORGAN: 2 2/3' and 1', the rotor */
     {144, {9, 50, 45, 42, 85, 210}, 0, 0, 8, 0, 0, 0, 0, 0},       /* BRASS LEAD: a french horn's start */
+    {398, {0, 0, 0, 0, 0, 0}, 0, 0, 45, 0, 0, 0, 0, 0},   /* SLAP: the thumb */
+    {399, {14, 50, 35, 45, 30, 110}, 0, 0, 0, 0, 0, 0, 0, 0},   /* FRETLESS: slides in, sings */
     {403, {0, 0, 0, 0, 0, 0}, 0, 0, 40, 0, 16, 32, 30, 9},        /* PIANO */
+    {404, {0, 0, 0, 0, 0, 0}, 0, 0, 0, 9, 64, 128, 45, 0},   /* FULL ORGAN: the rotor fast at once, 2' and 1' */
+    {408, {1, 55, 0, 0, 0, 0}, 45, 0, 0, 0, 0, 0, 0, 0},   /* E-PIANO: a reed piano, its tremolo */
     {409, {4, 45, 60, 30, 62, 130}, 0, 0, 6, 0, 0, 0, 0, 0},       /* HORNS: french horns */
     {412, {0, 0, 70, 0, 0, 0}, 0, 0, 0, 15, 48, 128, 30, 0},      /* GOSPEL */
+    {419, {4, 2, 50, 0, 0, 0}, 25, 0, 0, 0, 0, 0, 0, 0},   /* DRONE: it breathes, slowly */
+    {420, {5, 45, 50, 0, 40, 500}, 20, 10, 0, 0, 0, 0, 0, 0},   /* BOWED: a bow on metal bars */
+    {427, {1, 250, 0, 0, 0, 0}, 90, 0, 0, 0, 0, 0, 0, 0},   /* ROBOT: a ring modulator, near enough */
+    {461, {20, 60, 15, 30, 30, 110}, 0, 22, 40, 0, 0, 0, 0, 0},   /* STRING LEAD: an electric violin */
+    {462, {0, 0, 0, 110, 0, 70}, 0, 0, 40, 0, 0, 0, 0, 0},   /* VOX CHOP */
     {504, {13, 58, 16, 14, 25, 70}, 0, 30, 45, 0, 0, 0, 0, 0},   /* DISCO STRINGS: the bows' hair, the bite, vibrato */
+    {510, {3, 120, 10, 0, 0, 0}, 70, 0, 0, 0, 0, 0, 0, 0},   /* ROBOT CHOIR */
+    {527, {16, 52, 28, 22, 40, 130}, 0, 25, 30, 0, 0, 0, 0, 0},   /* VIOLA */
 };
 #define OFS_NXP ((int)(sizeof OFS_XP / sizeof OFS_XP[0]))
 #define OFS_XBASE (OFS_NPATCH - (int)(sizeof OFS_X / sizeof OFS_X[0]))
@@ -1173,7 +1184,7 @@ OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int par
                 float *q = OFS_XQ(o, pp->engine);
                 q[0] = q[2] = q[3] = 0.0f;
                 q[1] = 0.8f; *OFS_XQG(o, pp->engine) = 1.0f;
-                if (pp->engine != OFE_AN) o->flt.ic1 = o->flt.ic2 = 0.0f;
+                if (pp->engine != OFE_AN && pp->engine != OFE_WT) o->flt.ic1 = o->flt.ic2 = 0.0f;
                 if (pp->engine == OFE_PM && pp->p.pm.type == OPM_BLOWN) {   /* (the pipe speaks sooner: its note in it, softly) */
                     vd_env_set(&o->amp, 0.022f, 0.1f, 1.0f, pp->p.pm.release, OFS_SR);
                     vd_env_gate(&o->amp, 1);
@@ -1250,7 +1261,7 @@ OFS_FN static void ofs_run(ofs_voice_t *o, const ofs_patch *pp, int part, float 
             la *= vd_exp2(-o->xt * 10.0f / (float)xp->fal * vd_sqrt(o->freq / 261.63f));
             d1 *= 1.0011f; d2 *= 1.0016f;
         }
-        const bool bow = pp->engine == OFE_AN;     /* (its filter is its own: a band by two poles; the hair's rasp goes with
+        const bool bow = pp->engine == OFE_AN || pp->engine == OFE_WT;     /* (its filter is its own: a band by two poles; the hair's rasp goes with
                                                     * the string's saw, gripping and slipping) */
         if (br > 0.0005f && !bow) vd_svf_set(&o->fc, xp->fal ? 190.0f : o->freq * 2.0f, 0.9f + (xp->fal ? 0.0f : 4.0f * ch), OFS_SR);
         const float dgr = o->freq / OFS_SR;

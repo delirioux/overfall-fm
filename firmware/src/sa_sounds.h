@@ -357,7 +357,9 @@ static const char *const SAS_KIND[SAS_KINDS] = {"ANY", "SAW", "SQUARE", "SOFT", 
     "TAPE", "PIANO", "PLUCKED", "MALLETS", "BELLS", "STRINGS", "BRASS", "WINDS", "NATURE"};
 static const char *const SAS_MOOD[SAS_MOODS] = {"ANY", "DARK", "WARM", "BRIGHT", "COLD", "DREAMY", "HARD"};
 static inline int sas_kind(int sound) { const sas_sound *o = sas_of(sound); return o->engine == SAS_OF ? SAS_KM[o->ofs % sizeof SAS_KM] & 31 : 0; }
-static inline int sas_mood(int sound) { const sas_sound *o = sas_of(sound); return o->engine == SAS_OF ? SAS_KM[o->ofs % sizeof SAS_KM] >> 5 : 0; }
+static inline int sas_mood(int sound) { const sas_sound *o = sas_of(sound); int m = o->engine == SAS_OF ? SAS_KM[o->ofs % sizeof SAS_KM] >> 5 : 0; return m < SAS_MOODS ? m : 0; }
+/* not in the lists: another one sounds nearly the same (a saved groove, a style may still have it) */
+static inline bool sas_hidden(int sound) { const sas_sound *o = sas_of(sound); return o->engine == SAS_OF && SAS_KM[o->ofs % sizeof SAS_KM] >> 5 == 7; }
 /* (Overfall FM) the types of sound a track's ROLE takes (Overfall's roles: BASS the basses, CHORDS and PAD keys and pads,
  * LEAD leads keys and pads, PLUCK and ARP keys and leads, SFX the FX) */
 static inline uint8_t sas_roles_of_role(int ro)
