@@ -48,7 +48,7 @@ How it all works: the [manual](docs/MANUAL.md). The buttons on one page: the [ch
 5. **EVOLVE:** the band keeps varying a little as it plays.
    **FREEZE** stops everything that moves on by itself (EVOLVE, ARC, CHAIN, LIVE's builds; INTRO plays all in) so
    the groove stays put while you work on it: on by itself while EDIT, DRUM EDIT or SOUND EDIT is open, and by hand
-   on HOME, FX twice, KNOB 4. "FREEZE" shows in the top bar; the settings are kept.
+   on HOME, the GROOVE, FX, KNOB 4. KNOB 1 there is the STYLE: your tracks stay, what you add or GENERATE follows it. "FREEZE" shows in the top bar; the settings are kept.
 6. **Record from the keys:** REC records what you play on the keys or over MIDI into a track. Forgot REC? SAVE held, CATCH, puts
    the last bar you played along into its track. SCL held is UNDO.
 7. **Step editing:** EDIT opens a page per track, and one per drum of the kit (PRESETS turns through them). A drum: the
