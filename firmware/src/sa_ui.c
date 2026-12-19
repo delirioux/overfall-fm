@@ -426,6 +426,7 @@ static int sv_pages(const sa_ui *u, int *p)
         if (n) return n;
     }
     p[n++] = SVP_TRACK;
+    p[n++] = SVP_INSTR;                            /* (0.7) INSTRUMENT: by KIND and MOOD, as Overfall's SOUNDS */
     p[n++] = SVP_HOME;                             /* (SOUND; its engine's pages: SEQ, SOUND EDIT) */
     if (sv_live(u)->part < SA_EFP) p[n++] = SVP_EFFECT;   /* (ARP, SFX: none, no page) */
     p[n++] = SVP_ARP;
@@ -453,9 +454,9 @@ static const char *sv_page_name(int pg)
         return r && pg - SVP_PX0 < nr ? r[pg - SVP_PX0].title : "SOUND";
     }
     static const char *const N[] = {"SOUND", "SOUND", "ARP", "PAN", "GATE", "MOD", "MIX", "SOUND", "PAN 3D", "PUMP",
-                                    "MANUAL", "TRACK", "FEEL", "FEEL 2", "SPACE", "MOVE", "STEPS", "KIT", "EFFECT"};
+                                    "MANUAL", "TRACK", "FEEL", "FEEL 2", "SPACE", "MOVE", "STEPS", "KIT", "EFFECT", "INSTRUMENT"};
     if (sv_name_view == SV_V_DRUMS && pg == SVP_HOME) return "TRACK";
-    return N[sv_clampi(pg, 0, 18)];
+    return N[sv_clampi(pg, 0, 19)];
 }
 /* REC on a synth layer, off GATE: the steps take the cards and the panel */
 static bool sv_steps_on(const sa_ui *u)
@@ -525,6 +526,44 @@ static int sv_sounds_for(int part, uint16_t *out)
     int n = 0;
     for (int k = 0; k < SAS_ROLES; ++k) n += sv_sounds_of(ORD[k], out + n, part);
     return n;
+}
+
+/* (0.7) the INSTRUMENT page: the sounds layer l takes of the KIND and the MOOD picked. None here of both (another track):
+ * of the KIND; none of it either: all. The filters as they act: *kind, *mood */
+static int sv_ins_pick(const uint16_t *a, int n, int kind, int mood, uint16_t *out)
+{
+    int m = 0;
+    for (int i = 0; i < n; ++i)
+        if ((!kind || sas_kind(a[i]) == kind) && (!mood || sas_mood(a[i]) == mood)) { if (out) out[m] = a[i]; ++m; }
+    return m;
+}
+static int sv_ins_now(const sa_ui *u, int l, uint16_t *out, int *kind, int *mood)
+{
+    int n = sv_sounds_for(u->g->s.code[l].part, out);
+    *kind = u->ins_kind % SAS_KINDS;
+    *mood = u->ins_mood % SAS_MOODS;
+    if (!sv_ins_pick(out, n, *kind, 0, 0)) *kind = 0;
+    if (!sv_ins_pick(out, n, *kind, *mood, 0)) *mood = 0;
+    return sv_ins_pick(out, n, *kind, *mood, out);
+}
+static int sv_ins_list(const sa_ui *u, int l, uint16_t *out)
+{
+    int k, m;
+    return sv_ins_now(u, l, out, &k, &m);
+}
+/* KIND (or MOOD) turned: the next one with sounds for this track; the instrument stays till INSTR turns */
+static void sv_ins_turn(sa_ui *u, int l, bool mood, int d)
+{
+    uint16_t a[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
+    int k, m, n, top = mood ? SAS_MOODS : SAS_KINDS;
+    (void)sv_ins_now(u, l, a, &k, &m);
+    n = sv_sounds_for(u->g->s.code[l].part, a);
+    for (int s = d > 0 ? d : -d; s > 0; --s)
+        for (int x = (mood ? m : k) + (d > 0 ? 1 : -1); x >= 0 && x < top; x += d > 0 ? 1 : -1)
+            if (sv_ins_pick(a, n, mood ? k : x, mood ? x : 0, 0)) { if (mood) m = x; else k = x; break; }
+    u->ins_kind = (uint8_t)k;
+    u->ins_mood = (uint8_t)m;
+    u->force = true;
 }
 
 static uint16_t sv_ed_bits(sa_ui *u, int l);         /* (below: the copy's bar of a layer) */
@@ -621,6 +660,7 @@ static void sv_px_cards(sa_ui *u, int row, sv_card *c)
         sv_px_txt(&d[i], f, t, sizeof t);
         sv_card_txt(&c[j], d[i].name, t, top > 1 ? (at - 1) * 1000 / (top - 1) : 0, b != 0);   /* (edited: the second
                                                     * colour) */
+        c[j].name = d[i].unit == PXU_ENUM;         /* (a MODEL's name: whole, in the smaller letters) */
     }
 }
 static void sv_px_turn(sa_ui *u, int row, int j, int dd)
@@ -1064,6 +1104,17 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     case SVP_TRACK:
         sv_track_cards(u, l, c);
         break;
+    case SVP_INSTR: {                              /* (0.7) INSTRUMENT: INSTR through the ones KIND and MOOD leave */
+        uint16_t list[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
+        int kd, md, n = sv_ins_now(u, l, list, &kd, &md), at = -1;
+        for (int k = 0; k < n; ++k) if (list[k] == lc->sound) at = k;
+        sv_card_txt(&c[0], "INSTR", sas_of(lc->sound)->name, at >= 0 && n > 1 ? at * 1000 / (n - 1) : -1, false);
+        c[0].name = true;
+        sv_card_txt(&c[1], "KIND", SAS_KIND[kd], kd * 1000 / (SAS_KINDS - 1), false);
+        sv_card_txt(&c[2], "MOOD", SAS_MOOD[md], md * 1000 / (SAS_MOODS - 1), false);
+        sv_card_off(&c[3]);
+        break;
+    }
     case SVP_SPACE: case SVP_MOVE: {               /* (Overfall FM) Siren Space: the place, the movement */
         static const char *const MV[4] = {"STILL", "ORBIT", "SWAY", "FLY-BY"};
         static const char *const SP[8] = {"16 BARS", "8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2 BAR", "1/4 BAR", "1/8 BAR"};
@@ -1097,11 +1148,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         sv_card_txt(&c[0], "MANUAL", v->hand ? "ON" : "OFF", -1, false);
         if (u->view == SV_V_DRUMS) {
             sv_card_num(&c[1], "ACCENT", v->env, 0, 100);
-        } else {
-            static const char *const ROLE[SAS_ROLES] = {"BASS", "KEYS", "PADS", "LEADS", "FX"};
-            int role = sas_of(lc->sound)->role % SAS_ROLES;
-            sv_card_txt(&c[1], "TYPE", ROLE[role], role * 1000 / (SAS_ROLES - 1), false);
-        }
+        } else sv_card_off(&c[1]);                 /* (TYPE: the INSTRUMENT page's KIND) */
         sv_card_txt(&c[2], "MUTE", v->mute ? "ON" : "OFF", -1, false);
         sv_card_off(&c[3]);
         if (u->view != SV_V_DRUMS && sa_glides(s, lc->part)) {   /* (Overfall FM) GLIDE */
@@ -2924,6 +2971,29 @@ static void sv_panel_synth_home(sa_ui *u)
     sv_scope(u, 8, 92, 224, 26, mute || off ? T_DIM : T_THEME);   /* (the bottom, the whole width) */
 }
 
+/* (0.7) INSTRUMENT: the list KIND and MOOD leave, the track's own lit in its middle, its place in it */
+static void sv_panel_instr(sa_ui *u)
+{
+    uint16_t a[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
+    int kd, md, l = sv_clampi(u->layer, 0, SA_LAYERS - 1), n = sv_ins_now(u, l, a, &kd, &md), at = -1;
+    int cur = u->g->s.code[l].sound;
+    for (int i = 0; i < n; ++i) if (a[i] == cur) at = i;
+    int vis = 7, first = sv_clampi((at < 0 ? 0 : at) - vis / 2, 0, n > vis ? n - vis : 0);
+    for (int i = first; i < n && i < first + vis; ++i) {
+        int32_t y = 5 + (i - first) * 16;
+        uint16_t bg = i == at ? ux_mix(T_SURF, T_THEME, 22) : T_SURF;
+        if (i == at) cv_rrect(5, y - 2, 226, 15, 3, bg, T_SURF);
+        cv_free_text(10, y + 1, &AF_S, sas_of(a[i])->name, i == at ? T_TEXT : T_MID, bg, 130);
+        if (!kd) cv_free_text(150, y + 1, &AF_S, SAS_KIND[sas_kind(a[i])], T_DIM, bg, 78);   /* (one KIND picked: all the same) */
+        else cv_free_text(150, y + 1, &AF_S, SAS_MOOD[sas_mood(a[i])], T_DIM, bg, 78);
+    }
+    if (n > vis) {                                 /* (how far down the list) */
+        int32_t h = 112 * vis / n < 8 ? 8 : 112 * vis / n;
+        cv_rect(235, 4, 2, 112, T_LINE);
+        cv_rect(235, 4 + (112 - h) * first / (n - vis), 2, h, T_THEME);
+    }
+}
+
 /* DRUMS: every row (its drum, its bar, the bar playing through it; OFF dimmed), KNOB 1's pick lit */
 static void sv_panel_drums(sa_ui *u)
 {
@@ -3042,6 +3112,7 @@ static void sv_panel_layer(sa_ui *u)
     }
     if (pg >= SVP_PX0) { sv_panel_px(u, pg - SVP_PX0); return; }   /* (Overfall FM) SOUND EDIT: the whole panel */
     if (pg == SVP_DSTEPS || pg == SVP_DKIT) { sv_panel_dedit(u, pg); return; }   /* (Overfall FM) DRUM EDIT */
+    if (pg == SVP_INSTR) { sv_panel_instr(u); return; }   /* (the whole panel: the list) */
     sv_layer_top(u, u->layer);
     switch (pg) {
     case SVP_HOME: sv_panel_synth_home(u); break;
@@ -3856,36 +3927,17 @@ static void sv_generate(sa_ui *u, int v, bool again)
     u->force = true;
 }
 
-_Static_assert(SAS_ROLES == 5, "sa_ui.h tmemo: a row a type");
 /* SOUND's TYPE and SOUND: at once */
 static void sv_sound_turn(sa_ui *u, int knob, int d)
 {
     sa_groove *g = u->g;
     int l = u->layer, cur = g->s.code[l].sound, role = sas_of(cur)->role % SAS_ROLES, part = g->s.code[l].part;
     uint16_t list[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
-    if (u->tmemo_style != g->s.style) {            /* (another style: its sounds, none remembered) */
-        for (int k = 0; k < SA_LAYERS; ++k) for (int r = 0; r < SAS_ROLES; ++r) u->tmemo[k][r] = 0;
-        u->tmemo_style = g->s.style;
-    }
-    if (knob == 0) {                               /* TYPE: the next type the track takes; (Overfall FM) its sound
-                                                    * of that type the last time, if it had one (else the type's first) */
-        int n = 0;
-        for (int r = role + (d > 0 ? 1 : -1); r >= 0 && r < SAS_ROLES && !n; r += d > 0 ? 1 : -1)
-            if ((n = sv_sounds_of(r, list, part)) > 0) role = r;
-        if (n) {
-            int k = list[0], m = u->tmemo[l][role] - 1;
-            for (int i = 0; i < n; ++i) if (list[i] == m) k = m;
-            sa_sound_now(g, l, (uint16_t)k);
-        }
-        u->instr_chg |= (uint16_t)(1u << l);
-    } else {                                       /* INSTR: within its type (2: through every sound the track takes) */
-        int n = knob == 2 ? sv_sounds_for(part, list) : sv_sounds_of(role, list, part), at = 0;
-        for (int i = 0; i < n; ++i) if (list[i] == cur) at = i;
-        at = sv_clampi(at + d, 0, n - 1);
-        if (n && list[at] != cur) { sa_sound_now(g, l, list[at]); u->instr_chg |= (uint16_t)(1u << l); }
-    }
-    if (g->s.code[l].sound != cur)                 /* (Overfall FM) the one left: its type's, for TYPE back */
-        u->tmemo[l][sas_of(cur)->role % SAS_ROLES] = (uint16_t)(cur + 1);
+    /* (2: through every sound the track takes; 3: those the INSTRUMENT page's KIND and MOOD leave) */
+    int n = knob == 3 ? sv_ins_list(u, l, list) : knob == 2 ? sv_sounds_for(part, list) : sv_sounds_of(role, list, part), at = -1;
+    for (int i = 0; i < n; ++i) if (list[i] == cur) at = i;
+    at = at < 0 ? (knob == 3 ? 0 : sv_clampi(d, 0, n - 1)) : sv_clampi(at + d, 0, n - 1);   /* (not among them: their first) */
+    if (n > 0 && list[at] != cur) { sa_sound_now(g, l, list[at]); u->instr_chg |= (uint16_t)(1u << l); }
     if (g->s.code[l].sound != cur && g->s.code[l].part < SA_SYNTHS) {   /* another sound: its type's pump */
         g->s.pl[g->s.code[l].part].depth = sas_pump_of(g->s.code[l].sound);
         g->s.pl[g->s.code[l].part].on = 1;
@@ -4487,6 +4539,10 @@ static void sv_knob_i(sa_ui *u, int k, int d)
     case SVP_TRACK:
         sv_track_knob(u, l, i, d);
         break;
+    case SVP_INSTR:                                /* (KIND, MOOD: the list only) */
+        if (i == 0) sv_sound_turn(u, 3, d);
+        else if (i < 3) sv_ins_turn(u, l, i == 2, d);
+        break;
     case SVP_SPACE: case SVP_MOVE: {               /* (Overfall FM) Siren Space, at once */
         int p = sv_track_part(u);
         {
@@ -4511,8 +4567,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
     }
     case SVP_HAND:                                 /* MANUAL, (Overfall FM) TYPE and MUTE */
         if (i == 0) v->hand = (uint8_t)(d > 0);
-        else if (i == 1 && u->view != SV_V_DRUMS) sv_sound_turn(u, 0, d);
-        else if (i == 1) SV_ADJ(v->env, 2, 0, 100);   /* (a drum: ACCENT) */
+        else if (i == 1 && u->view == SV_V_DRUMS) SV_ADJ(v->env, 2, 0, 100);   /* (a drum: ACCENT) */
         else if (i == 2) sa_mute(g, l, d > 0);
         else if (u->view != SV_V_DRUMS && sa_glides(s, sv_live(u)->part)) SV_ADJ(s->glide[sv_live(u)->part], 2, 0, 100);
         break;
@@ -4531,7 +4586,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
 static void sv_sedit_leave(sa_ui *u)
 {
     u->sedit = false;
-    u->fx = u->view == SV_V_DRUMS ? u->dfx : 1;   /* (SOUND: TRACK's next; DRUM EDIT: the page EDIT opened it on) */
+    u->fx = u->view == SV_V_DRUMS ? u->dfx : 2;   /* (SOUND: after TRACK, INSTRUMENT; DRUM EDIT: the page EDIT opened it on) */
     u->dhold = -1;
     u->g->ed_solo = 0;                 /* (DRUM EDIT's SOLO: off on leaving it) */
     if (u->view == SV_V_DRUMS) {       /* (the drum DRUM EDIT left on: DRUMS' pick) */

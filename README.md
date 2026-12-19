@@ -33,7 +33,7 @@ How it all works: the [manual](docs/MANUAL.md). The buttons on one page: the [ch
 1. **Tracks:** a GROOVE track on top, then up to six tracks, built up one by one: DRUMS, BASS, CHORDS, LEAD, ARP (a
    chord arpeggiated: UP, DOWN, UP-DN, DN-UP, CONVRG, DIVRG, RANDOM, THUMB, PINKY, STRUM, 2+1 and 3+1, two or three
    notes at once then one) and SFX (risers, impacts, textures, by hand only: the composer never adds it). An empty
-   groove has none; a generated one only some. Each has its own instrument, pages, level, mute and solo. A synth track's FX pages: TRACK, SOUND (CUTOFF,
+   groove has none; a generated one only some. Each has its own instrument, pages, level, mute and solo. A synth track's FX pages: TRACK, INSTRUMENT (the list by KIND and MOOD), SOUND (CUTOFF,
    RESO, DRIVE, ENV), EFFECT, ARP, GATE, SPACE, PUMP, FEEL, FEEL 2, MANUAL. Its instrument's fine-tuning is SOUND EDIT: SEQ on SOUND,
    then FX turns the engine's pages, as Overfall's (FM: ALGO, RATIOS, LEVELS, DECAYS, SUSTAINS, AMP, OP 1 to OP 4 on the
    knobs; ANALOG: OSC, CHARACTER, FILTER, FILTER ENV, AMP ENV; PHYSICAL, WAVETABLE and TAPE theirs), HOME back to SOUND.

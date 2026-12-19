@@ -56,6 +56,7 @@ enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KI
        SVP_TRACK, SVP_FEEL, SVP_FEEL2, SVP_SPACE, SVP_MOVE,
        SVP_DSTEPS, SVP_DKIT,                        /* (Overfall FM) DRUM EDIT's (SEQ on DRUMS' SOUND) */
        SVP_EFFECT,                                 /* (Overfall FM) EFFECT: one a track, its picture */
+       SVP_INSTR,                                  /* (0.7) INSTRUMENT: the list, by KIND and MOOD */
        SVP_PX0 };                                   /* (Overfall FM) SVP_PX0 + r: SOUND's row r (sa_px.h), the sound's engine's */  /* (Overfall FM) TRACK: INSTR VOLUME TRANSPOSE VARIATION; FEEL's two pages */  /* a layer's pages (FX) */
 #define SV_KEY_LO 53                      /* F3: the FM-1's lowest key */
 #define SV_KEY_HI 79                      /* G5 */
@@ -209,9 +210,7 @@ typedef struct {
     int8_t edst[2];                       /* (Overfall FM) SOUND EDIT's dot: the track's newest note, its amp's and its
                                            * filter's envelope: the stage (1 attack 2 decay 3 release; 0 none), the level */
     float edlv[2];
-    uint16_t tmemo[SA_LAYERS][5];         /* (Overfall FM) TYPE: each track's last sound of each type (+1; 0 none), back
-                                           * to it when TYPE comes back (5: SAS_ROLES); tmemo_style: the style it is of */
-    uint8_t tmemo_style;
+    uint8_t ins_kind, ins_mood;           /* (0.7) INSTRUMENT: the KIND and the MOOD its list shows (0 ANY) */
     uint16_t instr_chg;                   /* (Overfall FM) a track's instrument changed by hand (a bit a layer; bit 15 the
                                           * KIT): the glue carries it into the CHAIN's patterns, as Overfall's sounds are
                                           * the song's */

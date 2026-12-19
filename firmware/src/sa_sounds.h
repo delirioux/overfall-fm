@@ -346,6 +346,18 @@ static inline int sas_of_engine(int sound)          /* -1: not one of Overfall's
     const sas_sound *o = sas_of(sound);
     return o->engine == SAS_OF ? SAS_OF_ENG[o->ofs % sizeof SAS_OF_ENG] : -1;
 }
+/* (0.7) what kind of sound, what mood: the INSTRUMENT page's filters (0 ANY) */
+static const uint8_t SAS_KM[] = {
+#include "sa_ofkinds.inc"
+};
+_Static_assert(sizeof SAS_KM == sizeof SAS_OF_ENG, "a kind a sound");
+#define SAS_KINDS 20
+#define SAS_MOODS 7
+static const char *const SAS_KIND[SAS_KINDS] = {"ANY", "SAW", "SQUARE", "SOFT", "FM", "GLASS", "DIGITAL", "VOICES", "SYNC", "GROWL", "ORGAN",
+    "TAPE", "PIANO", "PLUCKED", "MALLETS", "BELLS", "STRINGS", "BRASS", "WINDS", "NATURE"};
+static const char *const SAS_MOOD[SAS_MOODS] = {"ANY", "DARK", "WARM", "BRIGHT", "COLD", "DREAMY", "HARD"};
+static inline int sas_kind(int sound) { const sas_sound *o = sas_of(sound); return o->engine == SAS_OF ? SAS_KM[o->ofs % sizeof SAS_KM] & 31 : 0; }
+static inline int sas_mood(int sound) { const sas_sound *o = sas_of(sound); return o->engine == SAS_OF ? SAS_KM[o->ofs % sizeof SAS_KM] >> 5 : 0; }
 /* (Overfall FM) the types of sound a track's ROLE takes (Overfall's roles: BASS the basses, CHORDS and PAD keys and pads,
  * LEAD leads keys and pads, PLUCK and ARP keys and leads, SFX the FX) */
 static inline uint8_t sas_roles_of_role(int ro)
