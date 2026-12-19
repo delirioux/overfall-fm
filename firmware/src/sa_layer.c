@@ -3284,9 +3284,20 @@ static void code_out(sa_code *c, int l)
     c[l].own = 0;
 }
 /* a track in, written by the composer, playing from the next bar (stopped: at once) */
+/* (Overfall FM) a track added: in the middle, still, no EFFECT (nothing of the one deleted from its slot before) */
+static void track_fresh(sa_settings *s, int p)
+{
+    if (p < 0 || p >= SA_PARTS) return;
+    s->sp[p].az = s->sp[p].h = 0;
+    s->sp[p].move = 0;
+    s->sp[p].speed = 2;                            /* (4 BARS) */
+    s->sp[p].pad[1] = SA_EF_OFF;
+    if (p < SA_EFP) memset(s->efv[p], 0, sizeof s->efv[p]);
+}
 void sa_track_add(sa_groove *g, int t, uint32_t seed)
 {
     int l = sa_track_layer(t);
+    track_fresh(&g->s, l == SA_L_DRUM0 ? (int)SA_PART_DRUMS : (int)g->s.code[l].part);
     compose_into(g->ed, g->s.code, &g->s, l, seed);
     if (l == SA_L_DRUM0)
         for (int r = 0; r < SA_DROWS; ++r) g->s.code[SA_L_DRUM0 + r] = g->ed[SA_L_DRUM0 + r];
@@ -3308,6 +3319,7 @@ void sa_set_track(sa_settings *s, const sa_settings *from, int t, bool in, uint3
         s->live[l + k].mute = 0;
     }
     if (l != SA_L_DRUM0) sa_role_set(s, s->code[l].part, sa_role(from, from->code[l].part));
+    track_fresh(s, l == SA_L_DRUM0 ? (int)SA_PART_DRUMS : (int)s->code[l].part);
     compose_into(s->code, from->code, s, l, seed);
 }
 /* a track out, at once */

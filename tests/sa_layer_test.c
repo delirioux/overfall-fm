@@ -732,14 +732,19 @@ int main(void)
         clear_log();
         run_bars(&t, 2);
         CHECK(LG.total_on == 0, "no tracks: silent (%d notes)", LG.total_on);
+        t.s.sp[SA_PART_ARP].az = -14;
+        t.s.sp[SA_PART_ARP].move = 1;
         sa_track_add(&t, SA_TK_ARP, 5);
+        CHECK(t.s.sp[SA_PART_ARP].az == 0 && t.s.sp[SA_PART_ARP].move == 0, "a track added: in the middle, still");
         CHECK(sa_tracks_of(&t.s) == 1u << SA_TK_ARP && t.s.code[SA_L_ARP].part == SA_PART_ARP, "ARP in, on its part");
         clear_log();
         run_bars(&t, 2);
         CHECK(LG.per_part[SA_PART_ARP] >= 8 && LG.total_on == LG.per_part[SA_PART_ARP], "ARP plays on part 4 alone (%d of %d)",
               LG.per_part[SA_PART_ARP], LG.total_on);
         sa_track_add(&t, SA_TK_SFX, 6);
+        sa_ef_set(&t.s, SA_PART_DRUMS, SA_EF_FUZZ);
         sa_track_add(&t, SA_TK_DRUMS, 7);
+        CHECK(sa_ef(&t.s, SA_PART_DRUMS) == SA_EF_OFF, "a track added: no EFFECT of the one before");
         clear_log();
         run_bars(&t, 4);
         CHECK(LG.per_part[SA_PART_SFX] >= 1 && LG.per_part[SA_PART_SFX] <= 4, "SFX now and then on part 5 (%d)", LG.per_part[SA_PART_SFX]);
