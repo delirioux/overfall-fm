@@ -42,14 +42,23 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 
 ## Next
 
-To do, in no version yet:
+### 0.8: the sounds and playing them
 
-- **The test plan** (docs/testplan.md) on the FM-1
-- Ten notes for the pianos, guitars and plucked strings too
+- Ten notes at once for the pianos, guitars and plucked strings too
 - The new pianos' top notes ringing longer
-- **REC's settings** (quantise, length, the count-in), and perhaps an LFO a track, as Overfall's
+- The near twins outside the mood groups (SQUARE and ACID SQUARE, E PIANO and WARM KEYS FM, ..): each its own sound
+- LIFEGUARD by each instrument's real cost (the pianos, flutes and GOSPEL are heavier than it reckons)
+- **PROG** on the MIDI page: the keyboard's program buttons pick the INSTRUMENT, or the TRACK
 
-Then 1.0.
+### 0.9: recording
+
+- **REC's settings:** quantise, length, the count-in
+- Perhaps an LFO a track, as Overfall's
+
+### 1.0
+
+- **The test plan** (docs/testplan.md) on the FM-1, all of it: every instrument by ear, MIDI learn on a real FM-1
+- The manual and the cheat sheet checked against the code
 
 After 1.0, if the CPU allows: **eight tracks** (Felucca's four parts stay; each track more is voices LIFEGUARD has to
 make room for).
