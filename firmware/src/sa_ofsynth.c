@@ -202,7 +202,7 @@ typedef struct {
     float ratio[4], level[4], decay[4], sustain[4], feedback, attack, release, vel_bright;
 } ofs_fm;
 enum { OPM_STRING, OPM_BLOWN, OPM_MARIMBA, OPM_VIBES, OPM_BELL, OPM_KALIMBA, OPM_RAIN, OPM_DROPS, OPM_FALLS, OPM_THUNDER,
-       OPM_SLEIGH, OPM_HANDBELL, OPM_CHURCH, OPM_CELESTA, OPM_EGTR, OPM_DGTR, OPM_SCRATCH, OPM_PIANO, OPM_COUNT };
+       OPM_SLEIGH, OPM_HANDBELL, OPM_CHURCH, OPM_CELESTA, OPM_EGTR, OPM_DGTR, OPM_SCRATCH, OPM_PIANO, OPM_PAN, OPM_COUNT };
 OFS_FN static inline int opm_str(int t) { return t == OPM_STRING || t == OPM_EGTR || t == OPM_DGTR || t == OPM_PIANO; }
 OFS_FN static inline int opm_nature(int t) { return t >= OPM_RAIN && t <= OPM_THUNDER; }
 typedef struct { uint8_t type; float decay, bright, body, hard, detune, release, vib; } ofs_pm;
@@ -274,7 +274,7 @@ static const ofs_x OFS_X[] = {
     {0, 0, 0, 0, 45, 60},  /* PIPE ORGAN */
     {0, 0, 0, 0, 0, 0},  /* LUTE */
     {0, 0, 0, 0, 0, 0},  /* CLASSIC GUITAR */
-    {0, 0, 0, -14, 0, 50},  /* STEEL DRUM */
+    {0, 0, 0, 0, 0, 0},  /* STEEL DRUM */
     {10, 56, 12, 20, 40, 60},  /* HARMONICA */
     {0, 0, 0, 0, 30, 70},  /* ACCORDION */
     {0, 0, 0, -22, 0, 120},  /* SITAR */
@@ -775,11 +775,81 @@ OFS_FN static void ont_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
 #undef NT_SVF
 }
 
+/* ---- a steel drum (a tenor pan). What makes it one, from measurements (Monteil, Touze 2013; Hansen, Rossing 2005; a
+ * spectrum by McClain 2002): the octave and the double octave hammered in tune with the note, and the shell passing the
+ * note's energy up to them. So the octave comes after the strike and swells past the note, the harder the more, the double
+ * octave follows it; octave and double octave are each a pair a little apart, which shimmer; one partial out of tune
+ * (5.3) and the eighth only while it is struck; a rubber mallet, 1 to 2 ms */
+#define OPAN_N 7
+static const struct { float ratio, amp, hard, rise, fall; } OPAN[OPAN_N] = {   /* (hard: how its level goes by the strike; s) */
+    {1.0f, 0.62f, 0.0f, 0.0015f, 0.42f},
+    {2.0f, 0.60f, 0.7f, 0.016f, 0.36f}, {2.0f, 0.42f, 0.7f, 0.022f, 0.50f},   /* (the octave's pair) */
+    {4.0f, 0.36f, 1.6f, 0.019f, 0.20f}, {4.0f, 0.22f, 1.6f, 0.024f, 0.15f},   /* (the double octave's) */
+    {5.3f, 0.20f, 1.8f, 0.006f, 0.07f},
+    {8.0f, 0.16f, 2.2f, 0.012f, 0.06f}};
+/* (each partial a sine turned on by two multiplications a sample, its place md mc, its level oph then oenv) */
+OFS_FN static inline __attribute__((always_inline)) float *opan_lv(ofs_voice_t *v, int k) { return k < 4 ? &v->oph[k] : &v->oenv[k - 4]; }
+OFS_FN static void opan_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
+{
+    vd_env_set(&v->amp, 0.0005f, 0.1f, 1.0f, p->release, OFS_SR);
+    if (sounding) { vd_env_gate(&v->amp, 1); v->amp.level = 1.0f; v->amp.stage = 2; }
+    else {
+        for (int k = 0; k < OPAN_N; k++) { v->md[k & 3][k >> 2] = 0.0f; v->mc[k & 3][k >> 2] = 1.0f; *opan_lv(v, k) = 0.0f; }
+        v->pm_lp = 0.0f;
+        v->amp.level = 1.0f; v->amp.stage = 2;     /* (each partial has its own start) */
+    }
+}
+OFS_FN static void opan_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, int n)
+{
+    const float dt = (float)n / OFS_SR, f = v->freq;
+    float st = 0.25f + 0.75f * v->vel + (fb - 0.5f) * 0.8f + (p->bright - 0.5f) * 0.8f + ofs_menv * 0.35f;   /* the strike */
+    st = vd_log2(vd_clamp(st, 0.05f, 1.3f));
+    float ring = vd_clamp(vd_sqrt(523.0f / f), 0.55f, 1.6f) * p->decay * vd_exp2(ofs_mr * 1.5f);
+    const float still = vd_exp2(-dt * 360.0f);
+    float y[CTL], top = 0.0f;
+    if (n > CTL) return;
+    for (int i = 0; i < n; i++) y[i] = 0.0f;
+    v->pm_t += dt;
+    const float t = v->pm_t, bend = 1.0f - 0.004f * vd_exp2(-t * 24.0f);   /* (struck, it sags a few cents, then up to pitch) */
+    for (int k = 0; k < OPAN_N; k++) {
+        float r = OPAN[k].ratio, fall = OPAN[k].fall * ring;
+        if (k == 1 || k == 3) r *= 1.0f - 0.010f * p->detune; else if (k == 2 || k == 4) r *= 1.0f + 0.008f * p->detune;
+        float g = OPAN[k].amp * vd_exp2(st * OPAN[k].hard);
+        if (k == 2) { g *= 0.4f + 1.2f * p->body; fall *= 0.6f + 0.8f * p->body; }   /* BODY: the pan's other notes answering */
+        float a = f * r < OFS_SR * 0.42f ? g * (1.0f - vd_exp2(-1.4427f * t / OPAN[k].rise)) * vd_exp2(-1.4427f * t / fall) : 0.0f;
+        float *lv = opan_lv(v, k), l = *lv;
+        if (a < l * still) a = l * still;          /* (struck again while it rings: from there, no jump) */
+        *lv = a;
+        top += a;
+        if (a < 0.00002f && l < 0.00002f) continue;   /* (died away: no work) */
+        const float dl = (a - l) / (float)n, e = 2.0f * vd_sin(f * r * bend * (0.5f / OFS_SR));
+        float s = v->md[k & 3][k >> 2], c = v->mc[k & 3][k >> 2];
+        for (int i = 0; i < n; i++) {
+            y[i] += s * l;
+            l += dl;
+            s += e * c;
+            c -= e * s;
+        }
+        v->md[k & 3][k >> 2] = s; v->mc[k & 3][k >> 2] = c;
+    }
+    if (t < 0.03f) {                               /* the mallet */
+        float hit = (0.2f + 0.8f * p->hard) * vd_exp2(-t * 600.0f + st), c = 0.10f + 0.25f * p->hard;
+        for (int i = 0; i < n; i++) {
+            v->pm_lp += (vd_noise_next(&v->nz) * hit - v->pm_lp) * c;
+            y[i] += v->pm_lp;
+        }
+    }
+    const float vg = v->vel * 0.5f;
+    for (int i = 0; i < n; i++) out[i] += y[i] * vd_env_next(&v->amp) * vg;
+    if (!v->amp.stage || (t > 0.1f && top < 0.0004f)) v->active = 0;
+}
+
 OFS_FN static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
 {
     float f = v->freq;
     if (!sounding || v->pm_type != p->type) { v->pm_w = 0; v->pm_lp = 0.0f; v->pm_lp2 = 0.0f; }
     v->pm_t = 0.0f; v->pm_type = p->type;
+    if (p->type == OPM_PAN) { opan_on(v, p, sounding); return; }
     if (opm_nature(p->type)) {
         vd_env_set(&v->amp, p->type == OPM_RAIN || p->type == OPM_FALLS ? 0.8f : 0.002f, 0.1f, 1.0f, p->release, OFS_SR);
         vd_env_gate(&v->amp, 1);
@@ -862,6 +932,7 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
 {
     if (v->pm_type != p->type) { v->active = 0; return; }
     if (opm_nature(p->type)) { ont_render(v, p, fb, out, n); return; }
+    if (p->type == OPM_PAN) { opan_render(v, p, fb, out, n); return; }
     int16_t *buf = v->b.s;
     float bright = vd_clamp(p->bright + (fb - 0.5f) * 0.6f + ofs_menv * 0.35f, 0.0f, 1.0f);   /* (ENV: struck harder) */
     float pf = v->freq, g = 0.0f;
