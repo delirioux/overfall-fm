@@ -72,8 +72,9 @@ static void ldr_record_clear(void)
 {
     fm1_updata_parm_clear();                        /* CRC 0: the SPL ignores it on a warm reset */
 }
-static void ldr_progress(uint32_t done, uint32_t total) { (void)done; (void)total; ldr_poll(); }
+#include "ldr_screen.c"
 #include "ldr_core.c"
+static void ldr_progress(uint32_t done, uint32_t total) { ldr_screen_progress(done, total, LDR_APP_HI); ldr_poll(); }
 
 extern uint32_t _bss_start[], _bss_end[];
 
@@ -81,6 +82,7 @@ void ldr_main(void)
 {
     fm1_wdt_arm(0x0D);                              /* ~8 s, fed by ldr_poll */
     fm1_time_init();
+    ldr_screen_init();                              /* (~0.4 s) */
     usb_start();
     for (;;) {
         ldr_poll();
@@ -96,9 +98,11 @@ void ldr_main(void)
             if (ldr_session() == 0) {
                 fm1_delay_ms(200);                  /* the "success" reply leaves */
                 usb_detach();
-                fm1_delay_ms(30);
+                ldr_screen_end(1);
+                fm1_delay_ms(800);                  /* (DONE, to be read; it stays until the app's own screen) */
                 fm1_core_reset();                   /* the SPL boots the new app */
             }
+            ldr_screen_end(0);
         }
     }
 }
