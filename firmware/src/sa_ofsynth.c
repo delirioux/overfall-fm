@@ -319,6 +319,7 @@ static const ofs_xp OFS_XP[] = {
     {419, {4, 2, 50, 0, 0, 0}, 25, 0, 0, 0, 0, 0, 0, 0},   /* DRONE: it breathes, slowly */
     {420, {5, 45, 50, 0, 40, 500}, 20, 10, 0, 0, 0, 0, 0, 0},   /* BOWED: a bow on metal bars */
     {427, {1, 250, 0, 0, 0, 0}, 90, 0, 0, 0, 0, 0, 0, 0},   /* ROBOT: a ring modulator, near enough */
+    {445, {6, 50, 40, 8, 25, 300}, 0, 12, 10, 0, 32, 48, 26, 0},   /* CHOIR AIR: breath, an octave and a twelfth over it */
     {461, {20, 60, 15, 30, 30, 110}, 0, 3, 10, 0, 0, 0, 0, 0},   /* STRING LEAD: an electric violin */
     {462, {0, 0, 0, 110, 0, 70}, 0, 0, 40, 0, 0, 0, 0, 0},   /* VOX CHOP */
     {504, {13, 58, 16, 14, 25, 70}, 0, 2, 10, 0, 0, 0, 0, 0},   /* DISCO STRINGS: the bite, vibrato */
