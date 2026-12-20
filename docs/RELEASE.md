@@ -24,8 +24,8 @@
   mallets, rain), and so are SOUND EDIT's, per model and per setting: no WAVE 2 with BLEND at 0, no DECAY with SUSTAIN at
   100 %.
 - **Songs:** EFFECT's knobs and MANUAL stay as you set them when the next section starts.
-- **Back to the official firmware:** M-VAVE's own updater (3.11 and later) finds the FM-1 again: it gets the short
-  identity it accepts. The installer page says that it takes V16 as well as V15, as it did.
+- **Back to the official firmware:** M-VAVE's own updater (3.11 and later) should find the FM-1 again: it gets the
+  short identity it accepts (not tried with it yet; the installer page is the sure way). The installer page says that it takes V16 as well as V15, as it did.
 - **Program Change** picks the track's instrument from the list on the INSTRUMENT page, its KIND and MOOD.
 - **MIDI in:** any channel plays the track you picked, over USB too; or give a track a channel of its own (MENU > MIDI,
   IN). The sustain pedal works. Pitch bend and the mod wheel go to the track you play, they always went to LEAD.
@@ -35,7 +35,8 @@
 - **Fixed:** 24 tape instruments fell silent when held longer than 8 seconds. With CHORDS OFF, ARC stays on one chord.
 - **A manual:** docs/MANUAL.md.
 
-Your sessions and patterns load as before. A song you wrote earlier does not get the new cadence: write a new one.
+Your sessions and patterns load as before; a reworked instrument sounds different in them, and SOUND EDIT's changes to one
+may not fit it. A song you wrote earlier does not get the new cadence: write a new one.
 
 # Overfall FM 0.6.1
 
