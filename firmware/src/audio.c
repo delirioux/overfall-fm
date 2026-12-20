@@ -66,7 +66,6 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
     if (!scope_mix)                                     /* the HOME scope (SCOPE OUT): the music, before the click */
         for (i = 1; i < n; i += 2u)                     /* (MIX: fx.c mix_block took it) */
             scope_buf[scope_w++ & (SCOPE_N - 1u)] = (int16_t)out[2u * i];
-    click_render(out, n);                               /* the metronome (click.c): the DAC only, not USB */
     for (i = 0; i < n; i++) {
         out[2u * i] *= 1 << OUT_SHIFT;
         out[2u * i + 1u] *= 1 << OUT_SHIFT;
@@ -181,9 +180,6 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
                 if (el * HALF_FRAMES > DEADLINE_TICKS * b)   /* (32 bits: some 70,000 ticks a half) */
                     for (int k = 0; k < (lm_bar ? 6 : 3); ++k) shed_voice_k(1);
             }
-#ifdef FM1_INPUT_LAT
-            kb_out_tick = t0 + (HALF_FRAMES + b) * DAC_TICKS;   /* when this block plays (seq.c kb_lat) */
-#endif
             audio_block(o + 2u * b, CTL);
         }
         fm1_audio_ack_half();

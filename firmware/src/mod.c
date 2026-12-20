@@ -349,16 +349,6 @@ OFS_FN static uint32_t mod_note(track_t *t, uint32_t note, uint32_t vel)
 /* 1.5.6 (#213): TIME on a step of velocity vel, its first note: how late it plays, in samples (0: on time). At most
  * 30 ms, and 7/16 of the step (period: the step's samples), as the longest NUDGE */
 #define MOD_TIME_MAX ((uint32_t)FS * 30u / 1000u)
-static __attribute__((noinline)) uint32_t mod_time(track_t *t, uint32_t note, uint32_t vel, uint32_t period)
-{
-    uint32_t mx = period * 7u / NUDGE_DIV, d;
-    int32_t q;
-    if (!OFS_FAR(mod_has)(t, MD_TIME))
-        return 0;
-    q = clamp(OFS_FAR(mod_at_note)(t, MD_TIME, note, vel, mod_rand()), 0, 32767);
-    d = ((uint32_t)q * MOD_TIME_MAX) >> 15;
-    return d < mx ? d : mx;
-}
 
 /* a MIDI controller for track t (seq.c events_block): CC1 / CC11 / channel aftertouch; CC121 resets them */
 static __attribute__((noinline)) void mod_midi(track_t *t, uint32_t st, uint32_t d1, uint32_t d2)

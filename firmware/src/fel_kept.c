@@ -309,7 +309,6 @@ static void ui_say(const char *a, const char *b)
 static void ui_message(const char *s) { ui_say(s, ""); }
 
 
-static int chain_busy(void) { return chain.running || chain.armed; }
 
 /* Main loop only, with interrupts enabled. PLAY may be consumed between reads;
  * take one coherent snapshot before a flash operation or song preparation. */
@@ -317,21 +316,12 @@ static int transport_busy(void)
 {
     int busy;
     fm1_irq_off();
-    busy = song.playing || chain_busy() || transport_req == 1u || seq_counting();   /* (a count-in: as playing) */
+    busy = song.playing;
     fm1_irq_on();
     return busy;
 }
 
 
-static void step_clear(step_t *st)
-{
-    st->n = 0;
-    st->time = ST_REST;
-    st->flags = 0;
-    st->vel = 0;
-    st->hit = st->acc = 0;
-    st->probability = 0;
-}
 
 
 
@@ -349,13 +339,6 @@ static void step_clear(step_t *st)
 static int param_kept(uint32_t i);
 
 
-static void track_defaults_steps(track_t *t)
-{
-    uint32_t i;
-    motion_reset(t);
-    for (i = 0; i < NSTEP; i++)
-        step_clear(&t->step[i]);
-}
 
 
 /* the track's settings, not the sound's: what a sound load (factory or user preset, an engine jump,
@@ -428,7 +411,6 @@ static void track_defaults(track_t *t)
     uint32_t i;
     for (i = 0; i < P_E0; i++)
         t->p[i] = TP[i].def;
-    track_defaults_steps(t);
 }
 
 static struct { uint8_t on, page, home, layer; } set_later __attribute__((section(".pool")));   /* (.bss as before) */

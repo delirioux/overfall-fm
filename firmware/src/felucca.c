@@ -77,9 +77,6 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
                                                  * path (chip/fm1_cpu1.h fm1_cpu1_retire) stays out of the audio ISR */
 #define C1_WAIT() c1_wait()
 #endif
-#if !FELUCCA_SARDINE                /* (Overfall FM: no key pressure; the scan as before 1.8) */
-#include "keytouch.h"        /* 1.8 AFTERTOUCH: the scan's hooks (MPL-2.0, from fm1-base), before fm1_input.h */
-#endif
 #include "fm1_input.h"
 #include "fm1_timer.h"
 #include "fm1_audio.h"
@@ -109,7 +106,6 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #if FELUCCA_UART
 #include "midi_uart.c"
 #endif
-#include "song_chain.c"
 #include "seq.c"
 #include "audio.c"
 
@@ -130,9 +126,6 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #include "ota_hw.c"
 /* (Overfall FM: Felucca's web editor gone; SysEx frames fall to ota.c, which drops them. The installer's handshake and
  * updates are ota.c's) */
-#endif
-#if !FELUCCA_SARDINE
-#include "keytouch.c"           /* 1.8 AFTERTOUCH: the keys' pressure (MPL-2.0, from fm1-base) */
 #endif
 #include "master.c"              /* the MASTER pot (#137: read before the audio starts) */
 #include "main.c"

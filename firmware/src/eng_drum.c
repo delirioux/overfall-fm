@@ -123,10 +123,6 @@ OFS_FN static uint32_t drum_gm(const int16_t *p, uint32_t note, int32_t *st)
 }
 
 /* ----------------------------------------------------- the grid's lanes --- */
-/* A step's lane hits (step_t.hit / acc, the DRUM grid: SEQ > STEP on a DRUM track) play these GM notes, on any
- * engine: DRUM strikes its lanes, a synth plays the pitches. Each is the designed pitch of
- * its lane (st 0 in DRUM_GM) */
-static const uint8_t DRUM_LANE_NOTE[NLANE] = {36, 38, 39, 42, 46, 45, 37, 56};
 
 /* the lane a note strikes (KIT-proof: a kit plays its own piece inside the lane) */
 OFS_FN static uint32_t drum_lane(uint32_t note)
