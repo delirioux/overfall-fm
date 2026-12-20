@@ -351,11 +351,11 @@ static uint32_t ofs_ages;
 #define OFS_HEAD __builtin_offsetof(ofs_voice_t, b)
 _Static_assert(OFS_HEAD % 4u == 0u && OFS_HEAD * (OFS_POLY10 - OFS_POLY) <= sizeof(((ofs_voice_t *)0)->b), "voices 6..10 in a line");
 static uint8_t ofs_xon[NPART];
-OFS_FN static inline ofs_voice_t *ofs_extra(uint32_t p, uint32_t i)
+OFS_FN static inline __attribute__((always_inline)) ofs_voice_t *ofs_extra(uint32_t p, uint32_t i)
 {
     return (ofs_voice_t *)(void *)((uint8_t *)ENG_MEM(p) + OFS_HEAD * (i - OFS_POLY + 1u));
 }
-OFS_FN static inline int ofs_line(const ofs_patch *pp)    /* its voices need their line */
+OFS_FN static inline __attribute__((always_inline)) int ofs_line(const ofs_patch *pp)    /* its voices need their line */
 {
     return pp->engine == OFE_PM && (opm_str(pp->p.pm.type) || pp->p.pm.type == OPM_BLOWN || opm_nature(pp->p.pm.type));
 }
@@ -458,7 +458,7 @@ OFS_FN static inline const ofs_patch *ofs_patch_of(const track_t *t)
     return ofs_pp((int)(t - trk) % NPART, clamp(t->p[P_E0], 0, OFS_NPATCH - 1));
 }
 
-OFS_FN static inline int ofs_ten(const track_t *t)        /* ten notes: LEAD and CHORDS (parts 0, 1) */
+OFS_FN static inline __attribute__((always_inline)) int ofs_ten(const track_t *t)        /* ten notes: LEAD and CHORDS (parts 0, 1) */
 {
     return t - trk < 2 && !ofs_line(ofs_patch_of(t));
 }
