@@ -559,3 +559,6 @@ EXPORT void web_test_row(uint32_t row, uint32_t dv, uint32_t var, uint32_t pat)
 }
 EXPORT uint32_t web_scopes_on(void) { uint32_t m = 0; for (int p = 0; p < 4; ++p) m |= (uint32_t)(sa_u.scope_on[p] != 0) << p; return m; }   /* (0.8.47) HOME's VIEW */
 EXPORT uint32_t web_chord_root(void) { return sa_g.chord_pc[0]; }
+EXPORT uint32_t web_ml(uint32_t i) { return i < ML_N ? sa_u.ml[i].param | (uint32_t)sa_u.ml[i].cc << 8 | (uint32_t)sa_u.ml[i].part << 16 : 0u; }   /* MIDI LEARN: an entry */
+EXPORT uint32_t web_ml_state(void) { return sa_u.ml_state; }
+EXPORT uint32_t web_da_live(uint32_t p, uint32_t k) { const sa_live *l = &sa_g.s.live[sa_part_layer((int)(p % 3u))]; return k == 0u ? l->level : k == 1u ? l->cut : l->mute; }

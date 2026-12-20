@@ -665,6 +665,14 @@ static void sv_px_cards(sa_ui *u, int row, sv_card *c)
         c[j].name = d[i].unit == PXU_ENUM;         /* (a MODEL's name: whole, in the smaller letters) */
     }
 }
+/* the edits of layer l's slot are this sound's (made on another one: this one's start as made) */
+static void sv_px_own(sa_settings *s, int l)
+{
+    int k = SA_PX_SLOT(s->code[l].part);
+    if (k < 0 || s->px[k].snd == s->code[l].sound) return;
+    memset(s->px[k].v, 0, sizeof s->px[k].v);
+    s->px[k].snd = s->code[l].sound;
+}
 static void sv_px_turn(sa_ui *u, int row, int j, int dd)
 {
     int e = sv_px_eng(u), nd = 0, nr = 0;
@@ -676,15 +684,14 @@ static void sv_px_turn(sa_ui *u, int row, int j, int dd)
     sa_code *c = &s->code[sv_clampi(u->layer, 0, SA_LAYERS - 1)];
     int k = SA_PX_SLOT(c->part);
     if (k < 0) return;
-    if (s->px[k].snd != c->sound) {                /* (edits made on another sound: this one's start as made) */
-        memset(s->px[k].v, 0, sizeof s->px[k].v);
-        s->px[k].snd = c->sound;
-    }
+    sv_px_own(s, sv_clampi(u->layer, 0, SA_LAYERS - 1));
     int b = s->px[k].v[i];
     if (!b) b = sa_px_byte(&d[i], sv_px_preset(c->sound, i));
     s->px[k].v[i] = (uint8_t)sv_clampi(b + dd, 1, sa_px_top(&d[i]));
     u->force = true;
 }
+static int sv_ml_count(const sa_ui *u);
+static void sv_ml_text(const sa_ui *u, int i, char *o, int max);
 static void sv_cards_of(sa_ui *u, sv_card *c)
 {
     sa_groove *g = u->g;
@@ -929,8 +936,13 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
                 if (ch) sv_fmt_int(a + 3, ch);
                 sv_card_txt(&c[i], i ? "IN" : "OUT", ch ? a : i ? "ANY" : "OFF", ch ? (ch - 1) * 1000 / 15 : 0, !i && !ch);
             }
-            sv_card_off(&c[2]);
-            sv_card_off(&c[3]);
+            int n = sv_ml_count(u);                /* KNOB 3 LEARN, KNOB 4 what is learned (SEQ clears the one shown) */
+            sv_card_txt(&c[2], "LEARN", "START >", -1, false);
+            if (!n) { sv_card_off(&c[3]); return; }
+            char a[8];
+            sv_fmt_int(a, u->ml_sel >= 0 ? u->ml_sel + 1 : n);
+            if (u->ml_sel >= 0) { char b[4]; sv_cat(a, "/", sizeof a); sv_fmt_int(b, n); sv_cat(a, b, sizeof a); }
+            sv_card_txt(&c[3], "LINKS", a, u->ml_sel < 0 ? 0 : (u->ml_sel + 1) * 1000 / n, false);
             return;
         }
         {   /* Overfall's looks (tools/gen_ui_palettes.py), named short enough for the card */
@@ -1308,6 +1320,8 @@ static void sv_draw_foot(sa_ui *u)
     } else if (u->page == SV_PG_SETS) {
         static const char *const ACT[SV_SA_ACTS] = {"SEQ: PLAY IT", "SEQ: SAVE INTO IT", "SEQ: CLEAR", "SEQ: NEW SONG", "SEQ: COMPOSE"};
         sv_cpy(r, g->set_next && !u->arm_chain ? "IN ON THE 1" : ACT[sv_wrap(u->set_act, SV_SA_ACTS)], sizeof r);
+    } else if (u->page == SV_PG_MENU && u->menu2 && !u->menu3 && u->ml_sel >= 0) {
+        sv_cpy(r, "SEQ: CLEAR IT", sizeof r);
     } else if (sv_add_on(u)) {                     /* (Overfall FM) SEQ enters: here it adds, armed it deletes */
         sv_cpy(r, "SEQ: ADD", sizeof r);
     } else if (u->del_arm) {
@@ -1327,6 +1341,7 @@ static void sv_draw_foot(sa_ui *u)
     } else if (u->page == SV_PG_MIXER) {
         sv_cpy(r, u->mixmute == 5 ? "GLO: BACK" : u->mixmute == 4 ? (u->g->set_next && !u->arm_chain ? "IN ON THE 1" : u->g->playing && sa_build_peek(u->g) >= 0 ? "SEQ: NEXT IN" : "SEQ: SET IT UP") : u->mixmute == 3 ? (u->g->set_next && !u->arm_chain ? "IN ON THE 1" : "SEQ: A NEW GROOVE") : "GLO: STYLE", sizeof r);
     }
+    if (u->ml_state) sv_cpy(r, u->ml_state == ML_PICK ? "LEARN: TURN A KNOB" : "LEARN: MOVE IT", sizeof r);
     uint32_t sig = sv_hash(sv_hash((uint32_t)(now + 1) * 7u + (uint32_t)g->playing * 3u + ux.gen * 11u +
                                    (uint32_t)u->fx * 101u + (uint32_t)np * 1009u, l), r);
     if (!u->force && sig == u->sig_foot)
@@ -1340,7 +1355,7 @@ static void sv_draw_foot(sa_ui *u)
     for (int i = 0; i < np; ++i)                   /* the layer's pages: the one open lit */
         cv_rect(6 + lw + i * 7, 22, 4, 4, i == u->fx ? T_ACCENT : T_LINE);
     int32_t yb = 17 + AF_M_CAP_Y + AF_M_CAP_H - AF_S_CAP_Y - AF_S_CAP_H;
-    if (r[0]) cv_text_r(230, yb, &AF_S, r, sa_pending(g) || g->set_next || u->rec ? T_ACCENT : T_MID, T_BG);
+    if (r[0]) cv_text_r(230, yb, &AF_S, r, sa_pending(g) || g->set_next || u->rec || u->ml_state ? T_ACCENT : T_MID, T_BG);
     cv_blit(0, SV_FOOT_Y);
 }
 
@@ -1633,7 +1648,11 @@ static void sv_panel_midi(sa_ui *u)
             cv_text_r(i ? 226 : 164, y + 2, &AF_M, a, !n ? T_DIM : lit ? T_ACCENT : in ? T_THEME : T_DIM, bg);
         }
     }
-    sv_label(10, 104, "IN ANY: PLAYS WHILE PICKED", T_DIM);
+    if (u->ml_sel >= 0 && u->ml_sel < sv_ml_count(u)) {
+        char t[40];
+        sv_ml_text(u, u->ml_sel, t, sizeof t);
+        sv_label(10, 104, t, T_ACCENT);
+    } else sv_label(10, 104, "IN ANY: PLAYS WHILE PICKED", T_DIM);
 }
 
 static void sv_panel_sessions(sa_ui *u)         /* (Overfall FM, as Overfall's MENU > SESSIONS) a row each */
@@ -3715,6 +3734,7 @@ void sv_init(sa_ui *u, sa_groove *g)
     u->layer = -1;
     u->dhold = -1;                                 /* (DRUM EDIT: no step held) */
     u->bn_step = -1;                               /* (DIAG's BENCH: none) */
+    u->ml_sel = -1;
     u->hot = -1;
     u->batt = 3;
     u->pv_layer = -1;
@@ -3886,6 +3906,7 @@ static void sv_track_inout(sa_ui *u, int t, bool in)
         sa_track_remove(g, t);
     }
     SV_UNLOCK();
+    if (!in) sv_ml_drop(u, SV_TK_PART[t], -1);
     u->trk_req = (uint8_t)((in ? 0x80u : 0u) | (unsigned)(t + 1));   /* (the glue: the CHAIN's patterns as well) */
     sv_cpy(m, sv_vname(u, SV_TK_VIEW[t]), sizeof m);
     sv_cat(m, in ? (g->playing ? " IN, ON THE 1" : " IN") : " OUT", sizeof m);
@@ -4110,6 +4131,7 @@ void sv_knob(sa_ui *u, int k, int d)
     sv_snap_note(u, &w);
     sv_un_note(u);
 }
+#include "sa_learn.h"
 static void sv_knob_i(sa_ui *u, int k, int d)
 {
     sa_groove *g = u->g;
@@ -4191,6 +4213,10 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         sv_card c[4];
         sv_cards_of(u, c);
         if (c[i].off) return;
+    }
+    if (u->ml_state) {                             /* (LEARN armed: the knob is picked, not turned) */
+        if (u->page == SV_PG_MENU || u->page == SV_PG_START) sv_ml_off(u, "LEARN: OFF");
+        else { sv_ml_pick(u, i); return; }
     }
     u->hot = i;
     u->hot_ms = 700;
@@ -4420,7 +4446,10 @@ static void sv_knob_i(sa_ui *u, int k, int d)
                 }
                 u->midi_in[p] = (uint8_t)v;
                 u->changed = true;
-            }
+            } else if (i == 2) {
+                if (d > 0) sv_ml_arm(u);
+            } else u->ml_sel = sv_clampi(u->ml_sel + d, -1, sv_ml_count(u) - 1);
+            u->force = true;
             return;
         }
         if (i == 0) {
@@ -4716,12 +4745,14 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             u->home_ms = 0;
         } else if (u->home_down) {
             u->home_down = false;
+            if (u->ml_state && u->home_ms < SV_MENU_HOLD_MS) { sv_ml_off(u, "LEARN: OFF"); return; }
             if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_START && u->start_held) {   /* (Overfall FM) then MENU */
                 u->start_held = false;
                 sv_goto(u, SV_PG_MENU);
                 u->menu2 = u->menu3 = u->menu4 = u->menu5 = u->menu6 = false;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu2) {   /* MENU: HOME its next page */
                 u->menu2 = true;
+                u->ml_sel = -1;
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu3) {   /* (Overfall FM) SYSTEM */
                 u->menu3 = true;
@@ -4814,6 +4845,10 @@ static void sv_button_i(sa_ui *u, int b, bool down)
     switch (b) {
     case SV_B_SEQ:                                 /* drop what waits; on STYLE: a fresh groove in it */
         if (u->page == SV_PG_START) { sv_start_go(u); break; }   /* (Overfall FM) the start page: go */
+        if (u->page == SV_PG_MENU && u->menu2 && !u->menu3) {   /* MIDI: SEQ clears the learned one shown */
+            if (u->ml_sel >= 0 && u->ml_sel < sv_ml_count(u)) { sv_ml_cut(u, u->ml_sel); sv_msg(u, "CLEARED"); }
+            break;
+        }
         if (u->page == SV_PG_MENU && u->menu4) {   /* (Overfall FM) SESSIONS: SEQ loads or saves the one picked */
             if (!u->ss_act && u->ss_slot < 0) {    /* (Overfall FM) THE DEMO: Overfall's, made again (sa_fw.c) */
                 u->req_act = SV_SA_DEMO;

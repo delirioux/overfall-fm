@@ -176,6 +176,40 @@ const nor = new Uint8Array(w.memory.buffer, w.web_nor(), w.web_nor_size()).slice
     w.web_buttons(1 << B.SEQ); run(1.3); w.web_buttons(0); run(1);
     check("HOME, SEQ held: GENERATE, a new groove", w.web_da_groove() !== a0);
   }
+  {   // MIDI LEARN: MENU > MIDI's KNOB 3, the knob, the controller; on channel 8 (none of its own)
+    if (w.web_playing()) press(B.PLAY);
+    const midi = () => { w.web_buttons(1 << B.HOME); run(0.8); w.web_buttons(0); run(0.1); press(B.HOME); press(B.HOME); run(0.1); };
+    const cc = (c, v) => { w.web_midi(0xB7, c, v); run(0.1); };
+    press(B.HOME); w.web_enc(EN.PRESETS, -10); run(0.1);
+    midi(); w.web_enc(EN.K3, 1); run(0.1);
+    const armed = w.web_ml_state();
+    w.web_enc(EN.PRESETS, 2); run(0.1);                      // BASS
+    const l0 = w.web_da_live(2, 0);
+    w.web_enc(EN.K2, 1); run(0.1);                           // its LEVEL: picked, not turned
+    const still = w.web_da_live(2, 0) === l0 && w.web_ml_state() === 2;
+    cc(64, 127); cc(64, 0); cc(21, 90);                      // (the pedal is never learned)
+    check(`MIDI LEARN: a knob picked, a controller on it (${armed} ${w.web_ml(0).toString(16)})`,
+          armed === 1 && still && w.web_ml(0) === (1 | 21 << 8 | 2 << 16) && w.web_ml_state() === 0);
+    cc(21, 0); const lo = w.web_da_live(2, 0); cc(21, 127); const hi = w.web_da_live(2, 0);
+    check(`MIDI LEARN: CC 21 turns BASS' LEVEL (${lo} ${hi})`, lo === 0 && hi === 100);
+    press(B.HOME); cc(7, 64); const l7 = w.web_da_live(2, 0); cc(74, 127); cc(74, 64);
+    check(`CC 7 and 74 turn the picked track's LEVEL and CUTOFF (${l7} ${w.web_da_live(2, 1)})`, l7 === 50 && w.web_da_live(2, 1) === 50);
+    cc(7, 89);                                               // (as it was)
+    run(5);
+    const nor2 = new Uint8Array(w.memory.buffer, w.web_nor(), w.web_nor_size()).slice(), kept = w.web_ml(0);
+    const w0 = w;
+    w = (await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: stub })).instance.exports;
+    w._initialize();
+    new Uint8Array(w.memory.buffer, w.web_nor(), w.web_nor_size()).set(nor2);
+    w.web_boot(); run(0.5);
+    check("MIDI LEARN: kept over power-off", w.web_ml(0) === kept && !w.web_ml(1));
+    w = w0;
+    midi(); w.web_enc(EN.K4, 1); run(0.1); press(B.SEQ); run(0.1);
+    check("MIDI LEARN: SEQ clears the one shown", !w.web_ml(0));
+    w.web_buttons(1 << B.HOME); run(0.8); w.web_buttons(0); run(0.1);
+    w.web_enc(EN.PRESETS, -10); run(0.1); press(B.SEQ); run(0.1);   // HOME again
+    w.web_enc(EN.PRESETS, -10); run(0.1);
+  }
   // (0.8.35) an in-key kit (HYPNO): the kick on each bar's chord root
   {
     w.web_test_kit(20); run(0.2);

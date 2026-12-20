@@ -389,7 +389,7 @@ static void sa_audio_post(int32_t *out, uint32_t n)
                                                               * object; SAS1..SAS3 ones are not read) */
 #define SA_REC_MAGIC 0x32524153u                             /* "SAR2": 0.2..0.5's groove, moved into set 1 once */
 typedef struct { uint32_t magic, boots; uint8_t look, pad[3]; sv_song song; uint8_t midi_ch[4], midi_ok, snap, clock, play;
-                 uint8_t midi_ch2[2], midi_in[6], demo, more[3]; } sa_prefs;   /* (song, then MIDI: appended, 0 in older ones; midi_ch2 ARP's and SFX's, midi_ok 3) */
+                 uint8_t midi_ch2[2], midi_in[6], demo, more[3]; sv_ml ml[ML_N]; } sa_prefs;   /* (song, then MIDI: appended, 0 in older ones; midi_ch2 ARP's and SFX's, midi_ok 3) */
 #define SA_PREFS_OLD 12u                                     /* (0.7's: no song) */
 typedef struct { uint32_t magic; uint16_t size, ver; sa_settings s; } sa_record;
 #define SA_SET_PER 2u                                        /* sets to an object (Overfall FM 0.6: two, a set's room
@@ -722,6 +722,7 @@ static void sa_prefs_save(void)
         memcpy(sa_pref.midi_ch, sa_u.midi_ch, sizeof sa_pref.midi_ch);
         memcpy(sa_pref.midi_ch2, sa_u.midi_ch + 4, sizeof sa_pref.midi_ch2);
         memcpy(sa_pref.midi_in, sa_u.midi_in, sizeof sa_pref.midi_in);
+        memcpy(sa_pref.ml, sa_u.ml, sizeof sa_pref.ml);      /* (MIDI LEARN) */
         sa_pref.snap = sa_g.snap;                            /* (0.8.37: was a pad byte, 0: OFF) */
         sa_pref.pad[0] = sa_u.loadm;                         /* (Overfall FM: the tracks' LOAD meters; 0: OFF) */
         sa_pref.pad[1] = (uint8_t)(sa_u.msg_s + 1u);         /* (MESSAGES' time + 1; 0: never set, 1.5 s) */
@@ -1555,6 +1556,7 @@ static void sa_fw_init(void)
     if (sa_pref.midi_ok == 3)
         for (int k = 0; k < 2; ++k) sa_u.midi_ch[4 + k] = (uint8_t)(sa_pref.midi_ch2[k] > 16 ? 0 : sa_pref.midi_ch2[k]);
     for (int k = 0; k < SA_PARTS; ++k) sa_u.midi_in[k] = (uint8_t)(sa_pref.midi_in[k] > 16 ? 0 : sa_pref.midi_in[k]);
+    sv_ml_load(&sa_u, sa_pref.ml);                           /* MIDI LEARN's table, what is possible in it */
     sa_u.clock_ext = sa_pref.clock == 1;                     /* CLOCK as kept, INT by default */
     if (sa_pref.play & 0x80u) {                              /* (1.0.4) EVOLVE as it was at power-off */
         sa_g.s.evolve = (uint8_t)(((sa_pref.play >> 2) & 3u) % SA_EVOLVES);
@@ -1626,6 +1628,9 @@ static void sa_instr_carry(void)
     uint16_t m = sa_u.instr_chg, mx = sa_u.mix_chg | sa_g.set_chg;
     uint8_t hm = sa_g.harm_chg;
     if (m | mx | hm) sa_evolve_stale(&sa_g);                 /* (you changed something: EVOLVE's next turn written with it) */
+    for (int l = 0; l < SA_LAYERS; ++l)                      /* (another engine: the CCs learned on the old one's knobs go) */
+        if (((m >> l) & 1u) && sa_g.s.code[l].type == SA_T_SYNTH)
+            sv_ml_drop(&sa_u, sa_g.s.code[l].part, sas_of_engine(sa_g.s.code[l].sound));
     sa_u.instr_chg = sa_u.mix_chg = 0;
     sa_g.set_chg = 0;
     sa_g.harm_chg = 0;
@@ -2101,6 +2106,49 @@ static void sa_midi_pc_poll(void)
         sv_program(&sa_u, p, n - 1);
     }
 }
+/* MIDI LEARN (sa_learn.h), and the standard CC 7 (LEVEL) and 74 (CUTOFF): noted here, in the audio's interrupt; the main
+ * loop turns the setting (sa_ml_poll), so the screen, the saving and UNDO go by it. 1: taken */
+static volatile uint8_t sa_cc_in[SA_PARTS][2];               /* (by part: LEVEL, CUTOFF: the value | 0x80; 0 none) */
+static int sa_ml_in(uint32_t ch, uint32_t cc, uint32_t v)
+{
+    int hit = 0;
+    if (sa_u.ml_state && ml_free_cc((int)cc)) {              /* (LEARN armed: it moves nothing meanwhile) */
+        if (sa_u.ml_state == ML_WAIT) sa_u.ml_heard = (uint16_t)(v << 8 | (cc + 1u));
+        return 1;
+    }
+    for (uint32_t i = 0; i < ML_N && sa_u.ml[i].param; ++i) {
+        uint16_t bit = (uint16_t)(1u << i);
+        if (sa_u.ml[i].cc != cc) continue;
+        hit = 1;
+        if (sa_u.ml[i].param != ML_MUTE) sa_u.ml_pend |= bit;
+        else if (v >= 64u && sa_u.ml_last[i] < 64u) sa_u.ml_press ^= bit;   /* (a press flips it, the release nothing) */
+        sa_u.ml_last[i] = (uint8_t)v;
+    }
+    if (hit || (cc != 7u && cc != 74u)) return hit;
+    int p = sa_midi_part(ch);
+    if (p < 0 || p >= SA_PARTS || (cc == 74u && p == SA_PART_DRUMS)) return 0;
+    sa_cc_in[p][cc == 74u] = (uint8_t)(v | 0x80u);
+    return 1;
+}
+static void sa_ml_poll(void)
+{
+    uint8_t last[ML_N], in[SA_PARTS][2];
+    fm1_irq_off();
+    uint16_t pend = sa_u.ml_pend, press = sa_u.ml_press, heard = sa_u.ml_heard;
+    sa_u.ml_pend = sa_u.ml_press = sa_u.ml_heard = 0;
+    for (int i = 0; i < ML_N; ++i) last[i] = sa_u.ml_last[i];
+    for (int p = 0; p < SA_PARTS; ++p)
+        for (int k = 0; k < 2; ++k) { in[p][k] = sa_cc_in[p][k]; sa_cc_in[p][k] = 0; }
+    fm1_irq_on();
+    if (heard) sv_ml_bind(&sa_u, (heard & 255) - 1, heard >> 8);
+    for (int i = 0; i < ML_N; ++i)
+        if (((pend | press) >> i) & 1u) sv_ml_turn(&sa_u, &sa_u.ml[i], last[i]);
+    for (int p = 0; p < SA_PARTS; ++p)
+        for (int k = 0; k < 2; ++k) {
+            const sv_ml m = {0, (uint8_t)p, (uint8_t)(k ? ML_CUT : ML_LEVEL), 0, 0};
+            if (in[p][k]) sv_ml_turn(&sa_u, &m, in[p][k] & 127);
+        }
+}
 /* a controller: the pedal (64), all sound off (120), reset (121), all notes off (123: the keys', the pedal keeps its own);
  * 1: taken (123: Felucca's would end the groove's notes on the track too) */
 static int sa_midi_in_cc(uint32_t ch, uint32_t cc, uint32_t v)
@@ -2361,6 +2409,7 @@ static void sa_frame(void)
         }
     }
     sa_midi_pc_poll();
+    sa_ml_poll();
     sa_instr_carry();
     sa_song();
     sa_demo();
@@ -2420,7 +2469,7 @@ static void sa_frame(void)
         if (sa_g.s.look != sa_pref_look || memcmp(&sa_u.song, &sa_pref.song, sizeof sa_u.song) ||
             memcmp(sa_u.midi_ch, sa_pref.midi_ch, sizeof sa_pref.midi_ch) ||
             memcmp(sa_u.midi_ch + 4, sa_pref.midi_ch2, sizeof sa_pref.midi_ch2) || sa_pref.midi_ok != 3 ||
-            memcmp(sa_u.midi_in, sa_pref.midi_in, sizeof sa_pref.midi_in) ||
+            memcmp(sa_u.midi_in, sa_pref.midi_in, sizeof sa_pref.midi_in) || memcmp(sa_u.ml, sa_pref.ml, sizeof sa_pref.ml) ||
             sa_g.snap != (sa_pref.snap == 1) ||
             sa_u.clock_ext != (sa_pref.clock == 1) || sa_play_bits() != sa_pref.play || sa_demo_byte() != sa_pref.demo)
             sa_prefs_save();
