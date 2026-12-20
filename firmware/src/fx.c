@@ -1026,8 +1026,7 @@ OFS_FN static void mix_part_i(track_t *t, uint32_t n SM_DECL)
 #endif
         t->tail = t->p[P_ITYPE] ? 64 : 16;              /* blocks of DIST / INSERT state to run out after the last
                                                          * voice (the INSERT's: 46 ms, a flanger's feedback) */
-    else if ((!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE]) || !--t->tail) && !slicer_busy(t)) {
-        OFS_FAR(slicer_track)(t, 0, n);                          /* (the SLICER's step clock runs on) */
+    else if (!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE]) || !--t->tail) {
         if (t->ins_run && !t->p[P_ITYPE])
             OFS_FAR(ins_rest)(t);                                /* TYPE OFF while silent: no fade-out left for the next note */
         if (MOD(t).on)
@@ -1038,7 +1037,6 @@ OFS_FN static void mix_part_i(track_t *t, uint32_t n SM_DECL)
     track_dist(t, b, n);
     if (t->p[P_ITYPE] | t->ins_run)
         OFS_FAR(track_insert)(t, b, n);                          /* the INSERT (1.5): off, nothing */
-    OFS_FAR(slicer_track)(t, b, n);                              /* slicer.c: before the level, pan and sends */
     if ((pf.mute >> (t - trk)) & 1u)
         OFS_FAR(perf_mute)((uint32_t)(t - trk), b, n);           /* perform.c: a black key in the FX layer */
     {                                                  /* (the mix's values read after the calls: none is held over
