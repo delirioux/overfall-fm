@@ -300,6 +300,11 @@ static const ofs_xp OFS_XP[] = {
     {125, {0, 0, 70, 0, 0, 0}, 0, 0, 0, 15, 48, 128, 30, 0},      /* GOSPEL ORGAN: 2 2/3' and 1', the rotor */
     {144, {9, 50, 45, 42, 85, 210}, 0, 0, 8, 0, 0, 0, 0, 0},       /* BRASS LEAD: a french horn's start */
     {398, {0, 0, 0, 0, 0, 0}, 0, 0, 45, 0, 0, 0, 0, 0},   /* SLAP: the thumb */
+    {202, {1, 2, 0, 0, 0, 0}, 20, 0, 0, 0, 8, 16, 60, 0},   /* DARK DRONE TAPE: an octave under it */
+    {276, {1, 4, 0, 0, 0, 0}, 15, 0, 0, 0, 32, 48, 34, 0},   /* BRIGHT DRONE TAPE: its octave and twelfth over it */
+    {313, {1, 2, 0, 0, 0, 0}, 25, 0, 0, 0, 64, 96, 26, 0},   /* COLD DRONE TAPE: high and thin over it, as glass */
+    {350, {3, 3, 0, 0, 0, 0}, 45, 0, 0, 0, 24, 32, 22, 0},   /* DREAMY DRONE TAPE: a fifth in it, it breathes */
+    {387, {1, 45, 0, 0, 0, 0}, 70, 0, 0, 0, 8, 24, 26, 0},   /* HARD DRONE TAPE: it throbs */
     {399, {14, 50, 35, 45, 30, 110}, 0, 0, 0, 0, 0, 0, 0, 0},   /* FRETLESS: slides in, sings */
     {403, {0, 0, 0, 0, 0, 0}, 0, 0, 40, 0, 16, 32, 30, 9},        /* PIANO */
     {404, {0, 0, 0, 0, 0, 0}, 0, 0, 0, 9, 64, 128, 45, 0},   /* FULL ORGAN: the rotor fast at once, 2' and 1' */
@@ -315,6 +320,7 @@ static const ofs_xp OFS_XP[] = {
     {504, {13, 58, 16, 14, 25, 70}, 0, 2, 10, 0, 0, 0, 0, 0},   /* DISCO STRINGS: the bite, vibrato */
     {510, {3, 120, 10, 0, 0, 0}, 70, 0, 0, 0, 0, 0, 0, 0},   /* ROBOT CHOIR */
     {526, {17, 58, 22, 18, 30, 90}, 0, 18, 24, 0, 0, 0, 0, 1},   /* SOLO VIOLIN: the hair's rasp, its bite */
+    {539, {5, 55, 25, 12, 25, 45}, 35, 3, 6, 0, 0, 0, 0, 0},   /* HARMONICA: the hand's tremolo */
     {527, {16, 52, 28, 22, 40, 130}, 0, 6, 12, 0, 0, 0, 0, 0},   /* VIOLA */
 };
 #define OFS_NXP ((int)(sizeof OFS_XP / sizeof OFS_XP[0]))
