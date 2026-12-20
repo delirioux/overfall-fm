@@ -678,12 +678,15 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, -18);
     sv_knob(&ui, SV_K2, -20);
     sv_knob(&ui, SV_K3, -10);
-    {   /* GLIDE: on BASS, MANUAL's KNOB 4; not on a CHORDS track */
-        fx_to(SVP_HAND);
+    {   /* GLIDE: on BASS, INSTRUMENT's KNOB 4, no longer MANUAL's; not on a CHORDS track */
         sv_card cc[4];
+        fx_to(SVP_HAND);
+        sv_cards_of(&ui, cc);
+        CHECK(cc[3].off, "MANUAL: no KNOB 4");
+        fx_to(SVP_INSTR);
         g.s.glide[SA_L_BASS] = 0;
         sv_cards_of(&ui, cc);
-        CHECK(!cc[3].off && !strcmp(cc[3].label, "GLIDE") && !strcmp(cc[3].val, "OFF"), "MANUAL: GLIDE, OFF");
+        CHECK(!cc[3].off && !strcmp(cc[3].label, "GLIDE") && !strcmp(cc[3].val, "OFF"), "INSTRUMENT: GLIDE, OFF");
         sv_knob(&ui, SV_K4, 10);
         CHECK(g.s.glide[SA_L_BASS] == 20 && sa_glides(&g.s, SA_L_BASS) && !sa_glides(&g.s, SA_PART_ARP), "GLIDE 20 (%d)", g.s.glide[SA_L_BASS]);
         shot("07_bass_glide");

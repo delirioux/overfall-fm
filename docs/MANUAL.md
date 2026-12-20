@@ -99,7 +99,7 @@ The brass, the winds and the solo strings play like players: they slide into a n
 only when you hold it. Over MIDI, brass and winds get brighter as you play harder. For a solo that really sounds like one
 player, turn up GLIDE a little: one note at a time, each sliding into the next.
 
-**GLIDE** (portamento) is KNOB 4 on the MANUAL page, a track's last, for BASS, LEAD and PLUCK. OFF: every note starts on
+**GLIDE** (portamento) is KNOB 4 on the INSTRUMENT page, for BASS, LEAD and PLUCK. OFF: every note starts on
 its pitch. Turned up, the track plays one note at a time and slides from each to the next; higher is slower, up to a
 second. It works on the keys, over MIDI and in the pattern.
 

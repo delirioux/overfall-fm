@@ -1127,6 +1127,10 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         sv_card_txt(&c[1], "KIND", SAS_KIND[kd], kd * 1000 / (SAS_KINDS - 1), false);
         sv_card_txt(&c[2], "MOOD", SAS_MOOD[md], md * 1000 / (SAS_MOODS - 1), false);
         sv_card_off(&c[3]);
+        if (u->view != SV_V_DRUMS && sa_glides(s, lc->part)) {   /* (Overfall FM) GLIDE */
+            if (s->glide[lc->part]) sv_card_num(&c[3], "GLIDE", s->glide[lc->part], 0, 100);
+            else sv_card_txt(&c[3], "GLIDE", "OFF", 0, false);
+        }
         break;
     }
     case SVP_SPACE: case SVP_MOVE: {               /* (Overfall FM) Siren Space: the place, the movement */
@@ -1165,10 +1169,6 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         } else sv_card_off(&c[1]);                 /* (TYPE: the INSTRUMENT page's KIND) */
         sv_card_txt(&c[2], "MUTE", v->mute ? "ON" : "OFF", -1, false);
         sv_card_off(&c[3]);
-        if (u->view != SV_V_DRUMS && sa_glides(s, lc->part)) {   /* (Overfall FM) GLIDE */
-            if (s->glide[lc->part]) sv_card_num(&c[3], "GLIDE", s->glide[lc->part], 0, 100);
-            else sv_card_txt(&c[3], "GLIDE", "OFF", 0, false);
-        }
         break;
     case SVP_KIT:
         sv_card_txt(&c[0], "KIT", sa_kit_name(s->kit), s->kit * 1000 / (SA_KITS - 1), false);
@@ -4604,6 +4604,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
     case SVP_INSTR:                                /* (KIND, MOOD: the list only) */
         if (i == 0) sv_sound_turn(u, 3, d);
         else if (i < 3) sv_ins_turn(u, l, i == 2, d);
+        else if (u->view != SV_V_DRUMS && sa_glides(s, sv_live(u)->part)) SV_ADJ(s->glide[sv_live(u)->part], 2, 0, 100);
         break;
     case SVP_SPACE: case SVP_MOVE: {               /* (Overfall FM) Siren Space, at once */
         int p = sv_track_part(u);
@@ -4631,7 +4632,6 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         if (i == 0) v->hand = (uint8_t)(d > 0);
         else if (i == 1 && u->view == SV_V_DRUMS) SV_ADJ(v->env, 2, 0, 100);   /* (a drum: ACCENT) */
         else if (i == 2) sa_mute(g, l, d > 0);
-        else if (u->view != SV_V_DRUMS && sa_glides(s, sv_live(u)->part)) SV_ADJ(s->glide[sv_live(u)->part], 2, 0, 100);
         break;
     case SVP_KIT:
         if (i == 0) { s->kit = (uint8_t)sv_clampi(s->kit + d, 0, SA_KITS - 1); u->instr_chg |= 0x8000u; }
