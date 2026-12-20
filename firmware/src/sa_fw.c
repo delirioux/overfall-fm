@@ -1087,16 +1087,6 @@ static void sa_apply_own(int16_t *p, const preset_t *pr)
     for (int i = 0; i < 4; i++)
         p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
 }
-static void sa_fm6_load(track_t *t, const uint8_t *packed)
-{
-    uint32_t tr = (uint32_t)(t - trk) % NTRK;
-    uint8_t v[FP_SIZE + 1u];
-    fm6_unpack(packed, v);
-    fm6_set_patch(tr, v);
-    t->p[P_E7] = FM6_OWN;
-    fm6_slot[tr] = FM6_OWN;
-    fm6_own_ok &= (uint8_t)~(1u << tr);
-}
 /* a synth part's sound: the engine, its preset, Overfall FM's own over it; what CUTOFF, ENV and DRIVE move from */
 static void sa_load_synth(uint32_t part, int sound)
 {
@@ -1105,10 +1095,8 @@ static void sa_load_synth(uint32_t part, int sound)
         int e = sas_of_engine(sound);
         if (part < NPART) lm_eng[part] = (uint8_t)(e >= 0 && e < LM_DR ? e : LM_AN);
     }
-    undo_depth++;                                            /* (no undo copy of Overfall FM's loads) */
     set_engine_of(&trk[part], snd->engine);
     apply_preset_to(&trk[part], snd->preset);
-    undo_depth--;
     fm1_irq_off();
     if (snd->engine == SAS_OF)                               /* (Overfall FM) OVERFALL: which of Overfall's sounds */
         trk[part].p[P_E0] = (int16_t)snd->ofs;
@@ -1120,8 +1108,6 @@ static void sa_load_synth(uint32_t part, int sound)
         for (unsigned k = 0; k < sizeof TAME / sizeof TAME[0]; ++k)
             if (sound == sas_find(TAME[k])) trk[part].p[P_E0 + 1] = 12;
     }
-    if (snd->fm6)
-        sa_fm6_load(&trk[part], snd->fm6);
     int vib = snd->vib;                                      /* (0.8.23) a lead's vibrato: in after a third of a second */
     static const char *const VIB1[] = {"FLUTE", "WHISTLE", "AIR LEAD", "VOX LEAD"};
     for (unsigned k = 0; !vib && k < sizeof VIB1 / sizeof VIB1[0]; ++k)
@@ -1205,10 +1191,8 @@ static void sa_apply(void)
         s = &sa_swept;
     }
     if (!sa_drums_ready) {
-        undo_depth++;
         set_engine_of(&trk[SA_PART_DRUMS], SAS_DRUM);
         apply_preset_to(&trk[SA_PART_DRUMS], 0u);
-        undo_depth--;
         sa_drums_ready = 1;
         sa_applied_sig = 0;
     }
@@ -1367,8 +1351,6 @@ static void sa_nx_swap(void *ctx)                        /* the audio, at the ba
  * struck again every 64: a ringing one not ended); the time a half, average and worst. The groove stopped, the output
  * silent, no gate, no SHED; after it the tracks' sounds loaded again ---- */
 #define SA_BN_N SV_BN_N
-static const char *const SA_BN_NAME[SA_BN_N] = {"IDLE", "AN 1", "AN 4", "FM 1", "FM 4", "PHYS 1", "PHYS 4", "WAVE 1",
-                                                 "WAVE 4", "TAPE 1", "TAPE 4", "DRUMS", "AN 12", "ALL", "AN 10", "FM 10"};
 static struct { uint8_t ph; uint32_t t0, hit, dr; } sa_bn;
 static void sa_bn_notes(bool on)                         /* the case's notes, struck (or let go) */
 {
@@ -1527,8 +1509,6 @@ static void sa_fw_init(void)
     uint32_t i;
     for (i = 0; i < G_COUNT; i++)
         song.g[i] = GP[i].def;
-    undo_depth++;
-    fm6_init();
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         track_defaults(t);
@@ -1537,7 +1517,6 @@ static void sa_fw_init(void)
         t->engine = t->eng_req;
         track_defaults_steps(t);                             /* (Felucca's sequencer stays empty) */
     }
-    undo_depth--;
     song.sel = 0;
     song.master_q12 = 2048;
     sa_init(&sa_g, (float)FS);

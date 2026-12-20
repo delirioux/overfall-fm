@@ -49,11 +49,6 @@ enum { BM_NONE, BM_LOOP, BM_TAPE, BM_FRZ };
 #define PH_ST 4u                              /* PHASER (the INSERT's): all-pass stages (two notches, the classic pedal's) */
 #define THR_SLOPE 64                          /* REV / ECHO THROW: the sends' glide a sample, Q15 (11.6 ms end to end) */
 #define THR_FB 22938                          /* ECHO THROW: the delay's feedback while held at least this, Q15 (0.7) */
-
-/* the white keys' effects by default (1.1.5's, then 1.5.1's REV THROW and ECHO THROW on D5
- * and E5; PF_N: none) */
-static const uint8_t PF_DEF[PF_KEYS] = {PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_N, PF_N,
-                                        PF_N, PF_N, PF_RTHR, PF_ETHR, PF_N, PF_N};
 static volatile uint8_t perf_map[PF_KEYS] = {PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_N,
                                              PF_N, PF_N, PF_N, PF_RTHR, PF_ETHR, PF_N, PF_N};
                                       /* main: white key p's effect (PF_N none), from the settings (ui_layer.c) */

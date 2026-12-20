@@ -68,7 +68,6 @@ static void settings_save(void);              /* project.c: flash copy (FELUCCA_
  * retired bold field as HOLD_TAG | index; any other value there (0 or 1 from older firmware) is the default */
 #define HOLD_TAG 0x484C4400u
 #define HOLD_DEF 1u
-static const uint16_t HOLD_MS[4] = {300, 400, 500, 600};
 static uint8_t settings_hold = HOLD_DEF;
 static uint32_t hold_from_stored(uint32_t v) { return (v & ~3u) == HOLD_TAG ? v & 3u : HOLD_DEF; }
 static uint32_t hold_to_stored(uint32_t old, uint32_t i)
@@ -84,8 +83,6 @@ static uint32_t hold_to_stored(uint32_t old, uint32_t i)
  * firmware) is DIM HI. LEDS_MENU: the menu's order, darkest first */
 #define LEDS_TAG 0x4C454400u                    /* "LED" */
 enum { LEDS_DIM, LEDS_INV, LEDS_OFF, LEDS_DIM_LO, LEDS_COUNT };
-static const uint8_t LEDS_MENU[LEDS_COUNT] = {LEDS_OFF, LEDS_DIM_LO, LEDS_DIM, LEDS_INV};
-static const char *const LEDS_NAME[LEDS_COUNT] = {"DIM HI", "INV", "OFF", "DIM LO"};
 static uint8_t settings_leds = LEDS_DIM;
 static uint32_t leds_from_stored(uint32_t v) { return (v & ~3u) == LEDS_TAG && (v & 3u) < LEDS_COUNT ? v & 3u : LEDS_DIM; }
 static uint32_t leds_to_stored(uint32_t old, uint32_t m)

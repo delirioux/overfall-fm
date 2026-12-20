@@ -3,7 +3,7 @@
  * the firmware (sa_fw.c) and the host tests. Needs core.h (track_t, P_*, preset_t, the song) first.
  *
  * A synth layer is one of the sounds below: an engine and its factory preset, a sound of Overfall FM's own on that engine
- * (Sill's, the same author's), or an FM6 patch (sa_fm6.inc). The list runs BASS, KEYS (stabs and chords), PADS, LEADS,
+ * (Sill's, the same author's). The list runs BASS, KEYS (stabs and chords), PADS, LEADS,
  * FX. The PIANO is the SAMPLE engine's set 0 (tools/si_piano.py's: six notes of a Kawai grand, VCSL, CC0).
  *
  * A layer's CUTOFF takes the sound's brightness (the engine parameter `bright`) from what the preset has (100) down to
@@ -47,161 +47,6 @@ typedef struct {
  * 8 1/16 9 16T 10 1/32; its wave 0 SIN 1 TRI 2 SAW 3 SQR 4 S&H) onto the filter, the shape (PWM, the sync) and the level */
 typedef struct sas_motion { int8_t epit, eshp; uint8_t lsync, lwave; int8_t lflt, lshp; uint8_t lamp; } sas_motion;
 
-/* ---- the own sounds (Felucca's preset layout: {name, E0..E7, ATK DEC SUS REL, ENV->FLT, mono, FX(dist, chorus,
- * delay, reverb)}; ANALOG's E: WAVE DTN MIX NOIS CUT RES DRV KTR). Sill's, as they are ---- */
-/* (0.7.1) DTN at most 12..16 cents on the chord, pad and lead sounds: two saws 30..42 cents apart beat
- * sourly in a chord (TRANCE was way off); REESE and HOOVER keep theirs, it is their sound */
-static const preset_t SAS_SUPER = {"SUPER", {0, 14, 64, 0, 110, 22, 12, 64}, {0, 64, 84, 26}, 12, 0, FX(0, 60, 25, 25)};
-static const preset_t SAS_SUPERLEAD = {"SUPER LEAD", {0, 12, 64, 0, 112, 18, 16, 64}, {1, 60, 104, 30}, 8, 1,
-                                       FX(0, 50, 35, 30)};
-static const preset_t SAS_OCTAVE = {"OCTAVE", {6, 0, 40, 0, 62, 35, 20, 64}, {0, 52, 60, 14}, 30, 1, FX(5, 0, 5, 10)};
-static const preset_t SAS_REESE = {"REESE", {0, 22, 64, 0, 58, 20, 15, 64}, {0, 80, 110, 18}, 6, 1, FX(0, 0, 0, 8)};
-static const preset_t SAS_HOOVER = {"HOOVER", {4, 38, 64, 0, 96, 30, 20, 64}, {0, 70, 100, 30}, 16, 1, FX(6, 40, 20, 25)};
-static const preset_t SAS_DUBCHORD = {"DUB CHORD", {1, 14, 64, 0, 86, 32, 10, 64}, {0, 58, 46, 20}, 22, 0,
-                                      FX(0, 40, 30, 30)};
-static const preset_t SAS_TRANCESTAB = {"TRANCE", {0, 12, 64, 0, 110, 24, 12, 64}, {0, 58, 30, 18}, 36, 0, FX(0, 50, 40, 30)};
-static const preset_t SAS_TECHBASS = {"TECH BASS", {0, 0, 0, 0, 70, 40, 12, 64}, {0, 46, 30, 10}, 34, 1, FX(0, 0, 0, 6)};
-static const preset_t SAS_SINEBASS = {"SINE BASS", {3, 0, 0, 0, 127, 0, 25, 0}, {0, 70, 100, 12}, 0, 1, FX(0, 0, 0, 4)};
-static const preset_t SAS_WHISTLE = {"WHISTLE", {3, 0, 0, 6, 127, 0, 0, 64}, {6, 70, 110, 25}, 0, 1, FX(0, 20, 40, 45)};
-static const preset_t SAS_ROBOT = {"ROBOT", {0, 64, 40, 0, 127, 0, 110, 0}, {2, 70, 110, 30}, 0, 1, FX(0, 15, 30, 25)};
-
-/* ---- the ambient sounds (0.3): wide, slow pads, dub stabs with long tails, a rumbling bass. ANALOG's WAVE: 0 SAW
- * 1 SQR 2 TRI 3 SIN 4 PWM 5 SYNC 6 SUB ---- */
-static const preset_t SAS_WIDEPAD = {"WIDE PAD", {0, 16, 64, 0, 72, 12, 0, 32}, {70, 90, 115, 100}, 8, 0, FX(0, 100, 20, 90)};
-static const preset_t SAS_DARKPAD = {"DARK PAD", {1, 14, 64, 0, 48, 18, 0, 32}, {90, 90, 115, 105}, 6, 0, FX(0, 80, 10, 90)};
-static const preset_t SAS_GLASS = {"GLASS", {2, 14, 64, 0, 100, 8, 0, 48}, {60, 90, 110, 100}, 4, 0, FX(0, 90, 35, 95)};
-static const preset_t SAS_VAPOR = {"VAPOR", {0, 16, 64, 40, 64, 20, 0, 32}, {100, 90, 110, 110}, 10, 0, FX(0, 90, 20, 100)};
-static const preset_t SAS_SWELL = {"SWELL", {4, 16, 50, 0, 80, 14, 0, 40}, {118, 100, 120, 110}, 20, 0, FX(0, 80, 25, 95)};
-static const preset_t SAS_NIGHT = {"NIGHT", {0, 10, 40, 0, 56, 28, 6, 32}, {85, 100, 112, 100}, 24, 0, FX(0, 70, 30, 90)};
-static const preset_t SAS_DRONEPAD = {"DRONE PAD", {6, 14, 64, 0, 60, 16, 8, 32}, {90, 100, 120, 115}, 4, 0, FX(0, 90, 10, 100)};
-static const preset_t SAS_SKY = {"SKY", {3, 14, 64, 8, 110, 0, 0, 64}, {90, 100, 115, 110}, 0, 0, FX(0, 110, 30, 110)};
-static const preset_t SAS_TAPEPAD = {"TAPE PAD", {0, 18, 64, 12, 58, 10, 18, 32}, {70, 90, 110, 95}, 6, 0, FX(0, 60, 10, 80)};
-static const preset_t SAS_CHOIRAIR = {"CHOIR AIR", {0, 0, 40, 0, 40, 26, 64, 6}, {60, 90, 112, 90}, 0, 0, FX(0, 90, 15, 100)};
-static const preset_t SAS_DUBSTAB = {"DUB STAB", {1, 14, 64, 0, 78, 34, 10, 64}, {0, 58, 40, 24}, 26, 0, FX(0, 50, 90, 70)};
-static const preset_t SAS_SPACESTAB = {"SPACE STAB", {0, 14, 64, 0, 96, 22, 8, 64}, {0, 52, 30, 40}, 30, 0, FX(0, 70, 60, 100)};
-static const preset_t SAS_ECHOCHORD = {"ECHO CHORD", {4, 14, 64, 0, 84, 30, 0, 64}, {0, 50, 20, 30}, 28, 0, FX(0, 40, 100, 60)};
-static const preset_t SAS_RUMBLE = {"RUMBLE", {0, 12, 64, 0, 46, 10, 40, 32}, {0, 80, 100, 40}, 10, 1, FX(0, 0, 0, 70)};
-static const preset_t SAS_DEEPSUB = {"DEEP SUB", {3, 0, 0, 0, 127, 0, 0, 0}, {2, 80, 120, 30}, 0, 1, FX(0, 0, 0, 4)};
-static const preset_t SAS_AIRLEAD = {"AIR LEAD", {3, 6, 64, 6, 110, 0, 0, 64}, {10, 80, 110, 60}, 0, 1, FX(0, 40, 70, 80)};
-/* (0.8.23) the LEADS made for the STYLEs, one or two each where a style had none or a borrowed one. ANALOG's E as
- * above; TRIO's: WAVE INT2 INT3 DTN MODE CUT RES PW; VOICE's: VOWL VOWL2 TALK SHIFT BUZZ BRTH Q RAND */
-static const preset_t SAS_SOFTLEAD = {"SOFT LEAD", {2, 8, 40, 0, 74, 12, 0, 48}, {6, 70, 105, 45}, 10, 1, FX(0, 30, 50, 55)};
-static const preset_t SAS_FILTERLEAD = {"FILTER LEAD", {0, 10, 64, 0, 56, 64, 22, 64}, {2, 66, 96, 30}, 40, 1, FX(5, 30, 40, 30)};
-static const preset_t SAS_BLIP = {"BLIP", {1, 0, 0, 0, 52, 44, 10, 64}, {0, 40, 0, 22}, 50, 1, FX(0, 0, 70, 30)};
-static const preset_t SAS_DARKSAW = {"DARK SAW", {6, 8, 50, 0, 50, 56, 30, 64}, {0, 70, 80, 30}, 30, 1, FX(10, 0, 50, 40)};
-static const preset_t SAS_ACIDLEAD = {"ACID LEAD", {1, 0, 0, 0, 44, 106, 36, 64}, {0, 50, 30, 25}, 52, 1, FX(25, 0, 60, 20)};
-static const preset_t SAS_PLUCKLEAD = {"PLUCK LEAD", {0, 10, 64, 0, 40, 30, 0, 64}, {0, 58, 20, 40}, 52, 1, FX(0, 30, 90, 50)};
-static const preset_t SAS_RAVELEAD = {"RAVE LEAD", {4, 14, 64, 0, 92, 22, 40, 64}, {0, 64, 100, 30}, 20, 1, FX(20, 30, 40, 30)};
-static const preset_t SAS_DUBLEAD = {"DUB LEAD", {2, 6, 64, 0, 64, 20, 0, 48}, {4, 60, 40, 60}, 15, 1, FX(0, 20, 110, 70)};
-static const preset_t SAS_STRINGLEAD = {"STRING LEAD", {0, 12, 64, 0, 80, 10, 0, 48}, {24, 80, 110, 50}, 6, 1, FX(0, 100, 20, 50)};
-static const preset_t SAS_PANFLUTE = {"PAN FLUTE", {3, 0, 0, 22, 90, 10, 0, 64}, {10, 70, 100, 40}, 0, 1, FX(0, 20, 40, 60)};
-static const preset_t SAS_SCREECH = {"SCREECH", {0, 18, 64, 0, 96, 40, 90, 64}, {0, 60, 100, 25}, 10, 1, FX(40, 0, 30, 25)};
-static const preset_t SAS_VOXCHOP = {"VOX CHOP", {64, 20, 30, 0, 90, 20, 80, 40}, {0, 50, 30, 30}, 0, 1, FX(0, 20, 60, 40)};
-static const preset_t SAS_TRIOACID = {"RUBBER", {2, 0, 0, 3, 0, 46, 100, 40}, {0, 52, 40, 25}, 50, 1, FX(15, 0, 55, 20)};
-/* (0.8.24) RAVE: ten wild ones, detuned squares and saws that stab, gate, sweep and scream */
-static const preset_t SAS_STORM = {"STORM", {1, 16, 64, 0, 100, 30, 45, 64}, {0, 56, 0, 18}, 34, 1, FX(25, 30, 70, 30)};
-static const preset_t SAS_TWISTER = {"TWISTER", {1, 16, 64, 0, 96, 30, 45, 64}, {0, 64, 110, 20}, 20, 1, FX(20, 30, 60, 30)};
-static const preset_t SAS_BUZZSAW = {"BUZZSAW", {4, 20, 64, 0, 100, 25, 70, 64}, {0, 64, 110, 20}, 16, 1, FX(30, 20, 40, 25)};
-static const preset_t SAS_SIREN = {"SIREN", {5, 40, 127, 0, 110, 20, 50, 64}, {0, 64, 110, 25}, 10, 1, FX(20, 20, 50, 35)};
-static const preset_t SAS_ZAPPER = {"ZAPPER", {2, 6, 64, 0, 110, 10, 30, 64}, {0, 50, 0, 20}, 0, 1, FX(10, 0, 70, 30)};
-static const preset_t SAS_WOBBLER = {"WOBBLER", {6, 8, 64, 0, 60, 70, 40, 64}, {0, 64, 115, 20}, 10, 1, FX(20, 0, 40, 25)};
-static const preset_t SAS_POWER = {"POWER", {0, 7, 12, 8, 0, 96, 30, 64}, {0, 60, 70, 20}, 20, 1, FX(25, 0, 40, 25)};
-static const preset_t SAS_HYPERSAW = {"HYPERSAW", {0, 0, 0, 30, 0, 110, 15, 64}, {0, 64, 105, 30}, 10, 1, FX(15, 100, 50, 40)};
-static const preset_t SAS_TORNADO = {"TORNADO", {1, 12, 64, 40, 88, 80, 30, 64}, {0, 64, 110, 30}, 10, 1, FX(15, 20, 50, 40)};
-static const preset_t SAS_STROBE = {"STROBE", {4, 14, 64, 0, 96, 20, 30, 64}, {0, 64, 115, 20}, 10, 1, FX(15, 30, 40, 30)};
-/*                                   epit eshp lsync lwave lflt lshp lamp */
-static const sas_motion SAM_STORM = {3, 0, 0, 0, 0, 0, 0};
-static const sas_motion SAM_TWISTER = {0, 0, 8, 3, 0, 0, 110};      /* a 1/16 gate */
-static const sas_motion SAM_BUZZSAW = {0, 0, 6, 1, 0, 40, 0};       /* the pulse's width, by the 1/8 */
-static const sas_motion SAM_SIREN = {0, 50, 2, 1, 0, 40, 0};        /* the sync swept by the note and over 2 bars */
-static const sas_motion SAM_ZAPPER = {63, 0, 0, 0, 0, 0, 0};        /* down an octave as it hits */
-static const sas_motion SAM_WOBBLER = {0, 0, 6, 1, 45, 0, 0};       /* the filter by the 1/8 */
-static const sas_motion SAM_DUBWOB = {0, 0, 5, 1, 60, 0, 0};        /* (0.8.45) the filter by the beat: wob, wob, wob */
-static const sas_motion SAM_TORNADO = {0, 0, 1, 1, 28, 0, 0};       /* the filter over 4 bars */
-static const sas_motion SAM_STROBE = {0, 0, 10, 3, 0, 0, 127};      /* a 1/32 gate */
-/* (0.8.41) the STYLES' own: a bass and a chord sound made for each style. ANALOG's E: WAVE DTN MIX NOIS CUT RES DRV
- * KTR (WAVE 0 SAW 1 SQR 2 TRI 3 SIN 4 PWM 5 SYNC 6 SUB); VOICE's: VOWL VOWL2 TALK SHIFT BUZZ BRTH Q RAND */
-static const preset_t SAS_VELVETSUB = {"VELVET SUB", {3, 0, 0, 0, 90, 0, 15, 0}, {3, 70, 115, 40}, 0, 1, FX(0, 0, 0, 10)};
-static const preset_t SAS_DISCOBASS = {"DISCO BASS", {0, 8, 40, 0, 42, 48, 22, 64}, {0, 55, 40, 20}, 45, 1, FX(0, 0, 0, 5)};
-static const preset_t SAS_WARMBASS = {"WARM BASS", {2, 4, 40, 0, 62, 8, 12, 48}, {1, 70, 100, 30}, 10, 1, FX(0, 0, 0, 5)};
-static const preset_t SAS_TECHPLUCK = {"TECH PLUCK", {1, 0, 0, 0, 40, 60, 25, 64}, {0, 45, 20, 15}, 50, 1, FX(0, 0, 0, 5)};
-static const preset_t SAS_CLICKBASS = {"CLICK BASS", {3, 0, 0, 14, 80, 0, 10, 64}, {0, 42, 40, 15}, 20, 1, FX(0, 0, 0, 5)};
-static const preset_t SAS_DARKROLL = {"DARK ROLL", {6, 6, 50, 0, 40, 40, 45, 64}, {0, 60, 70, 20}, 25, 1, FX(5, 0, 0, 5)};
-static const preset_t SAS_HARDBASS = {"HARD BASS", {0, 14, 64, 0, 70, 30, 95, 64}, {0, 60, 100, 20}, 15, 1, FX(45, 0, 0, 5)};
-static const preset_t SAS_BUZZBASS = {"BUZZ BASS", {4, 10, 64, 0, 80, 20, 90, 64}, {0, 50, 90, 15}, 10, 1, FX(60, 0, 0, 5)};
-static const preset_t SAS_ACIDSQ = {"ACID SQUARE", {1, 0, 0, 0, 40, 105, 35, 64}, {0, 50, 30, 20}, 52, 1, FX(20, 0, 20, 5)};
-static const preset_t SAS_ROLLING = {"ROLLING", {0, 10, 64, 0, 60, 30, 20, 64}, {0, 48, 25, 15}, 30, 1, FX(0, 0, 0, 5)};
-static const preset_t SAS_PROGBASS = {"PROG BASS", {0, 6, 64, 0, 45, 35, 15, 64}, {2, 70, 80, 30}, 20, 1, FX(0, 0, 0, 8)};
-static const preset_t SAS_FUNKBASS = {"FUNK BASS", {1, 0, 0, 0, 35, 55, 12, 64}, {0, 50, 50, 20}, 55, 1, FX(0, 0, 0, 5)};
-static const preset_t SAS_LOGDRUM = {"LOG DRUM", {3, 0, 0, 0, 110, 0, 25, 64}, {0, 48, 0, 35}, 0, 1, FX(0, 0, 0, 15)};
-static const preset_t SAS_WARPBASS = {"WARP BASS", {6, 8, 64, 0, 52, 50, 30, 64}, {0, 64, 110, 20}, 10, 1, FX(10, 0, 0, 5)};
-static const preset_t SAS_NEURO = {"NEURO", {0, 24, 64, 0, 55, 35, 60, 64}, {0, 70, 110, 20}, 10, 1, FX(25, 0, 0, 5)};
-static const preset_t SAS_DUBSUB = {"DUB SUB", {3, 0, 0, 0, 80, 0, 8, 0}, {2, 75, 110, 45}, 0, 1, FX(0, 0, 0, 20)};
-static const preset_t SAS_BOWEDBASS = {"BOWED BASS", {2, 6, 64, 0, 55, 10, 5, 32}, {40, 80, 110, 60}, 5, 1, FX(0, 20, 0, 40)};
-static const preset_t SAS_ZAPBASS = {"ZAP BASS", {1, 0, 0, 0, 70, 40, 30, 64}, {0, 70, 0, 30}, 20, 1, FX(10, 0, 0, 5)};
-static const preset_t SAS_DONK = {"DONK", {3, 0, 0, 0, 100, 20, 30, 64}, {0, 38, 0, 20}, 10, 1, FX(10, 0, 0, 10)};
-static const preset_t SAS_LOFIBASS = {"LOFI BASS", {2, 0, 0, 6, 48, 5, 30, 48}, {1, 65, 95, 25}, 5, 1, FX(15, 0, 0, 10)};
-static const preset_t SAS_MISTPAD = {"MIST PAD", {4, 10, 64, 6, 45, 20, 0, 32}, {100, 90, 115, 110}, 6, 0, FX(0, 90, 20, 95)};
-static const preset_t SAS_FILTERSTAB = {"FILTER STAB", {0, 10, 64, 0, 45, 55, 20, 64}, {0, 55, 30, 30}, 45, 0, FX(5, 40, 30, 40)};
-static const preset_t SAS_DEEPCHORD = {"DEEP CHORD", {1, 8, 64, 0, 52, 25, 5, 48}, {0, 60, 30, 40}, 25, 0, FX(0, 40, 50, 70)};
-static const preset_t SAS_HOUSESTAB = {"HOUSE STAB", {1, 4, 40, 0, 70, 15, 10, 64}, {0, 45, 10, 25}, 20, 0, FX(0, 20, 40, 40)};
-static const preset_t SAS_BLIPCHORD = {"BLIP CHORD", {3, 0, 0, 0, 110, 0, 0, 64}, {0, 35, 0, 25}, 0, 0, FX(0, 0, 80, 50)};
-static const preset_t SAS_HYPNOSTAB = {"HYPNO STAB", {0, 12, 64, 0, 42, 60, 30, 48}, {0, 60, 20, 35}, 35, 0, FX(5, 20, 70, 60)};
-static const preset_t SAS_HARDSTAB = {"HARD STAB", {0, 16, 64, 0, 80, 30, 85, 64}, {0, 45, 10, 20}, 20, 0, FX(40, 0, 20, 30)};
-static const preset_t SAS_ALARM = {"ALARM", {1, 18, 64, 0, 95, 20, 60, 64}, {0, 55, 0, 20}, 10, 0, FX(30, 20, 20, 30)};
-static const preset_t SAS_ACIDCHORD = {"ACID CHORD", {0, 8, 64, 0, 40, 90, 30, 64}, {0, 48, 20, 20}, 55, 0, FX(15, 0, 50, 30)};
-static const preset_t SAS_GATEDSUPER = {"GATED SUPER", {0, 24, 64, 0, 90, 15, 10, 48}, {0, 64, 115, 30}, 5, 0, FX(0, 90, 40, 60)};
-static const preset_t SAS_PROGPAD = {"PROG PAD", {0, 14, 64, 0, 50, 25, 0, 48}, {60, 85, 110, 80}, 20, 0, FX(0, 80, 40, 80)};
-static const preset_t SAS_DISCOSTR = {"DISCO STRINGS", {0, 12, 64, 0, 85, 8, 0, 48}, {20, 80, 112, 45}, 5, 0, FX(0, 110, 10, 50)};
-static const preset_t SAS_SOFTKEYS = {"SOFT KEYS", {2, 4, 40, 0, 80, 5, 5, 64}, {0, 70, 40, 45}, 10, 0, FX(0, 30, 30, 50)};
-static const preset_t SAS_STABORGAN = {"STAB ORGAN", {1, 6, 64, 0, 90, 5, 15, 64}, {0, 40, 60, 20}, 0, 0, FX(0, 40, 20, 35)};
-static const preset_t SAS_BREAKSTAB = {"BREAK STAB", {0, 20, 64, 0, 85, 25, 40, 64}, {0, 50, 15, 25}, 25, 0, FX(15, 40, 40, 50)};
-/* (0.8.45) DUB SKANK made over: it was a click under its echo (quiet, all decay); now detuned saws, a body that holds a
- * moment, the filter's envelope, into the long echo */
-static const preset_t SAS_DUBSKANK = {"DUB SKANK", {0, 14, 64, 0, 66, 40, 8, 64}, {0, 52, 30, 30}, 36, 0, FX(0, 40, 110, 70)};
-/* (0.8.45) DUB's raw wobble lead: a driven saw on a sub, the resonant filter swung by the beat, into the echo */
-static const preset_t SAS_DUBWOB = {"DUB WOB", {0, 6, 64, 0, 50, 85, 45, 64}, {0, 64, 115, 25}, 10, 1, FX(10, 10, 90, 50)};
-static const preset_t SAS_AURORA = {"AURORA", {4, 12, 64, 10, 55, 20, 0, 32}, {120, 100, 120, 120}, 8, 0, FX(0, 100, 40, 120)};
-static const preset_t SAS_ROBOTCHOIR = {"ROBOT CHOIR", {40, 90, 60, 0, 100, 10, 90, 10}, {10, 70, 100, 40}, 0, 0, FX(0, 40, 30, 40)};
-static const preset_t SAS_HAPPYSTAB = {"HAPPY STAB", {4, 14, 64, 0, 95, 15, 25, 64}, {0, 55, 40, 25}, 15, 0, FX(10, 40, 30, 40)};
-static const preset_t SAS_DUSTYKEYS = {"DUSTY KEYS", {2, 6, 40, 8, 55, 5, 15, 48}, {0, 70, 40, 40}, 10, 0, FX(10, 30, 20, 60)};
-/*                                     epit eshp lsync lwave lflt lshp lamp */
-static const sas_motion SAM_LOGDRUM = {30, 0, 0, 0, 0, 0, 0};       /* the log drum's fall */
-static const sas_motion SAM_WARP = {0, 0, 6, 1, 35, 0, 0};          /* the filter by the 1/8 */
-static const sas_motion SAM_NEURO = {0, 0, 5, 0, 30, 0, 0};         /* the filter by the 1/4 */
-static const sas_motion SAM_ZAPBASS = {24, 0, 0, 0, 0, 0, 0};
-static const sas_motion SAM_DONK = {40, 0, 0, 0, 0, 0, 0};
-static const sas_motion SAM_HYPNO = {0, 0, 1, 1, 20, 0, 0};         /* the filter drifting over 4 bars */
-static const sas_motion SAM_ALARM = {6, 0, 0, 0, 0, 0, 0};
-static const sas_motion SAM_GATED = {0, 0, 8, 3, 0, 0, 110};        /* the trance gate, 1/16 */
-static const sas_motion SAM_PROGPAD = {0, 0, 2, 1, 18, 0, 0};       /* the filter over 2 bars */
-static const sas_motion SAM_SOFTKEYS = {0, 0, 5, 0, 0, 0, 30};      /* a tremolo by the 1/4 */
-static const sas_motion SAM_AURORA = {0, 0, 1, 1, 22, 0, 0};
-
-#include "sa_fm6.inc"
-
-#define S(n, r, e, p, b, rs, v, tr) {(n), (r), (uint8_t)(e), (uint8_t)(p), SAS_KEEP, SAS_KEEP, (int8_t)(v), 0, 0, \
-                                      (int8_t)(b), (int8_t)(rs), (int8_t)(tr)}
-#define SG(n, r, e, p, gl, v, b, rs, tr) {(n), (r), (uint8_t)(e), (uint8_t)(p), SAS_KEEP, (int8_t)(gl), (int8_t)(v), 0, 0, \
-                                          (int8_t)(b), (int8_t)(rs), (int8_t)(tr)}
-#define SO(n, r, e, own, gl, v, b, rs, tr) {(n), (r), (uint8_t)(e), 0, SAS_KEEP, (int8_t)(gl), (int8_t)(v), &(own), 0, \
-                                            (int8_t)(b), (int8_t)(rs), (int8_t)(tr)}
-/* an ambient sound: its spread, reverb and delay sends its own */
-#define SA(n, r, e, own, gl, v, b, rs, tr, w, rv, dl) {(n), (r), (uint8_t)(e), 0, SAS_KEEP, (int8_t)(gl), (int8_t)(v), &(own), \
-                                                      0, (int8_t)(b), (int8_t)(rs), (int8_t)(tr), (w), (rv), (dl)}
-/* (0.8.23) a lead of the styles: its glide, CUTOFF and RESO's E, trim, spread, reverb and delay, vibrato */
-#define SL(n, e, own, gl, b, rs, tr, w, rv, dl, vb) {(n), SAS_R_LEAD, (uint8_t)(e), 0, SAS_KEEP, (int8_t)(gl), SAS_LEGATO, \
-                                                     &(own), 0, (int8_t)(b), (int8_t)(rs), (int8_t)(tr), (w), (rv), (dl), (vb)}
-/* (0.8.24) a RAVE lead: as SL, and its movement (0: none) */
-#define SR(n, e, own, gl, b, rs, tr, w, rv, dl, mo) {(n), SAS_R_LEAD, (uint8_t)(e), 0, SAS_KEEP, (int8_t)(gl), SAS_LEGATO, \
-                                                     &(own), 0, (int8_t)(b), (int8_t)(rs), (int8_t)(tr), (w), (rv), (dl), 0, (mo)}
-/* (0.8.41) a style's own bass or chord: its role and voice, glide, CUTOFF and RESO's E, trim, spread, reverb, delay,
- * vibrato and movement */
-#define SX(n, r, e, own, gl, v, b, rs, tr, w, rv, dl, vb, mo) {(n), (r), (uint8_t)(e), 0, SAS_KEEP, (int8_t)(gl), \
-                                                              (int8_t)(v), &(own), 0, (int8_t)(b), (int8_t)(rs), \
-                                                              (int8_t)(tr), (w), (rv), (dl), (vb), (mo)}
-#define SF(n, r, patch, gl, v, tr) {(n), (r), (uint8_t)SAS_FM6, 0, SAS_KEEP, (int8_t)(gl), (int8_t)(v), 0, (patch), 2, -1, \
-                                    (int8_t)(tr)}
 #define B SAS_R_BASS
 #define K SAS_R_KEYS
 #define P SAS_R_PAD
@@ -238,7 +83,6 @@ static const sas_sound SAS_SOUND[] = {
 #undef L
 #undef F
 #define SAS_NSOUNDS ((int)(sizeof SAS_SOUND / sizeof SAS_SOUND[0]))
-static const char *const SAS_ROLE_NAMES[SAS_ROLES] = {"BASS", "KEYS", "PAD", "LEAD", "FX"};
 
 static inline const sas_sound *sas_of(int i) { return &SAS_SOUND[(unsigned)i % (unsigned)SAS_NSOUNDS]; }
 static inline const char *sas_name(int type, int i)

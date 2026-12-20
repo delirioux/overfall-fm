@@ -43,13 +43,6 @@ static int motion_param(uint32_t id)
                                         * levels, SPREAD (#148: continuous, as PAN), 1.5's INSERT (TYPE too: a lock
                                         * switches it for a step, fx.c track_insert fades over), E0..E7) */
 }
-static int motion_enabled(const track_t *t) { return (motion.on >> trk_index(t)) & 1u; }
-static uint32_t motion_count(const track_t *t)
-{
-    uint32_t i, n = 0, k = trk_index(t);
-    for (i = 0; i < motion.count; i++) n += (motion.event[i].place >> 6) == k;
-    return n;
-}
 static void motion_restore(track_t *t)
 {
     uint32_t k = trk_index(t), id, f = motion_guard();
@@ -80,13 +73,6 @@ static void motion_end(void)
 {
     for (uint32_t k = 0; k < NTRK; k++) motion_restore(&trk[k]);
     motion_base_valid = 0;
-}
-static void motion_set_enabled(track_t *t, uint32_t on)
-{
-    uint32_t f = motion_guard(), b = 1u << trk_index(t);
-    motion.on = (uint8_t)(on ? motion.on | b : motion.on & ~b);
-    if (!on) motion_restore(t);
-    motion_unguard(f);
 }
 static void motion_clear(track_t *t)
 {
@@ -196,39 +182,4 @@ static __attribute__((noinline)) void motion_step(track_t *t, uint32_t step, con
         if (e->param & MOTION_LOCK)
             motion_locked[k][id / 32u] |= 1u << (id % 32u);
     }
-}
-static void motion_snapshot_track(track_t *t, motion_store_t *out)
-{
-    uint32_t f = motion_guard(), k = trk_index(t), i;
-    memset(out, 0, sizeof *out);
-    out->on = motion.on & (uint8_t)(1u << k);
-    for (i = 0; i < motion.count; i++)
-        if ((motion.event[i].place >> 6) == k) out->event[out->count++] = motion.event[i];
-    motion_unguard(f);
-}
-/* an id whose meaning is the engine's own: EDIT's E1..E8, DIGITAL's operators, DRUM's lane levels */
-static int motion_engine_id(uint32_t id)
-{
-    return (id >= P_E0 && id <= P_E7) || (id >= P_FM1_ATK && id <= P_FM4_LEVEL) || (id >= P_LN0 && id <= P_LN7);
-}
-/* a sound load put engine `to` where `from` was: when they differ, track t's records on the engine's own ids go (their
- * meaning changed); the ones on the common parameters (LEVEL, ENV, LFO, FILTER ENV, the sends, GLIDE, PAN, DETUNE)
- * stay, both kinds. The records it removed */
-static uint32_t motion_sound_loaded(track_t *t, uint32_t from, uint32_t to)
-{
-    uint32_t f, k = trk_index(t), i, n = 0, gone;
-    if (eng_idx(from) == eng_idx(to))
-        return 0;
-    f = motion_guard();
-    for (i = 0; i < motion.count; i++) {
-        const motion_event_t *e = &motion.event[i];
-        if ((e->place >> 6) == k && motion_engine_id(MOTION_ID(e)))
-            continue;
-        motion.event[n++] = *e;
-    }
-    gone = motion.count - n;
-    memset(motion.event + n, 0, (MOTION_MAX - n) * sizeof motion.event[0]);
-    motion.count = (uint8_t)n;
-    motion_unguard(f);
-    return gone;
 }
