@@ -20,9 +20,9 @@ typedef struct { const char *title; int8_t p[4]; } sa_pxrow;   /* (p: the parame
 
 static const char *const PX_WAVE[4] = {"SAW", "SQUARE", "TRI", "SINE"};   /* (TRI: a card's width) */
 static const char *const PX_ALGO[4] = {"CHAIN", "2 PAIRS", "3 TO 1", "1 TO 3"};   /* (SOUND EDIT draws them) */
-static const char *const PX_PMT[18] = {"STRING", "BLOWN", "MARIMBA", "VIBES", "BELL", "KALIMBA", "RAIN", "DROPS",
+static const char *const PX_PMT[19] = {"STRING", "BLOWN", "MARIMBA", "VIBES", "BELL", "KALIMBA", "RAIN", "DROPS",
                                        "FALLS", "THUNDER", "SLEIGH", "HANDBELL", "CHURCH", "CELESTA", "E-GUITAR",
-                                       "AMP GUITAR", "SCRATCH", "PIANO"};
+                                       "AMP GUITAR", "SCRATCH", "PIANO", "STEEL PAN"};
 static const char *const PX_WT[8] = {"BASIC", "PULSE", "VOWEL", "DIGITAL", "ORGAN", "GLASS", "SYNC", "GROWL"};
 static const char *const PX_ME[4] = {"STRINGS", "FLUTE", "CHOIR", "BRASS"};
 static const char *const PX_ONOFF[2] = {"OFF", "ON"};
@@ -51,7 +51,7 @@ static const sa_pxrow PXR_FM[] = {{"ALGO", {0, 1, 2, -1}}, {"RATIOS", {3, 4, 5, 
                                   {"DECAYS", {11, 12, 13, 14}}, {"SUSTAINS", {15, 16, 17, 18}}, {"AMP", {19, 20, -1, -1}}};
 /* PHYSICAL */
 static const sa_pxd PXD_PM[] = {
-    {"MODEL", PXU_ENUM, 0, 17, PX_PMT}, {"BRIGHT", PXU_PCT, 0, 1, 0}, {"BODY", PXU_PCT, 0, 1, 0},
+    {"MODEL", PXU_ENUM, 0, 18, PX_PMT}, {"BRIGHT", PXU_PCT, 0, 1, 0}, {"BODY", PXU_PCT, 0, 1, 0},
     {"HARD", PXU_PCT, 0, 1, 0}, {"DETUNE", PXU_P, 0, 10, 0}, {"VIBRATO", PXU_PCT, 0, 1, 0},
     {"RING", PXU_S, 0.05f, 12, 0}, {"RELEASE", PXU_S, 0.01f, 6, 0}};
 static const sa_pxrow PXR_PM[] = {{"TONE", {0, 1, 2, -1}}, {"TOUCH", {3, 4, 5, -1}}, {"ENVELOPE", {6, 7, -1, -1}}};
@@ -132,14 +132,15 @@ static inline bool sa_px_on(int e, const float *v, int env, int i)
     case 2: {                                        /* PHYSICAL, by MODEL: a bit a knob that does nothing */
         enum { BO = 1 << 2, DE = 1 << 4, VI = 1 << 5, RI = 1 << 6, RL = 1 << 7, CU = 1 << 8, RE = 1 << 9, EN = 1 << 10,
                MODAL = BO | CU | RE | EN };
-        static const uint16_t NOT[18] = {
+        static const uint16_t NOT[19] = {
             DE | VI, BO | DE | RI | RE, MODAL, MODAL, MODAL, MODAL,   /* STRING BLOWN MARIMBA VIBES BELL KALIMBA */
             DE | VI | RI | RE | EN, VI | CU | RE | EN,       /* RAIN DROPS */
             DE | VI | RI | RE | EN, DE | VI | RE | EN,       /* FALLS THUNDER */
             MODAL | VI | RL, MODAL, MODAL, MODAL,            /* SLEIGH HANDBELL CHURCH CELESTA */
-            BO | DE | VI, DE | VI, DE | VI | RE, DE | VI};   /* E-GUITAR, AMP GUITAR, SCRATCH, PIANO */
+            BO | DE | VI, DE | VI, DE | VI | RE, DE | VI,   /* E-GUITAR, AMP GUITAR, SCRATCH, PIANO */
+            VI};                                         /* STEEL PAN */
         int t = (int)(v[0] + 0.5f), b = i >= 0 ? i : 7 - i;
-        return t < 0 || t > 17 || !((NOT[t] >> b) & 1);
+        return t < 0 || t > 18 || !((NOT[t] >> b) & 1);
     }
     case 3:                                          /* WAVETABLE: DEPTH 0: no LFO; neither SWEEP nor ENV>F: no TIME */
         if (i == 5) return PX_UP(v[6]);
