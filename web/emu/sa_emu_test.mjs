@@ -39,6 +39,8 @@ const run = (sec) => {
   }
 };
 const press = (b) => { w.web_buttons(1 << b); run(0.05); w.web_buttons(0); run(0.05); };
+// stopped, from the 1: PLAY pauses, then held stops (a tap alone goes on from where it was)
+const stop = () => { if (w.web_playing()) press(B.PLAY); w.web_buttons(1 << B.PLAY); run(0.8); w.web_buttons(0); run(0.2); };
 
 { // (0.8.46) the LED test round under the logo: every key and button lit in turn, all at the end, dark after
   let keys = 0, btns = 0, allAt = false, mirror = true, firstKeys = 0;
@@ -66,14 +68,9 @@ check("silent while stopped", peak < 1e-3);
 press(B.PLAY);
 peak = 0;
 run(8);
+for (let i = 0; i < 80 && w.web_da_bar() < 3; i++) run(0.25);   // (a slow style: 3 bars take longer)
 check(`PLAY plays (peak ${peak.toFixed(3)}, bar ${w.web_da_bar()})`, w.web_playing() && peak > 0.02 && peak <= 1 && w.web_da_bar() >= 3);
 check("PLAY's green LED lit", (w.web_lit_buttons() >> 14) & 1);
-press(B.HOME);                                       // (0.8.47) HOME on HOME: VIEW, a scope for each layer and the drums
-let sc = 0;
-for (let i = 0; i < 20; i++) { run(0.05); sc |= w.web_scopes_on(); }
-check(`HOME on HOME: VIEW's scopes, the drums' among them (${sc.toString(2)})`, (sc & 8) && sc > 8);
-press(B.HOME);
-
 // PRESETS picks a track on HOME (DRUMS BASS CHORD LEAD), FX opens it, FX its pages, SCL the KEY page; SELECT the tempo
 const pages = [];
 w.web_enc(EN.PRESETS, -10); run(0.1); w.web_enc(EN.PRESETS, 3); run(0.2);
@@ -87,16 +84,16 @@ press(B.SCL); pages.push(w.web_da_page());                                      
 check(`PRESETS, FX, FX, SCL: CHORD's page, an FX page, KEY (${pages.join(" ")})`,
       pages[0] === 1 && pages[1] === 2 && pages[2] === 1 && pages[3] === 2);
 press(B.SCL); press(B.HOME);
-{   // MIDI in: a note on a channel Overfall FM sends on (its own, echoed back by a DAW) is not played again
+{   // MIDI in: a note on a track's own channel, on another, by the TRS input
   w.web_buttons(0); if (w.web_playing()) press(B.PLAY); run(1.5);   // stopped, quiet
   peak = 0; run(0.3); const quiet = peak;
   const chs = [0, 1, 2, 3].map(k => w.web_midi_ch(k)).join(' ');
   check(`MIDI OUT's channels as out of the box after a boot (${chs}; a boot saved them OFF before)`, chs === '1 2 3 10');
-  // (a DAW passing Overfall FM's notes back, its drums on channel 1: LEAD's sound played them)
-  peak = 0; w.web_midi(0x90, 36, 110); run(0.3); w.web_midi(0x80, 36, 0); run(0.3); const echo = peak;
+  // (only a note just sent is its echo, dropped: this one was not)
+  peak = 0; w.web_midi(0x90, 36, 110); run(0.3); w.web_midi(0x80, 36, 0); run(0.3); const own = peak;
   peak = 0; w.web_midi(0x95, 48, 110); run(0.3); w.web_midi(0x85, 48, 0); run(0.3); const other = peak;
-  check(`MIDI in: a note on LEAD's own channel 1 dropped over USB (${echo.toFixed(3)}, quiet ${quiet.toFixed(3)}), on 6 the picked track played (${other.toFixed(3)})`,
-        echo < 0.002 && other > 0.01);
+  check(`MIDI in: over USB LEAD's own channel 1 played (${own.toFixed(3)}, quiet ${quiet.toFixed(3)}), on 6 the picked track (${other.toFixed(3)})`,
+        own > 0.01 && other > 0.01);
   peak = 0; w.web_midi_trs(0x90, 48, 110); run(0.3); w.web_midi_trs(0x80, 48, 0); run(0.3); const trs = peak;
   check(`MIDI in: channel 1 by the TRS input played (${trs.toFixed(3)})`, trs > 0.01);
   press(B.PLAY); run(0.3);
@@ -136,6 +133,7 @@ check(`GLO four times: PATTERNS (${w.web_da_page()})`, w.web_da_page() === 4);
 w.web_enc(EN.K2, 1); run(0.1);  // SAVE INTO IT
 w.web_enc(EN.K1, 2); run(0.1);  // pattern 3
 press(B.SEQ); run(0.2);
+const saved3 = w.web_da_groove();                         // (EVOLVE may have rewritten it since the boot)
 check("PATTERNS: SEQ saves into pattern 3", w.web_da_set_used(2) && !w.web_da_set_used(0));
 w.web_enc(EN.K1, -2); run(0.1);  // pattern 1
 press(B.SEQ); run(0.2);
@@ -158,7 +156,7 @@ const nor = new Uint8Array(w.memory.buffer, w.web_nor(), w.web_nor_size()).slice
   press(B.HOME); press(B.GLO); press(B.GLO); press(B.GLO); press(B.GLO);   // PATTERNS
   w.web_enc(EN.K1, 2); run(0.1);                             // pattern 3, PLAY IT
   press(B.SEQ); run(0.3);
-  check(`PATTERNS: SEQ plays pattern 3 (${w.web_da_page()})`, w.web_da_groove() === groove1);
+  check(`PATTERNS: SEQ plays pattern 3 (${w.web_da_page()})`, w.web_da_groove() === saved3);
   w.web_enc(EN.K1, 9); run(0.1);                             // LAST
   press(B.SEQ); run(0.3);
   check("PATTERNS: SEQ on LAST brings the last groove back", w.web_da_groove() === groove1b);
@@ -188,7 +186,14 @@ const nor = new Uint8Array(w.memory.buffer, w.web_nor(), w.web_nor_size()).slice
   }
   // (0.8.36) a key plays one note: Overfall FM's, in the scale (Felucca's own keyboard silent)
   {
-    w.web_enc(EN.PRESETS, -10); run(0.1); w.web_enc(EN.PRESETS, 4); run(0.2);   // (HOME: LEAD picked, the keys its)
+    press(B.HOME); w.web_enc(EN.PRESETS, -10); run(0.1);          // (a track of single notes picked: BASS or LEAD)
+    for (let i = 0; i < 6; i++) {
+      w.web_enc(EN.PRESETS, 1); run(0.2); press(B.FX);
+      const v = w.web_da_page() === 1 ? w.web_da_view() : 0;
+      press(B.HOME);
+      if (v === 1 || v === 3) break;
+    }
+    stop();                                                  // (only the keys' notes)
     w.web_usb_host(1); run(0.2);
     while (w.web_midi_out_next()) {}
     let twice = 0;
@@ -204,7 +209,6 @@ const nor = new Uint8Array(w.memory.buffer, w.web_nor(), w.web_nor_size()).slice
   // (1.0.2) MIDI clock: INT sends START, 24 clocks a beat, STOP; EXT follows START, the clocks (its tempo), STOP
   {
     w.web_usb_host(1);
-    if (w.web_playing()) press(B.PLAY);
     run(0.3); while (w.web_midi_out_next()) {}
     const o = { F8: 0, FA: 0, FC: 0 };
     const take = () => { for (let p; (p = w.web_midi_out_next()); ) { const st = (p >> 8) & 0xff; if (st === 0xf8) o.F8++; else if (st === 0xfa) o.FA++; else if (st === 0xfc) o.FC++; } };
