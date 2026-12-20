@@ -1,3 +1,15 @@
+# Overfall FM 0.7.1
+
+- **Ten notes at once** on LEAD and CHORDS, on the keys or over MIDI, also when they all start together. It was five.
+  Instruments with a string or a pipe in them (the pianos, guitars, plucked ones, flutes) and the nature sounds stay at
+  five. With a full band playing fewer fit: LIFEGUARD decides, as before.
+- **THE DEMO:** a track you delete stays out. The demo's next part brought it back.
+- **DIAG's BENCH** has two new cases: ten ANALOG and ten FM notes (AN 10, FM 10).
+- **Fixed:** Siren Space wrote a few values past the end of its own memory.
+
+Ten notes at once have been tested in the emulator; their load on a real FM-1 has not been measured yet. Grooves play
+as they did in 0.7.
+
 # Overfall FM 0.7
 
 - **EFFECT:** one on each of LEAD, CHORDS, BASS and DRUMS: SOFT, HARD, FOLD, FUZZ, CRUSH, PHASER, FLANGE or CHORUS. Four
