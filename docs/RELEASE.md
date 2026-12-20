@@ -1,3 +1,10 @@
+# Overfall FM, next
+
+- **Fixed: CONTINUE LAST GROOVE** brought back another groove: every start took THE DEMO for the one you left, and three
+  seconds on the start page saved power-on's own groove over yours.
+- **Fixed:** CORE 1 turned off stays off.
+- **The installer's screen:** CHECKING and INSTALLING with a percentage, then DONE, in place of a black screen.
+
 # Overfall FM 0.7.1
 
 - **Ten notes at once** on LEAD and CHORDS, on the keys or over MIDI, also when they all start together. It was five.

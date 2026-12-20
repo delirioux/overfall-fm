@@ -389,7 +389,7 @@ static void sa_audio_post(int32_t *out, uint32_t n)
                                                               * object; SAS1..SAS3 ones are not read) */
 #define SA_REC_MAGIC 0x32524153u                             /* "SAR2": 0.2..0.5's groove, moved into set 1 once */
 typedef struct { uint32_t magic, boots; uint8_t look, pad[3]; sv_song song; uint8_t midi_ch[4], midi_ok, snap, clock, play;
-                 uint8_t midi_ch2[2], midi_in[6]; } sa_prefs;   /* (song, then MIDI: appended, 0 in older ones; midi_ch2 ARP's and SFX's, midi_ok 3) */
+                 uint8_t midi_ch2[2], midi_in[6], demo, more[3]; } sa_prefs;   /* (song, then MIDI: appended, 0 in older ones; midi_ch2 ARP's and SFX's, midi_ok 3) */
 #define SA_PREFS_OLD 12u                                     /* (0.7's: no song) */
 typedef struct { uint32_t magic; uint16_t size, ver; sa_settings s; } sa_record;
 #define SA_SET_PER 2u                                        /* sets to an object (Overfall FM 0.6: two, a set's room
@@ -718,13 +718,15 @@ static void sa_prefs_save(void)
     if (sa_u.g) {                                            /* (the screen up: its SONG and MIDI channels; at boot,
                                                               * before it, the ones kept stay) */
         sa_pref.song = sa_u.song;
+        if (!sa_u.started) sa_pref.song.on = sa_song_resume;   /* (still on the start page: CONTINUE's CHAIN stays noted) */
         memcpy(sa_pref.midi_ch, sa_u.midi_ch, sizeof sa_pref.midi_ch);
         memcpy(sa_pref.midi_ch2, sa_u.midi_ch + 4, sizeof sa_pref.midi_ch2);
         memcpy(sa_pref.midi_in, sa_u.midi_in, sizeof sa_pref.midi_in);
         sa_pref.snap = sa_g.snap;                            /* (0.8.37: was a pad byte, 0: OFF) */
         sa_pref.pad[0] = sa_u.loadm;                         /* (Overfall FM: the tracks' LOAD meters; 0: OFF) */
         sa_pref.pad[1] = (uint8_t)(sa_u.msg_s + 1u);         /* (MESSAGES' time + 1; 0: never set, 1.5 s) */
-        sa_pref.pad[2] = sa_demo_byte();                     /* (Overfall FM: THE DEMO on, its part + 1; 0: off) */
+        sa_pref.demo = sa_u.started ? sa_demo_byte() : sa_demo_resume;   /* (Overfall FM: THE DEMO on, its part + 1; 0: off.
+                                                              * Was in pad[2], CORE 1's: every start seemed THE DEMO's) */
         sa_pref.clock = sa_u.clock_ext;                      /* (1.0.2: was a pad byte, 0: INT) */
         sa_pref.play = sa_play_bits();                       /* (1.0.4: A/B and EVOLVE over power-off; was a pad) */
         sa_pref.midi_ok = 3;                                 /* (3: ARP's and SFX's too; 2: four channels; 0.8.6 .. 0.8.20 kept 1 with every channel OFF,
@@ -1567,7 +1569,7 @@ static void sa_fw_init(void)
                 sa_u.song.bars[k] %= SV_SONG_BARS;
             }
             sa_song_resume = sa_u.song.on != 0;              /* (Overfall FM: CONTINUE LAST GROOVE turns it on again) */
-            sa_demo_resume = sa_pref.pad[2];                 /* (and THE DEMO, at its part) */
+            sa_demo_resume = sa_pref.demo;                 /* (and THE DEMO, at its part) */
             sa_u.song.on = 0;                                /* (SONG starts OFF: a start plays its own groove) */
         }
     }
@@ -2278,6 +2280,12 @@ static void sa_frame(void)
         sa_dirty = true;
         sa_save_ms = now;
     }
+    {   /* (a groove taken up, or played: one to keep, also when nothing was turned (a CHAIN's, EVOLVE's); written only if
+         * it is not what LAST holds) */
+        static bool was;
+        if (sa_g.playing || sa_u.started != was) sa_dirty = true;
+        was = sa_u.started;
+    }
     if (sa_u.trk_req) {                                      /* (Overfall FM) a track in or out: every pattern of the
                                                               * CHAIN with it, so what comes next has it or not too */
         int t = (sa_u.trk_req & 0x7F) - 1;
@@ -2414,10 +2422,11 @@ static void sa_frame(void)
             memcmp(sa_u.midi_ch + 4, sa_pref.midi_ch2, sizeof sa_pref.midi_ch2) || sa_pref.midi_ok != 3 ||
             memcmp(sa_u.midi_in, sa_pref.midi_in, sizeof sa_pref.midi_in) ||
             sa_g.snap != (sa_pref.snap == 1) ||
-            sa_u.clock_ext != (sa_pref.clock == 1) || sa_play_bits() != sa_pref.play || sa_demo_byte() != sa_pref.pad[2])
+            sa_u.clock_ext != (sa_pref.clock == 1) || sa_play_bits() != sa_pref.play || sa_demo_byte() != sa_pref.demo)
             sa_prefs_save();
         uint32_t sig = sv_hashb(2166136261u, &sa_g.s, sizeof sa_g.s) | 1u;
-        if (sig != sa_last_sig && sa_set_write(SV_LAST, &sa_g.s)) {
+        if (sa_u.started && sig != sa_last_sig && sa_set_write(SV_LAST, &sa_g.s)) {   /* (not power-on's own groove, on
+                                                              * the start page: it wrote over the one CONTINUE is for) */
             sa_last_sig = sig;
             sa_set_info_of(SV_LAST, &sa_g.s);
         }

@@ -153,6 +153,9 @@ const nor = new Uint8Array(w.memory.buffer, w.web_nor(), w.web_nor_size()).slice
         w.web_da_page() === 8 && w.web_da_groove() !== groove1 && w.web_da_style() === 12);
   check(`the next start: EVOLVE as it was (${w.web_play_bits()})`, w.web_play_bits() === (2 << 2));
   check("the next start: patterns 1 and 3 still there", w.web_da_set_used(2) === 1 && w.web_da_set_used(0) === 1);
+  run(8);                                                    // (a while on the start page: its groove is not LAST)
+  press(B.SEQ); run(0.5);                                    // CONTINUE LAST GROOVE
+  check(`CONTINUE LAST GROOVE, after 9 s on the start page (${w.web_da_page()})`, w.web_da_page() === 0 && w.web_da_groove() === groove1b && !w.web_demo_on());
   press(B.HOME); press(B.GLO); press(B.GLO); press(B.GLO); press(B.GLO);   // PATTERNS
   w.web_enc(EN.K1, 2); run(0.1);                             // pattern 3, PLAY IT
   press(B.SEQ); run(0.3);
@@ -178,7 +181,10 @@ const nor = new Uint8Array(w.memory.buffer, w.web_nor(), w.web_nor_size()).slice
     w.web_test_kit(20); run(0.2);
     if (!w.web_playing()) press(B.PLAY);
     const seen = new Map();
-    for (let i = 0; i < 240; i++) { run(0.1); seen.set(w.web_chord_root(), w.web_kick_semi()); }
+    for (let n = 0; n < 4 && seen.size < 2; n++) {           // (a groove on one chord: GENERATE another)
+      if (n) { w.web_buttons(1 << B.SEQ); run(1.3); w.web_buttons(0); run(4); w.web_test_kit(20); run(0.2); }
+      for (let i = 0; i < 240; i++) { run(0.1); seen.set(w.web_chord_root(), w.web_kick_semi()); }
+    }
     const off = (pc) => { const k = (((pc - 4) % 12) + 12) % 12; return k > 6 ? k - 12 : k; };
     const ok = [...seen].every(([pc, st]) => st === off(pc));
     check(`HYPNO: the kick on the chord's root (${[...seen].map(([pc, st]) => pc + ":" + st).join(" ")})`, ok && seen.size >= 2);
