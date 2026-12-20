@@ -34,17 +34,6 @@ static void cat(char *d, const char *s, int n)
     while (d[k]) ++k;
     cpy(d + k, s, n - k);
 }
-static void fmt_int(char *d, int v)
-{
-    char b[12];
-    int k = 0, neg = v < 0;
-    unsigned u = neg ? (unsigned)-v : (unsigned)v;
-    do { b[k++] = (char)('0' + u % 10); u /= 10; } while (u && k < 11);
-    int j = 0;
-    if (neg) d[j++] = '-';
-    while (k) d[j++] = b[--k];
-    d[j] = 0;
-}
 
 /* ---- names ---------------------------------------------------------------------------------------------------- */
 static const char *const NOTE_NAMES[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
@@ -98,9 +87,6 @@ int sa_row_voices(int row, uint8_t *out)
     return n;
 }
 uint8_t sa_dv_gm(int dv) { return DV_GM[clampi(dv, 0, SA_DVS - 1)]; }
-static const char *const ARP_NAMES[SA_AR_MODES] = {"OFF", "UP", "DOWN", "UP-DOWN", "DOWN-UP", "CONVERGE", "DIVERGE",
-                                                   "RANDOM", "THUMB", "PINKY", "STRUM", "2+1", "3+1"};
-const char *sa_arp_name(int m) { return ARP_NAMES[clampi(m, 0, SA_AR_MODES - 1)]; }
 static const char *const RATE_NAMES[SA_RATES] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"};
 static const uint8_t RATE_TICKS[SA_RATES] = {24, 12, 8, 6, 4, 3};
 const char *sa_rate_name(int r) { return RATE_NAMES[clampi(r, 0, SA_RATES - 1)]; }
@@ -267,43 +253,6 @@ sa_mod sa_mod_opt(int type, int i)
         }
     sa_mod off = {SA_M_OFF, 0};
     return off;
-}
-int sa_mod_index(int type, sa_mod m)
-{
-    int n = sa_mod_opts(type);
-    for (int i = 0; i < n; ++i) {
-        sa_mod o = sa_mod_opt(type, i);
-        if (o.type == m.type && (o.val == m.val || m.type == SA_M_OFF || m.type == SA_M_REV)) return i;
-    }
-    return 0;
-}
-void sa_mod_name(sa_mod m, char *out, int max)
-{
-    char a[8];
-    out[0] = 0;
-    switch (m.type) {
-    case SA_M_FAST: cpy(out, "FAST ", max); fmt_int(a, m.val); cat(out, a, max); break;
-    case SA_M_SLOW: cpy(out, "SLOW ", max); fmt_int(a, m.val); cat(out, a, max); break;
-    case SA_M_REV: cpy(out, "REV", max); break;
-    case SA_M_EVERY: cpy(out, "EVERY ", max); fmt_int(a, m.val); cat(out, a, max); cat(out, ": REV", max); break;
-    case SA_M_THIN: cpy(out, "THIN ", max); fmt_int(a, m.val * 10); cat(out, a, max); cat(out, "%", max); break;
-    case SA_M_EUCLID: cpy(out, "EUCLID ", max); fmt_int(a, m.val); cat(out, a, max); cat(out, "/16", max); break;
-    case SA_M_SHIFT:
-        cpy(out, "SHIFT ", max);
-        if (m.val > 8) cat(out, "+", max);
-        fmt_int(a, (int)m.val - 8);
-        cat(out, a, max);
-        break;
-    case SA_M_LEN: cpy(out, "LEN ", max); fmt_int(a, m.val); cat(out, a, max); break;
-    case SA_M_OCT:
-        cpy(out, "OCT ", max);
-        if (m.val > 2) cat(out, "+", max);
-        fmt_int(a, (int)m.val - 2);
-        cat(out, a, max);
-        break;
-    case SA_M_PLY: cpy(out, "PLY ", max); fmt_int(a, m.val); cat(out, a, max); break;
-    default: cpy(out, "OFF", max); break;
-    }
 }
 
 /* ---- the query: a layer's notes over a span of ticks, the modifiers applied from the last one in (each one asks
@@ -1226,12 +1175,6 @@ SA_RAM static void gate_block(sa_groove *g, int frames)
         g->gate_off[p] = (uint8_t)((1.0f - g->gate_gain[p]) * 127.0f + 0.5f);
     }
 }
-
-/* ---- the panning ---------------------------------------------------------------------------------------------- */
-static const char *const PAN_MODES[SA_PAN_MODES] = {"FIXED", "SWEEP", "PING-PONG", "RANDOM"};
-static const char *const PAN_RATES[SA_PRATES] = {"1/4 BAR", "1/2 BAR", "1 BAR", "2 BARS", "4 BARS"};
-const char *sa_pan_mode_name(int m) { return PAN_MODES[clampi(m, 0, SA_PAN_MODES - 1)]; }
-const char *sa_pan_rate_name(int r) { return PAN_RATES[clampi(r, 0, SA_PRATES - 1)]; }
 static inline __attribute__((always_inline)) int pan_val(int pos, int off) { return clampi((pos + off) * 64 / 50, -64, 63); }   /* -50..50 -> -64..63 */
 /* a note of a layer: PING-PONG and RANDOM move its part */
 SA_RAM static void pan_note(sa_groove *g, int l)
@@ -1796,24 +1739,7 @@ bool sa_used(const sa_groove *g, int l)
     return l >= 0 && l < SA_LAYERS && (g->ed[l].type != SA_T_NONE || g->s.code[l].type != SA_T_NONE);
 }
 
-int sa_synth_count(const sa_groove *g)
-{
-    int n = 0;
-    for (int l = 0; l < SA_LAYERS; ++l)
-        n += g->ed[l].type == SA_T_SYNTH;
-    return n;
-}
 
-int sa_synth_free_part(const sa_groove *g, int except)
-{
-    uint8_t used = 0;
-    for (int l = 0; l < SA_LAYERS; ++l)
-        if (l != except && g->ed[l].type == SA_T_SYNTH && SA_IS_SYN(g->ed[l].part))
-            used |= (uint8_t)(1u << g->ed[l].part);
-    for (int p = 0; p < SA_SYNTHS; ++p)
-        if (SA_IS_SYN(p) && !((used >> p) & 1u)) return p;
-    return -1;
-}
 
 static inline __attribute__((always_inline)) void emit_by(sa_groove *g, int on, int part, int note, int vel, int hand)
 {
@@ -2255,7 +2181,6 @@ static const fprog FILL_PROG[FILLS] = {
 #undef OH
 #undef R
 #undef NO
-const char *sa_fill_name(int kind) { return FILL_NAMES[clampi(kind, 0, FILLS - 1)]; }
 void sa_fill(sa_groove *g, bool down)
 {
     if (!down && g->fill_on) {
