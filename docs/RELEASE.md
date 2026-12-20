@@ -1,4 +1,4 @@
-# Overfall FM, next
+# Overfall FM 0.7.3
 
 - **STEEL DRUM** is one now: a new PHYSICAL model, STEEL PAN, made from measurements of real pans. Its octave swells up
   just after the strike, the harder you play the more, and shimmers; a soft mallet, no vibrato.
