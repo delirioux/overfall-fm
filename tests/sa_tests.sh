@@ -7,6 +7,8 @@
 set -eu
 mkdir -p build/host
 python3 tools/sa_logo.py --check
+# The Firmware Hub's card: fmhub.json and its picture within the hub's rules (docs/HUB.md)
+python3 tests/sa_hub_test.py
 cc -std=c11 -O2 -Wall -Wextra -Wshadow -Wdouble-promotion -Werror -Ifirmware/src -c firmware/src/sa_layer.c \
    -o build/host/sa_layer.o
 cc -std=c11 -O2 -Wall -Wextra -Wshadow -Wdouble-promotion -Werror -DTUNA_FREESTANDING=1 -ffreestanding -Ifirmware/src \
