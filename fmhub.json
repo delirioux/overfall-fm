@@ -8,6 +8,6 @@
   "cheat": "https://delirioux.github.io/overfall-fm/cheatsheet/",
   "image": "docs/overfall-fm-hub.png",
   "color": "#1FB8CC",
-  "sounds": "None: every sound and drum is synthesized",
+  "sounds": "none",
   "verify": "hub-add0587f"
 }
