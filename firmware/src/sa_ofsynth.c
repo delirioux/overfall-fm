@@ -308,6 +308,7 @@ static const ofs_xp OFS_XP[] = {
     {350, {3, 3, 0, 0, 0, 0}, 45, 0, 0, 0, 24, 32, 22, 0},   /* DREAMY DRONE TAPE: a fifth in it, it breathes */
     {387, {1, 45, 0, 0, 0, 0}, 70, 0, 0, 0, 8, 24, 26, 0},   /* HARD DRONE TAPE: it throbs */
     {375, {0, 0, 0, 0, 0, 0}, 0, 0, 18, 0, 8, 24, 30, 3},   /* HARD KEYS DIGI: a knock, a thump under it */
+    {379, {0, 0, 0, 60, 0, 25}, 0, 0, 14, 0, 8, 16, 24, 3},   /* HARD PLUCK FM: a snap into it, a thump under it */
     {399, {14, 50, 35, 45, 30, 110}, 0, 0, 0, 0, 0, 0, 0, 0},   /* FRETLESS: slides in, sings */
     {403, {0, 0, 0, 0, 0, 0}, 0, 0, 40, 0, 16, 32, 30, 9},        /* PIANO */
     {404, {0, 0, 0, 0, 0, 0}, 0, 0, 0, 9, 64, 128, 45, 0},   /* FULL ORGAN: the rotor fast at once, 2' and 1' */
