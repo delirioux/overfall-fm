@@ -98,7 +98,7 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #include "params.c"
 #include "mod.c"               /* the modulation matrix, used by voice.c and fx.c */
 #include "voice.c"
-#include "slicer.c"              /* per-track SLICER insert, used by fx.c */
+#include "slicer.c"              /* the moves' buffer, the ramps (perform.c, fx.c) */
 #include "../hal/fm1_ticks_ram.h"
 #define SA_TICKS() fm1_ticks_ram()             /* (Overfall FM: the tracks' load meters, fx.c; read in place: from RAM
                                                   * too) */
