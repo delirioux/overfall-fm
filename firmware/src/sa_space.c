@@ -95,9 +95,11 @@ static void sa_space_prepare(uint32_t i, float az, float dist, float h, int move
     }
     while (az > 180.0f) az -= 360.0f;
     while (az < -180.0f) az += 360.0f;
-    sp_az_now[i] = az;
-    sp_dist_now[i] = dist;
-    sp_h_now[i] = h;
+    if (i < SPC_N) {                                /* (a part's: the speakers have no place on the screen) */
+        sp_az_now[i] = az;
+        sp_dist_now[i] = dist;
+        sp_h_now[i] = h;
+    }
     sp_coef *k = &sp_k[i];
     float s = sp_sin(az / 360.0f), c = sp_sin(az / 360.0f + 0.25f), pan = (s + 1.0f) * 0.125f;
     k->gl = sp_sin(pan + 0.25f);
