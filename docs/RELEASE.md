@@ -12,6 +12,9 @@
 - **DREAMY PLUCK DIGI** is softer and shimmers; it was nearly WARM PLUCK DIGI. **HARD KEYS DIGI** hits hard;
   it was nearly COLD KEYS DIGI. **HARD PLUCK FM** snaps; it was nearly BRIGHT PLUCK FM.
 - **INSECT SWARM** is gone from the instruments (a groove that has it still plays it).
+- **37 sounds named after a mood** (mostly DARK, BRIGHT, COLD, DREAMY and HARD) were nearly a neighbour of theirs: each has its own
+  character now. DARK an octave under it, BRIGHT one over it, COLD hollow and thin, DREAMY slow and floating, HARD fast
+  and biting. A groove that has one sounds different.
 - **VIOLINS** and **PWM STR** are strings now: the first was as dull as a horn, the second as hollow as an organ.
 
 # Overfall FM 0.7.2
