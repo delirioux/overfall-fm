@@ -901,9 +901,9 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             {   /* (Overfall FM) BENCH: KNOB 2 right runs it, left clears it */
                 char b[12], a2[6];
                 if (u->bn_step < 0) sv_cpy(b, "RUN >", sizeof b);
-                else if (u->bn_step >= 14) sv_cpy(b, "DONE", sizeof b);
-                else { sv_fmt_int(b, u->bn_step + 1); sv_cat(b, "/", sizeof b); sv_fmt_int(a2, 14); sv_cat(b, a2, sizeof b); }
-                sv_card_txt(&c[1], "BENCH", b, u->bn_step < 0 ? 0 : u->bn_step * 1000 / 14, u->bn_step >= 0 && u->bn_step < 14);
+                else if (u->bn_step >= SV_BN_N) sv_cpy(b, "DONE", sizeof b);
+                else { sv_fmt_int(b, u->bn_step + 1); sv_cat(b, "/", sizeof b); sv_fmt_int(a2, SV_BN_N); sv_cat(b, a2, sizeof b); }
+                sv_card_txt(&c[1], "BENCH", b, u->bn_step < 0 ? 0 : u->bn_step * 1000 / SV_BN_N, u->bn_step >= 0 && u->bn_step < SV_BN_N);
             }
             sv_card_off(&c[2]);
             sv_card_off(&c[3]);
@@ -1731,10 +1731,10 @@ static void sv_panel_diag(sa_ui *u)
          * peak on a line of its own, under CPU: beside it, it ran into the percentage) */
         char t[40], a[8];
         if (u->bn_step >= 0) {                     /* (Overfall FM) BENCH: each case, average / worst, % of a half */
-            static const char *const N[14] = {"IDLE", "AN 1", "AN 4", "FM 1", "FM 4", "PHYS 1", "PHYS 4", "WAVE 1",
-                                              "WAVE 4", "TAPE 1", "TAPE 4", "DRUMS", "AN 12", "ALL"};
-            for (int k = 0; k < 14; ++k) {
-                int32_t x = (k / 7) * 120 + 6, y = 4 + (k % 7) * 16;
+            static const char *const N[SV_BN_N] = {"IDLE", "AN 1", "AN 4", "FM 1", "FM 4", "PHYS 1", "PHYS 4", "WAVE 1",
+                                              "WAVE 4", "TAPE 1", "TAPE 4", "DRUMS", "AN 12", "ALL", "AN 10", "FM 10"};
+            for (int k = 0; k < SV_BN_N; ++k) {
+                int32_t x = (k / 8) * 120 + 6, y = 4 + (k % 8) * 14;
                 bool done = k < u->bn_step, now = k == u->bn_step;
                 cv_text_on(x, y, &AF_S, N[k], now ? T_ACCENT : done ? T_TEXT : T_DIM, T_SURF);
                 if (!done) continue;
@@ -4382,12 +4382,12 @@ static void sv_knob_i(sa_ui *u, int k, int d)
                 u->changed = true;
                 u->force = true;
             }
-            if (i == 1 && d > 0 && (u->bn_step < 0 || u->bn_step >= 14)) {   /* BENCH: (again) from the first case */
-                for (int k = 0; k < 14; ++k) u->bn_avg[k] = u->bn_max[k] = 0;
+            if (i == 1 && d > 0 && (u->bn_step < 0 || u->bn_step >= SV_BN_N)) {   /* BENCH: (again) from the first case */
+                for (int k = 0; k < SV_BN_N; ++k) u->bn_avg[k] = u->bn_max[k] = 0;
                 u->bn_step = 0;
                 sv_msg(u, "BENCH: THE GROOVE STOPS, SILENT A WHILE");
                 u->force = true;
-            } else if (i == 1 && d < 0 && (u->bn_step < 0 || u->bn_step >= 14)) {
+            } else if (i == 1 && d < 0 && (u->bn_step < 0 || u->bn_step >= SV_BN_N)) {
                 u->bn_step = -1;
                 u->force = true;
             }

@@ -8,13 +8,13 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#define NVOICE 8
+#define NVOICE 10
 #define NPART 4
 #include "../firmware/engines/src/felucca_engine.h"
 
 #define CTL 32
 enum { P_E0, P_E1, P_E2, P_E3, P_COUNT = 16 };
-typedef struct track { int16_t p[P_COUNT]; voice_t v[8]; } track_t;
+typedef struct track { int16_t p[P_COUNT]; voice_t v[NVOICE]; } track_t;
 static track_t trk[NPART];
 static uint8_t mem[NPART][13000] __attribute__((aligned(8)));
 #define ENG_MEM(p) ((void *)mem[p])

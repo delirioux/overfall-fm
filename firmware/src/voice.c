@@ -19,6 +19,7 @@
  * over ~14 ms (stage 4: the envelope -2.5 dB a block, the blocks' amplitude ramps
  * between); one of the part's own is restarted in place, as before. Extra UNISON
  * voices only start when there is room. */
+static uint8_t ofs_hand;                                /* (Overfall FM) the note starting: 1 a key's or MIDI's, 0 the groove's */
 static uint32_t vage;                                   /* voice ages: one clock for every part */
 OFS_FN static inline __attribute__((always_inline)) int32_t lfo_wave(track_t *t, uint32_t ph)
 {
@@ -99,6 +100,7 @@ static void track_lfo_end(track_t *t)
 static inline __attribute__((always_inline)) uint32_t trk_nvoice(const track_t *t)
 {
     uint32_t c = ENGINES[t->engine]->poly;
+    if (t->engine == ENGI_OVERFALL && ofs_ten(t)) return OFS_POLY10;
     return c && c < NVOICE ? c : NVOICE;
 }
 
@@ -213,7 +215,10 @@ OFS_FN static int voice_full(const track_t *t)
         lm_held++;
         return 1;
     }
-    if (p >= 0) lm_inc += lm_mc[p];                     /* (the voice it will have: counted till the next half) */
+    if (p >= 0) {
+        lm_inc += lm_mc[p];                             /* (the voice it will have: counted till the next half) */
+        if (ofs_hand) lm_mc[p] = lm_vc[p];              /* (a chord by hand: the part's own work once, not a note) */
+    }
     return 0;
 }
 
@@ -321,25 +326,28 @@ OFS_FN static voice_t *voice_reuse(track_t *t, voice_t *v)
  * voice the shortest way. Steal: the oldest released voice, else the oldest
  * held one, never the lowest held note (the bass). A free voice needs room in the
  * shared budget: when the voice to give up is one of this part's, it is restarted
- * in place instead. */
+ * in place instead.
+ * (Overfall FM) a part with ten (trk_nvoice): voices 6..10 only for notes by key or MIDI, five sounding and none of
+ * them let go (a release tail gives way, as with five): the groove's own notes sound and cost as they did */
 OFS_FN static voice_t *voice_alloc(track_t *t, uint32_t note)
 {
-    uint32_t i, np = trk_nvoice(t), best = np, low = np, nfree = 0;
+    uint32_t i, cap = trk_nvoice(t), np = cap > NLANE ? OFS_POLY : cap, best = np, low = cap, nfree = 0, nrel = 0;
     int32_t bd = 0x7FFFFFFF;
     if (t->engine == ENGI_DRUM) {
         voice_t *v = OFS_FAR(drum_reuse)(t, note);   /* (Overfall FM: the drum engine in RAM) */
         if (v)
             return voice_reuse(t, v);
     }
-    for (i = 0; i < np; i++) {
+    for (i = 0; i < cap; i++) {
         if (t->v[i].active && t->v[i].note == note)
             return voice_reuse(t, &t->v[i]);
-        nfree += !t->v[i].active;
+        nfree += i < np && !t->v[i].active;
+        nrel += t->v[i].active && !t->v[i].gate && t->v[i].stage != 4u;
     }
     if (nfree && voice_full(t)) {
         track_t *vp = 0;
         uint32_t k = voice_victim(t, 0, &vp);
-        if (k < np && vp == t)
+        if (k < cap && vp == t)
             return &t->v[k];                            /* our own: restart it in place (no click) */
         if (k < NVOICE)
             OFS_FAR(voice_kill)(&vp->v[k]);
@@ -367,17 +375,31 @@ OFS_FN static voice_t *voice_alloc(track_t *t, uint32_t note)
     }
     if (best < np)
         return &t->v[best];
-    for (i = 0; i < np; i++)                             /* the lowest held note is protected */
-        if (t->v[i].gate && (low == np || t->v[i].note < t->v[low].note))
+    for (i = np; i < cap && ofs_hand && !nrel; i++) {                /* (Overfall FM) voices 6..10 */
+        if (t->v[i].active)
+            continue;
+        if (voice_full(t)) {
+            track_t *vp = 0;
+            uint32_t k = voice_victim(t, 0, &vp);
+            if (k < cap && vp == t)
+                return &t->v[k];
+            if (k < NVOICE)
+                OFS_FAR(voice_kill)(&vp->v[k]);
+        }
+        return &t->v[i];
+    }
+    best = cap;
+    for (i = 0; i < cap; i++)                            /* the lowest held note is protected */
+        if (t->v[i].active && t->v[i].gate && (low == cap || t->v[i].note < t->v[low].note))
             low = i;
-    for (i = 0; i < np; i++)                             /* oldest released (not one fading out for another part) */
-        if (!t->v[i].gate && t->v[i].stage != 4u && (best == np || t->v[i].age < t->v[best].age))
+    for (i = 0; i < cap; i++)                            /* oldest released (not one fading out for another part) */
+        if (t->v[i].active && !t->v[i].gate && t->v[i].stage != 4u && (best == cap || t->v[i].age < t->v[best].age))
             best = i;
-    if (best == np)
-        for (i = 0; i < np; i++)                         /* oldest held, not the bass */
-            if (i != low && (best == np || t->v[i].age < t->v[best].age))
+    if (best == cap)
+        for (i = 0; i < cap; i++)                        /* oldest held, not the bass */
+            if (t->v[i].active && i != low && (best == cap || t->v[i].age < t->v[best].age))
                 best = i;
-    return voice_reuse(t, &t->v[best == np ? 0 : best]);
+    return voice_reuse(t, &t->v[best == cap ? 0 : best]);
 }
 
 /* glide: RATE = a fixed speed, TIME = the same time for any interval */
