@@ -121,7 +121,7 @@ static void sv_ml_pick(sa_ui *u, int i)
         } else if (pg == SVP_HOME) m.param = (uint8_t)(i == 0 ? ML_CUT : i == 1 ? ML_RESO : i == 2 ? ML_DRIVE : ML_ENV);
         else if (pg == SVP_TRACK && i == 1) m.param = ML_LEVEL;
         else if (pg == SVP_HAND && i == 2) m.param = ML_MUTE;
-        else if (pg == SVP_HAND && i == 3) m.param = ML_GLIDE;
+        else if (pg == SVP_INSTR && i == 3) m.param = ML_GLIDE;
     }
     if (!sv_ml_ok(&m)) { sv_msg(u, "THAT KNOB CAN'T BE LEARNED"); return; }
     bool again = u->ml_state == ML_WAIT && !memcmp(&m, &u->ml_new, sizeof m);

@@ -17,7 +17,7 @@ you did and what happened.
 - [ ] **Back and forth:** sessions saved elsewhere or dispensable; the official V16 with the installer page, Overfall FM again,
       the official one with M-VAVE's updater, Overfall FM again. The Firmware Hub still knows it as Overfall FM.
 - [ ] **Program Change:** KIND on BRASS; the keyboard's program buttons go through the brass on the track it plays.
-- [ ] **GLIDE:** MANUAL, KNOB 4 on BASS and on LEAD with TRUMPET, over MIDI too (controllers 5, 65). In a song it stays
+- [ ] **GLIDE:** INSTRUMENT, KNOB 4 on BASS and on LEAD with TRUMPET, over MIDI too (controllers 5, 65). In a song it stays
       at the next section, as EFFECT and MANUAL do.
 - [ ] **UNDO and CATCH:** while playing, play a line along, hold SAVE, hold SCL, hold SCL again.
 - [ ] **A song:** COMPOSE, A SONG, from start to end: every change on the bar line, no crack.
