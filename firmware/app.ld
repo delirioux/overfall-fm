@@ -11,7 +11,8 @@
  * Siren Space came in (fx.c): RAM and POOL up by 10 KiB more, RAM still 72 KiB, POOL 10 KiB less (its free part).
  * (Overfall FM) 66 KiB since the sequencer's every-block path came in (sa_layer.c SA_RAM): RAM 8 KiB less (64 KiB, its
  * free part; POOL where it was).
- * RAM  : .data/.bss (64 KiB): what the audio and key-scan interrupts touch, small variables
+ * (Overfall FM) 68 KiB since PHYSICAL's STEEL PAN: RAM 2 KiB less (62 KiB, its free part; POOL where it was).
+ * RAM  : .data/.bss (62 KiB): what the audio and key-scan interrupts touch, small variables
  * POOL : big zero-initialised buffers (FX lines, canvases, the parts' engine memory, the main loop's work
  *        buffers), section .pool. The same SRAM: the RAM / POOL boundary only splits the budget (1.5: 96 / 336
  *        KiB -> 72 / 360 KiB); tools/build.py reads both lengths from here
@@ -20,8 +21,8 @@
 MEMORY
 {
     XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x8DFBC
-    RAMTEXT (rwx): ORIGIN = 0x01C00000, LENGTH = 0x10800
-    RAM    (rwx) : ORIGIN = 0x01C10800, LENGTH = 64K
+    RAMTEXT (rwx): ORIGIN = 0x01C00000, LENGTH = 0x11000
+    RAM    (rwx) : ORIGIN = 0x01C11000, LENGTH = 62K
     POOL   (rw)  : ORIGIN = 0x01C20800, LENGTH = 0x53800
     NOINIT (rw)  : ORIGIN = 0x01C7C000, LENGTH = 0x3D50
 }
