@@ -6,6 +6,8 @@
 - **MUTED TRUMPET** has more of the mute, **VIOLA** less air, **SOLO VIOLIN** more of the bow's hair, **CELLO** a slower
   bow. **STRING LEAD** and **DISCO STRINGS** lost their hiss.
 - **SITAR** twangs: its strings buzz on the bridge, the buzz sliding down the overtones, and ring longer.
+- **HARMONICA** is a reed, not a horn. The **DRONE TAPEs** were one and the same choir: DARK, BRIGHT, COLD, DREAMY and
+  HARD have a tape or a layer of their own.
 - **VIOLINS** and **PWM STR** are strings now: the first was as dull as a horn, the second as hollow as an organ.
 
 # Overfall FM 0.7.2
