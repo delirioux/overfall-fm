@@ -277,7 +277,7 @@ static const ofs_x OFS_X[] = {
     {0, 0, 0, 0, 0, 0},  /* STEEL DRUM */
     {10, 56, 12, 20, 40, 60},  /* HARMONICA */
     {0, 0, 0, 0, 30, 70},  /* ACCORDION */
-    {0, 0, 0, -22, 0, 120},  /* SITAR */
+    {0, 0, 0, -45, 0, 170},  /* SITAR */
     {0, 0, 0, 0, 0, 0},  /* GAMELAN */
     {8, 45, 40, 0, 50, 600},  /* GLASS CHOIR */
     {0, 0, 0, 0, 0, 0},  /* SOLID BASS */
@@ -291,6 +291,7 @@ static const ofs_x OFS_X[] = {
  * breath only as the string slips, hair and no hiss */
 typedef struct { uint16_t pid; ofs_x x; uint8_t trm, air, chf, rot, r1, r2, lay, fal; } ofs_xp;
 #define OFS_FLUTE 32
+#define OFS_SITAR 541
 static const ofs_xp OFS_XP[] = {
     {OFS_FLUTE, {4, 48, 40, -12, 0, 60}, 0, 14, 25, 0, 0, 0, 0, 0},    /* FLUTE: air, a traverso's start */
     {58, {0, 0, 0, 0, 0, 0}, 0, 0, 0, 0, 44, 86, 10, 5},         /* CELESTA: a touch of bell */
@@ -845,6 +846,7 @@ OFS_FN static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
     vd_env_set(&v->amp, p->type == OPM_BLOWN ? 0.04f + p->hard * 0.1f : 0.0005f, 0.1f, 1.0f, p->release, OFS_SR);
     vd_env_gate(&v->amp, 1);
     if (opm_str(p->type)) {
+        if (v->pid == OFS_SITAR) v->flt.ic1 = v->flt.ic2 = 0.0f;
         for (int k = 0; k < 4; k++) v->md[k][0] = v->md[k][1] = 0.0f;
         float len = OFS_SR / f;
         if (len > OFS_PN - 4) len = OFS_PN - 4;
@@ -938,6 +940,12 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
         }
         g = of_pole(-6.9078f / (dk * vd_exp2(ofs_mr * 1.5f) * pf));   /* (RESO: the ring, longer or shorter) */
     }
+    const bool jaw = p->type == OPM_STRING && v->pid == OFS_SITAR;
+    if (jaw) {                                     /* (its bridge: a resonance down the overtones as it rings) */
+        float fc = pf * (5.0f + 12.0f * vd_exp2(-v->md[2][0] * 2.5f));
+        v->md[2][0] += (float)n / OFS_SR;
+        vd_svf_set(&v->fc, fc > 9000.0f ? 9000.0f : fc, 5.0f, OFS_SR);
+    }
     float lpk = p->type == OPM_PIANO ? opm_pk(bright, pf) : 0.2f + 0.75f * bright;
     float vib = p->vib > 0.0f ? p->vib : 0.0f;
     const float iq = 1.0f / OPM_Q;
@@ -960,7 +968,13 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
             if (++v->pm_w >= OFS_PN) v->pm_w = 0;
             v->pm_lp2 += (x - v->pm_lp2) * 0.04f;
             y = (x + v->pm_lp2 * p->body * 1.6f) * 4.0f;
-            if (p->type == OPM_EGTR) {
+            if (jaw) {                             /* the string rattles on the bridge's curve: the louder side of its
+                                                    * wave cut to a buzz, as loud as it still swings */
+                float e = vd_absf(x);
+                v->md[2][1] = e > v->md[2][1] ? e : v->md[2][1] * 0.9997f;
+                e = v->md[2][1] + 0.0001f;
+                y = y * 0.8f + vd_svf_tick(&v->flt, &v->fc, x > 0.35f * e ? e : 0.0f).bp * 1.9f;
+            } else if (p->type == OPM_EGTR) {
                 v->md[0][0] += (x - v->md[0][0]) * 0.02f;
                 y = (x - v->md[0][0] * 0.7f) * 4.0f;
                 v->md[0][1] += (y - v->md[0][1]) * (0.25f + 0.5f * bright);
