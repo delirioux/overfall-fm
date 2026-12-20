@@ -1870,14 +1870,22 @@ static uint16_t sv_play_bits(sa_ui *u, int l)
     if (!g->playing) return u->main_bits[l];
     uint32_t m = (2u << (now < 0 ? 0 : now)) - 1u;
     /* (Overfall FM) the rest of the bar: what its pattern will play (not the last bar's hits: after a fill, held ENV,
-     * those were the fill's, the pattern looked empty till it played again); an arpeggio's: the last bar's */
+     * those were the fill's, the pattern looked empty till it played again); an arpeggio's as its RATE plays it */
     const sa_code *c = &g->s.code[l];
-    uint16_t ahead = g->hits_last[l];
-    if (c->own && c->pat != SA_PAT_OFF && !(c->type == SA_T_SYNTH && c->amode != SA_AR_OFF)) {
+    uint16_t ahead = g->hits_last[l] ? g->hits_last[l] : u->main_bits[l];   /* (its first bar: worked out) */
+    if (c->type == SA_T_SYNTH && c->amode != SA_AR_OFF) ahead = u->main_bits[l];
+    else if (c->own && c->pat != SA_PAT_OFF) {
         ahead = c->type == SA_T_DRUM ? c->hits : c->chord;
         for (int st = 0; c->type == SA_T_SYNTH && st < 16; ++st) if (c->sn[st] != SA_NO_NOTE) ahead |= (uint16_t)(1u << st);
     }
+    if (!g->hits_last[l]) return (uint16_t)(g->hits[l] | ahead);   /* (its first bar, or just added: all of it at once) */
     return (uint16_t)((g->hits[l] & m) | (ahead & ~m));
+}
+/* a track on its way in, on the 1: its bar as composed, to be seen before it plays */
+static uint16_t sv_wait_bits(sa_ui *u, int l)
+{
+    const sa_code *e = &u->g->ed[l];
+    return e->type == SA_T_NONE || (e->pat == SA_PAT_OFF && !e->own) ? 0 : sv_ed_bits(u, l);
 }
 
 /* (Overfall FM) a level as dB (80: 0 dB, square law as the mix plays it), "-INF" at 0 */
@@ -2114,7 +2122,7 @@ static void sv_panel_home(sa_ui *u)
         if (v == SV_V_DRUMS) {
             for (int k = 0; k < n; ++k) {
                 const sa_code *c = &g->s.code[rows[k]];
-                if (!(c->pat == SA_PAT_OFF && !c->own) && !g->s.live[rows[k]].mute) bits |= sv_play_bits(u, rows[k]);
+                if (!g->s.live[rows[k]].mute) bits |= c->pat == SA_PAT_OFF && !c->own ? sv_wait_bits(u, rows[k]) : sv_play_bits(u, rows[k]);
                 pend = pend || sa_layer_pending(g, rows[k]);
             }
             ins = sa_kit_name(s->kit);
@@ -2128,7 +2136,7 @@ static void sv_panel_home(sa_ui *u)
             off = c->pat == SA_PAT_OFF && !c->own;
             pend = sa_layer_pending(g, l);
             ins = sas_of(c->sound)->name;
-            bits = off ? 0 : sv_play_bits(u, l);
+            bits = off ? sv_wait_bits(u, l) : sv_play_bits(u, l);
             lvl = mute ? 0 : s->live[l].level;
         }
         uint16_t col = sv_pcol(u, SV_TK_PART[tk < 0 ? 0 : tk]);   /* (by its ROLE) */
@@ -2146,20 +2154,21 @@ static void sv_panel_home(sa_ui *u)
             cv_rect(X0 - 2, Y0 - 1, 16 * 6 + 3, H + 2, sv_well());
             for (int k = 4; k < 16; k += 4) cv_rect(X0 + k * 6 - 1, Y0, 1, H, ux_mix(T_SURF, T_TEXT, 20));
             if (g->playing && now >= 0 && now < 16) cv_rect(X0 + now * 6, Y0, 5, H, ux_mix(T_SURF, T_TEXT, 25));
-            uint16_t on = mute ? T_DIM : col;
+            uint16_t on = mute || off ? T_DIM : col;
             if (v == SV_V_DRUMS) {
                 int rh = n > 0 ? H / n : H;
                 for (int k = 0; k < n; ++k) {
                     const sa_code *c = &g->s.code[rows[k]];
-                    if ((c->pat == SA_PAT_OFF && !c->own) || g->s.live[rows[k]].mute) continue;
-                    uint16_t rb = sv_play_bits(u, rows[k]);
+                    if (g->s.live[rows[k]].mute) continue;
+                    bool w = c->type == SA_T_NONE || (c->pat == SA_PAT_OFF && !c->own);   /* (on its way in: dim) */
+                    uint16_t rb = w ? sv_wait_bits(u, rows[k]) : sv_play_bits(u, rows[k]);
                     for (int st = 0; st < 16; ++st)
                         if (rb >> st & 1u)
-                            cv_rect(X0 + st * 6, Y0 + H - (k + 1) * rh + 1, 5, rh - 1, st == now ? T_TEXT : on);
+                            cv_rect(X0 + st * 6, Y0 + H - (k + 1) * rh + 1, 5, rh - 1, w ? T_DIM : st == now ? T_TEXT : on);
                 }
             } else {
                 for (int st = 0; st < 16; ++st)
-                    if (bits >> st & 1u) cv_rect(X0 + st * 6, Y0 + H / 2 - 6, 5, 12, st == now ? T_TEXT : on);
+                    if (bits >> st & 1u) cv_rect(X0 + st * 6, Y0 + H / 2 - 6, 5, 12, st == now && !off ? T_TEXT : on);
             }
             if (mute) sv_cpy(d, "MUTE", sizeof d);
             else if (u->loadm) sv_load_txt(u, d, tk);

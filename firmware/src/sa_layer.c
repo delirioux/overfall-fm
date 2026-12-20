@@ -507,7 +507,12 @@ uint16_t sa_preview(const sa_groove *g, const sa_code *c, int layer, int bar)
     uint16_t bits = 0;
     for (int i = 0; i < n; ++i) {
         int32_t t = e[i].t - (int32_t)(bar < 0 ? 0 : bar) * SA_TPB;
-        if (t >= 0 && t < SA_TPB) bits |= (uint16_t)(1u << (t / SA_TPS));
+        int32_t end = t + 1, st = SA_TPB;                    /* (the arpeggiator: its steps as long as the note) */
+        if (c->type == SA_T_SYNTH && c->amode != SA_AR_OFF && c->amode < SA_AR_MODES) {
+            end = t + e[i].d > SA_TPB ? SA_TPB : t + e[i].d;
+            st = RATE_TICKS[clampi(c->arate, 0, SA_RATES - 1)];
+        }
+        for (; t < end; t += st) if (t >= 0 && t < SA_TPB) bits |= (uint16_t)(1u << (t / SA_TPS));
     }
     return bits;
 }

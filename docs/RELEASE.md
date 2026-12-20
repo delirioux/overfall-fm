@@ -6,6 +6,7 @@
 - **Fixed: CONTINUE LAST GROOVE** brought back another groove: every start took THE DEMO for the one you left, and three
   seconds on the start page saved power-on's own groove over yours.
 - **Fixed:** CORE 1 turned off stays off.
+- **HOME shows a track's notes before they play:** an ARP's from its first bar, and a track you add at once.
 - **The installer's screen:** CHECKING and INSTALLING with a percentage, then DONE, in place of a black screen.
 
 # Overfall FM 0.7.1
