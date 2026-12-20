@@ -209,6 +209,10 @@ another track and you play that one. It works with the groove stopped too. The s
 it started on. Pitch bend, mod wheel and aftertouch go to the track you play (not on ARP and SFX).
 Controller 5 sets the track's GLIDE, controller 65 switches it.
 
+The program buttons of your keyboard (Program Change) pick the instrument of the track it plays: the first button is the
+first in the list on the INSTRUMENT page. Set KIND there, BRASS say, and the buttons are the brass. Bank Select reaches
+past the first 128.
+
 **A channel for a track.** HOME held, then HOME twice: MIDI. PRESETS picks the track.
 
 - **KNOB 1, OUT:** the channel the track sends on. Out of the box LEAD 1, CHORDS 2, BASS 3, ARP 4, SFX 5, DRUMS 10.

@@ -14,6 +14,7 @@ you did and what happened.
 - [ ] **The reworked ones:** GRAND PIANO, FULL ORGAN, GOSPEL ORGAN, DISCO STRINGS, DRONE, E-PIANO: chords of five with the
       groove playing, MISS stays 0; none far too loud.
 - [ ] **INSTRUMENT:** KIND and MOOD change only the list; KNOB 1 goes through it, each one heard.
+- [ ] **Program Change:** KIND on BRASS; the keyboard's program buttons go through the brass on the track it plays.
 - [ ] **GLIDE:** MANUAL, KNOB 4 on BASS and on LEAD with TRUMPET, over MIDI too (controllers 5, 65). In a song it stays
       at the next section, as EFFECT and MANUAL do.
 - [ ] **UNDO and CATCH:** while playing, play a line along, hold SAVE, hold SCL, hold SCL again.

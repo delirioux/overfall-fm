@@ -284,5 +284,6 @@ uint32_t sv_play_keys(const sa_ui *u);
 /* (0.7: nothing; kept for the glue) */
 uint32_t sv_play_dim(const sa_ui *u);
 
+void sv_program(sa_ui *u, int part, int n);       /* MIDI's Program Change: number n of the track's INSTRUMENT list */
 float sv_px_preset(int sound, int i);              /* (the glue) a sound's parameter i as made (sa_px.h) */
 #endif

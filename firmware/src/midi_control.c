@@ -129,6 +129,7 @@ static void midi_play(track_t *t, uint32_t ch, uint32_t note, uint32_t vel)
 static int sa_midi_ours(uint32_t ch);              /* (sa_fw.c: a channel Overfall FM sends its layers on) */
 static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel);   /* (sa_fw.c: REC, from MIDI) */
 static int sa_midi_in_note(uint32_t ch, uint32_t note, uint32_t vel);   /* (sa_fw.c: a note in, on its track) */
+static void sa_midi_in_pc(uint32_t ch, uint32_t n);   /* (sa_fw.c: Program Change, the track's instrument) */
 static int sa_midi_in_cc(uint32_t ch, uint32_t cc, uint32_t v);   /* (sa_fw.c: the pedal, all notes off) */
 static int sa_midi_echo(uint32_t ch, uint32_t note);   /* (sa_fw.c: a note it just sent) */
 static int sa_midi_away(uint32_t ch);              /* (sa_fw.c: the channel's own track, not the one EDIT has) */
@@ -393,11 +394,6 @@ static void __attribute__((noinline)) midi_route_block(void)
     }
 }
 
-/* Program Change (1.5.1, #179 by renebohne): the track the channel plays (ROUT as for notes) takes program d1. Only
- * noted here, 0x80 | d1 per track (a later one before the main loop wins): a sound load is the main loop's work
- * (undo, motion, FM6's patch), never the audio ISR's. ui.mpc (ui.c; a build without the UI: none) */
-static volatile uint8_t *const mpc_io;
-
 /* Keep the occasional controller/panic dispatch outside the hot rendering loop. Channel voice messages only
  * (realtime and clock are handled in events_block, SysEx never reaches here). With ROUT CH1-4 channels
  * 5..16 are ignored entirely (with CH5-8 .. CH13-16 every channel outside the block): notes, bend, CCs (CC1/11/64, RPN, and the CC120/121/123 panic and reset),
@@ -421,6 +417,8 @@ static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint3
         midi_note_event(ch, d1, st == 0x90u ? d2 : 0);
     else if (st == 0xB0u && sa_midi_in_cc(ch, d1, d2))
         return;                                    /* (Overfall FM: the pedal, all notes off) */
+    else if (st == 0xC0u)
+        sa_midi_in_pc(ch, d1);                     /* (ARP and SFX too; noted, the main loop loads it) */
     else if (!midi_wheels_to(ch))
         return;                                    /* (ARP, SFX, nothing picked: no bend or wheel to move) */
     else if (st == 0xE0u) {
@@ -433,6 +431,4 @@ static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint3
         midi_control(ch, d1, d2);
     } else if (st == 0xD0u)
         mod_midi(midi_track(ch), st, d1, d2);
-    else if (st == 0xC0u && mpc_io)                /* Program Change: the main loop loads it (ui.c midi_pc_poll) */
-        mpc_io[trk_index(midi_track(ch))] = (uint8_t)(0x80u | d1);
 }
