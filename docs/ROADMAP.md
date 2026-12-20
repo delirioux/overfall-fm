@@ -42,7 +42,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 
 ## Next
 
-### 0.8: the sounds and playing them
+### 0.8: sound check
 
 - Ten notes at once for the pianos, guitars and plucked strings too
 - The new pianos' top notes ringing longer
@@ -50,12 +50,12 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 - LIFEGUARD by each instrument's real cost (the pianos, flutes and GOSPEL are heavier than it reckons)
 - **PROG** on the MIDI page: the keyboard's program buttons pick the INSTRUMENT, or the TRACK
 
-### 0.9: recording
+### 0.9: workflow
 
 - **REC's settings:** quantise, length, the count-in
 - Perhaps an LFO a track, as Overfall's
 
-### 1.0
+### 1.0: final testing
 
 - **The test plan** (docs/testplan.md) on the FM-1, all of it: every instrument by ear, MIDI learn on a real FM-1
 - The manual and the cheat sheet checked against the code
