@@ -121,9 +121,11 @@ OFS_FN static void sa_sound(void *ctx, const sa_event *e)   /* (Overfall FM, CPU
     }
     if (e->on && p == SA_PART_DRUMS && e->note == 36 && SA_KIT_INKEY(sa_g.s.kit))
         drum_lane_ov[SA_PART_DRUMS][0].semi = (int8_t)({ int ks = sa_kick_semi0 + sa_kick_off(sa_g.chord_pc[0]); ks < -12 ? -12 : ks > 12 ? 12 : ks; });   /* (RAM: no call out) */
-    if (e->on)
+    if (e->on) {
+        ofs_hand = e->hand;                            /* (by key or MIDI: up to ten at once, voice.c voice_alloc) */
         trk_note_on_r(&trk[p], e->note, e->vel);
-    else
+        ofs_hand = 0;
+    } else
         trk_note_off_r(&trk[p], e->note);
     /* MIDI out: each layer on its channel (MENU, MIDI: LEAD 1, CHORD 2, BASS 3, DRUMS 10 out of the box; OFF: nothing),
      * the kit's notes General MIDI's (PERC's own 82..87 as their GM ones) */
@@ -1360,36 +1362,39 @@ static void sa_nx_swap(void *ctx)                        /* the audio, at the ba
 
 /* ---- (Overfall FM) DIAG's BENCH: fixed cases, each measured on its own, the same on every FM-1 (and the emulator):
  * nothing; one and four notes of each engine (ANALOG FM PHYSICAL WAVETABLE TAPE) on CHORDS; the drums hitting; twelve
- * ANALOG notes over the three synth tracks; those and the drums. Each: 32 halves to settle, 128 measured (the notes
+ * ANALOG notes over the three synth tracks; those and the drums; ten notes of ANALOG, of FM, on CHORDS. Each: 32
+ * halves to settle, 128 measured (the notes
  * struck again every 64: a ringing one not ended); the time a half, average and worst. The groove stopped, the output
  * silent, no gate, no SHED; after it the tracks' sounds loaded again ---- */
-#define SA_BN_N 14
+#define SA_BN_N SV_BN_N
 static const char *const SA_BN_NAME[SA_BN_N] = {"IDLE", "AN 1", "AN 4", "FM 1", "FM 4", "PHYS 1", "PHYS 4", "WAVE 1",
-                                                 "WAVE 4", "TAPE 1", "TAPE 4", "DRUMS", "AN 12", "ALL"};
+                                                 "WAVE 4", "TAPE 1", "TAPE 4", "DRUMS", "AN 12", "ALL", "AN 10", "FM 10"};
 static struct { uint8_t ph; uint32_t t0, hit, dr; } sa_bn;
 static void sa_bn_notes(bool on)                         /* the case's notes, struck (or let go) */
 {
-    static const uint8_t N[4] = {48, 55, 60, 64};
-    int c = sa_u.bn_step, nv = c >= 1 && c <= 10 ? ((c - 1) % 2 ? 4 : 1) : c >= 12 ? 4 : 0;
+    static const uint8_t N[10] = {48, 55, 60, 64, 67, 72, 76, 79, 84, 88};
+    int c = sa_u.bn_step, nv = c >= 1 && c <= 10 ? ((c - 1) % 2 ? 4 : 1) : c >= 14 ? 10 : c >= 12 ? 4 : 0;
     fm1_irq_off();
+    ofs_hand = nv > OFS_POLY;
     for (int p = 0; p < 3; ++p) {
-        if (!(p == 1 || c >= 12)) continue;
+        if (!(p == 1 || c == 12 || c == 13)) continue;
         for (int k = 0; k < nv; ++k) {
             if (on) trk_note_on(&trk[p], N[k] + (uint32_t)p * 2u, 100);
             else trk_note_off(&trk[p], N[k] + (uint32_t)p * 2u);
         }
     }
+    ofs_hand = 0;
     fm1_irq_on();
 }
 static void sa_bn_load(void)                             /* the case's sound on the tracks it plays */
 {
-    int c = sa_u.bn_step, e = c >= 1 && c <= 10 ? (c - 1) / 2 : 0;
+    int c = sa_u.bn_step, e = c >= 1 && c <= 10 ? (c - 1) / 2 : c == 15;
     if (c < 1 || (c > 10 && c < 12)) return;
     int k = 0;
     for (int i = 0; i < SAS_NSOUNDS; ++i)
         if (sas_of_engine(i) == e) { k = i; break; }
     for (int p = 0; p < 3; ++p)
-        if (p == 1 || c >= 12) {
+        if (p == 1 || c == 12 || c == 13) {
             sa_load_synth((uint32_t)p, k);
             sa_loaded[p] = -1;                               /* (after: the tracks' own again) */
         }
@@ -1786,6 +1791,7 @@ static const sa_demo_part SA_DEMO[] = {
     {"COSMIC SYNTH", 9, SA_SC_MINOR, SA_MT_44, 116, 16, DM_JARRE, 0x1F, SA_CX_TRIADS},   /* the way out: Jarre's */
 };
 #define SA_DEMO_N ((int)(sizeof SA_DEMO / sizeof SA_DEMO[0]))
+static uint8_t sa_dm_out;                                    /* THE DEMO: the tracks deleted, a bit a track */
 static struct { bool on; int8_t part, next; int start, end; uint8_t bl, bd, bc; } sa_dm;   /* bl bd bc: the breathing
                                                               * track's layer, depth (0: none), CUT at rest */
 static uint8_t sa_dm_bl, sa_dm_bd;                           /* (the next part's, till its bar line) */
@@ -1934,6 +1940,11 @@ static void sa_demo_make(int k, sa_settings *s)
 static void sa_demo_arm(int k)
 {
     sa_demo_make(k, &sa_song_set);
+    for (int t = 0; t < SA_TRACKS; ++t)                      /* (a track deleted stays out of the parts to come; UNDO: in) */
+        if ((sa_dm_out >> t) & 1u) {
+            if (sa_track_in(&sa_g, t)) sa_dm_out &= (uint8_t)~(1u << t);
+            else sa_set_track(&sa_song_set, &sa_g.s, t, false, 0);
+        }
     fm1_irq_off();
     sa_g.set_keep = false;
     sa_set_arm(&sa_g, &sa_song_set);
@@ -1955,6 +1966,7 @@ static uint8_t sa_demo_byte(void) { return sa_dm.on ? (uint8_t)(sa_dm.part + 1) 
 static void sa_demo_start(void)
 {
     sa_u.song.on = 0;
+    sa_dm_out = 0;
     if (sa_g.playing) sa_play(&sa_g, false);
     sa_demo_rewind();
     fm1_irq_off();
@@ -2293,6 +2305,17 @@ static void sa_frame(void)
         int t = (sa_u.trk_req & 0x7F) - 1;
         bool in = (sa_u.trk_req & 0x80u) != 0;
         sa_u.trk_req = 0;
+        if (sa_dm.on) {                                      /* (THE DEMO: the part armed, and the ones after it, too) */
+            sa_dm_out = in ? (uint8_t)(sa_dm_out & ~(1u << t)) : (uint8_t)(sa_dm_out | 1u << t);
+            fm1_irq_off();
+            bool armed = sa_g.set_next == &sa_song_set;
+            if (armed && !in) sa_set_track(&sa_song_set, &sa_g.s, t, false, 0);
+            if (!sa_tracks_of(&sa_g.s)) {                    /* (the last one gone: an empty groove, the demo over) */
+                if (armed) sa_g.set_next = 0;
+                sa_dm.on = false;
+            }
+            fm1_irq_on();
+        }
         if (sa_u.song.on) {
             uint16_t done = 0;
             for (int i = 0; i < SV_STEPS; ++i) {
@@ -2451,6 +2474,10 @@ static void sa_frame(void)
         const ofs_voice_t *nw = 0;
         for (int i = 0; i < nv; ++i)
             if (v[i].active && v[i].amp.stage && (!nw || (int32_t)(v[i].age - nw->age) > 0)) nw = &v[i];
+        for (int i = OFS_POLY; nv == OFS_POLY && i < OFS_POLY10 && ofs_xon[p]; ++i) {   /* (voices 6..10) */
+            const ofs_voice_t *x = ofs_extra((uint32_t)p, (uint32_t)i);
+            if (x->active && x->amp.stage && (!nw || (int32_t)(x->age - nw->age) > 0)) nw = x;
+        }
         if (nw) {
             const vd_env *ev[2] = {&nw->amp, &nw->fenv};
             for (int k = 0; k < 2; ++k) { st[k] = (int8_t)(ev[k]->stage > 3 ? 0 : ev[k]->stage); lv[k] = ev[k]->level; }

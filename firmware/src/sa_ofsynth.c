@@ -39,6 +39,7 @@ OFS_FN static inline __attribute__((always_inline)) int32_t ofs_clamp(int32_t v,
 #define OFS_SR 44100.0f
 #define OFS_SUB 16
 #define OFS_POLY 5
+#define OFS_POLY10 10                             /* LEAD and CHORDS, the sounds without a line (ofs_ten) */
 #define OFS_PN 1024
 #define OFS_GAIN 56000.0f                         /* Overfall's one voice (about 0.42) as loud as Felucca's (VOICE_FS) */
 #ifndef OFS_TRIMS
@@ -345,11 +346,26 @@ static float ofs_wow[OFS_NP][2];                  /* REELTAPE's motor: its two s
                                                   * Overfall's from its clock, which loses its fractions after hours) */
 static uint32_t ofs_ages;
 
+/* ---- (Overfall FM) ten notes: a voice without a line (a string's, a pipe's, nature's: PHYSICAL's) is its head alone, so
+ * voices 6..10 live in the first voice's line, no memory more. One or the other: ofs_xon, a part's, 1: the heads there */
+#define OFS_HEAD __builtin_offsetof(ofs_voice_t, b)
+_Static_assert(OFS_HEAD % 4u == 0u && OFS_HEAD * (OFS_POLY10 - OFS_POLY) <= sizeof(((ofs_voice_t *)0)->b), "voices 6..10 in a line");
+static uint8_t ofs_xon[NPART];
+OFS_FN static inline ofs_voice_t *ofs_extra(uint32_t p, uint32_t i)
+{
+    return (ofs_voice_t *)(void *)((uint8_t *)ENG_MEM(p) + OFS_HEAD * (i - OFS_POLY + 1u));
+}
+OFS_FN static inline int ofs_line(const ofs_patch *pp)    /* its voices need their line */
+{
+    return pp->engine == OFE_PM && (opm_str(pp->p.pm.type) || pp->p.pm.type == OPM_BLOWN || opm_nature(pp->p.pm.type));
+}
+
 OFS_FN static ofs_voice_t *ofs_voice_of(track_t *t, voice_t *v)
 {
     if (t < &trk[0] || t >= &trk[NPART]) return 0;
-    uint32_t i = (uint32_t)(v - t->v);
-    return i < OFS_POLY ? (ofs_voice_t *)ENG_MEM(t - trk) + i : 0;
+    uint32_t i = (uint32_t)(v - t->v), p = (uint32_t)(t - trk);
+    if (i < OFS_POLY) return (ofs_voice_t *)ENG_MEM(p) + i;
+    return i < OFS_POLY10 && ofs_xon[p] ? ofs_extra(p, i) : 0;
 }
 /* ---- (Overfall FM) a track's sound edited (sa_px.h): its patch copied and changed, kept per slot (the three synth
  * tracks, then ARP and SFX); the glue sets it, the voices of that slot playing that patch take it ---- */
@@ -440,6 +456,11 @@ __attribute__((unused)) static void ofs_px_set(int k, int pid, const uint8_t *v)
 OFS_FN static inline const ofs_patch *ofs_patch_of(const track_t *t)
 {
     return ofs_pp((int)(t - trk) % NPART, clamp(t->p[P_E0], 0, OFS_NPATCH - 1));
+}
+
+OFS_FN static inline int ofs_ten(const track_t *t)        /* ten notes: LEAD and CHORDS (parts 0, 1) */
+{
+    return t - trk < 2 && !ofs_line(ofs_patch_of(t));
 }
 
 /* ---- the wavetables ---- */
@@ -1199,6 +1220,16 @@ OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int par
 
 OFS_FN static void ofs_note_on(track_t *t, voice_t *v)
 {
+    uint32_t p = (uint32_t)(t - trk) % NPART, i = (uint32_t)(v - t->v);
+    if (i < OFS_POLY) {
+        if (ofs_xon[p] && ofs_line(ofs_patch_of(t))) ofs_xon[p] = 0;   /* (the lines back: voices 6..10, another sound's, end) */
+    } else if (i < OFS_POLY10 && !ofs_xon[p]) {
+        ofs_voice_t *f = (ofs_voice_t *)ENG_MEM(p);
+        if (f->active && ofs_line(&OFS_PATCH[f->pid])) f->active = 0;   /* (the first one's line goes: it ends, another sound's) */
+        uint32_t *w = (uint32_t *)(void *)ofs_extra(p, OFS_POLY);
+        for (uint32_t k = 0; k < OFS_HEAD * (OFS_POLY10 - OFS_POLY) / 4u; k++) w[k] = 0;
+        ofs_xon[p] = 1;
+    }
     ofs_voice_t *o = ofs_voice_of(t, v);
     if (o) ofs_start(o, t->p[P_E0], v->note, v->vel, (int)(t - trk) % NPART);
 }

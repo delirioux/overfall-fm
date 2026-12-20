@@ -236,8 +236,10 @@ HOME held opens the start page. HOME from there goes through:
 
 ## When it gets busy
 
-One track holds up to five notes at once (a note held by the pedal counts); ARP three, SFX two. With a sixth, the oldest
-stops, never the lowest. All together the FM-1 plays up to 20 synth voices and four ringing drums. When a groove asks for more, LIFEGUARD drops a note rather
+Played by hand or over MIDI, LEAD and CHORDS hold up to ten notes at once (a note held by the pedal counts). Instruments
+with a string or a pipe in them (the pianos, guitars, plucked ones, flutes) and the nature sounds hold five, as BASS does;
+ARP three, SFX two. With one more, the oldest stops, never the lowest. How many really sound depends on the rest of the
+groove: ten on their own, some six to nine with a full band. When a groove asks for more, LIFEGUARD drops a note rather
 than let the sound crack, and a dot blinks at the top of the screen:
 
 | Dot | Letter | What happened |

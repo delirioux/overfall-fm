@@ -1815,12 +1815,13 @@ int sa_synth_free_part(const sa_groove *g, int except)
     return -1;
 }
 
-static inline __attribute__((always_inline)) void emit(sa_groove *g, int on, int part, int note, int vel)
+static inline __attribute__((always_inline)) void emit_by(sa_groove *g, int on, int part, int note, int vel, int hand)
 {
     if (!g->sound) return;
-    sa_event e = {(uint8_t)on, (uint8_t)part, (uint8_t)clampi(note, 0, 127), (uint8_t)clampi(vel, 1, 127)};
+    sa_event e = {(uint8_t)on, (uint8_t)part, (uint8_t)clampi(note, 0, 127), (uint8_t)clampi(vel, 1, 127), (uint8_t)hand};
     g->sound(g->sound_ctx, &e);
 }
+static inline __attribute__((always_inline)) void emit(sa_groove *g, int on, int part, int note, int vel) { emit_by(g, on, part, note, vel, 0); }
 
 static void msg(sa_groove *g, const char *m)
 {
@@ -2613,7 +2614,7 @@ void sa_midi_play(sa_groove *g, int layer, int note, int vel)
     if (layer < 0 || layer >= SA_LAYERS || note < 0 || note > 127) return;
     const sa_code *c = &g->s.code[layer];
     int part = c->type == SA_T_DRUM ? SA_PART_DRUMS : c->type == SA_T_SYNTH ? (int)c->part : -1;
-    if (part >= 0) emit(g, vel > 0, part, note, vel);
+    if (part >= 0) emit_by(g, vel > 0, part, note, vel, 1);
 }
 
 void sa_key_drum(sa_groove *g, int k, int dv, bool down) { sa_key(g, k, -1 - clampi(dv, 0, SA_DVS - 1), down, -2); }
@@ -2642,7 +2643,7 @@ void sa_key(sa_groove *g, int k, int note_in, bool down, int layer)
         g->keys |= 1u << k;
         g->key_note[k] = n;
         g->key_part[k] = part;
-        emit(g, 1, part, n, vel);
+        emit_by(g, 1, part, n, vel, 1);
     } else {
         g->keys &= ~(1u << k);
         if (g->key_note[k] >= 0)
@@ -2674,7 +2675,7 @@ void sa_key_chord(sa_groove *g, int k, int note, bool down, int layer)
         int pc = g->chord_pc[(inv + j) % 3], nn = prev + (pc - prev % 12 + 12) % 12;
         if (nn == prev) nn += 12;
         if (nn > 127) break;
-        emit(g, 1, part, nn, 96);
+        emit_by(g, 1, part, nn, 96, 1);
         g->key_cx[k][j - 1] = (int16_t)nn;
         prev = nn;
     }

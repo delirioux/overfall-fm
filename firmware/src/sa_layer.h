@@ -292,6 +292,7 @@ enum { SA_FL_ENERGY, SA_FL_DENSITY, SA_FL_SWING, SA_FL_GROOVE, SA_FL_BRIGHT, SA_
 
 typedef struct {
     uint8_t on, part, note, vel;                    /* part 3: note is a General MIDI drum note */
+    uint8_t hand;                                   /* 1: by key or MIDI, 0: the groove's */
 } sa_event;
 
 /* a note of the bar: worked out on the bar line */
