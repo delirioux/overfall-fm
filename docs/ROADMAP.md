@@ -33,11 +33,10 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
   sustain pedal, bend on the track played; the Trugschluss in a song; looks for colour blindness; the manual; GLIDE;
   the INSTRUMENT page (by KIND and MOOD), in TYPE's place; instruments reworked, doubles out of the lists; only knobs that
   do something shown
+- **0.7.1:** ten notes at once by hand on LEAD and CHORDS (the instruments with a string or a pipe, and nature: five);
+  a track deleted in THE DEMO stays out
 
 ## Next
-
-Now, in 0.7.x: **ten notes at once** on LEAD and CHORDS (now five) for the ANALOG, FM, WAVETABLE and TAPE instruments,
-and the PHYSICAL ones that need no string or pipe (mallets, bells).
 
 To do, in no version yet:
 
@@ -51,7 +50,7 @@ Then 1.0.
 After 1.0, if the CPU allows: **eight tracks** (Felucca's four parts stay; each track more is voices LIFEGUARD has to
 make room for).
 
-Done of the first list (0.1, 0.5, 0.5.1, 0.6, 0.6.1, 0.7; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
+Done of the first list (0.1, 0.5, 0.5.1, 0.6, 0.6.1, 0.7, 0.7.1; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
 STEP with time signatures, the start page, REC, LIVE and the held moves, the cheat sheet.
 
 ## Overfall's instruments and styles (in)

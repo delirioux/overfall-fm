@@ -1,4 +1,4 @@
-# Overfall FM 0.7 – test plan
+# Overfall FM 0.7.1 – test plan
 
 Only what the host tests and the emulator cannot judge: the sound, the real load, the real hardware. On the FM-1, with
 headphones, MENU > DIAG on, CORE 1 on. DIAG off and on again resets its numbers. A step that fails: write under it what
