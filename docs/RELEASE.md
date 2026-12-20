@@ -5,6 +5,8 @@
 - **Controllers 7 and 74** turn the track's LEVEL and CUTOFF themselves: on the screen, saved, with UNDO.
 - **Fixed: CONTINUE LAST GROOVE** brought back another groove: every start took THE DEMO for the one you left, and three
   seconds on the start page saved power-on's own groove over yours.
+- **Fixed: ticks and hiccups in pads and drones** (GLASS PAD, COLD DRONE GLASS, MOTHERSHIP and the like): a note starting
+  again on a voice still sounding goes on smoothly, and a voice taken over for another note fades out first.
 - **Fixed:** CORE 1 turned off stays off.
 - **HOME shows a track's notes before they play:** an ARP's from its first bar, and a track you add at once.
 - **The installer's screen:** CHECKING and INSTALLING with a percentage, then DONE, in place of a black screen.

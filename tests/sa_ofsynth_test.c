@@ -13,7 +13,8 @@
 #include "../firmware/engines/src/felucca_engine.h"
 
 #define CTL 32
-enum { P_E0, P_E1, P_E2, P_E3, P_COUNT = 16 };
+enum { P_E0, P_E1, P_E2, P_E3, P_VOICE, P_GLIDE, P_COUNT = 16 };
+enum { V_POLY };
 typedef struct track { int16_t p[P_COUNT]; voice_t v[NVOICE]; } track_t;
 static track_t trk[NPART];
 static uint8_t mem[NPART][13000] __attribute__((aligned(8)));

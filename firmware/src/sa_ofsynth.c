@@ -330,6 +330,7 @@ typedef struct {
     float md[4][2], mc[4][2], mg[4];
     int16_t pid;                                  /* the patch it plays (another one: it ends) */
     uint8_t kill;                                 /* (the side's, dropped under load: the blocks left of its fade, OFS_KILL) */
+    uint8_t take, tn, tv;                         /* (a slow sound's voice taken over: ofs_taken) */
     float gain;                                   /* its trim */
     float xt, xp;                                 /* (OFS_X: how long it sounds, s; its vibrato's phase) */
     float hy;                                     /* (Overfall FM) at half rate: the last sample computed (between) */
@@ -556,7 +557,8 @@ static float ofs_xd = 1.0f;                       /* (OFS_X) the modulators' dep
 OFS_FN static void ofm_render(ofs_voice_t *v, const ofs_fm *p, float fb, float *out, int n)
 {
     float bright = 0.4f + 1.2f * vd_clamp(fb, 0.0f, 1.2f);
-    float depth = bright * (1.0f - p->vel_bright + p->vel_bright * v->vel) * vd_exp2(ofs_mr) * ofs_xd;   /* (RESO: the edge,
+    v->ph2 += (v->vel - v->ph2) * 0.08f;           /* (a new note's velocity on a voice sounding: over ~10 ms) */
+    float depth = bright * (1.0f - p->vel_bright + p->vel_bright * v->ph2) * vd_exp2(ofs_mr) * ofs_xd;   /* (RESO: the edge,
                                                   * the modulators deeper or shallower, with the feedback) */
     float dts[4], dc[4];
     const float fbk = vd_clamp(p->feedback * (1.0f + ofs_mr) + (ofs_mr > 0.0f ? ofs_mr * 0.6f : 0.0f), 0.0f, 1.5f);
@@ -567,9 +569,15 @@ OFS_FN static void ofm_render(ofs_voice_t *v, const ofs_fm *p, float fb, float *
     }
     for (int s0 = 0; s0 < n; s0 += OFS_SUB) {
         int m = n - s0 < OFS_SUB ? n - s0 : OFS_SUB;
-        float l[4];
+        float l[4], up = 0.0f;
+        if (v->fenv.stage == 1) {                  /* (started again while sounding: the operators up, not at once) */
+            float left = 1.0f - v->fenv.level, st = v->fenv.a_inc * (float)m;
+            if (st >= left) { up = 1.0f; v->fenv.stage = 0; } else up = st / left;
+            v->fenv.level += st;
+        }
         for (int k = 0; k < 4; k++) {
-            v->oenv[k] = p->sustain[k] + (v->oenv[k] - p->sustain[k]) * dc[k];
+            if (up > 0.0f) v->oenv[k] += (1.0f - v->oenv[k]) * up;
+            else v->oenv[k] = p->sustain[k] + (v->oenv[k] - p->sustain[k]) * dc[k];
             l[k] = p->level[k] * v->oenv[k] * (k ? depth : 1.0f);
         }
         for (int i = 0; i < m; i++) {            /* (Overfall, 7 Dec: OP 1's LEVEL, DECAY, SUSTAIN act, the carrier
@@ -1007,13 +1015,28 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
 }
 
 /* ---- WAVETABLE (of_engines.h) ---- */
+/* a voice still sounding starts again (its note once more, or taken over): what would jump to its start (the filter's
+ * envelope, the wavetable's place, FM's modulators) rises over the sound's own attack instead, 3 ms to 0.25 s: on a
+ * pad, loud already, the jump was a tick on that note */
+OFS_FN static inline __attribute__((always_inline)) float ofs_rise(float attack)
+{
+    return attack < 0.003f ? 0.003f : attack > 0.25f ? 0.25f : attack;
+}
+/* its loudness goes on from where it is: the envelope makes up for the new note's velocity */
+OFS_FN static inline __attribute__((always_inline)) void ofs_go_on(ofs_voice_t *o, float was)
+{
+    if (o->vel <= 0.001f || was <= 0.0f) return;
+    o->amp.level *= was / o->vel;
+    if (o->amp.level > 4.0f) o->amp.level = 4.0f;
+    if (o->amp.level >= 1.0f) o->amp.stage = 2;    /* (louder than the new one's top: down to its sustain) */
+}
 OFS_FN static void owt_on(ofs_voice_t *v, const ofs_wt *p, int sounding)
 {
     if (!sounding) { v->ph1 = 0.0f; v->ph2 = 0.5f; v->flt.ic1 = v->flt.ic2 = 0.0f; v->hy = 0.0f; }
     vd_env_set(&v->amp, p->aa, p->ad, p->as, p->ar, OFS_SR);
-    vd_env_set(&v->fenv, 0.002f, p->pos_decay, 0.0f, p->pos_decay, OFS_SR);
+    vd_env_set(&v->fenv, sounding ? ofs_rise(p->aa) : 0.002f, p->pos_decay, 0.0f, p->pos_decay, OFS_SR);
     vd_env_gate(&v->amp, 1); vd_env_gate(&v->fenv, 1);
-    v->pm_t = 0.0f;
+    if (!sounding) v->pm_t = 0.0f;                 /* (the LFO goes on) */
 }
 OFS_FN static void owt_render(ofs_voice_t *v, const ofs_wt *p, float fb, float *out, int n, int half)
 {
@@ -1077,7 +1100,7 @@ OFS_FN static void ome_on(ofs_voice_t *v, const ofs_me *p, int part, int soundin
     vd_env_set(&v->amp, att > 0.004f ? att : 0.004f, 0.2f, 1.0f, p->release > 0.01f ? p->release : 0.01f, OFS_SR);
     vd_env_gate(&v->amp, 1);
     v->pm_t = pos;
-    v->pm_lp2 = 0.0f;
+    if (!sounding) v->pm_lp2 = 0.0f;
     uint32_t h = (uint32_t)v->note * 2654435761u ^ (uint32_t)(part * 40503u);
     h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12;
     float spread = 0.3f + vd_clamp(p->age, 0.0f, 1.0f);
@@ -1170,6 +1193,7 @@ OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int par
     pid = clamp(pid, 0, OFS_NPATCH - 1);
     const ofs_patch *pp = ofs_pp(part, pid);
     int sounding = o->active && o->pid == (int16_t)pid;
+    const float was = o->vel;
     o->note = (uint8_t)note;
     o->vel = (float)vel * (1.0f / 127.0f);
     o->freq = vd_mtof((float)note);
@@ -1185,19 +1209,23 @@ OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int par
         if (!sounding) { o->ph1 = 0.0f; o->ph2 = 0.37f; o->flt.ic1 = o->flt.ic2 = 0.0f; o->hy = 0.0f; }
         o->nz.s = 0x1234567u + o->age * 7919u;
         vd_env_set(&o->amp, p->aa, p->ad, p->as, p->ar, OFS_SR);
-        vd_env_set(&o->fenv, p->fa, p->fd, p->fs, p->fr, OFS_SR);
+        vd_env_set(&o->fenv, sounding && p->fa < ofs_rise(p->aa) ? ofs_rise(p->aa) : p->fa, p->fd, p->fs, p->fr, OFS_SR);
         vd_env_gate(&o->amp, 1); vd_env_gate(&o->fenv, 1);
+        if (sounding) ofs_go_on(o, was);
         break; }
     case OFE_FM: {
         const ofs_fm *p = &pp->p.fm;
-        for (int k = 0; k < 4; k++) { if (!sounding) o->oph[k] = 0.0f; o->oenv[k] = 1.0f; }
-        if (!sounding) o->fb_prev = 0.0f;
+        for (int k = 0; k < 4; k++) if (!sounding) { o->oph[k] = 0.0f; o->oenv[k] = 1.0f; }
+        if (!sounding) { o->fb_prev = 0.0f; o->ph2 = o->vel; }   /* (ph2: the velocity its modulators have) */
+        vd_env_set(&o->fenv, ofs_rise(p->attack), 0.05f, 1.0f, 0.05f, OFS_SR);   /* (sounding: their rise) */
+        o->fenv.level = 0.0f; o->fenv.stage = sounding ? 1 : 0;
         vd_env_set(&o->amp, p->attack, 0.05f, 1.0f, p->release, OFS_SR);
         vd_env_gate(&o->amp, 1);
+        if (sounding) ofs_go_on(o, was);
         break; }
     case OFE_PM: opm_on(o, &pp->p.pm, sounding); break;
-    case OFE_WT: owt_on(o, &pp->p.wt, sounding); break;
-    default: ome_on(o, &pp->p.me, part, sounding); break;
+    case OFE_WT: owt_on(o, &pp->p.wt, sounding); if (sounding) ofs_go_on(o, was); break;
+    default: ome_on(o, &pp->p.me, part, sounding); if (sounding && pp->p.me.vel) ofs_go_on(o, was); break;
     }
     if (!sounding)                                 /* (OFS_XP's rotor, its speed, the layer's two phases; the gain) */
         for (int i = 0; i < OFS_NXP; i++)
@@ -1216,6 +1244,30 @@ OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int par
                 }
             }
     o->active = 1;
+    o->take = 0;
+}
+
+/* (Overfall FM) a slow sound (a pad, a drone) with every voice sounding: the one taken over jumped to the new note at
+ * full level, a hiccup. Instead it fades out over OFS_TAKE blocks (~12 ms) on its old note, and the new one swells in
+ * from nothing as the others do. Fast sounds, GLIDE and one voice at a time (MONO, LEGATO): at once, as before.
+ * true: that is under way, the note starts when it is done */
+#define OFS_TAKE 16
+OFS_FN static bool ofs_taken(ofs_voice_t *o, const ofs_patch *pp, int pid, int note, int vel)
+{
+    float a = pp->engine == OFE_AN ? pp->p.an.aa : pp->engine == OFE_FM ? pp->p.fm.attack : pp->engine == OFE_WT ? pp->p.wt.aa :
+              pp->engine == OFE_ME ? pp->p.me.attack : 0.0f;
+    if (!o->active || o->pid != (int16_t)pid || a < 0.05f || (o->note == note && !o->take)) return false;
+    if (!o->take) o->take = OFS_TAKE;
+    o->tn = (uint8_t)note;
+    o->tv = (uint8_t)vel;
+    return true;
+}
+/* a block of its fade done; the last: the new note started (tv 0: let go meanwhile, no note) */
+OFS_FN static void ofs_take_step(ofs_voice_t *o, int part)
+{
+    if (--o->take) return;
+    o->active = 0;
+    if (o->tv) ofs_start(o, o->pid, o->tn, o->tv, part);
 }
 
 OFS_FN static void ofs_note_on(track_t *t, voice_t *v)
@@ -1231,7 +1283,8 @@ OFS_FN static void ofs_note_on(track_t *t, voice_t *v)
         ofs_xon[p] = 1;
     }
     ofs_voice_t *o = ofs_voice_of(t, v);
-    if (o) ofs_start(o, t->p[P_E0], v->note, v->vel, (int)(t - trk) % NPART);
+    if (!o || (t->p[P_VOICE] == V_POLY && !t->p[P_GLIDE] && v->vel && ofs_taken(o, ofs_patch_of(t), t->p[P_E0], v->note, v->vel))) return;
+    ofs_start(o, t->p[P_E0], v->note, v->vel, (int)(t - trk) % NPART);
 }
 
 OFS_FN static int ofs_done(track_t *t, voice_t *v)
@@ -1326,23 +1379,27 @@ OFS_FN static void ofs_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, 
     if (o->pid != (int16_t)t->p[P_E0]) { o->active = 0; return; }   /* (another sound: this voice ends) */
     const ofs_patch *pp = ofs_patch_of(t);
     int part = (int)(t - trk) % NPART;
-    if (!v->gate && o->held) {                    /* let go: the envelopes' release */
+    if (!o->take && !v->gate && o->held) {                    /* let go: the envelopes' release */
         o->held = 0;
         vd_env_gate(&o->amp, 0); vd_env_gate(&o->fenv, 0);
     }
     /* the pitch as Felucca plays it (glide, bend, TUNE, the LFO), in Hz */
-    o->freq = vd_mtof((float)m->pitch16 * (1.0f / 16.0f)) * (1.0f + (float)m->fine * (1.0f / 4096.0f));
+    if (!o->take)                                 /* (taken over: the old note, fading) */
+        o->freq = vd_mtof((float)m->pitch16 * (1.0f / 16.0f)) * (1.0f + (float)m->fine * (1.0f / 4096.0f));
     float fb = (float)clamp(t->p[P_E1], 0, 127) * (1.0f / 127.0f);   /* Overfall's BRIGHT */
     float y[CTL];
     for (uint32_t i = 0; i < n; i++) y[i] = 0.0f;
     ofs_macros(t->p[P_E2], t->p[P_E3]);
     ofs_run(o, pp, part, fb, y, (int)n);
     float g = OFS_GAIN / 32768.0f * o->gain;
-    float a0 = (float)m->amp0 * g, da = ((float)m->amp1 - (float)m->amp0) * g / (float)n;
+    float a0 = (float)m->amp0 * g, a1 = (float)m->amp1 * g;
+    if (o->take) { a0 *= (float)o->take / OFS_TAKE; a1 *= (float)(o->take - 1) / OFS_TAKE; }
+    float da = (a1 - a0) / (float)n;
     for (uint32_t i = 0; i < n; i++, a0 += da) {
         float s = y[i] * a0;
         out[i] += (int32_t)(s > 60000.0f ? 60000.0f : s < -60000.0f ? -60000.0f : s);
     }
+    if (o->take) ofs_take_step(o, part);
 }
 
 OFS_FN static void ofs_tick(uint32_t p)
@@ -1380,7 +1437,7 @@ OFS_FN static void ofs_side_on(int sd, int note, int vel)
     ofs_voice_t *v = ofs_side_first(sd), *o = 0;
     for (int i = 0; i < OFS_SIDE_N[sd] && !o; i++)   /* (the same note again: its voice; else a free one; else the
                                                      * oldest) */
-        if (v[i].active && v[i].note == note) o = &v[i];
+        if (v[i].active && (v[i].take ? v[i].tn : v[i].note) == note) o = &v[i];
     if (!o && (OFS_BUSY() || OFS_LM_OVER()))      /* (Overfall FM) the audio loaded (or the load model over its cap): the oldest one sounding taken
                                                      * over, no voice more */
         for (int i = 0; i < OFS_SIDE_N[sd]; i++)
@@ -1392,6 +1449,7 @@ OFS_FN static void ofs_side_on(int sd, int note, int vel)
         for (int i = 1; i < OFS_SIDE_N[sd]; i++)
             if ((int32_t)(v[i].age - o->age) < 0) o = &v[i];
     }
+    if (!o->kill && vel && ofs_taken(o, ofs_pp(NPART + sd, ofs_side_pid[sd]), ofs_side_pid[sd], note, vel)) return;
     o->kill = 0;
     ofs_start(o, ofs_side_pid[sd], note, vel, NPART + sd);
 }
@@ -1400,7 +1458,8 @@ OFS_FN static void ofs_side_off(int sd, int note)
     if ((unsigned)sd >= OFS_SIDES) return;
     ofs_voice_t *v = ofs_side_first(sd);
     for (int i = 0; i < OFS_SIDE_N[sd]; i++)
-        if (v[i].active && v[i].held && v[i].note == note) {
+        if (v[i].active && v[i].take) { if (v[i].tn == note) v[i].tv = 0; }
+        else if (v[i].active && v[i].held && v[i].note == note) {
             v[i].held = 0;
             vd_env_gate(&v[i].amp, 0); vd_env_gate(&v[i].fenv, 0);
         }
@@ -1410,7 +1469,8 @@ OFS_FN static void ofs_side_all_off(int sd)
     if ((unsigned)sd >= OFS_SIDES) return;
     ofs_voice_t *v = ofs_side_first(sd);
     for (int i = 0; i < OFS_SIDE_N[sd]; i++)
-        if (v[i].active && v[i].held) {
+        if (v[i].active && v[i].take) v[i].tv = 0;
+        else if (v[i].active && v[i].held) {
             v[i].held = 0;
             vd_env_gate(&v[i].amp, 0); vd_env_gate(&v[i].fenv, 0);
         }
@@ -1436,6 +1496,10 @@ OFS_FN static int ofs_side_render(int sd, float fb, int reso, int env, float *y,
             float g0 = g * (float)o->kill / (float)OFS_KILL, dg = g / ((float)OFS_KILL * (float)n);
             for (int k = 0; k < n; k++) y[k] += t[k] * (g0 - dg * (float)k);
             if (!--o->kill) o->active = 0;
+        } else if (o->take) {
+            float g0 = g * (float)o->take / OFS_TAKE, dg = g / ((float)OFS_TAKE * (float)n);
+            for (int k = 0; k < n; k++) y[k] += t[k] * (g0 - dg * (float)k);
+            ofs_take_step(o, NPART + sd);
         } else {
             for (int k = 0; k < n; k++) y[k] += t[k] * g;
         }
