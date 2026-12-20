@@ -45,11 +45,6 @@ def product_of(raw):
     return "".join(chr((m - i - 1) & 0xFF) for i in range(BLOCKS) if (m := raw[i * BLK + KEEP]) != 0x7D)
 
 
-def felucca_version():
-    m = re.search(r'#define FELUCCA_VERSION "([^"]*)"', (ROOT / "firmware/src/felucca.c").read_text(encoding="utf-8"))
-    return m[1] if m else "?"
-
-
 def sa_version():
     if os.environ.get("SA_VERSION_OF"):            # (the other branch's package: its own version, not this checkout's)
         return os.environ["SA_VERSION_OF"]
@@ -134,7 +129,7 @@ def main(pkg, build, out):
     lib = strip_module((HERE / "fm1pkg.js").read_text(encoding="utf-8")) + "\n" + \
         strip_module((HERE / "fm1ota.js").read_text(encoding="utf-8"))
     name = f"overfall-fm-{sa_version()}-{re.sub(r'[^A-Za-z0-9.-]', '-', build)}.fwsc"
-    meta = json.dumps({"version": version, "felucca": felucca_version(), "product": product,
+    meta = json.dumps({"version": version, "product": product,
                        "pkg": "../firmware/" + name})
     for mark in ("/*LIB*/", "/*META*/"):
         if html.count(mark) != 1:
@@ -172,7 +167,7 @@ def main(pkg, build, out):
     if not test and (out / "dev" / "index.html").exists():
         try_link += '<br><a href="dev/">The test build from the dev branch</a>'
     (out / "index.html").write_text(page(test_note + '<a class="b" href="install/">Install on the FM-1</a>' + try_link,
-                                         f"Overfall FM {version}, on Felucca {felucca_version()}"), encoding="utf-8")
+                                         f"Overfall FM {version}"), encoding="utf-8")
     print(f"site: {out}: install ({len(html)} B), firmware/{name} ({len(raw)} B, {product})"
           + (", try" if try_link else ""))
 
