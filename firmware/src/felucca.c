@@ -126,7 +126,7 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #include "project.c"
 #include "sa_fw.c"               /* Overfall FM's screen and its glue; its layer engine links beside (build.py) */
 #if FELUCCA_OTA
-#include "../bsp/chip/ota.c"
+#include "sa_ota.h"              /* (Overfall FM) ota.c, and the identity as M-VAVE's updater takes it */
 #include "ota_hw.c"
 /* (Overfall FM: Felucca's web editor gone; SysEx frames fall to ota.c, which drops them. The installer's handshake and
  * updates are ota.c's) */

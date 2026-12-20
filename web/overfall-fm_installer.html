@@ -64,12 +64,12 @@
   </details>
 
   <details class="card">
-    <summary>Return to the official firmware (V15)</summary>
-    <p class="small">Get the official FM-1 V15 from <a href="https://www.m-vave.com/download" target="_blank"
+    <summary>Return to the official firmware (V15 or V16)</summary>
+    <p class="small">Get the official FM-1 firmware, V16 or V15, from <a href="https://www.m-vave.com/download" target="_blank"
       rel="noopener">M-VAVE</a> and select its unmodified FM-1.fwsc. It is checked here, in the browser, and not sent
       anywhere. Overfall FM's patterns and settings are not kept.</p>
     <p><input id="stock-file" type="file" accept=".fwsc"></p>
-    <p><button id="stock-go" disabled>Return to official V15</button></p>
+    <p><button id="stock-go" disabled>Return to the official firmware</button></p>
   </details>
 
   <p class="small">GPL-3.0, no warranty. <a href="https://github.com/delirioux/overfall-fm">Source</a> ·
@@ -101,9 +101,9 @@ const TEXT = {
   mismatch: "Written, but the FM-1 reports another version: ",
   badpkg: "The file to install is damaged. Reload the page.",
   nomidi: "This browser cannot do it. Open the page in Chrome or Edge on a computer.",
-  loadfail: "Could not load: ", stockValid: "Official V15 verified.", stockError: "Not the official V15: ",
-  stockConfirm: "Return this FM-1 to the official V15 firmware? Overfall FM's patterns and settings are not kept.",
-  stockDone: "Done: the official V15 is back.", leave: "Writing. Do not close the page.",
+  loadfail: "Could not load: ", stockValid: "Official firmware verified: ", stockError: "Not the official firmware: ",
+  stockConfirm: "Return this FM-1 to the official firmware? Overfall FM's patterns and settings are not kept.",
+  stockDone: "Done: the official firmware is back.", leave: "Writing. Do not close the page.",
 };
 const sayK = (k, arg = "") => { $("status").textContent = (TEXT[k] || k) + arg; };
 const say = (txt) => { $("status").textContent = txt; };
@@ -213,7 +213,7 @@ $("stock-file").addEventListener("change", async () => {
   try {
     const v = await validateStockPackage(new Uint8Array(await file.arrayBuffer()));
     if (epoch !== stockEpoch) return;
-    stock = v; sayK("stockValid"); lock(false);
+    stock = v; sayK("stockValid", v.version); lock(false);
   } catch (e) { if (epoch === stockEpoch) sayK("stockError", e.message); }
 });
 $("stock-go").addEventListener("click", async () => {
