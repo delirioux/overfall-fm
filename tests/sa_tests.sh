@@ -24,5 +24,13 @@ build/host/sa_space_test
 [ -f build/gen/sa_ofwt.h ] || python3 tools/gen_of_wavetables.py build/gen/sa_ofwt.h
 cc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Ibuild/gen -o build/host/sa_ofsynth_test tests/sa_ofsynth_test.c -lm
 build/host/sa_ofsynth_test
+# the identity over USB: short for M-VAVE's updater, whole for the installer page (sa_ota.h, web/fm1ota.js)
+if command -v node >/dev/null; then
+    OT="cc -std=gnu11 -O2 -w tests/sa_ota_id_test.c -o build/host/sa_ota_id"
+    $OT
+    ${OT}_old -DOLD '-DSA_ID_SHORT="FM-1_47683735"'
+    ${OT}_old_stock -DOLD '-DSA_ID_SHORT="FM-1_016"'
+    node tests/sa_ota_id_test.mjs build/host/sa_ota_id build/host/sa_ota_id_old
+fi
 sh tests/sa_ui_test.sh build/sa_ui
 echo "sa_tests: all passed"

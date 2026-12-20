@@ -8,6 +8,9 @@
 // asks, we answer": cmd 0x30 read requests on the logical image.
 
 const HS_QUERY = [0xF0, 0x00, 0x32, 0x45, 0x00, 0x00, 0x00, 0x40, 0x7F, 0xF7];
+// the same with the one-byte body 01: the whole identity. A firmware made for M-VAVE's updater 3.11 answers the plain one
+// with NAME_ and three digits only; one that does not know this question does not answer it
+const HS_FULL = [0xF0, ...pack7([0x00, 0x59, 0x11, 0x01, 0x00, 0x00, 0x01, 0xFE]), 0xF7];
 const UPGRADE = [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7];
 const MAXDATA = 512;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -93,6 +96,19 @@ class Link {
   close() { this.input.onmidimessage = null; }
 }
 
+// the whole identity of a device that gave a short one; nothing more to tell: the short one
+async function fullIdentity(link, id) {
+  if (!link.send(HS_FULL)) return id;
+  const end = Date.now() + 600;
+  while (Date.now() < end) {
+    const p = await link.read(end - Date.now());
+    if (!p) break;
+    const full = parseIdentity(p);
+    if (full && full.text.startsWith(id.text)) return full;
+  }
+  return id;
+}
+
 async function handshake(link, tries = 3) {
   link.drain();
   for (let t = 0; t < tries; t++) {
@@ -102,7 +118,7 @@ async function handshake(link, tries = 3) {
       const p = await link.read(end - Date.now());
       if (!p) break;
       const id = parseIdentity(p);
-      if (id) return id;
+      if (id) return IS_OTA(id) || !/_\d{3}$/.test(id.text) ? id : (await fullIdentity(link, id));
     }
   }
   return null;

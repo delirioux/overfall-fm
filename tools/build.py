@@ -221,6 +221,7 @@ def build_app():
         # calls soft-float routines the firmware does not have (github.com/zvenson/dinghy/issues/1)
         flags += ["-mcpu=r3", "-mfprev1"]
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
+    flags.append(f'-DSA_ID_SHORT="{PRODUCT[:PRODUCT.index("_") + 4]}"')   # M-VAVE's updater takes three digits (sa_ota.h)
     flags.append("-DOFS_RAMCODE=1")   # Overfall FM: the Overfall engine runs from internal RAM (sa_ofsynth.c)
     if VERSION:
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')
