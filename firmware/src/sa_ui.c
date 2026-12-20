@@ -3196,7 +3196,6 @@ static void sv_arc_graph(sa_ui *u) { sv_arc_draw(u, 10, 58, 220, 34, 100); }
 #define SV_VIEW_Y SV_HEAD
 #define SV_VIEW_H (240 - SV_HEAD)
 #define SV_VIEW_HALF (SV_VIEW_H / 2)
-static const uint8_t SV_VIEW_PART[SA_TRACKS] = {SA_PART_DRUMS, 2, 1, 0, SA_PART_ARP, SA_PART_SFX};   /* (by track) */
 
 /* the STYLE page: the style KNOB 1 picks, its tempo; INTRO and ARC */
 static void sv_panel_style(sa_ui *u)
