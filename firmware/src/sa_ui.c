@@ -3461,7 +3461,7 @@ static void sv_wz_snd_turn(sa_ui *u, int i, int d)
         int k = cur;
         for (int tries = 0; tries < SAS_NSOUNDS; ++tries) {
             k = (k + step + SAS_NSOUNDS) % SAS_NSOUNDS;
-            if (sas_fits(i == 0 ? SA_L_BASS : i == 1 ? SA_L_CHORD : SA_L_LEAD, k)) break;   /* (the track's own: sas_fits) */
+            if (!sas_hidden(k) && sas_fits(i == 0 ? SA_L_BASS : i == 1 ? SA_L_CHORD : SA_L_LEAD, k)) break;   /* (the track's own: sas_fits) */
         }
         cur = k;
     }
@@ -3878,7 +3878,7 @@ static void sv_role_put(sa_ui *u, int t, int r)
             if (o != t && o != SA_TK_DRUMS && sa_track_in(g, o) && g->s.code[sa_track_layer(o)].sound == k) used = true;
         if (!used) break;
         int guard = SAS_NSOUNDS;
-        do k = (k + 1) % SAS_NSOUNDS; while (!sas_fits_r(p, r, k) && --guard > 0);
+        do k = (k + 1) % SAS_NSOUNDS; while ((sas_hidden(k) || !sas_fits_r(p, r, k)) && --guard > 0);
     }
     SV_LOCK();
     sa_role_set(s, p, r);
