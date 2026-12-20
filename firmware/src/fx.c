@@ -537,7 +537,7 @@ static mixsum_t mx[2];
 #define send_d (mx[0].d)
 #define send_r (mx[0].v)
 #define part_buf (mx[0].b)
-#define SM_DECL , mixsum_t *sm                          /* mix_part / mix_spread: the sums they add into */
+#define SM_DECL , mixsum_t *sm                          /* mix_part: the sums it adds into */
 #define SM_ARG(x) , (x)
 #define SM(f) (sm->f)
 #define SP_CORE (sm == &mx[1])                         /* (Overfall FM) the virtual speakers' inputs: this core's */
@@ -839,7 +839,7 @@ static __attribute__((noinline)) void ins_rest(track_t *t)
     t->ins_run = 0;
 }
 
-/* the track's INSERT on its block b (mix_part, mix_spread): nothing while TYPE is OFF or MIX is 0 and faded */
+/* the track's INSERT on its block b (mix_part): nothing while TYPE is OFF or MIX is 0 and faded */
 static __attribute__((noinline)) void track_insert(track_t *t, int32_t *b, uint32_t n)
 {
     ins_t *s = &ins[(uint32_t)(t - trk) % NTRK];
@@ -871,51 +871,6 @@ static int32_t wet[CTL];                                 /* (the dry mix and the
 static int32_t send_c[CTL], send_d[CTL], send_r[CTL], wet[CTL], mix_l[CTL], mix_r[CTL];
 #endif
 
-/* SPREAD (#148): a POLY or UNISON part whose SPRD is above 0. Its voices start left and right of PAN in turn (voice.c
- * voice_start; UNISON's detuned voices alternate), at PAN -/+ SPRD / 2 (SPRD 127: hard left and right), with the pan
- * law PAN has (the far side down, the near one as it is). track_render gives every voice (b, as always) and the left
- * ones (spread_buf); here d = left - right, the side signal, so for a pair of pans L = b (gla + glb) / 2 + d (gla - glb)
- * / 2 (R alike): the mono sum is b's, the level of a centre pan less by SPRD / 256 at most. b goes through DIST, the
- * SLICER and the FX layer's mute key as always; d gets the SLICER's gate and the mute's ramp (slicer_track_sd,
- * perf_mute_sd) and passes DIST by (the spread of a distorted chord is its voices' clean difference). The sends
- * take b, mono, as before. SPRD 0, MONO or LEGATO: mix_part's own loop, bit for bit as before. The cost: a block's
- * clear and sum of spread_buf, the side and a wider mix loop, per part; per voice none (it picks its buffer) */
-static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_t n SM_DECL)
-{
-    int32_t *d = SPREAD_BUF(t);
-    uint32_t i;
-    int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN], s = (t->p[P_SPRD] + 1) >> 1;
-    int32_t pa = clamp(pan - s, -64, 63), pb = clamp(pan + s, -64, 63);
-    int32_t gla = 4096 - (pa > 0 ? pa * 64 : 0), gra = 4096 + (pa < 0 ? pa * 64 : 0);
-    int32_t glb = 4096 - (pb > 0 ? pb * 64 : 0), grb = 4096 + (pb < 0 ? pb * 64 : 0);
-    int32_t glm = (gla + glb) >> 1, grm = (gra + grb) >> 1, gld = (gla - glb) >> 1, grd = (gra - grb) >> 1;
-    int32_t c = t->p[P_CHOR] * 258, dl = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
-    int32_t xmax = c > dl ? c : dl;
-    xmax = 0x7FFFFFFF / ((xmax > r ? xmax : r) | 1);
-    for (i = 0; i < n; i++)
-        d[i] = (d[i] << 1) - b[i];                      /* left - right */
-    OFS_FAR(track_dist)(t, b, n);
-    if (t->p[P_ITYPE] | t->ins_run)
-        track_insert(t, b, n);                          /* (the mono sum, as DIST) */
-    slicer_track_sd(t, b, d, n);
-    if ((pf.mute >> (t - trk)) & 1u)
-        perf_mute_sd((uint32_t)(t - trk), b, d, n);
-    for (i = 0; i < n; i++) {
-        int32_t x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x, y = ((d[i] >> 2) * lvl) >> 10;
-        int32_t xs = clamp(x, -xmax, xmax);
-        if (a > pk)
-            pk = a;
-        if (c)
-            SM(c)[i] += mulq15(xs, c);
-        if (dl)
-            SM(d)[i] += mulq15(xs, dl);
-        if (r)
-            SM(v)[i] += mulq15(xs, r);
-        SM(l)[i] += ((x * glm) >> 12) + ((y * gld) >> 12);
-        SM(r)[i] += ((x * grm) >> 12) + ((y * grd) >> 12);
-    }
-    t->peak = pk;
-}
 
 /* a part's cost for the second core's split (mix_split, after Jangada's): its voices x its engine's cost per
  * voice (ENG_VCOST: the host's instructions per sample, tests/regress.c CPU at 8 notes held less the idle mix, over the
@@ -1062,9 +1017,6 @@ OFS_FN static void mix_part_i(track_t *t, uint32_t n SM_DECL)
         mute_quiet[k] = q;
     }
     mod_begin(t);                                       /* the matrix's per-block values into t->p (mod.c) */
-    T_SPREAD(t) = t->p[P_SPRD] > 0 && (trk_vmode(t) == V_POLY || trk_vmode(t) == V_UNISON);   /* (SPREAD, mix_spread) */
-    if (sp_k[(uint32_t)(t - trk) % NTRK].on)
-        T_SPREAD(t) = 0;                                /* (Overfall FM: Siren Space places the part, no SPREAD) */
 #if FELUCCA_CPU2
     nr = track_render(t, b, n);
     part_cost[(uint32_t)(t - trk) % NTRK] = (uint16_t)(nr * ENG_VCOST[t->engine % NENGINES] + (nr || t->tail ? 60u : 0u));
@@ -1083,17 +1035,13 @@ OFS_FN static void mix_part_i(track_t *t, uint32_t n SM_DECL)
         return;
     }
     OFS_FAR(sa_scope_take)((uint32_t)(t - trk) % NTRK, b, n);
-    if (T_SPREAD(t))
-        OFS_FAR(mix_spread)(t, b, n SM_ARG(sm));
-    else {
-        track_dist(t, b, n);
-        if (t->p[P_ITYPE] | t->ins_run)
-            OFS_FAR(track_insert)(t, b, n);                      /* the INSERT (1.5): off, nothing */
-        OFS_FAR(slicer_track)(t, b, n);                          /* slicer.c: before the level, pan and sends */
-        if ((pf.mute >> (t - trk)) & 1u)
-            OFS_FAR(perf_mute)((uint32_t)(t - trk), b, n);       /* perform.c: a black key in the FX layer */
-    }
-    if (!T_SPREAD(t)) {                                /* (the mix's values read after the calls: none is held over
+    track_dist(t, b, n);
+    if (t->p[P_ITYPE] | t->ins_run)
+        OFS_FAR(track_insert)(t, b, n);                          /* the INSERT (1.5): off, nothing */
+    OFS_FAR(slicer_track)(t, b, n);                              /* slicer.c: before the level, pan and sends */
+    if ((pf.mute >> (t - trk)) & 1u)
+        OFS_FAR(perf_mute)((uint32_t)(t - trk), b, n);           /* perform.c: a black key in the FX layer */
+    {                                                  /* (the mix's values read after the calls: none is held over
                                                          * them, no spill in the loop: the ISR's cost as before 1.5) */
         int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN];
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);

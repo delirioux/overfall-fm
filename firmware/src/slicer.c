@@ -175,25 +175,6 @@ static void slicer_track(const track_t *t, int32_t *b, uint32_t n)
     }
 }
 
-/* slicer_track with SPREAD's side signal sd (fx.c mix_spread; b != 0) */
-static __attribute__((noinline)) void slicer_track_sd(const track_t *t, int32_t *b, int32_t *sd, uint32_t n)
-{
-    uint32_t k = (uint32_t)(t - trk), i = 0;
-    sl_t *s = &sl[k];
-    int act = t->p[P_SLCR] != SL_OFF || s->gc || s->w;
-    while (i < n) {
-        uint32_t m;
-        if (s->pos >= s->len)
-            sl_enter(t, s);
-        m = s->len - s->pos;
-        if (m > n - i)
-            m = n - i;
-        if (act)
-            sl_seg(t, s, sl_buf[k], b + i, sd + i, m);
-        s->pos += m;
-        i += m;
-    }
-}
 
 /* a silent part must still be rendered: a repeat is playing or fading (fx.c mix_part) */
 static inline __attribute__((always_inline)) int slicer_busy(const track_t *t)
