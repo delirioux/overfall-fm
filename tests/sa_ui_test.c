@@ -100,6 +100,7 @@ static int sa_midi_ours(uint32_t ch) { (void)ch; return 0; }
 static void sa_midi_rec(uint32_t part, uint32_t note, uint32_t vel) { (void)part; (void)note; (void)vel; }
 static int sa_midi_in_note(uint32_t ch, uint32_t note, uint32_t vel) { (void)ch; (void)note; (void)vel; return 0; }
 static int sa_midi_in_cc(uint32_t ch, uint32_t cc, uint32_t v) { (void)ch; (void)cc; (void)v; return 0; }
+static void sa_midi_in_pc(uint32_t ch, uint32_t n) { (void)ch; (void)n; }
 static int sa_midi_echo(uint32_t ch, uint32_t note) { (void)ch; (void)note; return 0; }
 static int sa_midi_away(uint32_t ch) { (void)ch; return 0; }
 static int sa_midi_part(uint32_t ch) { (void)ch; return 0; }
@@ -638,6 +639,19 @@ int main(int argc, char **argv)
             sa_sound_now(&g, l, (uint16_t)s0);
         }
         CHECK(!ui.ins_kind && !ui.ins_mood && sv_ins_list(&ui, l, a) == all, "ANY again: all");
+        {   /* Program Change: the list's numbers; past it: nothing, a bank past it: the first 128 */
+            sa_sound_now(&g, l, (uint16_t)s0);
+            all = sv_ins_list(&ui, l, a);
+            uint16_t b2[SAS_NSOUNDS];
+            memcpy(b2, a, sizeof b2);
+            CHECK(!sas_hidden(b2[0]) && !sas_hidden(b2[1]), "the first two are shown");
+            sv_program(&ui, g.s.code[l].part, 1);
+            CHECK(g.s.code[l].sound == b2[1], "program 2 (%d %d)", g.s.code[l].sound, b2[1]);
+            sv_program(&ui, g.s.code[l].part, 121 * 128);
+            CHECK(g.s.code[l].sound == b2[0], "bank 121, program 1");
+            sv_program(&ui, g.s.code[l].part, all < 127 ? 127 : 0);
+            CHECK(g.s.code[l].sound == b2[0], "past the list: as it was");
+        }
         sa_sound_now(&g, l, (uint16_t)s0);
         fx_to(SVP_HAND);
         sv_knob(&ui, SV_K2, 1);

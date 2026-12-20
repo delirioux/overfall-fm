@@ -24,6 +24,7 @@
   mallets, rain), and so are SOUND EDIT's, per model and per setting: no WAVE 2 with BLEND at 0, no DECAY with SUSTAIN at
   100 %.
 - **Songs:** EFFECT's knobs and MANUAL stay as you set them when the next section starts.
+- **Program Change** picks the track's instrument from the list on the INSTRUMENT page, its KIND and MOOD.
 - **MIDI in:** any channel plays the track you picked, over USB too; or give a track a channel of its own (MENU > MIDI,
   IN). The sustain pedal works. Pitch bend and the mod wheel go to the track you play, they always went to LEAD.
   Notes that come in over USB are no longer sent out again.

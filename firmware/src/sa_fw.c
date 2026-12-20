@@ -2091,12 +2091,34 @@ static int sa_midi_in_note(uint32_t ch, uint32_t note, uint32_t vel)
     sa_midi_send(layer, by_usb, note, vel);
     return 1;
 }
+/* (0.7) Program Change: the channel's track takes that instrument of the list INSTRUMENT shows (KIND, MOOD); Bank Select
+ * (0 or 32) the next 128. Noted here, done in the main loop (sa_midi_pc_poll): the last one wins */
+static uint8_t sa_midi_bank[16];
+static volatile uint16_t sa_midi_pc[SA_SYNTHS];              /* (by part: the number + 1; 0 none) */
+static void sa_midi_in_pc(uint32_t ch, uint32_t n)
+{
+    int p = sa_midi_part(ch);
+    if (p >= 0 && p < SA_SYNTHS) sa_midi_pc[p] = (uint16_t)(sa_midi_bank[ch & 15u] * 128u + (n & 127u) + 1u);
+}
+static void sa_midi_pc_poll(void)
+{
+    for (int p = 0; p < SA_SYNTHS; ++p) {
+        int n = sa_midi_pc[p];
+        if (!n) continue;
+        sa_midi_pc[p] = 0;
+        sv_program(&sa_u, p, n - 1);
+    }
+}
 /* a controller: the pedal (64), all sound off (120), reset (121), all notes off (123: the keys', the pedal keeps its own);
  * 1: taken (123: Felucca's would end the groove's notes on the track too) */
 static int sa_midi_in_cc(uint32_t ch, uint32_t cc, uint32_t v)
 {
     uint16_t bit = (uint16_t)(1u << ch);
     if (cc == 64u && v >= 64u) { sa_midi_ped |= bit; return 1; }
+    if (cc == 0u || cc == 32u) {                             /* (a keyboard sends either or both: the one that says something) */
+        if (v || cc == 0u) sa_midi_bank[ch & 15u] = (uint8_t)v;
+        return 1;
+    }
     if (cc == 5u || cc == 65u) {                             /* portamento: its time, the switch: the track's GLIDE */
         static uint8_t was[SA_SYNTHS];
         int p = sa_midi_part(ch);
@@ -2329,6 +2351,7 @@ static void sa_frame(void)
             fm1_irq_on();
         }
     }
+    sa_midi_pc_poll();
     sa_instr_carry();
     sa_song();
     sa_demo();

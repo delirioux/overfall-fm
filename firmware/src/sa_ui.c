@@ -4079,6 +4079,29 @@ static bool sv_un_take(sa_ui *u, sa_settings *n)
     return true;
 }
 
+/* (0.7) MIDI's Program Change: part's track takes number n of the INSTRUMENT page's list (its KIND and MOOD), without the
+ * near twins a track happens to have: a number stays the same instrument. A bank past the list: its first 128 */
+void sv_program(sa_ui *u, int part, int n)
+{
+    uint16_t a[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
+    sa_groove *g = u->g;
+    int l = sa_part_layer(part), m = 0;
+    if (l < 0 || g->s.code[l].type != SA_T_SYNTH) return;
+    int all = sv_ins_list(u, l, a);
+    for (int i = 0; i < all; ++i) if (!sas_hidden(a[i])) a[m++] = a[i];
+    if (n / 128 * 128 >= m) n %= 128;
+    if (n < 0 || n >= m || a[n] == g->s.code[l].sound) return;
+    sv_un_begin(u, false);
+    sa_sound_now(g, l, a[n]);
+    if (part < SA_SYNTHS) {                        /* (its type's pump, as INSTR turned) */
+        g->s.pl[part].depth = sas_pump_of(a[n]);
+        g->s.pl[part].on = 1;
+    }
+    u->instr_chg |= (uint16_t)(1u << l);
+    u->changed = true;
+    u->force = true;
+    sv_un_note(u);
+}
 void sv_knob(sa_ui *u, int k, int d)
 {
     sv_un_begin(u, false);
