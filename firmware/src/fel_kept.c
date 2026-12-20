@@ -656,8 +656,6 @@ static void settings_later(void)
     set_later.layer = ui.layer;
 }
 
-static uint8_t *const ml_tab = favorites.factory[14];
-
 
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
