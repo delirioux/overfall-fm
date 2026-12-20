@@ -443,9 +443,6 @@ const char *sa_dv_name(int dv);
 uint8_t sa_dv_gm(int dv);                           /* the General MIDI note a drum voice plays */
 int sa_mod_opts(int type);                          /* the modifier list for a layer type (OCT on synths only) */
 sa_mod sa_mod_opt(int type, int i);
-int sa_mod_index(int type, sa_mod m);
-void sa_mod_name(sa_mod m, char *out, int max);     /* "FAST 2", "EVERY 4: REV", "OFF" */
-const char *sa_arp_name(int mode);
 const char *sa_rate_name(int rate);
 const char *sa_scale_name(int sc);
 const char *sa_note_name(int pc);
@@ -464,7 +461,6 @@ void sa_drop(sa_groove *g);                         /* SEQ: playing, on the next
 void sa_sound_now(sa_groove *g, int l, int sound);  /* a synth layer's sound, at once (in the copy too) */
 void sa_fill(sa_groove *g, bool down);              /* the drum fill button: held from the next beat, a fill in place of
                                                      * the drums; let go: the groove again */
-const char *sa_fill_name(int kind);
 void sa_break(sa_groove *g, bool down);             /* BREAK: held, the drums and the bass out at once; let go: in on the 1 */
 void sa_sweep(sa_groove *g, bool down);
 enum { SA_START_FULL, SA_START_KICK, SA_START_PAD, SA_START_EMPTY, SA_STARTS };
@@ -525,8 +521,6 @@ void sa_mute(sa_groove *g, int l, bool m);
 void sa_midi_play(sa_groove *g, int layer, int note, int vel);   /* (MIDI IN: a note on a layer, vel 0 off) */
 void sa_key(sa_groove *g, int k, int note, bool down, int layer);   /* a key on the layer (its part), snapped */
 void sa_key_drum(sa_groove *g, int k, int dv, bool down);          /* a key playing a drum voice (SA_DV_*) */
-int sa_synth_free_part(const sa_groove *g, int except);   /* a part no other synth layer of the copy holds; -1 none */
-int sa_synth_count(const sa_groove *g);             /* synth layers in the copy */
 bool sa_used(const sa_groove *g, int l);            /* a layer that plays or will (in either copy) */
 int sa_snap(const sa_harm *h, int note);
 int sa_degree(const sa_harm *h, int deg);          /* a scale degree (0 the root, 7 the octave up) in semitones */
@@ -582,8 +576,6 @@ void sa_step_turn(sa_groove *g, int layer, int step, int d);  /* EDIT's NOTE kno
                                                                * else the layer's root), a note moves d steps of the
                                                                * scale; a chord layer's step: the chord on or off */
 void sa_pat_label(const sa_code *c, char *out, int max);       /* "MY STEPS" for an own one, else "OFF" */
-const char *sa_pan_mode_name(int m);
-const char *sa_pan_rate_name(int r);
 /* the gates */
 const char *sa_gate_name(int pat);
 uint16_t sa_gate_mask(const sa_gate *gt);           /* its steps */
