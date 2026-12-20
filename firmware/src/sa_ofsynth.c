@@ -300,6 +300,7 @@ static const ofs_xp OFS_XP[] = {
     {125, {0, 0, 70, 0, 0, 0}, 0, 0, 0, 15, 48, 128, 30, 0},      /* GOSPEL ORGAN: 2 2/3' and 1', the rotor */
     {144, {9, 50, 45, 42, 85, 210}, 0, 0, 8, 0, 0, 0, 0, 0},       /* BRASS LEAD: a french horn's start */
     {398, {0, 0, 0, 0, 0, 0}, 0, 0, 45, 0, 0, 0, 0, 0},   /* SLAP: the thumb */
+    {154, {24, 36, 60, 60, 40, 900}, 20, 0, 0, 0, 19, 8, 22, 0},   /* HAUNTED CHOIR: a wail, a minor third in it */
     {202, {1, 2, 0, 0, 0, 0}, 20, 0, 0, 0, 8, 16, 60, 0},   /* DARK DRONE TAPE: an octave under it */
     {276, {1, 4, 0, 0, 0, 0}, 15, 0, 0, 0, 32, 48, 34, 0},   /* BRIGHT DRONE TAPE: its octave and twelfth over it */
     {313, {1, 2, 0, 0, 0, 0}, 25, 0, 0, 0, 64, 96, 26, 0},   /* COLD DRONE TAPE: high and thin over it, as glass */
