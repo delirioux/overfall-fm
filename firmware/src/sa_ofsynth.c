@@ -304,8 +304,10 @@ static const ofs_xp OFS_XP[] = {
     {202, {1, 2, 0, 0, 0, 0}, 20, 0, 0, 0, 8, 16, 60, 0},   /* DARK DRONE TAPE: an octave under it */
     {276, {1, 4, 0, 0, 0, 0}, 15, 0, 0, 0, 32, 48, 34, 0},   /* BRIGHT DRONE TAPE: its octave and twelfth over it */
     {313, {1, 2, 0, 0, 0, 0}, 25, 0, 0, 0, 64, 96, 26, 0},   /* COLD DRONE TAPE: high and thin over it, as glass */
+    {343, {0, 0, 0, 0, 0, 0}, 0, 0, 0, 0, 32, 48, 26, 9},   /* DREAMY PLUCK DIGI: a shimmer over it, dying away */
     {350, {3, 3, 0, 0, 0, 0}, 45, 0, 0, 0, 24, 32, 22, 0},   /* DREAMY DRONE TAPE: a fifth in it, it breathes */
     {387, {1, 45, 0, 0, 0, 0}, 70, 0, 0, 0, 8, 24, 26, 0},   /* HARD DRONE TAPE: it throbs */
+    {375, {0, 0, 0, 0, 0, 0}, 0, 0, 18, 0, 8, 24, 30, 3},   /* HARD KEYS DIGI: a knock, a thump under it */
     {399, {14, 50, 35, 45, 30, 110}, 0, 0, 0, 0, 0, 0, 0, 0},   /* FRETLESS: slides in, sings */
     {403, {0, 0, 0, 0, 0, 0}, 0, 0, 40, 0, 16, 32, 30, 9},        /* PIANO */
     {404, {0, 0, 0, 0, 0, 0}, 0, 0, 0, 9, 64, 128, 45, 0},   /* FULL ORGAN: the rotor fast at once, 2' and 1' */

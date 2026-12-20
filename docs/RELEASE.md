@@ -9,6 +9,8 @@
 - **HARMONICA** is a reed, not a horn. The **DRONE TAPEs** were one and the same choir: DARK, BRIGHT, COLD, DREAMY and
   HARD have a tape or a layer of their own.
 - **HAUNTED CHOIR** has voices now; it was nearly WIND CHOIR.
+- **DREAMY PLUCK DIGI** is softer and shimmers; it was nearly WARM PLUCK DIGI. **HARD KEYS DIGI** hits hard;
+  it was nearly COLD KEYS DIGI.
 - **VIOLINS** and **PWM STR** are strings now: the first was as dull as a horn, the second as hollow as an organ.
 
 # Overfall FM 0.7.2
