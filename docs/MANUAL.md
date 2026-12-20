@@ -1,6 +1,6 @@
 # Overfall FM – manual
 
-For version 0.7.1, on the M-VAVE FM-1. In a hurry? The [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/) has every button on one page.
+For version 0.7.2, on the M-VAVE FM-1. In a hurry? The [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/) has every button on one page.
 
 - [Your first groove](#your-first-groove)
 - [Finding your way](#finding-your-way)
