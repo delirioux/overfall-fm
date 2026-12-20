@@ -319,18 +319,6 @@ static __attribute__((noinline)) void perf_mute(uint32_t k, int32_t *b, uint32_t
     }
     pf.mg[k] = g;
 }
-/* perf_mute with SPREAD's side signal sd (fx.c mix_spread): the same ramp on both */
-static __attribute__((noinline)) void perf_mute_sd(uint32_t k, int32_t *b, int32_t *sd, uint32_t n)
-{
-    uint32_t i;
-    int32_t g = pf.mg[k], t = (pf.act >> (PF_M1 + k)) & 1u ? 0 : 32768;
-    for (i = 0; i < n; i++) {
-        g += clamp(t - g, -SL_SLOPE, SL_SLOPE);
-        b[i] = mulq16(b[i], (uint32_t)g << 1);
-        sd[i] = mulq16(sd[i], (uint32_t)g << 1);
-    }
-    pf.mg[k] = g;
-}
 
 /* before the buses: THROW (KNOB 3) adds the dry mix to the delay and reverb sends */
 static __attribute__((noinline)) void perf_pre(const int32_t *ml, const int32_t *mr, int32_t *sd, int32_t *sr,

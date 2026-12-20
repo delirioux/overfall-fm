@@ -443,8 +443,6 @@ OFS_FN static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t v
     if (!sounding) {
         v->env = 0;
         v->env_out = 0;
-        v->side = t->sp_alt;                            /* SPREAD: left, right, left .. (UNISON: mono_play); a */
-        t->sp_alt ^= 1u;                                /* sounding voice keeps its side (no jump) */
     }                                                   /* sounding: the attack starts from the current level */
     e->note_on(t, v);
     if (sounding && !e->sampled) {                     /* retrigger / steal: keep phases and filter */
@@ -482,7 +480,6 @@ OFS_FN static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig
                 continue;                                   /* no room for this extra UNISON voice */
             /* level: about the same sum for 8 or 4 voices at random phases */
             voice_start(t, v, note, nv >= NVOICE ? vel * 36u / 100u : nv > 1u ? vel / 2u : vel, glide);
-            v->side = (uint8_t)(i & 1u);                    /* SPREAD: the detuned voices alternate */
             if (nv > 1u && i && !ENGINES[t->engine]->sampled) {   /* random start phases: */
                 static uint32_t seed = 0x1234567u;          /* in phase they stack, evenly spread they cancel */
                 seed = seed * 1664525u + 1013904223u;
@@ -770,49 +767,6 @@ OFS_FN static int32_t env_tick(track_t *t, voice_t *v)
     return v->env >> 9;
 }
 
-/* SPREAD (#148, fx.c mix_spread): while T_SPREAD(t) (mix_part sets it for the part it renders), track_render renders
- * the voices of side 0 into the part's spread_buf and the others into out, then adds spread_buf to out: out is every
- * voice, as always (the engines add into either the same way), spread_buf the left ones. A cost per block, none per
- * voice. A buffer per part (the two cores render parts at once, fx.c mix_block) */
-#if FELUCCA_CPU2
-#define T_SPREAD(t) ((t)->spread_on)
-static int32_t spread_buf[NTRK][CTL];
-#define SPREAD_BUF(t) spread_buf[C1_PI(t)]
-#define SPREAD_CLEAR(t) spread_clear(SPREAD_BUF(t))
-#define SPREAD_SUM(out, t) spread_sum(out, SPREAD_BUF(t))
-OFS_FN static __attribute__((noinline)) void spread_clear(int32_t *sb)
-{
-    uint32_t i;
-    for (i = 0; i < CTL; i++)
-        sb[i] = 0;
-}
-OFS_FN static __attribute__((noinline)) void spread_sum(int32_t *out, const int32_t *sb)
-{
-    uint32_t i;
-    for (i = 0; i < CTL; i++)
-        out[i] += sb[i];
-}
-#else                                                   /* one core: one flag and one buffer, as up to 1.6 */
-static uint8_t spread_on;
-#define T_SPREAD(t) spread_on
-static int32_t spread_buf[CTL];
-#define SPREAD_BUF(t) spread_buf
-#define SPREAD_CLEAR(t) spread_clear()
-#define SPREAD_SUM(out, t) spread_sum(out)
-OFS_FN static __attribute__((noinline)) void spread_clear(void)
-{
-    uint32_t i;
-    for (i = 0; i < CTL; i++)
-        spread_buf[i] = 0;
-}
-OFS_FN static __attribute__((noinline)) void spread_sum(int32_t *out)
-{
-    uint32_t i;
-    for (i = 0; i < CTL; i++)
-        out[i] += spread_buf[i];
-}
-#endif
-
 /* render one block of a part into out (cleared here); returns the voices rendered */
 /* Channel bend is live performance state, outside projects/presets. Q8 semitones. */
 static int32_t midi_bend_q8[NTRK], midi_bend_target[NTRK];
@@ -843,8 +797,6 @@ OFS_FN static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         out[i] = 0;
     if (MOD(t).on && MOD(t).ldep < 32767)                     /* the matrix's DEPTH (mod.c) */
         lfo = mulq15(lfo, MOD(t).ldep);
-    if (T_SPREAD(t))
-        SPREAD_CLEAR(t);
     if (fade)                                           /* engine switch: the old engine, its own values */
         for (i = 0; i < 8u; i++) {
             pe_new[i] = t->p[P_E0 + i];
@@ -916,11 +868,9 @@ OFS_FN static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
         if (MOD(t).on)                                  /* the modulation matrix (mod.c) */
             mod_voice(t, v, &m, v->fine + tune_fine + bend_fine);
-        e->render(t, v, T_SPREAD(t) > v->side ? SPREAD_BUF(t) : out, n, &m);   /* (SPREAD: the left ones) */
+        e->render(t, v, out, n, &m);
         nr++;
     }
-    if (T_SPREAD(t))
-        SPREAD_SUM(out, t);                /* out: every voice; spread_buf: the left ones */
     if (e->post)                                        /* the engine's own effect over the part (ADPCM: its echo) */
         nr += e->post(t, out, n);
     if (fade) {
