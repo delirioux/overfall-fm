@@ -4,7 +4,7 @@
  *
  * A synth layer is one of the sounds below: an engine and its factory preset, a sound of Overfall FM's own on that engine
  * (Sill's, the same author's). The list runs BASS, KEYS (stabs and chords), PADS, LEADS,
- * FX. The PIANO is the SAMPLE engine's set 0 (tools/si_piano.py's: six notes of a Kawai grand, VCSL, CC0).
+ * FX.
  *
  * A layer's CUTOFF takes the sound's brightness (the engine parameter `bright`) from what the preset has (100) down to
  * nothing (0); MAIN's FILTER does the same to every part at once. RESO is the engine's resonance where it has one
