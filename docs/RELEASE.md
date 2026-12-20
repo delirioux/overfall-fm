@@ -1,5 +1,8 @@
 # Overfall FM, next
 
+- **MIDI learn:** a knob, fader or button of your controller on LEVEL, MUTE, CUTOFF, RESO, DRIVE, ENV, GLIDE, EFFECT or any
+  SOUND EDIT knob, sixteen at most: MENU > MIDI, KNOB 3.
+- **Controllers 7 and 74** turn the track's LEVEL and CUTOFF themselves: on the screen, saved, with UNDO.
 - **Fixed: CONTINUE LAST GROOVE** brought back another groove: every start took THE DEMO for the one you left, and three
   seconds on the start page saved power-on's own groove over yours.
 - **Fixed:** CORE 1 turned off stays off.

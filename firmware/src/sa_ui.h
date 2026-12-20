@@ -58,6 +58,9 @@ enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KI
        SVP_EFFECT,                                 /* (Overfall FM) EFFECT: one a track, its picture */
        SVP_INSTR,                                  /* (0.7) INSTRUMENT: the list, by KIND and MOOD */
        SVP_PX0 };                                   /* (Overfall FM) SVP_PX0 + r: SOUND's row r (sa_px.h), the sound's engine's */  /* (Overfall FM) TRACK: INSTR VOLUME TRANSPOSE VARIATION; FEEL's two pages */  /* a layer's pages (FX) */
+#define ML_N 16                           /* MIDI LEARN: the CCs it keeps */
+enum { ML_OFF, ML_PICK, ML_WAIT };       /* LEARN: off, for a knob to be turned, for a CC */
+typedef struct { uint8_t cc, part, param, pad; uint16_t pid; } sv_ml;   /* param 0: none; pid: SOUND EDIT's, engine << 8 | which */
 #define SV_KEY_LO 53                      /* F3: the FM-1's lowest key */
 #define SV_KEY_HI 79                      /* G5 */
 
@@ -145,6 +148,12 @@ typedef struct {
     uint8_t midi_in[SA_PARTS];            /* (Overfall FM) MIDI IN, by part: 0 ANY (it plays while it is the track picked), 1..16
                                            * that channel always plays it; a channel has one track at most */
     int midi_pick;                        /* (Overfall FM) MIDI OUT: the track picked (SA_TK_*, HOME's order) */
+    /* MIDI LEARN (sa_learn.h): the table, the main loop's (the audio's interrupt reads it), packed; each one's last value
+     * and the new ones, the interrupt's; ml_heard: the CC that came while it waited (its value << 8 | it + 1) */
+    sv_ml ml[ML_N], ml_new;
+    volatile uint8_t ml_last[ML_N], ml_state;
+    volatile uint16_t ml_pend, ml_press, ml_heard;
+    int ml_sel;                           /* MENU > MIDI: the one shown, -1 none */
     int mixmute;                          /* GLO's page: 0 VOLUME, 1 MUTE, 2 SOLO, 3 STYLE, 4 LIVE, 5 SONG (GLO turns them);
                                            * (Overfall FM: 6, STYLE MIX, gone) */
     bool play_down;                       /* (0.8.38) PLAY down while playing: a tap stops, held FADE */
@@ -285,6 +294,10 @@ uint32_t sv_play_keys(const sa_ui *u);
 /* (0.7: nothing; kept for the glue) */
 uint32_t sv_play_dim(const sa_ui *u);
 
+void sv_ml_load(sa_ui *u, const sv_ml *t);
+void sv_ml_drop(sa_ui *u, int part, int eng);
+void sv_ml_bind(sa_ui *u, int cc, int v);
+void sv_ml_turn(sa_ui *u, const sv_ml *m, int v);
 void sv_program(sa_ui *u, int part, int n);       /* MIDI's Program Change: number n of the track's INSTRUMENT list */
 float sv_px_preset(int sound, int i);              /* (the glue) a sound's parameter i as made (sa_px.h) */
 #endif

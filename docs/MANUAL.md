@@ -219,6 +219,21 @@ past the first 128.
 - **KNOB 2, IN:** ANY, or a channel that always plays this track, whatever is picked. Two keyboards, or a split, can then
   play two tracks. Channels another track has are skipped.
 
+**MIDI learn: a knob of your controller on a knob of Overfall FM.** On the same page, turn **KNOB 3, LEARN**. HOME opens.
+Go to the knob you want and turn it: it does not change, the screen names it. Now move a knob, fader or button on your
+controller. They are linked, whatever channel it sends on, and stay so after power-off. Up to sixteen.
+
+- What can be linked: a track's LEVEL and MUTE (MIXER, or the track's own pages), CUTOFF, RESO, DRIVE and ENV, GLIDE,
+  EFFECT's knobs, and every knob of SOUND EDIT. MUTE takes a button: each press flips it.
+- HOME stops learning.
+- **KNOB 4, LINKS**, goes through what is linked; SEQ clears the one shown.
+- A SOUND EDIT knob belongs to the instrument's kind of sound: pick an instrument with another kind and its links go. The
+  others stay.
+- The pedal, the mod wheel, pitch bend, GLIDE's 5 and 65 and the like keep their own job and cannot be linked.
+
+Without learning anything, controller 7 is LEVEL and 74 CUTOFF of the track that channel plays. Over USB, controllers 7,
+10 and 74 on a channel Overfall FM itself sends on (OUT) are ignored: they are its own, coming back.
+
 **With a computer.** A note Overfall FM just sent that comes straight back is not played again, so your DAW may leave its
 thru on. Notes that come in over USB are not sent out again. MENU's CLOCK set to EXT follows the incoming clock.
 
