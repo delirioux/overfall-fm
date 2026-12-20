@@ -43,7 +43,8 @@ entry and libc; and the FM-1's board code: keys, LEDs, audio, display, ADC) is f
 Public License 2.0 (`SPDX-License-Identifier: MPL-2.0`, `firmware/bsp/LICENSE`, also
 `LICENSES/MPL-2.0-felucca-bsp.txt`; its authors and origins in `firmware/bsp/NOTICE`). Felucca builds
 `firmware/bsp/chip/` and `firmware/bsp/boards/fm1/` with its own code; `firmware/hal/fm1_uart.h` (GPL-3.0-only) is
-Felucca's own and is used instead of the BSP's. The firmware built with them is GPL-3.0-only as a whole; the MPL files stay MPL-2.0, and
+Felucca's own and is used instead of the BSP's. `firmware/loader/ldr_screen.c` (the update
+loader's screen) is made from the BSP's `loader/ldr_screen.c` and stays MPL-2.0 too. The firmware built with them is GPL-3.0-only as a whole; the MPL files stay MPL-2.0, and
 their source is part of Felucca's complete source as the engines' is.
 
 (Overfall FM: of Felucca's synth engines only the shared helpers, `dsp.c`, and the interface are built in; its sounds are
