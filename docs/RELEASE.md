@@ -2,6 +2,10 @@
 
 - **STEEL DRUM** is one now: a new PHYSICAL model, STEEL PAN, made from measurements of real pans. Its octave swells up
   just after the strike, the harder you play the more, and shimmers; a soft mallet, no vibrato.
+- **FLUTE** speaks at once: its breath came first and the tone late, or not at all on soft low notes and quick repeats.
+- **MUTED TRUMPET** has more of the mute, **VIOLA** less air, **SOLO VIOLIN** more of the bow's hair, **CELLO** a slower
+  bow. **STRING LEAD** and **DISCO STRINGS** lost their hiss.
+- **VIOLINS** and **PWM STR** are strings now: the first was as dull as a horn, the second as hollow as an organ.
 
 # Overfall FM 0.7.2
 
