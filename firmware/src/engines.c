@@ -153,4 +153,3 @@ static void eng_mem_claim(const track_t *t)
  * flags 1 = accent, 2 = slide, 4 = tie (holds the previous note). Names: at most 8 characters */
 #define T_ 4
 #undef T_
-#define NPATTERNS (sizeof PATTERNS / sizeof PATTERNS[0])

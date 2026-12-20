@@ -1515,7 +1515,6 @@ static void sa_fw_init(void)
         set_engine_of(t, i == SA_PART_DRUMS ? SAS_DRUM : SAS_ANALOG);
         apply_preset_to(t, 0u);
         t->engine = t->eng_req;
-        track_defaults_steps(t);                             /* (Felucca's sequencer stays empty) */
     }
     song.sel = 0;
     song.master_q12 = 2048;

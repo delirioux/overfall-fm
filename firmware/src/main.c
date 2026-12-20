@@ -100,7 +100,6 @@ static void fm1_main(void)
     panel_init();
     sa_fw_init();                                       /* Overfall FM instead of Felucca's UI (sa_fw.c) */
     master_boot();
-    kb_boot_hold = 1;                         /* #137: no notes from the keys before the UI (seq.c keyboard_block) */
 #if FELUCCA_CPU2
     /* (Overfall FM: MENU > SYSTEM > CORE 1, sa_fw.c sa_cpu2_poll) */
     if (!bootguard.failed && (ui_prefs2 & (PREF_CPU2_ON >> 16))) {
@@ -141,9 +140,6 @@ static void fm1_main(void)
     for (;;) {
         uint32_t m = fm1_ms;
         fm1_wdt_feed();
-#ifdef KT_ROWKEYS
-        kt_poll(m);                                     /* 1.8 AFTERTOUCH (keytouch.c) */
-#endif
         usb_retry(fm1_ms);
         if (fm1_ms > 30000u && bootguard.pending) {     /* a crash or hang in the first 30 s counts */
             bootguard.pending = 0;
@@ -161,11 +157,7 @@ static void fm1_main(void)
         }
 #endif
         {
-#ifdef KT_ROWKEYS
-            int32_t b = kt_adc_batt(m);                 /* battery: slow IIR (1.8: once a second while the keys are read) */
-#else
             int32_t b = fm1_adc_read(FM1_ADC_BATT);     /* battery: slow IIR (the web emulator: no keytouch.c) */
-#endif
             if (b > 0)
                 song.batt_raw = song.batt_raw ? song.batt_raw + (b - song.batt_raw) / 32 : b;
         }

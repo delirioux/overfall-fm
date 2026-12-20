@@ -145,14 +145,6 @@ static inline uint8_t sas_pump_of(int sound)
     static const uint8_t D[SAS_ROLES] = {50, 80, 100, 10, 0};   /* (SAS_R_BASS KEYS PAD LEAD FX) */
     return D[sas_of(sound)->role % SAS_ROLES];
 }
-/* (Overfall FM) the types of sound a synth part takes (a bit a SAS_R_*): BASS the basses, CHORD keys and pads, LEAD leads
- * keys and pads, ARP keys and leads, SFX the FX (an FX sound nowhere else) */
-static inline uint8_t sas_roles_of(int part)
-{
-    static const uint8_t R[SA_SYNTHS] = {1u << SAS_R_LEAD | 1u << SAS_R_KEYS | 1u << SAS_R_PAD, 1u << SAS_R_KEYS | 1u << SAS_R_PAD,
-                                         1u << SAS_R_BASS, 0, 1u << SAS_R_KEYS | 1u << SAS_R_LEAD, 1u << SAS_R_FX};
-    return (unsigned)part < SA_SYNTHS ? R[part] : 0;
-}
 /* (Overfall FM) Overfall's sounds that are physical models (PHYS: rain, thunder, bells ...), by its patch: the heavy
  * ones, never on SFX (it holds its notes for bars) */
 #define SAS_PHYS_OFE_AN 0

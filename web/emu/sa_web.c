@@ -268,7 +268,6 @@ static void web_power_on(void)
     panel_init();
     sa_fw_init();
     master_boot();                        /* main.c (#137): the pot's level from the first block */
-    kb_boot_hold = 1;                     /* main.c (#137): the keys silent under the splash */
     audio_init();
     boot_leds();                          /* main.c: the power-on LED sweep, from the scan's start */
     web_boot_ms = fm1_ms + SA_SPLASH_MS;  /* main.c: Overfall FM's logo, 0.75 s before the first frame */
