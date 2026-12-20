@@ -37,6 +37,8 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
   a track deleted in THE DEMO stays out
 - **0.7.2:** MIDI learn; pads and drones without ticks; CONTINUE LAST GROOVE the right one; notes shown before they
   play; a screen while installing; what Felucca had and Overfall FM never used cleaned out.
+- **0.7.3:** a real STEEL DRUM; FLUTE, the strings, SITAR and HARMONICA by ear; the sounds named after a mood each their
+  own; GLIDE on the INSTRUMENT page.
 
 ## Next
 
@@ -52,7 +54,7 @@ Then 1.0.
 After 1.0, if the CPU allows: **eight tracks** (Felucca's four parts stay; each track more is voices LIFEGUARD has to
 make room for).
 
-Done of the first list (0.1, 0.5, 0.5.1, 0.6, 0.6.1, 0.7, 0.7.1, 0.7.2; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
+Done of the first list (0.1, 0.5, 0.5.1, 0.6, 0.6.1, 0.7, 0.7.1, 0.7.2, 0.7.3; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
 STEP with time signatures, the start page, REC, LIVE and the held moves, the cheat sheet.
 
 ## Overfall's instruments and styles (in)
