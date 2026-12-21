@@ -2033,6 +2033,55 @@ int main(int argc, char **argv)
         CHECK(sv_play_dim(&ui) == 0, "DRUMS open: no chord on the keys");
         sv_view(&ui, SV_V_HOME);
     }
+    {   /* (Overfall FM) HOME, DRUMS picked, playing: the keys of the drums that hit light, each key that plays it, the
+         * octave no matter; muted: none */
+        sv_view(&ui, SV_V_HOME);
+        ui.page = SV_PG_MAIN;
+        int hs = ui.hsel, oc = ui.oct, pl = g.playing, hadd = sa_track_in(&g, 0);
+        if (!hadd) sa_track_add(&g, 0, 7u);
+        if (!pl) sa_play(&g, true);
+        run_ms(2000);
+        ui.hsel = sv_ord_of(&ui, SV_V_DRUMS);
+        CHECK(sv_htrack(&ui) && sv_hview(&ui) == SV_V_DRUMS, "HOME: DRUMS picked");
+        uint32_t lit = 0, want = 0, bad = 0;
+        for (int k = 0; k < 100 && !(lit && (lit & want) == want && !bad); ++k) {
+            run_ms(16);
+            uint32_t m = sv_play_keys(&ui);
+            uint32_t w = 0;
+            for (int i = 0; i < g.nheld; ++i)
+                if (g.held[i].part == SA_PART_DRUMS)
+                    for (int kk = 0; kk < 27; ++kk) if (sa_dv_gm(sv_key_dv(&g, kk)) == g.held[i].note) w |= 1u << kk;
+            bad |= m & ~w;
+            lit |= m;
+            want = w ? w : want;
+        }
+        CHECK(lit && !bad, "HOME, DRUMS: the hitting drums' keys light (%07x, wrong %07x)", (unsigned)lit, (unsigned)bad);
+        uint32_t k0 = 0;
+        for (int kk = 0; kk < 27; ++kk) if (kk % SA_DROWS == 0) k0 |= 1u << kk;
+        CHECK((lit & k0) == 0 || (lit & k0) == k0, "a drum: all its keys at once (%07x)", (unsigned)(lit & k0));
+        ui.oct = 1;
+        uint32_t o1 = 0, ob = 0;
+        for (int k = 0; k < 60; ++k) {
+            run_ms(16);
+            uint32_t m = sv_play_keys(&ui), w = 0;
+            for (int i = 0; i < g.nheld; ++i)
+                if (g.held[i].part == SA_PART_DRUMS)
+                    for (int kk = 0; kk < 27; ++kk) if (sa_dv_gm(sv_key_dv(&g, kk)) == g.held[i].note) w |= 1u << kk;
+            o1 |= m;
+            ob |= m & ~w;
+        }
+        CHECK(o1 && !ob, "OCT+: the keys that play the drums still (%07x, wrong %07x)", (unsigned)o1, (unsigned)ob);
+        uint8_t dm = g.s.dmute;
+        g.s.dmute = 1;
+        uint32_t mm = 0;
+        for (int k = 0; k < 30; ++k) { run_ms(16); mm |= sv_play_keys(&ui); }
+        CHECK(mm == 0, "DRUMS muted: no keys lit");
+        g.s.dmute = dm;
+        ui.hsel = hs; ui.oct = oc;
+        if (!pl) sa_play(&g, false);
+        if (!hadd) sa_track_remove(&g, 0);
+        sv_view(&ui, SV_V_HOME);
+    }
     {   /* (Overfall FM) COMPOSE A GROOVE, as the glue does it (sa_fw.c SV_SA_COMPOSE): every track it has plays notes */
         static sa_settings base;
         static sa_groove gc;

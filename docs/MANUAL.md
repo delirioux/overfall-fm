@@ -141,6 +141,7 @@ The last SCL page, CHORD, makes the chords richer: TRIADS, 7THS or 9THS.
 ## Writing notes
 
 **Play along.** Pick a track and play. While a melodic track is picked, the notes of the chord playing are half lit.
+While DRUMS is picked, the keys of each drum light up as it hits: any of them plays that drum, whatever the octave.
 
 **REC** records into the track picked: a bar's count-in, then bar after bar until you press REC again.
 

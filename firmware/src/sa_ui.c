@@ -194,6 +194,14 @@ static int sv_ord_of(const sa_ui *u, int v)       /* a view's row (not there: 0)
     return 0;
 }
 static int sv_hview(const sa_ui *u) { return sv_row_view(u, u->hsel); }   /* HOME's row picked: its view */
+/* (Overfall FM) HOME, DRUMS picked: the drum key k plays, a row of the kit each (k % SA_DROWS, whatever the octave) */
+static int sv_key_dv(const sa_groove *g, int k)
+{
+    static const uint8_t DEF[SA_DROWS] = {SA_DV_KICK, SA_DV_SNARE, SA_DV_CLAP, SA_DV_HAT, SA_DV_TOM, SA_DV_RIM,
+                                          SA_DV_CONGA};   /* (a row not in the groove: its usual drum) */
+    const sa_code *c = &g->s.code[SA_L_DRUM0 + k % SA_DROWS];
+    return c->type == SA_T_DRUM ? c->sound : DEF[k % SA_DROWS];
+}
 static bool sv_home_plain(const sa_ui *u) { return u->page == SV_PG_MAIN && u->home2 == 0; }
 static bool sv_add_on(const sa_ui *u) { return u->page == SV_PG_MAIN && u->home2 == 4; }   /* the GROOVE's ADD TRACK */
 static bool sv_htrack(const sa_ui *u)             /* HOME, a track's row picked (not the GROOVE, not TRACKS) */
@@ -5241,10 +5249,7 @@ void sv_key(sa_ui *u, int note, bool down)
         /* (Overfall FM) HOME, a track picked: the keys play along on it, or try its sound when stopped, as Overfall's */
         int v = sv_hview(u);                       /* (no message: the key's sound is heard) */
         if (v == SV_V_DRUMS) {                     /* DRUMS: the kit's drums across the keys, kick lowest */
-            static const uint8_t DEF[SA_DROWS] = {SA_DV_KICK, SA_DV_SNARE, SA_DV_CLAP, SA_DV_HAT, SA_DV_TOM, SA_DV_RIM,
-                                                  SA_DV_CONGA};   /* (a row not in the groove: its usual drum) */
-            const sa_code *c = &u->g->s.code[SA_L_DRUM0 + k % SA_DROWS];
-            int dv = c->type == SA_T_DRUM ? c->sound : DEF[k % SA_DROWS];
+            int dv = sv_key_dv(u->g, k);
             u->key_home[k] = (int8_t)(-2 - dv);
             sa_key_drum(u->g, k, dv, true);
             SV_LOCK();
@@ -5381,6 +5386,17 @@ uint32_t sv_play_keys(const sa_ui *u)
         while (k < SV_KEY_LO) k += 12;
         while (k > SV_KEY_HI) k -= 12;
         return 1u << (k - SV_KEY_LO);
+    }
+    if (u->page == SV_PG_MAIN && sv_htrack(u) && sv_hview(u) == SV_V_DRUMS) {   /* (Overfall FM) HOME, DRUMS picked: the
+                                                    * keys of the drums hitting light up, each key that plays that drum */
+        if (g->s.dmute || !g->s.dvol || (g->solo && !(g->solo & (1u << SA_PART_DRUMS)))) return 0;
+        uint32_t m = 0;
+        for (int i = 0; i < g->nheld && i < SA_HELD; ++i) {   /* (the audio's list, read as it is: only lights) */
+            if (g->held[i].part != SA_PART_DRUMS) continue;
+            for (int k = 0; k < 27; ++k)
+                if (sa_dv_gm(sv_key_dv(g, k)) == g->held[i].note) m |= 1u << k;
+        }
+        return m;
     }
     int l = sv_mel_layer(u);                       /* (Overfall FM) the melodic track picked (HOME) or open, as the half
                                                     * lit chord; muted or out by a SOLO: only the chord, to play along */
