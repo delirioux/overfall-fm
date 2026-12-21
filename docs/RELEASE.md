@@ -1,3 +1,7 @@
+# Overfall FM, next
+
+- **DRUMS picked on HOME:** the keys light up as the drums hit, every key that plays that drum, to jam along.
+
 # Overfall FM 0.7.3
 
 - **STEEL DRUM** is one now: a new PHYSICAL model, STEEL PAN, made from measurements of real pans. Its octave swells up
