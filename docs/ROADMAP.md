@@ -48,10 +48,10 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 - The new pianos' top notes ringing longer
 - The near twins outside the mood groups (SQUARE and ACID SQUARE, E PIANO and WARM KEYS FM, ..): each its own sound
 - LIFEGUARD by each instrument's real cost (the pianos, flutes and GOSPEL are heavier than it reckons)
-- **PROG** on the MIDI page: the keyboard's program buttons pick the INSTRUMENT, or the TRACK
 
 ### 0.9: workflow
 
+- **PROG** on the MIDI page: the keyboard's program buttons pick the INSTRUMENT, or the TRACK
 - **REC's settings:** quantise, length, the count-in
 - Perhaps an LFO a track, as Overfall's
 
