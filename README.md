@@ -14,7 +14,7 @@ music with it.
 It brings [Overfall](https://github.com/delirioux/overfall)'s instruments, styles and workflow to the FM-1, on top of
 [Felucca](https://github.com/hugelton/Felucca), built on the experience of [Sardine](https://github.com/delirioux/sardine).
 
-> **Status:** 0.7.3. The test build follows the dev branch: it changes often and is not a release.
+> **Status:** 0.7.4. The test build follows the dev branch: it changes often and is not a release.
 
 ## Try it
 
