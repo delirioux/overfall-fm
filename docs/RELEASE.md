@@ -1,4 +1,4 @@
-# Overfall FM, next
+# Overfall FM 0.7.5
 
 - **The cheat sheet** starts with the basics: PLAY, HOME, PRESETS, FX, the knobs, SEQ and the keys.
 
