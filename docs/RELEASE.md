@@ -1,3 +1,7 @@
+# Overfall FM, next
+
+- **The cheat sheet** starts with the basics: PLAY, HOME, PRESETS, FX, the knobs, SEQ and the keys.
+
 # Overfall FM 0.7.4
 
 - **DRUMS picked on HOME:** the keys light up as the drums hit, every key that plays that drum, to jam along.
