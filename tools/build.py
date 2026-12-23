@@ -367,6 +367,12 @@ def check(img, syms, dis, rt):
     notes.append(f"image {len(img)} B; RAM .data+.bss {bss} B of {ram_len}; pool {pool} B of {pool_len}")
     if "RAMTEXT" in region and sym("_rt_end"):     # (Overfall FM) the RAM code's room: what is left of it
         notes.append(f"RAM code {sym('_rt_end') - region['RAMTEXT'][0]} B of {region['RAMTEXT'][1]}")
+        rt = sorted(((int(m.group(1), 16), m.group(2)) for m in
+                     re.finditer(r"^[0-9a-f]+ .{6}F \.ram_text\S*\s+([0-9a-f]+) (\S+)$", syms, re.M)), reverse=True)
+        if os.environ.get("RAM_FNS") or os.environ.get("CI"):   # what fills it, largest first (for size work)
+            print(f"RAM code by function ({len(rt)}, {sum(n for n, _ in rt)} B):")
+            for n, name in rt[:40]:
+                print(f"  {n:6d}  {name}")
     if region["RAM"][0] + ram_len != region["POOL"][0]:
         errors.append("app.ld: POOL does not start where RAM ends")
     if ram_len - bss < 4096:                      # keep >= 4 KiB of .bss spare (state the audio side touches)
