@@ -187,6 +187,16 @@ static const uint8_t SAS_KM[] = {
 #include "sa_ofkinds.inc"
 };
 _Static_assert(sizeof SAS_KM == sizeof SAS_OF_ENG, "a kind a sound");
+/* (Overfall FM) each sound's cost a voice, against its engine's middle one, in 32nds: LIFEGUARD's load model */
+static const uint8_t SAS_COST[] = {
+#include "sa_ofcost.inc"
+};
+_Static_assert(sizeof SAS_COST == sizeof SAS_OF_ENG, "a cost a sound");
+static inline uint8_t sas_cost(int sound)           /* (32: its engine's) */
+{
+    const sas_sound *o = sas_of(sound);
+    return o->engine == SAS_OF ? SAS_COST[o->ofs % sizeof SAS_COST] : 32u;
+}
 #define SAS_KINDS 20
 #define SAS_MOODS 7
 static const char *const SAS_KIND[SAS_KINDS] = {"ANY", "SAW", "SQUARE", "SOFT", "FM", "GLASS", "DIGITAL", "VOICES", "SYNC", "GROWL", "ORGAN",

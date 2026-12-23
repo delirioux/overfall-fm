@@ -1096,7 +1096,7 @@ static void sa_load_synth(uint32_t part, int sound)
     const sas_sound *snd = sas_of(sound);
     {   /* (Overfall FM) the load model: this part's engine */
         int e = sas_of_engine(sound);
-        if (part < NPART) lm_eng[part] = (uint8_t)(e >= 0 && e < LM_DR ? e : LM_AN);
+        if (part < NPART) { lm_eng[part] = (uint8_t)(e >= 0 && e < LM_DR ? e : LM_AN); lm_vr[part] = sas_cost(sound); }
     }
     set_engine_of(&trk[part], snd->engine);
     apply_preset_to(&trk[part], snd->preset);
@@ -1207,6 +1207,7 @@ static void sa_apply(void)
             {
                 int e = sas_of_engine(c->sound);          /* (the load model: its engine) */
                 lm_eng[c->part] = (uint8_t)(e >= 0 && e < LM_DR ? e : LM_AN);
+                lm_vr[c->part] = sas_cost(c->sound);
             }
             sa_loaded[c->part] = c->sound;
         } else if (c->type == SA_T_SYNTH && c->part < 3 && sa_loaded[c->part] != c->sound) {
