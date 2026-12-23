@@ -857,7 +857,7 @@ OFS_FN static int opan_block(ofs_voice_t *v, const ofs_pm *p, float fb, float *y
     return v->pm_t < 0.1f || top > 0.0004f;
 }
 
-static __attribute__((noinline)) void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
+OFS_FN static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
 {
     float f = v->freq;
     if (!sounding || v->pm_type != p->type) { v->pm_w = 0; v->pm_lp = 0.0f; v->pm_lp2 = 0.0f; }
@@ -1144,7 +1144,7 @@ OFS_FN static inline __attribute__((always_inline)) void ofs_go_on(ofs_voice_t *
     if (o->amp.level > 4.0f) o->amp.level = 4.0f;
     if (o->amp.level >= 1.0f) o->amp.stage = 2;    /* (louder than the new one's top: down to its sustain) */
 }
-static __attribute__((noinline)) void owt_on(ofs_voice_t *v, const ofs_wt *p, int sounding)
+OFS_FN static void owt_on(ofs_voice_t *v, const ofs_wt *p, int sounding)
 {
     if (!sounding) { v->ph1 = 0.0f; v->ph2 = 0.5f; v->flt.ic1 = v->flt.ic2 = 0.0f; v->hy = 0.0f; }
     vd_env_set(&v->amp, p->aa, p->ad, p->as, p->ar, OFS_SR);
@@ -1198,7 +1198,7 @@ OFS_FN static void owt_render(ofs_voice_t *v, const ofs_wt *p, float fb, float *
 #define OME_REWIND 12.0f
 static float ome_pos[OFS_NP][OME_HI - OME_LO + 1];   /* where each key's tape was let go, in seconds of tape */
 static uint32_t ome_rel[OFS_NP][OME_HI - OME_LO + 1];   /* and when (ofs_clock) */
-static __attribute__((noinline)) void ome_on(ofs_voice_t *v, const ofs_me *p, int part, int sounding)
+OFS_FN static void ome_on(ofs_voice_t *v, const ofs_me *p, int part, int sounding)
 {
     int key = v->note;
     while (key < OME_LO) key += 12;
@@ -1306,7 +1306,7 @@ OFS_FN static void ome_render(ofs_voice_t *v, const ofs_me *p, int part, float f
  * all. Its note is in the pipe from the start and swells in (ofs_run); one still sounding goes on from its loudness and
  * the place in its wave */
 #define OFS_PIPE 6500.0f                          /* (its wave there, of 8192) */
-static __attribute__((noinline)) void ofs_pipe(ofs_voice_t *o, int sounding, float was)
+OFS_FN static void ofs_pipe(ofs_voice_t *o, int sounding, float was)
 {
     float len = OFS_SR / (o->freq * 0.66667f) - 0.5f, ph = 0.0f, g = 0.0f;
     if (len > OPM_BORE - 8) len = OPM_BORE - 8;
@@ -1369,9 +1369,9 @@ OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int par
         vd_env_gate(&o->amp, 1);
         if (sounding) ofs_go_on(o, was);
         break; }
-    case OFE_PM: OFS_FAR(opm_on)(o, &pp->p.pm, sounding); break;
-    case OFE_WT: OFS_FAR(owt_on)(o, &pp->p.wt, sounding); if (sounding) ofs_go_on(o, was); break;
-    default: OFS_FAR(ome_on)(o, &pp->p.me, part, sounding); if (sounding && pp->p.me.vel) ofs_go_on(o, was); break;
+    case OFE_PM: opm_on(o, &pp->p.pm, sounding); break;
+    case OFE_WT: owt_on(o, &pp->p.wt, sounding); if (sounding) ofs_go_on(o, was); break;
+    default: ome_on(o, &pp->p.me, part, sounding); if (sounding && pp->p.me.vel) ofs_go_on(o, was); break;
     }
     if (!sounding)                                 /* (OFS_XP's rotor, its speed, the layer's two phases; the gain) */
         for (int i = 0; i < OFS_NXP; i++)
@@ -1381,7 +1381,7 @@ OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int par
                 q[1] = 0.8f; *OFS_XQG(o, pp->engine) = 1.0f;
                 if (pp->engine != OFE_AN && pp->engine != OFE_WT) o->flt.ic1 = o->flt.ic2 = 0.0f;
             }
-    if (pid == OFS_FLUTE && pp->engine == OFE_PM && pp->p.pm.type == OPM_BLOWN) OFS_FAR(ofs_pipe)(o, sounding, was);
+    if (pid == OFS_FLUTE && pp->engine == OFE_PM && pp->p.pm.type == OPM_BLOWN) ofs_pipe(o, sounding, was);
     o->active = 1;
     o->take = 0;
 }
