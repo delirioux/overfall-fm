@@ -206,8 +206,8 @@ typedef struct {
 } ofs_fm;
 enum { OPM_STRING, OPM_BLOWN, OPM_MARIMBA, OPM_VIBES, OPM_BELL, OPM_KALIMBA, OPM_RAIN, OPM_DROPS, OPM_FALLS, OPM_THUNDER,
        OPM_SLEIGH, OPM_HANDBELL, OPM_CHURCH, OPM_CELESTA, OPM_EGTR, OPM_DGTR, OPM_SCRATCH, OPM_PIANO, OPM_PAN, OPM_COUNT };
-OFS_FN static inline int opm_str(int t) { return t == OPM_STRING || t == OPM_EGTR || t == OPM_DGTR || t == OPM_PIANO; }
-OFS_FN static inline int opm_nature(int t) { return t >= OPM_RAIN && t <= OPM_THUNDER; }
+OFS_FN static inline __attribute__((always_inline)) int opm_str(int t) { return t == OPM_STRING || t == OPM_EGTR || t == OPM_DGTR || t == OPM_PIANO; }
+OFS_FN static inline __attribute__((always_inline)) int opm_nature(int t) { return t >= OPM_RAIN && t <= OPM_THUNDER; }
 typedef struct { uint8_t type; float decay, bright, body, hard, detune, release, vib; } ofs_pm;
 typedef struct {
     uint8_t table;
