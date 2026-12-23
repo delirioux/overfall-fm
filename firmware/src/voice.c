@@ -127,6 +127,7 @@ OFS_FN static uint32_t voices_busy(void)                       /* sounding voice
  * out alike: the tests see what the FM-1 could not play ---- */
 enum { LM_AN, LM_FM, LM_PM, LM_WT, LM_TP, LM_DR, LM_N };
 static uint8_t lm_eng[NPART + 2];                       /* each part's engine (LM_*): the glue sets it as it loads */
+static uint8_t lm_vr[NPART + 2];                        /* and its sound's cost a voice, in 32nds of the engine's (0: 32) */
 /* (DIAG's BENCH on one core, the cases clean: a voice of each engine, the first one's track; a drum ringing) */
 static const uint8_t LM_VOICE[LM_N] = {49, 54, 40, 37, 50, 80};
 static const uint8_t LM_PART[LM_N] = {45, 58, 79, 78, 83, 0};
@@ -160,6 +161,7 @@ OFS_FN static uint32_t lm_load2(int add, int c1)               /* the load, with
             e = lm_eng[p] % LM_N;
         }
         uint32_t vc = LM_VOICE[e];
+        if (e != LM_DR && lm_vr[p]) vc = vc * lm_vr[p] / 32u;   /* (the sound's own: a piano, a flute, GOSPEL dearer) */
         if (p < 3 && ofs_half[p] && (e == LM_AN || e == LM_WT)) vc = vc * 55u / 100u;   /* (half rate: BASS, PAD) */
         pc[p] = n ? LM_PART[e] + ef + n * vc : 0u;
         if (add < 0) {                                  /* (the half's own: what one voice more costs each part) */
