@@ -2,6 +2,8 @@
 
 - **LIFEGUARD** reckons with each instrument's own cost, not its engine's: a piano voice is some 1.7 times an
   ordinary one, FLUTE 1.8, GOSPEL 2. It steps in sooner with those, before the sound cracks.
+- **Ten notes for the pianos, guitars and plucked strings** on LEAD and CHORDS. From the sixth note on, those strings
+  run at half rate (a touch less top end) until the part is quiet again; up to five they sound as before.
 
 # Overfall FM 0.7.5
 

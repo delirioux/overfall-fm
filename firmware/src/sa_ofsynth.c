@@ -29,6 +29,9 @@
 #define OFS_FN
 #endif
 #endif
+#ifndef OFS_FAR                                    /* (the host tests: a plain call) */
+#define OFS_FAR(fn) fn
+#endif
 /* (the JieLi clang left dsp.c's clamp a call into the flash, out of reach: the engine's own, always inlined) */
 OFS_FN static inline __attribute__((always_inline)) int32_t ofs_clamp(int32_t v, int32_t lo, int32_t hi)
 {
@@ -368,13 +371,23 @@ static uint32_t ofs_ages;
 #define OFS_HEAD __builtin_offsetof(ofs_voice_t, b)
 _Static_assert(OFS_HEAD % 4u == 0u && OFS_HEAD * (OFS_POLY10 - OFS_POLY) <= sizeof(((ofs_voice_t *)0)->b), "voices 6..10 in a line");
 static uint8_t ofs_xon[NPART];
+/* (Overfall FM) ten notes on a string (ofs_xon 2): the part's strings at half rate, each voice's line its first OFS_HPN
+ * samples; voices 6..10 in the rest of the first five's lines, a head and a line each (ofs_to_half) */
+#define OFS_HPN 446
+_Static_assert(OFS_HPN * 4 + OFS_HEAD <= sizeof(((ofs_voice_t *)0)->b) && OFS_HPN * 2 % 4 == 0, "two half lines and a head in a line");
+static uint8_t ofs_h2;                            /* the voice playing or starting: its part's strings at half rate */
 OFS_FN static inline __attribute__((always_inline)) ofs_voice_t *ofs_extra(uint32_t p, uint32_t i)
 {
+    if (ofs_xon[p] == 2) return (ofs_voice_t *)(void *)((uint8_t *)&((ofs_voice_t *)ENG_MEM(p))[i - OFS_POLY].b + OFS_HPN * 2);
     return (ofs_voice_t *)(void *)((uint8_t *)ENG_MEM(p) + OFS_HEAD * (i - OFS_POLY + 1u));
 }
 OFS_FN static inline __attribute__((always_inline)) int ofs_line(const ofs_patch *pp)    /* its voices need their line */
 {
     return pp->engine == OFE_PM && (opm_str(pp->p.pm.type) || pp->p.pm.type == OPM_BLOWN || opm_nature(pp->p.pm.type));
+}
+OFS_FN static inline __attribute__((always_inline)) int ofs_tenstr(const ofs_patch *pp)   /* a string: ten at half rate */
+{
+    return pp->engine == OFE_PM && opm_str(pp->p.pm.type);
 }
 
 OFS_FN static ofs_voice_t *ofs_voice_of(track_t *t, voice_t *v)
@@ -477,7 +490,8 @@ OFS_FN static inline const ofs_patch *ofs_patch_of(const track_t *t)
 
 OFS_FN static inline __attribute__((always_inline)) int ofs_ten(const track_t *t)        /* ten notes: LEAD and CHORDS (parts 0, 1) */
 {
-    return t - trk < 2 && !ofs_line(ofs_patch_of(t));
+    const ofs_patch *pp = ofs_patch_of(t);
+    return t - trk < 2 && (!ofs_line(pp) || ofs_tenstr(pp));
 }
 
 /* ---- the wavetables ---- */
@@ -859,15 +873,17 @@ OFS_FN static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
     if (opm_str(p->type)) {
         if (v->pid == OFS_SITAR) v->flt.ic1 = v->flt.ic2 = 0.0f;
         for (int k = 0; k < 4; k++) v->md[k][0] = v->md[k][1] = 0.0f;
-        float len = OFS_SR / f;
-        if (len > OFS_PN - 4) len = OFS_PN - 4;
+        const int pn = ofs_h2 ? OFS_HPN : OFS_PN;
+        const float sr = ofs_h2 ? OFS_SR * 0.5f : OFS_SR;
+        float len = sr / f;
+        if (len > pn - 4) len = pn - 4;
         if (len < 4) len = 4;
         int n = (int)len;
         float lp = 0.0f, b = 0.15f + 0.8f * p->bright * (0.5f + 0.5f * v->vel);
-        for (int i = 0; i < OFS_PN; i++) v->b.s[i] = 0;
+        for (int i = 0; i < pn; i++) v->b.s[i] = 0;
         if (p->type == OPM_PIANO) {               /* a felt hammer an eighth down the string: a short push, shorter the harder
                                                    * and the higher; the same each time (a pluck's noise is not) */
-            float w = (0.0026f - 0.0016f * p->hard) * (1.5f - 0.9f * v->vel) * vd_sqrt(vd_sqrt(261.63f / f)) * OFS_SR, sum = 0.0f;
+            float w = (0.0026f - 0.0016f * p->hard) * (1.5f - 0.9f * v->vel) * vd_sqrt(vd_sqrt(261.63f / f)) * sr, sum = 0.0f;
             if (w > 0.8f * (float)n) w = 0.8f * (float)n;
             if (w < 3.0f) w = 3.0f;
             int e = n / 8 < 1 ? 1 : n / 8;
@@ -938,14 +954,17 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
     int16_t *buf = v->b.s;
     float bright = vd_clamp(p->bright + (fb - 0.5f) * 0.6f + ofs_menv * 0.35f, 0.0f, 1.0f);   /* (ENV: struck harder) */
     float pf = v->freq, g = 0.0f;
+    const bool h2 = ofs_h2 && opm_str(p->type);   /* (ten notes: half rate, a short line) */
+    const int pn = h2 ? OFS_HPN : OFS_PN;
     if (opm_str(p->type)) {
-        float len = OFS_SR / pf - 0.5f;
-        if (len > OFS_PN - 4) len = OFS_PN - 4;
+        float len = (h2 ? OFS_SR * 0.5f : OFS_SR) / pf - 0.5f;
+        if (len > pn - 4) len = pn - 4;
         if (len < 2) len = 2;
         v->pm_len = len;
         float dk = p->decay;
         if (p->type == OPM_PIANO) {                /* (in tune with its loop's filter; the bass rings longer) */
             float k = opm_pk(bright, pf);
+            if (h2) k *= 2.0f - k;
             v->pm_len = len = len + 0.5f - (1.0f - k) / k;
             dk *= vd_sqrt(261.63f / pf);
         }
@@ -955,9 +974,12 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
     if (jaw) {                                     /* (its bridge: a resonance down the overtones as it rings) */
         float fc = pf * (5.0f + 12.0f * vd_exp2(-v->md[2][0] * 2.5f));
         v->md[2][0] += (float)n / OFS_SR;
-        vd_svf_set(&v->fc, fc > 9000.0f ? 9000.0f : fc, 5.0f, OFS_SR);
+        vd_svf_set(&v->fc, fc > 9000.0f ? 9000.0f : fc, 5.0f, h2 ? OFS_SR * 0.5f : OFS_SR);
     }
     float lpk = p->type == OPM_PIANO ? opm_pk(bright, pf) : 0.2f + 0.75f * bright;
+    float c1 = p->type == OPM_DGTR ? 0.035f : 0.02f, c2 = p->type == OPM_DGTR ? 0.30f + 0.35f * bright : 0.25f + 0.5f * bright,
+          c3 = 0.012f, cb = 0.04f, jd = 0.9997f;   /* (the guitars' and the body's filters, the bridge's buzz) */
+    if (h2) { lpk *= 2.0f - lpk; c1 *= 2.0f - c1; c2 *= 2.0f - c2; c3 *= 2.0f - c3; cb *= 2.0f - cb; jd *= jd; }
     float vib = p->vib > 0.0f ? p->vib : 0.0f;
     const float iq = 1.0f / OPM_Q;
     float s_spd = 0.0f, s_brv = 0.0f, s_fan = 0.0f;   /* (Overfall FM, CPU) the slow wobbles' sines: one each 8 samples */
@@ -966,38 +988,44 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
         float a = vd_env_next(&v->amp);
         float y = 0.0f;
         if (p->type == OPM_PAN) y = pan[i];
+        else if (opm_str(p->type) && h2 && (i & 1)) y = v->md[3][0];   /* (half rate: each other sample between two) */
         else if (opm_str(p->type)) {
             float rp = (float)v->pm_w - v->pm_len;
-            while (rp < 0.0f) rp += OFS_PN;
+            while (rp < 0.0f) rp += pn;
             int i0 = (int)rp;
             float fr = rp - i0;
-            int i1 = i0 + 1 >= OFS_PN ? 0 : i0 + 1;
+            int i1 = i0 + 1 >= pn ? 0 : i0 + 1;
             float x = (buf[i0] + (buf[i1] - buf[i0]) * fr) * iq;
             v->pm_lp += (x - v->pm_lp) * lpk;
             float fbk = v->pm_lp * (v->amp.stage == 3 ? g * 0.985f : g);
             buf[v->pm_w] = (int16_t)vd_clamp(fbk * OPM_Q, -32767.0f, 32767.0f);
-            if (++v->pm_w >= OFS_PN) v->pm_w = 0;
-            v->pm_lp2 += (x - v->pm_lp2) * 0.04f;
+            if (++v->pm_w >= pn) v->pm_w = 0;
+            v->pm_lp2 += (x - v->pm_lp2) * cb;
             y = (x + v->pm_lp2 * p->body * 1.6f) * 4.0f;
             if (jaw) {                             /* the string rattles on the bridge's curve: the louder side of its
                                                     * wave cut to a buzz, as loud as it still swings */
                 float e = vd_absf(x);
-                v->md[2][1] = e > v->md[2][1] ? e : v->md[2][1] * 0.9997f;
+                v->md[2][1] = e > v->md[2][1] ? e : v->md[2][1] * jd;
                 e = v->md[2][1] + 0.0001f;
                 y = y * 0.8f + vd_svf_tick(&v->flt, &v->fc, x > 0.35f * e ? e : 0.0f).bp * 1.9f;
             } else if (p->type == OPM_EGTR) {
-                v->md[0][0] += (x - v->md[0][0]) * 0.02f;
+                v->md[0][0] += (x - v->md[0][0]) * c1;
                 y = (x - v->md[0][0] * 0.7f) * 4.0f;
-                v->md[0][1] += (y - v->md[0][1]) * (0.25f + 0.5f * bright);
+                v->md[0][1] += (y - v->md[0][1]) * c2;
                 y = v->md[0][1];
             } else if (p->type == OPM_DGTR) {
-                v->md[0][0] += (x - v->md[0][0]) * 0.035f;
+                v->md[0][0] += (x - v->md[0][0]) * c1;
                 float d = (x - v->md[0][0] * (0.6f + 0.35f * p->body)) * (10.0f + 50.0f * p->hard);
                 d = d / (1.0f + vd_absf(d));
-                v->md[0][1] += (d - v->md[0][1]) * (0.30f + 0.35f * bright);
-                v->md[1][0] += (v->md[0][1] - v->md[1][0]) * (0.30f + 0.35f * bright);
-                v->md[1][1] += (v->md[1][0] - v->md[1][1]) * 0.012f;
+                v->md[0][1] += (d - v->md[0][1]) * c2;
+                v->md[1][0] += (v->md[0][1] - v->md[1][0]) * c2;
+                v->md[1][1] += (v->md[1][0] - v->md[1][1]) * c3;
                 y = (v->md[1][0] + v->md[1][1] * 0.8f) * 0.55f;
+            }
+            if (h2) {                              /* (and the one between: halfway from the last) */
+                float yn = y;
+                y = v->md[3][1] != 0.0f ? (yn + v->md[3][0]) * 0.5f : yn;
+                v->md[3][0] = yn; v->md[3][1] = 1.0f;
             }
         } else if (p->type == OPM_SCRATCH) {
             float rate = 1.5f + p->decay * 1.5f;
@@ -1093,7 +1121,7 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
         int32_t e = 0;
         int lp = (int)v->pm_len;         /* (all round the loop: a hammer's push is short, the rest of it still) */
         for (int k = 0; k < 64; k++) {
-            int32_t q = buf[(v->pm_w + OFS_PN - 1 - k * lp / 64) % OFS_PN];
+            int32_t q = buf[(v->pm_w + pn - 1 - k * lp / 64) % pn];
             e += q < 0 ? -q : q;
         }
         if (e < 8) v->active = 0;
@@ -1307,6 +1335,7 @@ OFS_FN static void ofs_pipe(ofs_voice_t *o, int sounding, float was)
 
 OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int part)
 {
+    ofs_h2 = part >= 0 && part < NPART && ofs_xon[part] == 2;
     pid = clamp(pid, 0, OFS_NPATCH - 1);
     const ofs_patch *pp = ofs_pp(part, pid);
     int sounding = o->active && o->pid == (int16_t)pid;
@@ -1380,11 +1409,51 @@ OFS_FN static void ofs_take_step(ofs_voice_t *o, int part)
     if (o->tv) ofs_start(o, o->pid, o->tn, o->tv, part);
 }
 
+/* (Overfall FM) a sixth note on a string (ten by hand): the part's strings to half rate, each sounding one's line to its
+ * first OFS_HPN samples (each other one, two averaged; the newest last), voices 6..10's heads cleared in the rest. Rare:
+ * from the flash (OFS_FAR) */
+static void ofs_to_half(uint32_t p)
+{
+    static int16_t hs[OFS_HPN];
+    ofs_voice_t *v = (ofs_voice_t *)ENG_MEM(p);
+    for (int j = 0; j < OFS_POLY; ++j) {
+        ofs_voice_t *o = &v[j];
+        if (o->active && !(ofs_line(ofs_pp((int)p, o->pid)) && opm_str(o->pm_type))) o->active = 0;   /* (another sound's: its memory is the heads', it ends) */
+        if (o->active) {
+            for (int k = 0; k < OFS_HPN; ++k) {
+                int a = (int)((o->pm_w - 1 - 2 * k) & (OFS_PN - 1)), b = (a - 1) & (OFS_PN - 1);
+                hs[OFS_HPN - 1 - k] = (int16_t)(((int32_t)o->b.s[a] + o->b.s[b]) / 2);
+            }
+            for (int k = 0; k < OFS_HPN; ++k) o->b.s[k] = hs[k];
+            o->pm_w = 0;
+            o->md[3][1] = 0.0f;
+        }
+        uint32_t *w = (uint32_t *)(void *)((uint8_t *)&o->b + OFS_HPN * 2);
+        for (uint32_t k = 0; k < OFS_HEAD / 4u; ++k) w[k] = 0;
+    }
+    ofs_xon[p] = 2;
+}
+
 OFS_FN static void ofs_note_on(track_t *t, voice_t *v)
 {
     uint32_t p = (uint32_t)(t - trk) % NPART, i = (uint32_t)(v - t->v);
     if (i < OFS_POLY) {
-        if (ofs_xon[p] && ofs_line(ofs_patch_of(t))) ofs_xon[p] = 0;   /* (the lines back: voices 6..10, another sound's, end) */
+        const ofs_patch *pp = ofs_patch_of(t);
+        if (ofs_xon[p] == 1 && ofs_line(pp)) ofs_xon[p] = 0;   /* (the lines back: voices 6..10, another sound's, end) */
+        else if (ofs_xon[p] == 2) {                /* (the whole lines back: the part quiet, or another sound: they end) */
+            int any = 0;
+            for (uint32_t k = 0; k < OFS_POLY10; ++k) any |= (k < OFS_POLY ? (ofs_voice_t *)ENG_MEM(p) + k : ofs_extra(p, k))->active;
+            if (!any || !ofs_tenstr(pp)) {
+                for (uint32_t k = 0; k < OFS_POLY10; ++k) (k < OFS_POLY ? (ofs_voice_t *)ENG_MEM(p) + k : ofs_extra(p, k))->active = 0;
+                ofs_xon[p] = 0;
+            }
+        }
+    } else if (i < OFS_POLY10 && ofs_xon[p] != 2 && ofs_tenstr(ofs_patch_of(t))) {
+        if (ofs_xon[p] == 1)                       /* (voices 6..10 of a sound without a line, still sounding: they end) */
+            for (uint32_t k = OFS_POLY; k < OFS_POLY10; ++k) ofs_extra(p, k)->active = 0;
+        OFS_FAR(ofs_to_half)(p);
+    } else if (i < OFS_POLY10 && ofs_line(ofs_patch_of(t)) && !ofs_tenstr(ofs_patch_of(t))) {
+        return;                                    /* (a pipe's, nature's: five, no line for a sixth) */
     } else if (i < OFS_POLY10 && !ofs_xon[p]) {
         ofs_voice_t *f = (ofs_voice_t *)ENG_MEM(p);
         if (f->active && ofs_line(&OFS_PATCH[f->pid])) f->active = 0;   /* (the first one's line goes: it ends, another sound's) */
@@ -1406,6 +1475,7 @@ OFS_FN static int ofs_done(track_t *t, voice_t *v)
 OFS_FN static void ofs_run(ofs_voice_t *o, const ofs_patch *pp, int part, float fb, float *y, int n)
 {
     int half = part >= 0 && part < 6 && ofs_half[part];
+    ofs_h2 = part >= 0 && part < NPART && ofs_xon[part] == 2;
     float f0 = o->freq;
     ofs_xd = 1.0f;
     const ofs_xp *xp = 0;

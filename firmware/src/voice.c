@@ -163,6 +163,7 @@ OFS_FN static uint32_t lm_load2(int add, int c1)               /* the load, with
         uint32_t vc = LM_VOICE[e];
         if (e != LM_DR && lm_vr[p]) vc = vc * lm_vr[p] / 32u;   /* (the sound's own: a piano, a flute, GOSPEL dearer) */
         if (p < 3 && ofs_half[p] && (e == LM_AN || e == LM_WT)) vc = vc * 55u / 100u;   /* (half rate: BASS, PAD) */
+        if (p < NPART && ofs_xon[p] == 2 && e == LM_PM) vc = vc * 55u / 100u;   /* (ten on a string: half rate) */
         pc[p] = n ? LM_PART[e] + ef + n * vc : 0u;
         if (add < 0) {                                  /* (the half's own: what one voice more costs each part) */
             lm_vc[p] = (uint16_t)vc;
