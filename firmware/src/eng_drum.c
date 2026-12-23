@@ -35,6 +35,10 @@
  * State: 8 lanes per part in the part's engine memory (engines.c eng_mem; drum_kit_of: the parameters, coefficients, voice and metal
  * source of each lane). */
 #include "drum_voice.c"
+/* (Overfall FM, RAM code) the rare setups (a hit's, a moved knob's) stay in the flash: called through a pointer the
+ * compiler cannot fold, as OFS_FAR (out of a direct call's reach from RAM) */
+static inline __attribute__((always_inline)) void *drum_far_p(void *p) { void *volatile q = p; return q; }
+#define DRUM_FAR(fn) ((__typeof__(&fn))drum_far_p((void *)&fn))
 
 /* 1.5.6 (Discussion #216): DEEP TIGHT PERC (9..11), kits put together from the five's pieces (drum_voice.c DV_KIT),
  * appended. Firmware before 1.5.6 clamps 9..11 to 8 (77) when it loads them (param_fit) */
@@ -208,7 +212,7 @@ OFS_FN static void drum_note_on(track_t *t, voice_t *v)
                                                           * the knobs and the row's variation as a Felucca kit is */
         const int16_t *p = t->p;
         const drum_lane_ov_t *ov = &drum_lane_ov[OFD_PART][lane];
-        ofd_on(&ofd_v[lane], v->note, (float)v->vel * (1.0f / 127.0f),
+        DRUM_FAR(ofd_on)(&ofd_v[lane], v->note, (float)v->vel * (1.0f / 127.0f),
                (float)((p[P_E1] - 64) * 3) * (1.0f / 16.0f) + (float)ov->semi,
                (float)(p[P_E2] - 64 + ov->tone) * (1.0f / 128.0f),
                ofd_exp2((float)(p[P_E3] - 64 + ov->decay) * (1.0f / 64.0f)));
@@ -293,10 +297,10 @@ OFS_FN static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n,
     k.tune = (int16_t)((L->st + ov->semi) * 16 + (p[P_E1] - 64) * 3);   /* +-12 semitones */
     if (((const uint32_t *)&k)[0] != ((const uint32_t *)&L->key)[0] ||
         ((const uint32_t *)&k)[1] != ((const uint32_t *)&L->key)[1]) {
-        dv_setup(&L->c, &k);                             /* (a parameter moved) */
+        DRUM_FAR(dv_setup)(&L->c, &k);                             /* (a parameter moved) */
         L->key = k;
         if (dv_uses_metal(L->c.type))
-            dv_metal_tune(&L->mb, &L->c);
+            DRUM_FAR(dv_metal_tune)(&L->mb, &L->c);
     }
     if (dv_uses_metal(L->c.type) && (L->v.live || L->v.trig))
         dv_metal_run(&L->mb, mb, n);

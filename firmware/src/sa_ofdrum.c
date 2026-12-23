@@ -17,6 +17,7 @@
 #endif
 OFS_FN static inline float ofd_abs(float x) { return x < 0.0f ? -x : x; }
 OFS_FN static inline float ofd_fr(float x) { return x - (float)(int)x; }   /* (x >= 0) */
+static inline __attribute__((always_inline)) void *ofd_far_p(void *p) { void *volatile q = p; return q; }
 OFS_FN static float ofd_sin(float ph)
 {
     ph -= (float)(int)ph;
@@ -26,7 +27,7 @@ OFS_FN static float ofd_sin(float ph)
     y = 0.225f * (y * ofd_abs(y) - y) + y;
     return -y;
 }
-OFS_FN static float ofd_exp2(float x)
+static inline __attribute__((always_inline)) float ofd_exp2_i(float x)   /* (ofd_exp2: RAM; ofd_exp2_fl: flash, ofd_on's) */
 {
     if (x < -126.0f) return 0.0f;
     if (x > 126.0f) x = 126.0f;
@@ -38,6 +39,8 @@ OFS_FN static float ofd_exp2(float x)
     b.i = (uint32_t)(i + 127) << 23;
     return p * b.f;
 }
+OFS_FN static float ofd_exp2(float x) { return ofd_exp2_i(x); }
+static __attribute__((noinline)) float ofd_exp2_fl(float x) { return ofd_exp2_i(x); }
 OFS_FN static inline float ofd_tanh(float x)
 {
     if (x > 3.0f) return 1.0f;
@@ -46,6 +49,7 @@ OFS_FN static inline float ofd_tanh(float x)
     return x * (27.0f + x2) / (27.0f + 9.0f * x2);
 }
 OFS_FN static inline float ofd_coef(float s) { return s <= 0.0f ? 0.0f : ofd_exp2(-1.442695f / (s * OFD_SR)); }
+static float ofd_coef_fl(float s) { return s <= 0.0f ? 0.0f : ofd_exp2_fl(-1.442695f / (s * OFD_SR)); }
 OFS_FN static inline float ofd_noise(uint32_t *s)
 {
     uint32_t x = *s ? *s : 0x9E3779B9u;
@@ -55,11 +59,12 @@ OFS_FN static inline float ofd_noise(uint32_t *s)
 }
 typedef struct { float k, a1, a2, a3; } ofd_svf_c;
 typedef struct { float lp, bp, hp; } ofd_svf_out;
-OFS_FN static void ofd_svf_set(ofd_svf_c *c, float fc, float q)
+static void ofd_svf_set(ofd_svf_c *c, float fc, float q)
 {
     if (fc < 10.0f) fc = 10.0f;
     if (fc > OFD_SR * 0.45f) fc = OFD_SR * 0.45f;
-    float ph = fc / OFD_SR * 0.5f, g = ofd_sin(ph) / ofd_sin(ph + 0.25f);
+    float (*sn)(float) = (float (*)(float))ofd_far_p((void *)&ofd_sin);   /* (flash code: ofd_sin is in RAM) */
+    float ph = fc / OFD_SR * 0.5f, g = sn(ph) / sn(ph + 0.25f);
     c->k = 1.0f / (q > 0.3f ? q : 0.3f);
     c->a1 = 1.0f / (1.0f + g * (g + c->k));
     c->a2 = g * c->a1;
@@ -127,7 +132,7 @@ _Static_assert(sizeof(drum_lane_t) % 4u == 0u, "Overfall's hits after the lanes:
 #endif
 
 /* a note's drum: General MIDI's (Overfall's drum_type, perc_type), and the PERC row's own 82..87 */
-OFS_FN static int ofd_type(uint32_t note, int *muted)
+static int ofd_type(uint32_t note, int *muted)
 {
     *muted = 0;
     switch (note) {
@@ -155,7 +160,10 @@ OFS_FN static int ofd_type(uint32_t note, int *muted)
 }
 
 /* a hit: Overfall's drum_on, moved by the knobs. semi: semitones; tone: -0.5..0.5 onto the tones; dm: the lengths' factor */
-OFS_FN static void ofd_on(ofd_voice_t *d, uint32_t note, float vel, float semi, float tone, float dm)
+/* (Overfall FM, RAM code) ofd_on runs from the flash (a hit's setup, not every sample): it calls the flash's copies */
+#define ofd_exp2 ofd_exp2_fl
+#define ofd_coef ofd_coef_fl
+static __attribute__((noinline)) void ofd_on(ofd_voice_t *d, uint32_t note, float vel, float semi, float tone, float dm)
 {
     const ofd_kit_t *p = &OFD_KIT[(ofd_kit - 1u) % OFD_KITS];
     int muted = 0, type = ofd_type(note, &muted);
@@ -243,6 +251,8 @@ OFS_FN static void ofd_on(ofd_voice_t *d, uint32_t note, float vel, float semi, 
         break;
     }
 }
+#undef ofd_exp2
+#undef ofd_coef
 
 /* one sample of a hit: Overfall's drum_tick */
 OFS_FN static float ofd_tick(ofd_voice_t *d)

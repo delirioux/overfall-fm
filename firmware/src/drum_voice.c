@@ -358,20 +358,20 @@ static const dv_kit_t DV_KIT[DV_NKIT][DV_NLANE] = {
 #ifndef OFS_FN                                     /* (Overfall FM: engines.c's; a host test alone: none) */
 #define OFS_FN
 #endif
-OFS_FN static uint32_t dv_exp2(uint32_t x)
+static uint32_t dv_exp2(uint32_t x)
 {
     uint32_t f = x & 4095u, m;
     m = 65536u + ((f * (45594u + ((f * (14851u + ((f * 5092u) >> 12))) >> 12))) >> 12);
     return m << (x >> 12);
 }
 /* tau (us) -> per-sample decay, Q15: e^(-1 / (tau fs)), to the second order */
-OFS_FN static uint32_t dv_k(uint32_t us)
+static uint32_t dv_k(uint32_t us)
 {
     uint32_t x = 743039u / (us | 1u);
     return x >= 32768u ? 0u : 32768u - x + ((x * x) >> 16);
 }
 /* tau (us) -> per-block decay, Q16: e^(-CTL / (tau fs)), to the fourth order */
-OFS_FN static uint32_t dv_kb(uint32_t us)
+static uint32_t dv_kb(uint32_t us)
 {
     uint32_t x = 47554467u / (us | 1u), x2, x3, x4, k;
     if (x > 46000u)
@@ -383,23 +383,23 @@ OFS_FN static uint32_t dv_kb(uint32_t us)
     return k > 65535u ? 65535u : k;
 }
 /* a main tau at DECAY d (us), from its tau at DECAY 0 (0.1 ms) and its span (octaves x 16) */
-OFS_FN static uint32_t dv_tau_of(uint32_t tau0, uint32_t oct16, uint32_t d)
+static uint32_t dv_tau_of(uint32_t tau0, uint32_t oct16, uint32_t d)
 {
     uint32_t m = dv_exp2(d * oct16 * 4096u / (127u * 16u));   /* Q16, below 2^21 */
     return (tau0 * ((m * 100u) >> 12)) >> 4;
 }
 /* the main tau of a type at DECAY d (us) */
-OFS_FN static uint32_t dv_tau(uint32_t type, uint32_t d) { return dv_tau_of(DV_DEF[type].tau0, DV_DEF[type].oct16, d); }
+static uint32_t dv_tau(uint32_t type, uint32_t d) { return dv_tau_of(DV_DEF[type].tau0, DV_DEF[type].oct16, d); }
 /* p16 -> the SVF's cutoff index (0..127 << 8: 30 Hz .. 16 kHz) */
-OFS_FN static int32_t dv_cut(int32_t p16) { return clamp(((p16 - 360) * 4785) >> 8, 0, 127 << 8); }
+static int32_t dv_cut(int32_t p16) { return clamp(((p16 - 360) * 4785) >> 8, 0, 127 << 8); }
 /* p16 -> one-pole coefficient, Q15: w / (1 + w), w = 2 pi f / fs */
-OFS_FN static int32_t dv_pole(int32_t p16)
+static int32_t dv_pole(int32_t p16)
 {
     int32_t w = (int32_t)(((DV_P16(p16) >> 17) * 205887u) >> 15);
     return (w << 15) / (32768 + w);
 }
 /* p16 -> a bilinear one-pole high-pass (s / (s + w), not prewarped): y = g (x - x1) + p y1, g and p in Q14 */
-OFS_FN static void dv_hp1(int32_t *g, int32_t *p, int32_t p16)
+static void dv_hp1(int32_t *g, int32_t *p, int32_t p16)
 {
     uint32_t inc = p16 > 1900 ? DV_P16(clamp(p16, 0, 2239) - 192) << 1 : DV_P16(p16);   /* (above the table: an octave
                                                           * down, doubled) */
@@ -408,9 +408,9 @@ OFS_FN static void dv_hp1(int32_t *g, int32_t *p, int32_t p16)
     *p = (65536 - u) * 16384 / (65536 + u);
 }
 /* 0..127 -> a / b .. 1: a gain in Q15 from v (lin) */
-OFS_FN static int32_t dv_lin(uint32_t v, int32_t lo, int32_t hi) { return lo + (int32_t)(((hi - lo) * (int32_t)v) / 127); }
+static int32_t dv_lin(uint32_t v, int32_t lo, int32_t hi) { return lo + (int32_t)(((hi - lo) * (int32_t)v) / 127); }
 
-OFS_FN static void dv_setup_own(dv_coef_t *c, const dv_param_t *p)
+static void dv_setup_own(dv_coef_t *c, const dv_param_t *p)
 {
     uint32_t t = p->type < DVT_COUNT ? p->type : 0u, d = p->decay, tn = p->tone, x = p->extra;
     int32_t p16 = clamp(DV_DEF[t].p16 + p->tune, DV_DEF[t].lo, DV_DEF[t].hi), acc = p->accent;
@@ -552,9 +552,9 @@ OFS_FN static void dv_setup_own(dv_coef_t *c, const dv_param_t *p)
 }
 
 /* x (0..127) of a design value v at 64: v x / 64 */
-OFS_FN static int32_t dv_at(int32_t v, uint32_t x) { return v * (int32_t)x / 64; }
+static int32_t dv_at(int32_t v, uint32_t x) { return v * (int32_t)x / 64; }
 /* a drive g (Q12, at least x1) and its level kept (Q15) */
-OFS_FN static void dv_drive(int32_t *g, int32_t *keep, int32_t d)
+static void dv_drive(int32_t *g, int32_t *keep, int32_t d)
 {
     *g = d < 4096 ? 4096 : d;
     *keep = (int32_t)((19661u << 15) / (uint32_t)softclip((19661 * *g) >> 12));
@@ -562,7 +562,7 @@ OFS_FN static void dv_drive(int32_t *g, int32_t *keep, int32_t d)
 
 /* a model kit's voice: the same runs, the kit's numbers (DV_KIT). TUNE TONE DECAY extra (SNAP) and the accent move
  * them as they move Felucca's own (64: the kit's design) */
-OFS_FN static void dv_setup_kit(dv_coef_t *c, const dv_param_t *p)
+static void dv_setup_kit(dv_coef_t *c, const dv_param_t *p)
 {
     uint32_t kit = DV_KITOF(p->type) - 1u, d = p->decay, tn = p->tone, x = p->extra, i;
     const dv_kit_t *K = &DV_KIT[kit][p->type & 7u];
@@ -683,7 +683,7 @@ OFS_FN static void dv_setup_kit(dv_coef_t *c, const dv_param_t *p)
     }
 }
 
-OFS_FN static void dv_setup(dv_coef_t *c, const dv_param_t *p)
+static __attribute__((noinline)) void dv_setup(dv_coef_t *c, const dv_param_t *p)
 {
     if (DV_KITOF(p->type) - 1u < DV_NKIT)
         dv_setup_kit(c, p);
@@ -691,7 +691,7 @@ OFS_FN static void dv_setup(dv_coef_t *c, const dv_param_t *p)
         dv_setup_own(c, p);
 }
 
-OFS_FN static void dv_metal_tune(dv_metal_t *b, const dv_coef_t *c)
+static __attribute__((noinline)) void dv_metal_tune(dv_metal_t *b, const dv_coef_t *c)
 {
     uint32_t i, inc = DV_P16(c->metal);
     const uint16_t *r = DV_METAL_R[c->mrow];
