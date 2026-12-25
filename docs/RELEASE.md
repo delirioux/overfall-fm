@@ -6,6 +6,7 @@
   run at half rate (a touch less top end) until the part is quiet again; up to five they sound as before.
 - **GRAND PIANO and PIANO:** the top notes ring on (they stopped within a tenth of a second), two or three times as long
   from the C two octaves above the middle one.
+- **Guitars and plucked strings:** their high notes die away by themselves too, no longer cut short.
 
 # Overfall FM 0.7.5
 
