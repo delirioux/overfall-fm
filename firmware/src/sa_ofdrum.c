@@ -161,13 +161,11 @@ static int ofd_type(uint32_t note, int *muted)
 
 /* a hit: Overfall's drum_on, moved by the knobs. semi: semitones; tone: -0.5..0.5 onto the tones; dm: the lengths' factor */
 /* (Overfall FM, RAM code) ofd_on runs from the flash (a hit's setup, not every sample): it calls the flash's copies */
-#define ofd_exp2 ofd_exp2_fl
-#define ofd_coef ofd_coef_fl
 static __attribute__((noinline)) void ofd_on(ofd_voice_t *d, uint32_t note, float vel, float semi, float tone, float dm)
 {
     const ofd_kit_t *p = &OFD_KIT[(ofd_kit - 1u) % OFD_KITS];
     int muted = 0, type = ofd_type(note, &muted);
-    float tune = ofd_exp2((p->tune + semi) / 12.0f), to = p->snare_tone + tone, sn = p->snare_snap, ht = p->hat_tone + tone;
+    float tune = ofd_exp2_fl((p->tune + semi) / 12.0f), to = p->snare_tone + tone, sn = p->snare_snap, ht = p->hat_tone + tone;
     to = to < 0.0f ? 0.0f : to > 1.0f ? 1.0f : to;
     ht = ht < 0.0f ? 0.0f : ht > 1.0f ? 1.0f : ht;
     d->active = 1; d->type = (uint8_t)type; d->kind = 0; d->vel = vel; d->t = 0.0f; d->ph = 0.0f;
@@ -185,8 +183,8 @@ static __attribute__((noinline)) void ofd_on(ofd_voice_t *d, uint32_t note, floa
                            CL[OK_N] = {0.004f, 0.0025f, 0.004f, 0.025f, 0.003f, 0.004f, 0.04f},
                            PA[OK_N] = {0.035f, 0.018f, 0.05f, 0.02f, 0.012f, 0.03f, 0.05f},
                            PB[OK_N] = {0.04f, 0.02f, 0.05f, 0.0f, 0.015f, 0.02f, 0.0f};
-        d->f0 = F0[k] * tune; d->c1 = ofd_coef(p->kick_decay * DM[k] * dm); d->c2 = ofd_coef(CL[k]);
-        d->cp = ofd_coef(PA[k] + PB[k] * pu);
+        d->f0 = F0[k] * tune; d->c1 = ofd_coef_fl(p->kick_decay * DM[k] * dm); d->c2 = ofd_coef_fl(CL[k]);
+        d->cp = ofd_coef_fl(PA[k] + PB[k] * pu);
         if (k == OK_ACOUSTIC) ofd_svf_set(&d->fc, 2800.0f, 0.7f);
         if (k == OK_CONCERT) ofd_svf_set(&d->fc, 900.0f, 0.6f);
         d->gain = k == OK_HARD ? 1.0f : 1.15f;
@@ -194,23 +192,23 @@ static __attribute__((noinline)) void ofd_on(ofd_voice_t *d, uint32_t note, floa
     case OD_SNARE: {
         int k = d->kind = p->sk % OS_N;
         switch (k) {
-        case OS_909: d->f0 = 180.0f * tune; d->c1 = ofd_coef((0.12f + 0.08f * to) * dm); d->c2 = ofd_coef((0.18f + 0.15f * sn) * dm); ofd_svf_set(&d->fc, 4500.0f + 2000.0f * sn, 0.7f); d->gain = 0.72f; break;
-        case OS_808: d->f0 = 238.0f * tune; d->c1 = ofd_coef((0.11f + 0.05f * to) * dm); d->c2 = ofd_coef((0.09f + 0.06f * sn) * dm); ofd_svf_set(&d->fc, 6500.0f, 0.8f); d->gain = 0.8f; break;
-        case OS_BRUSH: d->f0 = 200.0f * tune; d->c1 = ofd_coef((0.28f + 0.20f * sn) * dm); d->c2 = d->c1; ofd_svf_set(&d->fc, 2600.0f + 1200.0f * to, 0.9f); d->gain = 0.6f; break;
-        case OS_MARCH: d->f0 = 330.0f * tune; d->c1 = ofd_coef((0.05f + 0.03f * to) * dm); d->c2 = ofd_coef((0.11f + 0.08f * sn) * dm); ofd_svf_set(&d->fc, 6000.0f, 1.0f); d->gain = 0.7f; break;
-        case OS_ACOUSTIC: d->f0 = 190.0f * tune; d->c1 = ofd_coef((0.10f + 0.06f * to) * dm); d->c2 = ofd_coef((0.20f + 0.15f * sn) * dm); ofd_svf_set(&d->fc, 5000.0f, 0.8f); d->gain = 0.8f; break;
-        case OS_CRACK: d->f0 = 300.0f * tune; d->c1 = ofd_coef((0.06f + 0.04f * to) * dm); d->c2 = ofd_coef((0.07f + 0.05f * sn) * dm); ofd_svf_set(&d->fc, 5000.0f, 1.2f); d->gain = 0.7f; break;
-        default: d->f0 = 185.0f * tune; d->c1 = ofd_coef((0.09f + 0.10f * to) * dm); d->c2 = ofd_coef((0.12f + 0.12f * sn) * dm); ofd_svf_set(&d->fc, 3200.0f + 2500.0f * sn, 0.6f); d->gain = 0.75f; break;
+        case OS_909: d->f0 = 180.0f * tune; d->c1 = ofd_coef_fl((0.12f + 0.08f * to) * dm); d->c2 = ofd_coef_fl((0.18f + 0.15f * sn) * dm); ofd_svf_set(&d->fc, 4500.0f + 2000.0f * sn, 0.7f); d->gain = 0.72f; break;
+        case OS_808: d->f0 = 238.0f * tune; d->c1 = ofd_coef_fl((0.11f + 0.05f * to) * dm); d->c2 = ofd_coef_fl((0.09f + 0.06f * sn) * dm); ofd_svf_set(&d->fc, 6500.0f, 0.8f); d->gain = 0.8f; break;
+        case OS_BRUSH: d->f0 = 200.0f * tune; d->c1 = ofd_coef_fl((0.28f + 0.20f * sn) * dm); d->c2 = d->c1; ofd_svf_set(&d->fc, 2600.0f + 1200.0f * to, 0.9f); d->gain = 0.6f; break;
+        case OS_MARCH: d->f0 = 330.0f * tune; d->c1 = ofd_coef_fl((0.05f + 0.03f * to) * dm); d->c2 = ofd_coef_fl((0.11f + 0.08f * sn) * dm); ofd_svf_set(&d->fc, 6000.0f, 1.0f); d->gain = 0.7f; break;
+        case OS_ACOUSTIC: d->f0 = 190.0f * tune; d->c1 = ofd_coef_fl((0.10f + 0.06f * to) * dm); d->c2 = ofd_coef_fl((0.20f + 0.15f * sn) * dm); ofd_svf_set(&d->fc, 5000.0f, 0.8f); d->gain = 0.8f; break;
+        case OS_CRACK: d->f0 = 300.0f * tune; d->c1 = ofd_coef_fl((0.06f + 0.04f * to) * dm); d->c2 = ofd_coef_fl((0.07f + 0.05f * sn) * dm); ofd_svf_set(&d->fc, 5000.0f, 1.2f); d->gain = 0.7f; break;
+        default: d->f0 = 185.0f * tune; d->c1 = ofd_coef_fl((0.09f + 0.10f * to) * dm); d->c2 = ofd_coef_fl((0.12f + 0.12f * sn) * dm); ofd_svf_set(&d->fc, 3200.0f + 2500.0f * sn, 0.6f); d->gain = 0.75f; break;
         }
-        d->cp = ofd_coef(0.02f);
+        d->cp = ofd_coef_fl(0.02f);
         break; }
     case OD_CLAP:
-        d->c1 = ofd_coef(0.18f * dm); d->c2 = ofd_coef(0.006f); ofd_svf_set(&d->fc, 1300.0f, 1.2f); d->gain = 0.95f;
+        d->c1 = ofd_coef_fl(0.18f * dm); d->c2 = ofd_coef_fl(0.006f); ofd_svf_set(&d->fc, 1300.0f, 1.2f); d->gain = 0.95f;
         break;
     case OD_CHH: case OD_OHH: {
         int k = d->kind = p->hk % OH_N;
         float dec = (type == OD_CHH ? p->hat_decay : p->hat_decay * 7.0f) * (k == OH_DARK ? 1.3f : 1.0f) * dm;
-        d->c1 = ofd_coef(dec); d->f0 = tune;
+        d->c1 = ofd_coef_fl(dec); d->f0 = tune;
         if (k == OH_METAL) { ofd_svf_set(&d->fc, 8500.0f + 3000.0f * ht, 1.0f); d->gain = 1.6f; }
         else if (k == OH_ACOUSTIC) { ofd_svf_set(&d->fc, 5000.0f + 4000.0f * ht, 0.7f); d->gain = 0.31f; }
         else if (k == OH_DARK) { ofd_svf_set(&d->fc, 3500.0f + 2500.0f * ht, 0.9f); d->gain = 0.26f; }
@@ -218,41 +216,39 @@ static __attribute__((noinline)) void ofd_on(ofd_voice_t *d, uint32_t note, floa
         break; }
     case OD_TOMLO: case OD_TOMHI: case OD_TOMMID:
         d->f0 = (type == OD_TOMLO ? 98.0f : type == OD_TOMMID ? 122.0f : 147.0f) * tune;
-        d->c1 = ofd_coef((type == OD_TOMMID ? 0.30f : 0.32f) * dm); d->cp = ofd_coef(0.08f); d->c2 = ofd_coef(0.01f);
+        d->c1 = ofd_coef_fl((type == OD_TOMMID ? 0.30f : 0.32f) * dm); d->cp = ofd_coef_fl(0.08f); d->c2 = ofd_coef_fl(0.01f);
         d->gain = 0.75f;
         break;
     case OD_RIM:
-        d->f0 = 1650.0f * tune; d->c1 = ofd_coef(0.025f * dm); d->c2 = ofd_coef(0.004f); ofd_svf_set(&d->fc, 2500.0f, 2.0f); d->gain = 0.45f;
+        d->f0 = 1650.0f * tune; d->c1 = ofd_coef_fl(0.025f * dm); d->c2 = ofd_coef_fl(0.004f); ofd_svf_set(&d->fc, 2500.0f, 2.0f); d->gain = 0.45f;
         break;
     case OD_RIDE:
-        d->f0 = tune; d->c1 = ofd_coef(1.6f * dm); d->c2 = ofd_coef(0.18f); ofd_svf_set(&d->fc, 5200.0f + 3000.0f * ht, 1.2f); d->gain = 0.26f;
+        d->f0 = tune; d->c1 = ofd_coef_fl(1.6f * dm); d->c2 = ofd_coef_fl(0.18f); ofd_svf_set(&d->fc, 5200.0f + 3000.0f * ht, 1.2f); d->gain = 0.26f;
         break;
     case OD_CRASH:
-        d->f0 = tune; d->c1 = ofd_coef(2.2f * dm); d->c2 = ofd_coef(0.03f); ofd_svf_set(&d->fc, 3800.0f + 2500.0f * ht, 0.6f); d->gain = 0.30f;
+        d->f0 = tune; d->c1 = ofd_coef_fl(2.2f * dm); d->c2 = ofd_coef_fl(0.03f); ofd_svf_set(&d->fc, 3800.0f + 2500.0f * ht, 0.6f); d->gain = 0.30f;
         break;
     case OD_SHAKER:
-        d->c1 = ofd_coef(0.055f * dm); d->c2 = ofd_coef(0.004f); ofd_svf_set(&d->fc, 5200.0f, 0.9f); d->gain = 0.16f;
+        d->c1 = ofd_coef_fl(0.055f * dm); d->c2 = ofd_coef_fl(0.004f); ofd_svf_set(&d->fc, 5200.0f, 0.9f); d->gain = 0.16f;
         break;
     case OD_CONGAHI: case OD_CONGALO:
         d->kind = (uint8_t)muted;
         d->f0 = (type == OD_CONGAHI ? 330.0f : 220.0f) * tune;
-        d->c1 = ofd_coef((muted ? 0.045f : type == OD_CONGAHI ? 0.17f : 0.24f) * dm); d->c2 = ofd_coef(muted ? 0.012f : 0.006f);
-        d->cp = ofd_coef(0.012f);
+        d->c1 = ofd_coef_fl((muted ? 0.045f : type == OD_CONGAHI ? 0.17f : 0.24f) * dm); d->c2 = ofd_coef_fl(muted ? 0.012f : 0.006f);
+        d->cp = ofd_coef_fl(0.012f);
         ofd_svf_set(&d->fc, muted ? 2200.0f : 1500.0f, 1.0f); d->gain = 0.5f;
         break;
     case OD_COWBELL:
-        d->f0 = tune; d->c1 = ofd_coef(0.035f * dm); d->c2 = ofd_coef(0.22f * dm); ofd_svf_set(&d->fc, 2600.0f, 1.8f); d->gain = 0.65f;
+        d->f0 = tune; d->c1 = ofd_coef_fl(0.035f * dm); d->c2 = ofd_coef_fl(0.22f * dm); ofd_svf_set(&d->fc, 2600.0f, 1.8f); d->gain = 0.65f;
         break;
     case OD_TAMB:
-        d->f0 = tune; d->c1 = ofd_coef(0.15f * dm); ofd_svf_set(&d->fc, 7500.0f, 0.8f); d->gain = 0.75f;
+        d->f0 = tune; d->c1 = ofd_coef_fl(0.15f * dm); ofd_svf_set(&d->fc, 7500.0f, 0.8f); d->gain = 0.75f;
         break;
     case OD_CLAVE:
-        d->f0 = 2500.0f * tune; d->c1 = ofd_coef(0.05f * dm); d->c2 = ofd_coef(0.002f); ofd_svf_set(&d->fc, 2500.0f, 4.0f); d->gain = 0.72f;
+        d->f0 = 2500.0f * tune; d->c1 = ofd_coef_fl(0.05f * dm); d->c2 = ofd_coef_fl(0.002f); ofd_svf_set(&d->fc, 2500.0f, 4.0f); d->gain = 0.72f;
         break;
     }
 }
-#undef ofd_exp2
-#undef ofd_coef
 
 /* one sample of a hit: Overfall's drum_tick */
 OFS_FN static float ofd_tick(ofd_voice_t *d)

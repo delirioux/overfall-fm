@@ -33,5 +33,7 @@ if command -v node >/dev/null; then
     ${OT}_old_stock -DOLD '-DSA_ID_SHORT="FM-1_016"'
     node tests/sa_ota_id_test.mjs build/host/sa_ota_id build/host/sa_ota_id_old
 fi
+# (Overfall FM) no direct call from the flash into RAM code (only CI links: the linker would stop there)
+python3 tests/sa_flashcall_test.py
 sh tests/sa_ui_test.sh build/sa_ui
 echo "sa_tests: all passed"
