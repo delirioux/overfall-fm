@@ -7,6 +7,8 @@
 - **GRAND PIANO and PIANO:** the top notes ring on (they stopped within a tenth of a second), two or three times as long
   from the C two octaves above the middle one.
 - **Guitars and plucked strings:** their high notes die away by themselves too, no longer cut short.
+- **PUMP** with SOURCE on BEAT, 8THS or OFF stays on the beat after a tempo change and over a long set, and follows
+  the time signature: in 7/8 and the like it is on every bar's 1. It could slide off until the next PLAY.
 
 # Overfall FM 0.7.5
 
