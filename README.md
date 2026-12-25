@@ -14,7 +14,7 @@ music with it.
 It brings [Overfall](https://github.com/delirioux/overfall)'s instruments, styles and workflow to the FM-1, on top of
 [Felucca](https://github.com/hugelton/Felucca), built on the experience of [Sardine](https://github.com/delirioux/sardine).
 
-> **Status:** 0.7.6. The test build follows the dev branch: it changes often and is not a release.
+> **Status:** 0.7.7. The test build follows the dev branch: it changes often and is not a release.
 
 ## Try it
 
@@ -134,7 +134,7 @@ once you stop; a load stops the band (PLAY plays it). Two copies of each: a powe
 | HOME | the tracks; on a GROOVE page: back to the tracks | the start page; then HOME: MENU, MIDI, SYSTEM, DIAG |
 | PRESETS | the next track | |
 | FX | the track's next page; on HOME: opens the track picked (the GROOVE: its pages, ADD TRACK the last) | on HOME, a track's row: arms DELETE (SEQ deletes it) |
-| GLO | the MIXER (a column per track, PRESETS picks a track: KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO), STYLE, LIVE, then PATTERNS (KNOB 1 picks a pattern, KNOB 2 the ACTION: PLAY, SAVE, CLEAR, SONG, COMPOSE; SEQ does it) and CHAIN (the patterns in order, each for its bars) | |
+| GLO | the MIXER (a column per track, PRESETS picks a track: KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO), STYLE, LIVE, then PATTERNS (KNOB 1 picks a pattern, KNOB 2 the ACTION: PLAY, SAVE, CLEAR, SONG, COMPOSE; SEQ does it) CHAIN (the patterns in order, each for its bars), and MASTER (GLUE, the mix's compressor) | |
 | SCL | the key, the scale (MINOR, MAJOR, DORIAN, PHRYGIAN, LYDIAN) and the chords: OFF (no progression: a new empty groove's), a progression, or MY CHORDS; on MY CHORDS SCL again: its chords (KNOB 1 which, 2 ROOT or a key, 3 TYPE: MAJ MIN 7 MAJ7 MIN7 DIM SUS2 SUS4 AUG 6 MIN6 9 MIN9 ADD9 7SUS4 M7B5, 4 COUNT up to 8); SCL again: CHORD (TRIADS, 7THS, 9THS), at once | UNDO: the groove before your last change, from the next bar; again: forward |
 | SELECT | the tempo, from any page | |
 | ALGORITHM | | |

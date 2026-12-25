@@ -861,6 +861,12 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_off(&c[3]);
             return;
         }
+        if (u->mixmute == 6) {                     /* MASTER: GLUE */
+            static const char *const GL[SV_GLUES] = {"OFF", "SOFT", "FULL"};
+            sv_card_txt(&c[0], "GLUE", GL[u->glue % SV_GLUES], u->glue * 500, false);
+            for (int k = 1; k < 4; ++k) sv_card_off(&c[k]);
+            return;
+        }
         if (u->mixmute == 5) {                     /* SONG: STEP SET BARS ON */
             static const char *const BN[SV_SONG_BARS] = {"4 BARS", "8 BARS", "16 BARS", "32 BARS", "64 BARS"};
             int k = sv_clampi(u->song_pick, 0, SV_STEPS - 1), st = u->song.set[k];
@@ -1217,7 +1223,7 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
         sv_cat(t, SV_WZ_NAME[sv_clampi(u->wz_step, 0, SV_WZ_N - 1)], n);
         break;
     case SV_PG_START: sv_cpy(t, "START", n); break;
-    case SV_PG_MIXER: sv_cpy(t, u->mixmute == 5 ? "CHAIN" : u->mixmute == 4 ? "LIVE" : u->mixmute == 3 ? "STYLE" : "MIXER", n); break;
+    case SV_PG_MIXER: sv_cpy(t, u->mixmute == 6 ? "MASTER" : u->mixmute == 5 ? "CHAIN" : u->mixmute == 4 ? "LIVE" : u->mixmute == 3 ? "STYLE" : "MIXER", n); break;
     case SV_PG_EDIT:
         sv_cpy(t, sv_vname(u, u->view), n);
         sv_cat(t, "  EDIT", n);
@@ -1315,7 +1321,7 @@ static void sv_draw_foot(sa_ui *u)
         sv_cpy(l, sv_vname(u, u->view), sizeof l);
     } else {
         sv_cpy(l, u->page == SV_PG_MAIN ? (u->home2 == 4 ? "ADD TRACK" : "HOME") : u->page == SV_PG_KEY ? "KEY" : u->page == SV_PG_SETS ? "PATTERNS" : u->page == SV_PG_WIZ ? "COMPOSE" : u->page == SV_PG_START ? "START" :
-                  u->page == SV_PG_MIXER ? (u->mixmute == 5 ? "CHAIN" : "MIXER") : u->page == SV_PG_EDIT ? sv_vname(u, u->view) : "MENU", sizeof l);
+                  u->page == SV_PG_MIXER ? (u->mixmute == 6 ? "MASTER" : u->mixmute == 5 ? "CHAIN" : "MIXER") : u->page == SV_PG_EDIT ? sv_vname(u, u->view) : "MENU", sizeof l);
     }
     if (g->rec_state) {                            /* (Overfall FM) REC */
         sv_cpy(r, g->rec_state == SA_REC_COUNT ? "REC: COUNT-IN" : "REC: RECORDING", sizeof r);
@@ -1347,7 +1353,7 @@ static void sv_draw_foot(sa_ui *u)
     } else if (u->page == SV_PG_MAIN) {
         sv_cpy(r, u->home2 == 3 ? "HOME: BACK" : u->home2 == 4 ? "SEQ: ADD" : u->hsel > 0 ? "FX: OPEN" : u->home2 == 1 ? "FX: ADD TRACK" : u->home2 == 2 ? "FX: SPACE" : "FX: STYLE", sizeof r);
     } else if (u->page == SV_PG_MIXER) {
-        sv_cpy(r, u->mixmute == 5 ? "GLO: BACK" : u->mixmute == 4 ? (u->g->set_next && !u->arm_chain ? "IN ON THE 1" : u->g->playing && sa_build_peek(u->g) >= 0 ? "SEQ: NEXT IN" : "SEQ: SET IT UP") : u->mixmute == 3 ? (u->g->set_next && !u->arm_chain ? "IN ON THE 1" : "SEQ: A NEW GROOVE") : "GLO: STYLE", sizeof r);
+        sv_cpy(r, u->mixmute == 6 ? "GLO: BACK" : u->mixmute == 5 ? "GLO: MASTER" : u->mixmute == 4 ? (u->g->set_next && !u->arm_chain ? "IN ON THE 1" : u->g->playing && sa_build_peek(u->g) >= 0 ? "SEQ: NEXT IN" : "SEQ: SET IT UP") : u->mixmute == 3 ? (u->g->set_next && !u->arm_chain ? "IN ON THE 1" : "SEQ: A NEW GROOVE") : "GLO: STYLE", sizeof r);
     }
     if (u->ml_state) sv_cpy(r, u->ml_state == ML_PICK ? "LEARN: TURN A KNOB" : "LEARN: MOVE IT", sizeof r);
     uint32_t sig = sv_hash(sv_hash((uint32_t)(now + 1) * 7u + (uint32_t)g->playing * 3u + ux.gen * 11u +
@@ -3265,6 +3271,13 @@ int sv_song_bars(int i) { static const uint8_t B[SV_SONG_BARS] = {4, 8, 16, 32, 
 
 
 /* LIVE: the build, in its order: the layers in lit, the next in the accent, the rest dim; before one, how it goes */
+/* MASTER: what GLUE does to the whole mix */
+static void sv_panel_master(sa_ui *u)
+{
+    sv_label(10, 8, "THE WHOLE MIX", T_MID);
+    sv_label(10, 26, u->glue == SV_GLUE_OFF ? "GLUE OFF: AS IT IS" : u->glue == SV_GLUE_SOFT ? "LOUD AND SOFT A LITTLE CLOSER" : "LOUD AND SOFT CLOSER", T_TEXT);
+}
+
 static void sv_panel_live(sa_ui *u)
 {
     const sa_groove *g = u->g;
@@ -3320,6 +3333,7 @@ static void sv_panel_song(sa_ui *u)
 
 static void sv_panel_mixer(sa_ui *u)
 {
+    if (u->mixmute == 6) { sv_panel_master(u); return; }
     if (u->mixmute == 5) { sv_panel_song(u); return; }
     if (u->mixmute == 4) { sv_panel_live(u); return; }
     if (u->mixmute == 3) { sv_panel_style(u); return; }
@@ -3745,6 +3759,7 @@ void sv_init(sa_ui *u, sa_groove *g)
 {
     memset(u, 0, sizeof *u);
     u->msg_s = 1;                                  /* (MESSAGES: 1.5 s, as Overfall's) */
+    u->glue = SV_GLUE_SOFT;
     u->g = g;
     sv_roles_s = &g->s;
     u->page = SV_PG_START;                         /* (Overfall FM) power-on: the start page, as Overfall's */
@@ -4374,6 +4389,10 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             }
             return;
         }
+        if (u->mixmute == 6) {                     /* MASTER */
+            if (i == 0) u->glue = (uint8_t)sv_clampi(u->glue + (d > 0) - (d < 0), 0, SV_GLUES - 1);
+            return;
+        }
         if (u->mixmute == 5) {                     /* SONG */
             int k = sv_clampi(u->song_pick, 0, SV_STEPS - 1);
             if (i == 0) u->song_pick = sv_clampi(k + d, 0, SV_STEPS - 1);
@@ -4989,7 +5008,7 @@ static void sv_button_i(sa_ui *u, int b, bool down)
         if (u->page == SV_PG_EDIT) { u->page = SV_PG_LAYER; u->rec = false; u->force = true; }
         else if (u->page == SV_PG_LAYER && u->layer >= 0) sv_edit_open(u);
         break;
-    case SV_B_GLO:                                 /* GLOBAL: MIXER, STYLE, LIVE, PATTERNS, CHAIN, each press the next */
+    case SV_B_GLO:                                 /* GLOBAL: MIXER, STYLE, LIVE, PATTERNS, CHAIN, MASTER, each press the next */
         if (u->page == SV_PG_MIXER && u->mixmute < 4) {   /* (Overfall FM: MUTE and SOLO on the MIXER's KNOB 4) */
             u->mixmute = u->mixmute < 3 ? 3 : u->mixmute + 1;
             if (u->mixmute == 3) u->style_pick = g->s.style;
@@ -5001,6 +5020,9 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             u->mback = u->sback;
             u->mixmute = 5;
             sv_goto(u, SV_PG_MIXER);
+        } else if (u->page == SV_PG_MIXER && u->mixmute == 5) {   /* CHAIN, GLO: MASTER */
+            u->mixmute = 6;
+            u->force = true;
         } else if (u->page == SV_PG_MIXER) {
             if (u->mback == SV_PG_LAYER) { u->page = SV_PG_LAYER; u->force = true; }
             else sv_view(u, SV_V_HOME);

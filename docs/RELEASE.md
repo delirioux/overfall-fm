@@ -1,3 +1,9 @@
+# Overfall FM 0.7.7
+
+- **The whole mix finished:** a little less boxy in the low-mids and more open on top.
+- **GLUE**, a compressor over the whole mix: GLO on to its new MASTER page, KNOB 1: SOFT, FULL or OFF, kept over
+  power-off. The sound stays the same wherever the MASTER knob is.
+
 # Overfall FM 0.7.6
 
 - **LIFEGUARD** reckons with each instrument's own cost, not its engine's: a piano voice is some 1.7 times an
