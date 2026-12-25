@@ -4,6 +4,8 @@
   ordinary one, FLUTE 1.8, GOSPEL 2. It steps in sooner with those, before the sound cracks.
 - **Ten notes for the pianos, guitars and plucked strings** on LEAD and CHORDS. From the sixth note on, those strings
   run at half rate (a touch less top end) until the part is quiet again; up to five they sound as before.
+- **GRAND PIANO and PIANO:** the top notes ring on (they stopped within a tenth of a second), two or three times as long
+  from the C two octaves above the middle one.
 
 # Overfall FM 0.7.5
 
