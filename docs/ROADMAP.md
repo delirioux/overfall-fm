@@ -41,6 +41,8 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
   own; GLIDE on the INSTRUMENT page.
 - **0.7.4:** the keys light up with the drums, to jam along.
 - **0.7.5:** the cheat sheet starts with the basics.
+- **0.7.6:** ten notes on the pianos, guitars and plucked strings; their high notes ring on; LIFEGUARD by each
+  instrument's own cost; the pump on the beat at any tempo and in any time signature.
 
 ## Next
 
@@ -65,7 +67,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 After 1.0, if the CPU allows: **eight tracks** (Felucca's four parts stay; each track more is voices LIFEGUARD has to
 make room for).
 
-Done of the first list (0.1, 0.5, 0.5.1, 0.6, 0.6.1, 0.7, 0.7.1, 0.7.2, 0.7.3, 0.7.4, 0.7.5; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
+Done of the first list (0.1, 0.5, 0.5.1, 0.6, 0.6.1, 0.7, 0.7.1, 0.7.2, 0.7.3, 0.7.4, 0.7.5, 0.7.6; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
 STEP with time signatures, the start page, REC, LIVE and the held moves, the cheat sheet.
 
 ## Overfall's instruments and styles (in)
