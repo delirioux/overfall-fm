@@ -1,3 +1,9 @@
+# Overfall FM 0.7.8
+
+- **JAZZ no longer asks more than the FM-1 has:** LIFEGUARD now counts every voice it swaps for another, and ARP's and SFX's
+  voices ask it as the other tracks do. Nearly every style runs lighter for it at its busiest; a few more old notes' tails
+  end early when it gets full.
+
 # Overfall FM 0.7.7
 
 - **The whole mix finished:** a little less boxy in the low-mids and more open on top.

@@ -204,6 +204,12 @@ OFS_FN static uint32_t lm_quick(int add)
     return l < 0 ? 0u : (uint32_t)l;
 }
 
+/* (Overfall FM) ARP's and SFX's voices ask the same (engines.c OFS_LM_OVER) */
+OFS_FN static int lm_side_over(int p)
+{
+    return !sa_bench && (lm_over || lm_quick(p) > LM_CAP - (lm_bar ? LM_BAR : 0u));
+}
+
 /* (Overfall FM) no voice more for part t: the budget's count reached, (four sounding at least) the audio loaded, or
  * the load model over its cap with it (a note held back: counted, the screen says so) */
 OFS_FN static int voice_full(const track_t *t)
@@ -281,11 +287,11 @@ static void voice_kill(voice_t *v)                      /* fade out (env_tick st
 /* (Overfall FM, CPU) the bar line with the model over: the oldest release tails out first (stage 4: under load
  * -6 dB a block), the new bar's notes in on top of the old chord's tails otherwise (DIAG: WORST at TICK 0, VOICE alone
  * over 100). Down to a tenth under the cap, room for the 1's notes; at most 8 */
-OFS_FN static void voice_bar_clear(void)
+OFS_FN static void voice_tails_out(uint32_t cap, int max)       /* (the oldest releases out, till the model is under cap) */
 {
     if (sa_bench) return;
-    for (int k = 0; k < 8; ++k) {
-        if (lm_quick(-1) <= LM_CAP - LM_BAR - 60u) return;   /* (under the bar line's cap, room for its notes) */
+    for (int k = 0; k < max; ++k) {
+        if (lm_quick(-1) <= cap) return;
         voice_t *old = 0;
         uint32_t op = 0;
         for (uint32_t p = 0; p < NPART; p++)
@@ -296,8 +302,21 @@ OFS_FN static void voice_bar_clear(void)
         if (!old) return;
         OFS_FAR(voice_kill)(old);
         lm_inc -= lm_vc[op];                            /* (its cost gone) */
-        lm_tails++;                                     /* (LIFEGUARD: a tail out on the bar line) */
+        lm_tails++;                                     /* (LIFEGUARD: a tail out) */
     }
+}
+OFS_FN static void voice_bar_clear(void)                /* (under the bar line's cap, room for its notes) */
+{
+    voice_tails_out(LM_CAP - LM_BAR - 60u, 8);
+}
+/* (Overfall FM) a voice of vp's given up for a note of t's: the one's cost for the other's (a piano's or a drum's for a
+ * bass's, and a track that comes in, are far from even), and tails out if it is over the cap all the same */
+OFS_FN static void voice_swap(const track_t *t, const track_t *vp)
+{
+    int p = (int)(t - trk), q = (int)(vp - trk);
+    lm_inc += (int32_t)lm_mc[p] - (int32_t)lm_vc[q];
+    lm_mc[p] = lm_vc[p];                                /* (the track's own work: once) */
+    voice_tails_out(LM_CAP - (lm_bar ? LM_BAR : 0u), 3);
 }
 
 
@@ -313,6 +332,7 @@ OFS_FN static int voice_room(track_t *t, int soft)
         return !soft;                                   /* hard: over the budget (cannot happen: each of the
                                                          * NPART < NVOICE parts protects one voice at most) */
     OFS_FAR(voice_kill)(&vp->v[k]);
+    voice_swap(t, vp);
     return 1;
 }
 
@@ -353,8 +373,10 @@ OFS_FN static voice_t *voice_alloc(track_t *t, uint32_t note)
         uint32_t k = voice_victim(t, 0, &vp);
         if (k < cap && vp == t)
             return &t->v[k];                            /* our own: restart it in place (no click) */
-        if (k < NVOICE)
+        if (k < NVOICE) {
             OFS_FAR(voice_kill)(&vp->v[k]);
+            voice_swap(t, vp);
+        }
     }
     if (t->p[P_ALLOC] || t->p[P_GLIDE]) {
         for (i = 0; i < np; i++) {
@@ -387,8 +409,10 @@ OFS_FN static voice_t *voice_alloc(track_t *t, uint32_t note)
             uint32_t k = voice_victim(t, 0, &vp);
             if (k < cap && vp == t)
                 return &t->v[k];
-            if (k < NVOICE)
+            if (k < NVOICE) {
                 OFS_FAR(voice_kill)(&vp->v[k]);
+                voice_swap(t, vp);
+            }
         }
         return &t->v[i];
     }

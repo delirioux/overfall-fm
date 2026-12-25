@@ -1627,7 +1627,9 @@ OFS_FN static void ofs_block(track_t *t) { ofs_tick((uint32_t)(t - trk) % NPART)
 #define OFS_BUSY() 0                         /* (the host tests: no load) */
 #endif
 #ifndef OFS_LM_OVER
-#define OFS_LM_OVER() 0                      /* (the host tests: no load model) */
+#define OFS_LM_ADD(p) ((void)0)
+#define OFS_LM_SUB(p) ((void)0)
+#define OFS_LM_OVER(p) 0                     /* (the host tests: no load model) */
 #endif
 #define OFS_KILL 8                                /* a dropped side voice's fade, in blocks */
 static const uint8_t OFS_SIDE_N[OFS_SIDES] = {3, 2};   /* (ARP three, SFX two: a held sound and the next) */
@@ -1646,7 +1648,8 @@ OFS_FN static void ofs_side_on(int sd, int note, int vel)
     for (int i = 0; i < OFS_SIDE_N[sd] && !o; i++)   /* (the same note again: its voice; else a free one; else the
                                                      * oldest) */
         if (v[i].active && (v[i].take ? v[i].tn : v[i].note) == note) o = &v[i];
-    if (!o && (OFS_BUSY() || OFS_LM_OVER()))      /* (Overfall FM) the audio loaded (or the load model over its cap): the oldest one sounding taken
+    int over = OFS_LM_OVER(NPART + sd);
+    if (!o && (OFS_BUSY() || over))      /* (Overfall FM) the audio loaded (or the load model over its cap): the oldest one sounding taken
                                                      * over, no voice more */
         for (int i = 0; i < OFS_SIDE_N[sd]; i++)
             if (v[i].active && (!o || (int32_t)(v[i].age - o->age) < 0)) o = &v[i];
@@ -1657,6 +1660,13 @@ OFS_FN static void ofs_side_on(int sd, int note, int vel)
         for (int i = 1; i < OFS_SIDE_N[sd]; i++)
             if ((int32_t)(v[i].age - o->age) < 0) o = &v[i];
     }
+    if (!o->active) OFS_LM_ADD(NPART + sd);
+    if (over)                                         /* (over the cap: the side's other tails out as well) */
+        for (int i = 0; i < OFS_SIDE_N[sd]; i++)
+            if (&v[i] != o && v[i].active && !v[i].held && !v[i].take && !v[i].kill) {
+                v[i].kill = OFS_KILL;
+                OFS_LM_SUB(NPART + sd);
+            }
     if (!o->kill && vel && ofs_taken(o, ofs_pp(NPART + sd, ofs_side_pid[sd]), ofs_side_pid[sd], note, vel)) return;
     o->kill = 0;
     ofs_start(o, ofs_side_pid[sd], note, vel, NPART + sd);
