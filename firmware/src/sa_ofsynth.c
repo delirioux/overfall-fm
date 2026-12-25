@@ -645,6 +645,9 @@ OFS_FN static inline int opm_row(int t)
 {
     return t >= OPM_SLEIGH && t <= OPM_CELESTA ? 4 + t - OPM_SLEIGH : (t >= OPM_MARIMBA && t <= OPM_KALIMBA ? t - OPM_MARIMBA : 0);
 }
+#ifndef OPM_PAP
+#define OPM_PAP 392.0f                             /* a piano's strings from here up: read by an allpass */
+#endif
 #define OPM_Q 16384.0f                             /* the line's int16 scale (a string: within +-1) */
 #define OPM_BORE 768                               /* the pipe: its bore 0..767, its jet 768..1023 */
 #define OPM_JET 256
@@ -873,6 +876,7 @@ OFS_FN static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
     if (opm_str(p->type)) {
         if (v->pid == OFS_SITAR) v->flt.ic1 = v->flt.ic2 = 0.0f;
         for (int k = 0; k < 4; k++) v->md[k][0] = v->md[k][1] = 0.0f;
+        v->mc[0][0] = 0.0f;                       /* (what the line's 16 bits cut off, opm_render) */
         const int pn = ofs_h2 ? OFS_HPN : OFS_PN;
         const float sr = ofs_h2 ? OFS_SR * 0.5f : OFS_SR;
         float len = sr / f;
@@ -943,7 +947,8 @@ OFS_FN static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
 OFS_FN static inline float opm_pk(float bright, float f)   /* a piano string's damping: less of it high up, or it stops dead */
 {
     float k = 0.55f - 0.52f * bright;
-    return 1.0f - (f > 523.0f ? k * 523.0f / f : k);
+    float r = f > 523.0f ? 523.0f / f : 1.0f;
+    return 1.0f - k * r * r;
 }
 OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, int n)
 {
@@ -970,6 +975,15 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
         }
         g = of_pole(-6.9078f / (dk * vd_exp2(ofs_mr * 1.5f) * pf));   /* (RESO: the ring, longer or shorter) */
     }
+    const bool ap = p->type == OPM_PIANO && pf > OPM_PAP;   /* (high up a line's straight read loses too much: an allpass) */
+    int apm = 0;
+    float apc = 0.0f;
+    if (ap) {
+        apm = (int)(v->pm_len - 0.5f);
+        if (apm < 1) apm = 1;
+        float d = v->pm_len - (float)apm;
+        apc = (1.0f - d) / (1.0f + d);
+    }
     const bool jaw = p->type == OPM_STRING && v->pid == OFS_SITAR;
     if (jaw) {                                     /* (its bridge: a resonance down the overtones as it rings) */
         float fc = pf * (5.0f + 12.0f * vd_exp2(-v->md[2][0] * 2.5f));
@@ -990,15 +1004,29 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
         if (p->type == OPM_PAN) y = pan[i];
         else if (opm_str(p->type) && h2 && (i & 1)) y = v->md[3][0];   /* (half rate: each other sample between two) */
         else if (opm_str(p->type)) {
-            float rp = (float)v->pm_w - v->pm_len;
-            while (rp < 0.0f) rp += pn;
-            int i0 = (int)rp;
-            float fr = rp - i0;
-            int i1 = i0 + 1 >= pn ? 0 : i0 + 1;
-            float x = (buf[i0] + (buf[i1] - buf[i0]) * fr) * iq;
+            float x;
+            if (ap) {
+                int i0 = v->pm_w - apm, i1;
+                if (i0 < 0) i0 += pn;
+                i1 = i0 ? i0 - 1 : pn - 1;
+                x = apc * ((float)buf[i0] * iq - v->md[2][1]) + (float)buf[i1] * iq;
+            } else {
+                float rp = (float)v->pm_w - v->pm_len;
+                while (rp < 0.0f) rp += pn;
+                int i0 = (int)rp;
+                float fr = rp - i0;
+                int i1 = i0 + 1 >= pn ? 0 : i0 + 1;
+                x = (buf[i0] + (buf[i1] - buf[i0]) * fr) * iq;
+            }
             v->pm_lp += (x - v->pm_lp) * lpk;
             float fbk = v->pm_lp * (v->amp.stage == 3 ? g * 0.985f : g);
-            buf[v->pm_w] = (int16_t)vd_clamp(fbk * OPM_Q, -32767.0f, 32767.0f);
+            if (p->type == OPM_PIANO) {            /* (what 16 bits cut off goes to the next sample: else a high note, round
+                                                    * thousands of times a second, stops dead) */
+                v->md[2][1] = x;
+                fbk = vd_clamp(fbk * OPM_Q + v->mc[0][0], -32767.0f, 32767.0f);
+                buf[v->pm_w] = (int16_t)fbk;
+                v->mc[0][0] = fbk - (float)buf[v->pm_w];
+            } else buf[v->pm_w] = (int16_t)vd_clamp(fbk * OPM_Q, -32767.0f, 32767.0f);
             if (++v->pm_w >= pn) v->pm_w = 0;
             v->pm_lp2 += (x - v->pm_lp2) * cb;
             y = (x + v->pm_lp2 * p->body * 1.6f) * 4.0f;
