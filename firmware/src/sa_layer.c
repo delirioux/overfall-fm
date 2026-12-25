@@ -2096,6 +2096,7 @@ void sa_play(sa_groove *g, bool on)
     sa_all_off(g);
     g->playing = on;
     g->clock = 0;
+    for (int i = 0; i < 3; ++i) g->grid_clock[i] = 0u - (uint32_t)(g->sr * 8.0f);   /* (long ago: no pump before its first) */
     g->wait = 0.0f;
     g->ext_credit = 0;                             /* (MIDI clock in: the first pulse after this, the 1) */
     g->tpb = sa_meter_steps(g->s.meter) * SA_TPS;   /* (Overfall FM) the time signature's bar */
@@ -2321,6 +2322,12 @@ static void do_tick(sa_groove *g)
     }
     if (now) { tr = now(); g->t_line += tr - tq; tq = tr; }
     int t = g->tick;
+    if (t % (2 * SA_TPS) == 0) {                   /* the pump's grids, on the sequencer's own 8ths (any tempo, MIDI clock in,
+                                                    * from every bar line): each, on a beat (a group's start), between */
+        bool beat = (METER[(unsigned)g->s.meter % SA_METERS].beats >> (t / SA_TPS)) & 1u;
+        g->grid_clock[SA_PS_8THS - SA_PS_BEAT] = g->clock;
+        g->grid_clock[beat ? 0 : SA_PS_OFF - SA_PS_BEAT] = g->clock;
+    }
     while (g->bn_next < bar_ticks(g) && t + BN_SLICE / 2 >= g->bn_next) bar_slice(g);   /* (the next slice, ahead) */
     if (now) { tr = now(); g->t_slice += tr - tq; tq = tr; }
     if (g->rec_state == SA_REC_COUNT && t % SA_TPS == 0 && ((sa_meter_beats(g->s.meter) >> (t / SA_TPS)) & 1u))
@@ -2436,10 +2443,7 @@ SA_RAM static void pump_block(sa_groove *g)
         float d = 0.0f, t = -1.0f;
         if (g->playing && pl->on && pl->depth && g->s.pump) {
             if (pl->src != SA_PS_KICK) {          /* (a grid: every beat, every 8th, or the 8ths between the beats) */
-                uint32_t fpb = (uint32_t)(g->sr * (pl->src == SA_PS_BEAT ? beat : beat * 0.5f));
-                uint32_t at = pl->src == SA_PS_OFF ? (uint32_t)(g->clock + (uint32_t)(g->sr * beat * 0.5f)) : (uint32_t)g->clock;
-                if (pl->src == SA_PS_OFF) fpb = (uint32_t)(g->sr * beat);
-                t = fpb ? (float)(at % fpb) / g->sr : -1.0f;
+                t = (float)(g->clock - g->grid_clock[(pl->src - SA_PS_BEAT) % 3]) / g->sr;
             } else if (g->kicked) {
                 t = (float)(g->clock - g->kick_clock) / g->sr;
             }

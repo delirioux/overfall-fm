@@ -800,6 +800,37 @@ int main(void)
         #undef AT
     }
 
+    /* the pump's grids (BEAT, 8THS, OFF) on the sequencer's own beats: after a tempo change, in odd time signatures */
+    {
+        static const struct { int bpm; const char *meter; } M[] = {
+            {120, "4/4"}, {121, "4/4"}, {174, "4/4"}, {128, "7/8 2+2+3"}, {110, "6/8"}, {97, "5/8 3+2"}};
+        for (int src = SA_PS_BEAT; src <= SA_PS_OFF; ++src) {
+            sa_init(&g, SR);
+            sa_set_sound(&g, snd, 0);
+            g.s.pump = 100;
+            g.s.pl[0] = (sa_pumpl){100, 0, (uint8_t)src, 1};
+            sa_play(&g, true);
+            for (int i = 0; i < 6; ++i) {
+                g.s.bpm = (uint8_t)M[i].bpm;
+                for (int m = 0; m < SA_METERS; ++m)
+                    if (!strcmp(sa_meter_name(m), M[i].meter)) g.s.meter = (uint8_t)m;
+                sa_process(&g, (int)(SR * 31.0f));
+                int wrong = 0, seen = 0;
+                for (int b = 0; b < (int)SR * 8 / 64; ++b) {
+                    sa_process(&g, 64);
+                    if (g.tick % SA_TPS != 1) continue;           /* a tick into a sixteenth: held down, if it is one of its */
+                    int st = g.tick / SA_TPS;
+                    bool beat = (sa_meter_beats(g.s.meter) >> st) & 1u;
+                    bool hit = src == SA_PS_BEAT ? beat : src == SA_PS_8THS ? st % 2 == 0 : st % 2 == 0 && !beat;
+                    if (hit) { seen++; wrong += g.duck[0] < 60; }
+                    else wrong += g.duck[0] > 60;
+                }
+                CHECK(seen && !wrong, "the pump's source %d at %d BPM in %s (%d blocks wrong)", src, M[i].bpm, M[i].meter, wrong);
+            }
+            sa_play(&g, false);
+        }
+    }
+
     if (fails) { printf("sa_layer_test: %d failed\n", fails); return 1; }
     printf("sa_layer_test: all passed\n");
     return 0;

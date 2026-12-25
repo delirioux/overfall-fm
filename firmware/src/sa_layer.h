@@ -343,6 +343,7 @@ typedef struct {
     uint8_t sound_sig;                              /* bumped when the code changed (the glue loads the sounds) */
     uint32_t kick_clock;                            /* the last kick a layer played (the pump) */
     bool kicked;
+    uint32_t grid_clock[3];                         /* (Overfall FM) the last beat, 8th, off-beat (the pump's BEAT, 8THS, OFF) */
     uint8_t duck[SA_SYNTHS];                        /* 0..127: how far each synth part is ducked now (each block) */
     float gate_gain[SA_SYNTHS];                     /* each synth part's gate, 0..1, as it fades */
     uint8_t gate_off[SA_SYNTHS];                    /* 0..127: how far each synth part's gate has it down now */
