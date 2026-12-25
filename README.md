@@ -26,6 +26,8 @@ It brings [Overfall](https://github.com/delirioux/overfall)'s instruments, style
 
 How it all works: the [manual](docs/MANUAL.md). The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/). What comes next is on the [roadmap](docs/ROADMAP.md).
 
+Where each button takes you: the [Overfall FM button map basic](docs/button-map-basic.png).
+
 ## What it does
 
 1. **Tracks:** a GROOVE track on top, then up to six tracks, built up one by one: DRUMS, BASS, CHORDS, LEAD, ARP (a
