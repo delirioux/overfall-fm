@@ -98,7 +98,11 @@ static volatile uint8_t sa_bench;                  /* (Overfall FM) DIAG's BENCH
                                                    * (sa_fw.c), each half's time summed (audio.c) */
 #define VOICE_LOAD_CAP 179u                       /* 70 % */
 #define OFS_BUSY() (voice_load_q8 >= VOICE_LOAD_CAP)
-#define OFS_LM_OVER() (lm_over && !sa_bench)    /* (Overfall FM) the load model over its cap (voice.c) */
+static int lm_side_over(int p);                    /* (Overfall FM) the load model over its cap, or with a voice more of
+                                                    * part p (ARP, SFX; voice.c) */
+#define OFS_LM_OVER(p) lm_side_over(p)
+#define OFS_LM_ADD(p) (lm_inc += lm_mc[p], lm_mc[p] = lm_vc[p])    /* (a voice more of it, one gone: till the next half) */
+#define OFS_LM_SUB(p) (lm_inc -= lm_vc[p])
 /* (Overfall FM) a call from the flash into the Overfall engine (in RAM on the FM-1, sa_ofsynth.c): through a pointer
  * the compiler cannot fold back (as fm1_flash.h FL_FAR); never inlined into the flash */
 static inline __attribute__((always_inline)) void *ofs_far_p(void *p) { void *volatile q = p; return q; }
