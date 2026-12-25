@@ -134,7 +134,8 @@ static const uint8_t LM_PART[LM_N] = {45, 58, 79, 78, 83, 0};
 /* a track's EFFECT by P_ITYPE (the emulator's instructions at 0.21 % a thousand a half, and a tenth more: it runs from
  * the flash; not yet BENCHed on the FM-1) */
 static const uint8_t LM_EF[16] = {0, 34, 30, 30, 32, 20, 38, 34, 36};
-#define LM_BASE 88u                                     /* nothing sounding: the mix, the reverb, Siren Space empty */
+#define LM_BASE 98u                                     /* nothing sounding: the mix, the reverb, Siren Space empty (88);
+                                                         * the mix bus (sa_master.c) some 10, reckoned, not measured */
 #define LM_MULTI 54u                                    /* each track more with two or more at once (AN 12: 97 %, not
                                                          * three times AN 4's) */
 #define LM_CAP 800u                                     /* (85 % till 0.5: 80, room; the half's deadline, audio.c, the rest) */

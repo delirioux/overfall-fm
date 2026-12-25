@@ -1512,7 +1512,13 @@ int main(int argc, char **argv)
     shot("18i_chain");
     sv_knob(&ui, SV_K4, -1);
     press(SV_B_GLO);
-    CHECK(ui.page == SV_PG_MAIN, "GLO on CHAIN: back HOME");
+    CHECK(ui.page == SV_PG_MIXER && ui.mixmute == 6 && ui.glue == SV_GLUE_SOFT, "GLO on CHAIN: MASTER, GLUE SOFT");
+    sv_knob(&ui, SV_K1, 1);
+    CHECK(ui.glue == SV_GLUE_FULL, "KNOB 1: GLUE FULL");
+    shot("18j_master");
+    sv_knob(&ui, SV_K1, -1);
+    press(SV_B_GLO);
+    CHECK(ui.page == SV_PG_MAIN, "GLO on MASTER: back HOME");
     {   /* (Overfall FM) STYLE MIX gone: GLO held is GLO */
         int pg = ui.page;
         sv_button(&ui, SV_B_GLO, true);
@@ -1677,7 +1683,8 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K2, -9);
     press(SV_B_GLO);
     press(SV_B_GLO);
-    CHECK(ui.page == SV_PG_MAIN, "GLO, GLO: CHAIN, back HOME");
+    press(SV_B_GLO);
+    CHECK(ui.page == SV_PG_MAIN, "GLO x3: CHAIN, MASTER, back HOME");
     /* MENU */
     sv_button(&ui, SV_B_HOME, true);
     run_ms(700);

@@ -1,6 +1,6 @@
 # Overfall FM – manual
 
-For version 0.7.6, on the M-VAVE FM-1. In a hurry? The [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/) has every button on one page.
+For version 0.7.7, on the M-VAVE FM-1. In a hurry? The [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/) has every button on one page.
 
 - [Your first groove](#your-first-groove)
 - [Finding your way](#finding-your-way)
@@ -44,7 +44,7 @@ starts as HOUSE), and press **ENV** to add your first track.
 | **ENV** | ADD TRACK | a drum fill |
 | **SCL** | key, scale, chords | **UNDO** |
 | **SAVE** | SESSIONS; again: PATTERNS | **CATCH**: keep what you just played |
-| **GLO** | MIXER, STYLE, LIVE, PATTERNS, CHAIN | |
+| **GLO** | MIXER, STYLE, LIVE, PATTERNS, CHAIN, MASTER | |
 | **EDIT** | the step editor | tape stop |
 | **REC** | record what you play | wobble |
 | **ARP / LFO** | | break / sweep |
@@ -66,6 +66,7 @@ HOME shows the GROOVE on top and up to six tracks below it: DRUMS and five more.
   like; only CHORDS is limited to one. The composer writes its part at once, SFX excepted.
 - **Pick:** PRESETS. The keys play the track you picked, also when the groove is stopped.
 - **Open:** FX. FX again goes through its pages: TRACK, SOUND, EFFECT, ARP, GATE, SPACE, PUMP, FEEL, FEEL 2, MANUAL.
+- **The whole mix:** GLO on to MASTER. KNOB 1 is GLUE, a compressor: SOFT, FULL or OFF.
 - **Mute and solo:** GLO, the MIXER. PRESETS picks the track; KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO.
 - **Delete:** hold FX on its row, then SEQ within two seconds.
 

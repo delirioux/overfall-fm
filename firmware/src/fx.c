@@ -1188,6 +1188,8 @@ static uint32_t mix_split(void)
 }
 #endif
 
+#include "sa_master.c"                               /* the mix bus: the EQ, GLUE */
+
 static void mix_block(int32_t *out, uint32_t n)
 {
     uint32_t i;
@@ -1245,9 +1247,10 @@ static void mix_block(int32_t *out, uint32_t n)
     fx_buses(send_c, send_d, send_r, wet, n);
     if (hl.side)
         OFS_FAR(rev_side_mix)(mix_l, mix_r, n);         /* HALL: stereo (in RAM) */
+    ofm_block(mix_l, mix_r, wet, n);
     if (scope_mix)
         scope_take_mix(n);
-    sa_scope_take(SA_SCOPE_MIX, mix_l, n);              /* (the whole mix, dry: the MIXER's scope) */
+    sa_scope_take(SA_SCOPE_MIX, mix_l, n);              /* (the whole mix: the MIXER's scope) */
     if (perf) {
         perf_master(out, n);
         return;

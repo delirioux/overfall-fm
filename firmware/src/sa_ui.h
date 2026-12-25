@@ -60,6 +60,7 @@ enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KI
        SVP_PX0 };                                   /* (Overfall FM) SVP_PX0 + r: SOUND's row r (sa_px.h), the sound's engine's */  /* (Overfall FM) TRACK: INSTR VOLUME TRANSPOSE VARIATION; FEEL's two pages */  /* a layer's pages (FX) */
 #define ML_N 16                           /* MIDI LEARN: the CCs it keeps */
 enum { ML_OFF, ML_PICK, ML_WAIT };       /* LEARN: off, for a knob to be turned, for a CC */
+enum { SV_GLUE_OFF, SV_GLUE_SOFT, SV_GLUE_FULL, SV_GLUES };   /* sa_master.c */
 typedef struct { uint8_t cc, part, param, pad; uint16_t pid; } sv_ml;   /* param 0: none; pid: SOUND EDIT's, engine << 8 | which */
 #define SV_KEY_LO 53                      /* F3: the FM-1's lowest key */
 #define SV_KEY_HI 79                      /* G5 */
@@ -154,7 +155,8 @@ typedef struct {
     volatile uint8_t ml_last[ML_N], ml_state;
     volatile uint16_t ml_pend, ml_press, ml_heard;
     int ml_sel;                           /* MENU > MIDI: the one shown, -1 none */
-    int mixmute;                          /* GLO's page: 0 VOLUME, 1 MUTE, 2 SOLO, 3 STYLE, 4 LIVE, 5 SONG (GLO turns them);
+    uint8_t glue;                         /* MASTER's GLUE, the mix's compressor: SV_GLUE_* (kept with the preferences) */
+    int mixmute;                          /* GLO's page: 0 VOLUME, 1 MUTE, 2 SOLO, 3 STYLE, 4 LIVE, 5 SONG, 6 MASTER (GLO turns them);
                                            * (Overfall FM: 6, STYLE MIX, gone) */
     bool play_down;                       /* (0.8.38) PLAY down while playing: a tap stops, held FADE */
     int play_ms;
