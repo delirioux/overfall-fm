@@ -876,7 +876,7 @@ OFS_FN static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
     if (opm_str(p->type)) {
         if (v->pid == OFS_SITAR) v->flt.ic1 = v->flt.ic2 = 0.0f;
         for (int k = 0; k < 4; k++) v->md[k][0] = v->md[k][1] = 0.0f;
-        v->mc[0][0] = 0.0f;                       /* (what the line's 16 bits cut off, opm_render) */
+        v->mc[0][0] = v->mc[0][1] = 0.0f;         /* (what the line's 16 bits cut off, its last read: opm_render) */
         const int pn = ofs_h2 ? OFS_HPN : OFS_PN;
         const float sr = ofs_h2 ? OFS_SR * 0.5f : OFS_SR;
         float len = sr / f;
@@ -1009,7 +1009,7 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
                 int i0 = v->pm_w - apm, i1;
                 if (i0 < 0) i0 += pn;
                 i1 = i0 ? i0 - 1 : pn - 1;
-                x = apc * ((float)buf[i0] * iq - v->md[2][1]) + (float)buf[i1] * iq;
+                x = apc * ((float)buf[i0] * iq - v->mc[0][1]) + (float)buf[i1] * iq;
             } else {
                 float rp = (float)v->pm_w - v->pm_len;
                 while (rp < 0.0f) rp += pn;
@@ -1020,13 +1020,11 @@ OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *
             }
             v->pm_lp += (x - v->pm_lp) * lpk;
             float fbk = v->pm_lp * (v->amp.stage == 3 ? g * 0.985f : g);
-            if (p->type == OPM_PIANO) {            /* (what 16 bits cut off goes to the next sample: else a high note, round
-                                                    * thousands of times a second, stops dead) */
-                v->md[2][1] = x;
-                fbk = vd_clamp(fbk * OPM_Q + v->mc[0][0], -32767.0f, 32767.0f);
-                buf[v->pm_w] = (int16_t)fbk;
-                v->mc[0][0] = fbk - (float)buf[v->pm_w];
-            } else buf[v->pm_w] = (int16_t)vd_clamp(fbk * OPM_Q, -32767.0f, 32767.0f);
+            v->mc[0][1] = x;                       /* (the allpass' last) */
+            fbk = vd_clamp(fbk * OPM_Q + v->mc[0][0], -32767.0f, 32767.0f);   /* (what 16 bits cut off goes to the next
+                                                    * sample: else a high note, round thousands of times a second, stops dead) */
+            buf[v->pm_w] = (int16_t)fbk;
+            v->mc[0][0] = fbk - (float)buf[v->pm_w];
             if (++v->pm_w >= pn) v->pm_w = 0;
             v->pm_lp2 += (x - v->pm_lp2) * cb;
             y = (x + v->pm_lp2 * p->body * 1.6f) * 4.0f;
