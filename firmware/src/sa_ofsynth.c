@@ -329,6 +329,7 @@ static const ofs_xp OFS_XP[] = {
     {510, {3, 120, 10, 0, 0, 0}, 70, 0, 0, 0, 0, 0, 0, 0},   /* ROBOT CHOIR */
     {526, {17, 58, 22, 18, 30, 90}, 0, 18, 24, 0, 0, 0, 0, 1},   /* SOLO VIOLIN: the hair's rasp, its bite */
     {539, {5, 55, 25, 12, 25, 45}, 35, 3, 6, 0, 0, 0, 0, 0},   /* HARMONICA: the hand's tremolo */
+    {492, {14, 9, 0, 0, 0, 0}, 0, 0, 0, 0, 0, 0, 0, 0},     /* LOFI BASS: a worn tape's slow wobble */
     {527, {16, 52, 28, 22, 40, 130}, 0, 6, 12, 0, 0, 0, 0, 0},   /* VIOLA */
 };
 #define OFS_NXP ((int)(sizeof OFS_XP / sizeof OFS_XP[0]))
