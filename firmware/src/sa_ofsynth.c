@@ -330,6 +330,15 @@ static const ofs_xp OFS_XP[] = {
     {526, {17, 58, 22, 18, 30, 90}, 0, 18, 24, 0, 0, 0, 0, 1},   /* SOLO VIOLIN: the hair's rasp, its bite */
     {539, {5, 55, 25, 12, 25, 45}, 35, 3, 6, 0, 0, 0, 0, 0},   /* HARMONICA: the hand's tremolo */
     {492, {14, 9, 0, 0, 0, 0}, 0, 0, 0, 0, 0, 0, 0, 0},     /* LOFI BASS: a worn tape's slow wobble */
+    {376, {0, 0, 0, 0, 0, 0}, 0, 0, 12, 0, 32, 48, 26, 0},   /* HARD KEYS TAPE: an octave's edge */
+    {191, {0, 0, 0, 0, 0, 0}, 0, 0, 0, 0, 8, 16, 34, 0},   /* DARK KEYS TAPE: an octave under it */
+    {178, {0, 0, 0, 0, 0, 0}, 0, 0, 0, 0, 8, 12, 36, 0},   /* DARK PAD TAPE: deep, an octave under */
+    {239, {0, 0, 0, 0, 0, 0}, 15, 0, 0, 0, 8, 16, 60, 0},   /* WARM DRONE TAPE: a hum, few voices */
+    {512, {12, 8, 0, 0, 0, 0}, 0, 0, 0, 0, 0, 0, 0, 0},   /* DUSTY KEYS: it drifts */
+    {16, {4, 5, 0, 0, 0, 0}, 30, 0, 0, 0, 0, 0, 0, 0},   /* FM PAD: it moves, slowly */
+    {416, {4, 52, 0, 0, 0, 0}, 25, 0, 0, 0, 32, 64, 30, 0},   /* SHIMMER: octaves up, they sparkle */
+    {68, {11, 46, 40, 0, 0, 0}, 12, 0, 0, 0, 0, 0, 0, 0},   /* LULLABY: a gentle vibrato */
+    {252, {0, 0, 0, 0, 0, 0}, 0, 14, 10, 0, 80, 96, 50, 0},   /* BRIGHT PAD TAPE: thin and high, some air */
     {527, {16, 52, 28, 22, 40, 130}, 0, 6, 12, 0, 0, 0, 0, 0},   /* VIOLA */
 };
 #define OFS_NXP ((int)(sizeof OFS_XP / sizeof OFS_XP[0]))

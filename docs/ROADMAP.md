@@ -55,7 +55,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 - ~~Ten notes at once for the pianos, guitars and plucked strings too~~ (done: half rate from the sixth note)
 - ~~The new pianos' top notes ringing longer~~ (done)
 - The near twins outside the mood groups (SQUARE and ACID SQUARE, E PIANO and WARM KEYS FM, ..): each its own sound (the
-  basses done; keys and pads, leads and winds to come)
+  basses, keys and pads done; leads and winds to come)
 - ~~LIFEGUARD by each instrument's real cost~~ (done: tools/sa_ofcost.sh)
 
 ### 0.9: workflow

@@ -4,6 +4,10 @@
   (a worn tape), PURE SUB (a bare sine that swells in and rings on), WAVE BASS (driven, gritty), WARM BASS (fat, opening
   slowly), SQUARE PUNCH (a hard, short click), DREAMY BASS SAW (wide and slow), WARM BASS FM (round, no bite). A groove
   that uses one gets its new sound.
+- **Nor do fifteen keys and pads:** DUB CHORD (dark, long), SPACE STAB (high, a sweep), HARD KEYS TAPE (biting, short),
+  DARK KEYS TAPE (muffled, slow), BRIGHT PAD TAPE (thin, airy), DARK PAD TAPE (deep, an old tape), WARM DRONE TAPE (a low
+  hum), WARM KEYS FM (soft, no metal), SATIN KEYS (silky, slow, glass on top), WARM PLUCK FM (wooden), DUSTY KEYS (worn,
+  drifting), FM PAD (slow, glassy), SHIMMER (octaves up), VELVET HUM (low, closed), LULLABY (clear, a gentle vibrato).
 
 # Overfall FM 0.7.8
 
