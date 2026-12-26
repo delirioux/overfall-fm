@@ -1,5 +1,7 @@
 # Overfall FM, next
 
+- **Texts that show whole:** the MIXER's track names with six tracks (DRM, CHD, PLK where DRUMS, CHORDS, PLUCK do not fit),
+  the page title beside a badge, the GROOVE's line without tracks; more of a sound's name in its slim rows.
 - **Nine basses no longer sound like another one:** SQUARE (hollow, woody), FUNK BASS (short, a quacking wah), LOFI BASS
   (a worn tape), PURE SUB (a bare sine that swells in and rings on), WAVE BASS (driven, gritty), WARM BASS (fat, opening
   slowly), SQUARE PUNCH (a hard, short click), DREAMY BASS SAW (wide and slow), WARM BASS FM (round, no bite). A groove
