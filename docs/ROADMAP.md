@@ -41,6 +41,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
   own; GLIDE on the INSTRUMENT page.
 - **0.7.4:** the keys light up with the drums, to jam along.
 - **0.7.5:** the cheat sheet starts with the basics.
+- **0.8:** sound check: 39 near twins (basses, keys, pads, leads and winds) each their own sound; texts that show whole.
 - **0.7.8:** LIFEGUARD counts the voices it swaps, and ARP's and SFX's: JAZZ's worst half 95 % in the load model (was over
   100), every style under it (tests/sa_load.sh).
 - **0.7.7:** the whole mix finished: a fixed EQ, and GLUE, a compressor on GLO's MASTER page. (No small room of its own: the CPU is
@@ -49,14 +50,6 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
   instrument's own cost; the pump on the beat at any tempo and in any time signature.
 
 ## Next
-
-### 0.8: sound check
-
-- ~~Ten notes at once for the pianos, guitars and plucked strings too~~ (done: half rate from the sixth note)
-- ~~The new pianos' top notes ringing longer~~ (done)
-- ~~The near twins outside the mood groups (SQUARE and ACID SQUARE, E PIANO and WARM KEYS FM, ..): each its own sound~~ (done:
-  39 of them)
-- ~~LIFEGUARD by each instrument's real cost~~ (done: tools/sa_ofcost.sh)
 
 ### 0.9: workflow
 
@@ -72,7 +65,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 After 1.0, if the CPU allows: **eight tracks** (Felucca's four parts stay; each track more is voices LIFEGUARD has to
 make room for).
 
-Done of the first list (0.1, 0.5, 0.5.1, 0.6, 0.6.1, 0.7, 0.7.1, 0.7.2, 0.7.3, 0.7.4, 0.7.5, 0.7.6, 0.7.7, 0.7.8; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
+Done of the first list (0.1, 0.5, 0.5.1, 0.6, 0.6.1, 0.7, 0.7.1, 0.7.2, 0.7.3, 0.7.4, 0.7.5, 0.7.6, 0.7.7, 0.7.8, 0.8; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
 STEP with time signatures, the start page, REC, LIVE and the held moves, the cheat sheet.
 
 ## Overfall's instruments and styles (in)

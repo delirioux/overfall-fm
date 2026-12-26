@@ -1,4 +1,4 @@
-# Overfall FM, next
+# Overfall FM 0.8: sound check
 
 - **Texts that show whole:** the MIXER's track names with six tracks (DRM, CHD, PLK where DRUMS, CHORDS, PLUCK do not fit),
   the page title beside a badge, the GROOVE's line without tracks; more of a sound's name in its slim rows.
@@ -10,10 +10,11 @@
   DARK KEYS TAPE (muffled, slow), BRIGHT PAD TAPE (thin, airy), DARK PAD TAPE (deep, an old tape), WARM DRONE TAPE (a low
   hum), WARM KEYS FM (soft, no metal), SATIN KEYS (silky, slow, glass on top), WARM PLUCK FM (wooden), DUSTY KEYS (worn,
   drifting), FM PAD (slow, glassy), SHIMMER (octaves up), VELVET HUM (low, closed), LULLABY (clear, a gentle vibrato).
-- **Nor do fifteen leads and winds:** PULSE (thin, its width moving slowly), WOBBLER (a steady wobble), STRING LEAD (bowed), TORNADO (it swirls),
-  CREAMY SAW (thick, a long glide), SMOOTH OPERATOR (pure and round), FUNK LEAD (a snappy wah), RUBBER (bends up into the
-  note), SCREECH (harsh), OCARINA (breath, a chiff), TROMBONE (its slide), ENGLISH HORN, BASSOON (a dry reed), SAXOPHONE
-  (breath and growl), OBOE (thin, piercing).
+- **Nor do fifteen leads and winds:** PULSE (thin, its width moving slowly), WOBBLER (a steady wobble), STRING LEAD
+  (bowed), TORNADO (it swirls), CREAMY SAW (thick, a long glide), SMOOTH OPERATOR (pure and round), FUNK LEAD (a snappy
+  wah), RUBBER (bends up into the note), SCREECH (harsh), OCARINA (breath, a chiff), TROMBONE (its slide), ENGLISH HORN,
+  BASSOON (a dry reed), SAXOPHONE (breath and growl), OBOE (thin, piercing).
+- **Texts that show whole:** the MIXER's track names, a page's title beside a badge, and sound names in the slim rows.
 
 # Overfall FM 0.7.8
 
