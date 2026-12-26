@@ -253,6 +253,12 @@ static const char *sv_pname(const sa_ui *u, int p)
 {
     return p == SA_PART_DRUMS ? "DRUMS" : (unsigned)p < SA_PARTS ? SV_RO_NAME[sa_role(&u->g->s, p)] : "";
 }
+/* (the MIXER's columns, 38 px with six tracks: DRUMS and CHORDS whole when they fit, else short) */
+static const char *sv_pshort(const sa_ui *u, int p, int32_t w)
+{
+    const char *n = sv_pname(u, p);
+    return text_w(&AF_S, n) <= w ? n : n[0] == 'D' ? "DRM" : n[0] == 'C' ? "CHD" : n[0] == 'P' && n[1] == 'L' ? "PLK" : n;
+}
 static uint16_t sv_pcol(const sa_ui *u, int p)
 {
     return p == SA_PART_DRUMS || (unsigned)p >= SA_PARTS ? sv_ro_col(u, 0) : sv_ro_col(u, sa_role(&u->g->s, p));
@@ -1281,10 +1287,10 @@ static void sv_draw_head(sa_ui *u)
         right = 199 - w - 6;
     }
     if (bd[0] && !(u->msg_ms > 0 && m[0])) {     /* (a message just now: it gets the room, the badge back after it) */
-        int32_t w = text_w(&AF_S, bd) + 10;
+        int32_t w = text_w(&AF_S, bd) + 6;
         cv_rrect(right - w, 4, w, SV_HEAD - 8, 3, T_ACCENT, T_BG);
         cv_text_in(right - w, 4 + CAP_IN(S, SV_HEAD - 8), w, &AF_S, bd, T_INK, T_ACCENT);
-        right -= w + 6;
+        right -= w + 4;
     }
     if (u->busy_ms > 0 && right > 114) right = 114;   /* (the dot's room: the title up to it) */
     if (m[0])
@@ -2195,8 +2201,8 @@ static void sv_panel_home(sa_ui *u)
         if (sel > 0) {                             /* (another track picked: a slim row) */
             cv_text_on(10, y + 3, &AF_S, t, T_DIM, bg);
             cv_rect(26, y + 2, 3, 13, mute || off ? T_DIM : col);
-            cv_free_text(33, y + 3, &AF_S, sv_vname(u, v), mute || off ? T_DIM : T_TEXT, bg, 60);
-            cv_free_text(100, y + 3, &AF_S, off ? "WAITS" : ins, mute || off ? T_DIM : pend ? T_ACCENT : T_MID, bg, 50);
+            cv_free_text(33, y + 3, &AF_S, sv_vname(u, v), mute || off ? T_DIM : T_TEXT, bg, 47);
+            cv_free_text(82, y + 3, &AF_S, off ? "WAITS" : ins, mute || off ? T_DIM : pend ? T_ACCENT : T_MID, bg, 70);
             sv_mini_strip(154, y + 4, bits, now, T_THEME, mute || off);
             if (mute) sv_cpy(d, "MUTE", sizeof d);
             else if (u->loadm) sv_load_txt(u, d, tk);
@@ -2215,7 +2221,7 @@ static void sv_panel_home(sa_ui *u)
         cv_text_r(232, y + 5, &AF_S, d, mute ? T_ACCENT : T_MID, bg);
     }
     if (nr == 1)                                   /* (no track yet) */
-        cv_free_text(33, 60, &AF_S, "NO TRACKS YET: ENV, THEN SEQ ADDS ONE", T_DIM, T_SURF, 200);
+        cv_text_fit(10, 60, &AF_S, "NO TRACKS: ENV, THEN SEQ ADDS ONE", T_DIM, T_SURF, 222);
 }
 
 /* a layer's top: its sound now, as a wave (silent: a flat line); its pattern, and what SEQ drops when it differs */
@@ -3354,7 +3360,7 @@ static void sv_panel_mixer(sa_ui *u)
         if (now >= 0 && p != SA_PART_DRUMS) hit = (g->hits[sa_part_layer(p)] >> now) & 1u;
         for (int l = SA_L_DRUM0; p == SA_PART_DRUMS && now >= 0 && l < SA_L_DRUM0 + SA_DROWS; ++l) hit |= (g->hits[l] >> now) & 1u;
         if (pk) cv_rrect(x, top, w - 2, h, 3, ux_mix(T_SURF, T_TEXT, 10), T_SURF);
-        cv_free_text(x + 3, top + 2, &AF_S, so ? "SOLO" : m ? "MUTE" : sv_pname(u, p), so || m ? T_ACCENT : pk ? T_TEXT : T_MID,
+        cv_free_text(x + 3, top + 2, &AF_S, so ? "SOLO" : m ? "MUTE" : sv_pshort(u, p, w - 5), so || m ? T_ACCENT : pk ? T_TEXT : T_MID,
                      pk ? ux_mix(T_SURF, T_TEXT, 10) : T_SURF, w - 5);
         int32_t bx = x + w / 2 - 4, by = top + 16, bh = h - 30, f = v * bh / 100;   /* the level, upright; 80: as it is */
         cv_rect(bx, by, 6, bh, sv_well());
@@ -4446,7 +4452,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             if (i == 1 && d > 0 && (u->bn_step < 0 || u->bn_step >= SV_BN_N)) {   /* BENCH: (again) from the first case */
                 for (int k = 0; k < SV_BN_N; ++k) u->bn_avg[k] = u->bn_max[k] = 0;
                 u->bn_step = 0;
-                sv_msg(u, "BENCH: THE GROOVE STOPS, SILENT A WHILE");
+                sv_msg(u, "BENCH: THE GROOVE STOPS A WHILE");
                 u->force = true;
             } else if (i == 1 && d < 0 && (u->bn_step < 0 || u->bn_step >= SV_BN_N)) {
                 u->bn_step = -1;
