@@ -8,6 +8,10 @@
   DARK KEYS TAPE (muffled, slow), BRIGHT PAD TAPE (thin, airy), DARK PAD TAPE (deep, an old tape), WARM DRONE TAPE (a low
   hum), WARM KEYS FM (soft, no metal), SATIN KEYS (silky, slow, glass on top), WARM PLUCK FM (wooden), DUSTY KEYS (worn,
   drifting), FM PAD (slow, glassy), SHIMMER (octaves up), VELVET HUM (low, closed), LULLABY (clear, a gentle vibrato).
+- **Nor do fourteen leads and winds:** WOBBLER (its filter wobbles, steadily), STRING LEAD (bowed), TORNADO (it swirls),
+  CREAMY SAW (thick, a long glide), SMOOTH OPERATOR (pure and round), FUNK LEAD (a snappy wah), RUBBER (bends up into the
+  note), SCREECH (harsh), OCARINA (breath, a chiff), TROMBONE (its slide), ENGLISH HORN, BASSOON (a dry reed), SAXOPHONE
+  (breath and growl), OBOE (thin, piercing).
 
 # Overfall FM 0.7.8
 

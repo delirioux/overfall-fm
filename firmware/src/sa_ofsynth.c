@@ -323,7 +323,6 @@ static const ofs_xp OFS_XP[] = {
     {420, {5, 45, 50, 0, 40, 500}, 20, 10, 0, 0, 0, 0, 0, 0},   /* BOWED: a bow on metal bars */
     {427, {1, 250, 0, 0, 0, 0}, 90, 0, 0, 0, 0, 0, 0, 0},   /* ROBOT: a ring modulator, near enough */
     {445, {6, 50, 40, 8, 25, 300}, 0, 12, 10, 0, 32, 48, 26, 0},   /* CHOIR AIR: breath, an octave and a twelfth over it */
-    {461, {20, 60, 15, 30, 30, 110}, 0, 3, 10, 0, 0, 0, 0, 0},   /* STRING LEAD: an electric violin */
     {462, {0, 0, 0, 110, 0, 70}, 0, 0, 40, 0, 0, 0, 0, 0},   /* VOX CHOP */
     {504, {13, 58, 16, 14, 25, 70}, 0, 2, 10, 0, 0, 0, 0, 0},   /* DISCO STRINGS: the bite, vibrato */
     {510, {3, 120, 10, 0, 0, 0}, 70, 0, 0, 0, 0, 0, 0, 0},   /* ROBOT CHOIR */
@@ -339,6 +338,16 @@ static const ofs_xp OFS_XP[] = {
     {416, {4, 52, 0, 0, 0, 0}, 25, 0, 0, 0, 32, 64, 30, 0},   /* SHIMMER: octaves up, they sparkle */
     {68, {11, 46, 40, 0, 0, 0}, 12, 0, 0, 0, 0, 0, 0, 0},   /* LULLABY: a gentle vibrato */
     {252, {0, 0, 0, 0, 0, 0}, 0, 14, 10, 0, 80, 96, 50, 0},   /* BRIGHT PAD TAPE: thin and high, some air */
+    {461, {24, 58, 22, 35, 30, 140}, 0, 10, 12, 0, 0, 0, 0, 1},   /* STRING LEAD: a bow, its vibrato */
+    {471, {35, 28, 5, 0, 0, 0}, 40, 0, 0, 0, 0, 0, 0, 0},   /* TORNADO: it swirls */
+    {77, {8, 48, 35, 20, 0, 90}, 0, 0, 0, 0, 0, 0, 0, 0},   /* SMOOTH OPERATOR: a slight vibrato */
+    {456, {0, 0, 0, 120, 0, 110}, 0, 0, 0, 0, 0, 0, 0, 0},   /* RUBBER: bends up into the note */
+    {88, {6, 45, 40, 25, 0, 60}, 0, 22, 35, 0, 0, 0, 0, 0},   /* OCARINA: breath, a chiff */
+    {516, {12, 48, 45, 120, 75, 160}, 0, 0, 6, 0, 0, 0, 0, 0},   /* TROMBONE: the slide, opening up */
+    {522, {16, 46, 25, 20, 40, 130}, 12, 3, 5, 0, 0, 0, 0, 0},   /* ENGLISH HORN: mournful */
+    {523, {4, 45, 50, 10, 15, 40}, 0, 2, 16, 0, 8, 16, 26, 0},   /* BASSOON: a dry reed, an octave's body */
+    {525, {17, 52, 22, 60, 45, 90}, 12, 14, 20, 0, 0, 0, 0, 0},   /* SAXOPHONE: breath and growl */
+    {521, {14, 57, 20, 10, 20, 40}, 10, 0, 4, 0, 0, 0, 0, 0},   /* OBOE: thin, piercing */
     {527, {16, 52, 28, 22, 40, 130}, 0, 6, 12, 0, 0, 0, 0, 0},   /* VIOLA */
 };
 #define OFS_NXP ((int)(sizeof OFS_XP / sizeof OFS_XP[0]))
