@@ -1,3 +1,10 @@
+# Overfall FM, next
+
+- **Nine basses no longer sound like another one:** SQUARE (hollow, woody), FUNK BASS (short, a quacking wah), LOFI BASS
+  (a worn tape), PURE SUB (a bare sine that swells in and rings on), WAVE BASS (driven, gritty), WARM BASS (fat, opening
+  slowly), SQUARE PUNCH (a hard, short click), DREAMY BASS SAW (wide and slow), WARM BASS FM (round, no bite). A groove
+  that uses one gets its new sound.
+
 # Overfall FM 0.7.8
 
 - **JAZZ no longer asks more than the FM-1 has:** LIFEGUARD now counts every voice it swaps for another, and ARP's and SFX's
