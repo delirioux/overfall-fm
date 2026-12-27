@@ -390,7 +390,7 @@ static void sa_audio_post(int32_t *out, uint32_t n)
                                                               * object; SAS1..SAS3 ones are not read) */
 #define SA_REC_MAGIC 0x32524153u                             /* "SAR2": 0.2..0.5's groove, moved into set 1 once */
 typedef struct { uint32_t magic, boots; uint8_t look, pad[3]; sv_song song; uint8_t midi_ch[4], midi_ok, snap, clock, play;
-                 uint8_t midi_ch2[2], midi_in[6], demo, glue, more[2]; sv_ml ml[ML_N]; } sa_prefs;   /* (song, then MIDI: appended, 0 in older ones; midi_ch2 ARP's and SFX's, midi_ok 3) */
+                 uint8_t midi_ch2[2], midi_in[6], demo, glue, prog, more; sv_ml ml[ML_N]; } sa_prefs;   /* (song, then MIDI: appended, 0 in older ones; midi_ch2 ARP's and SFX's, midi_ok 3) */
 #define SA_PREFS_OLD 12u                                     /* (0.7's: no song) */
 typedef struct { uint32_t magic; uint16_t size, ver; sa_settings s; } sa_record;
 #define SA_SET_PER 2u                                        /* sets to an object (Overfall FM 0.6: two, a set's room
@@ -731,6 +731,7 @@ static void sa_prefs_save(void)
                                                               * Was in pad[2], CORE 1's: every start seemed THE DEMO's) */
         sa_pref.clock = sa_u.clock_ext;                      /* (1.0.2: was a pad byte, 0: INT) */
         sa_pref.play = sa_play_bits();                       /* (1.0.4: A/B and EVOLVE over power-off; was a pad) */
+        sa_pref.prog = sa_u.prog_tk;                         /* (PROG; 0, never set too: INSTR) */
         sa_pref.glue = (uint8_t)(sa_u.glue + 1u);            /* (GLUE + 1; 0: never set, SOFT) */
         sa_pref.midi_ok = 3;                                 /* (3: ARP's and SFX's too; 2: four channels; 0.8.6 .. 0.8.20 kept 1 with every channel OFF,
                                                               * saved at boot before the screen was up: not read) */
@@ -1561,6 +1562,7 @@ static void sa_fw_init(void)
     for (int k = 0; k < SA_PARTS; ++k) sa_u.midi_in[k] = (uint8_t)(sa_pref.midi_in[k] > 16 ? 0 : sa_pref.midi_in[k]);
     sv_ml_load(&sa_u, sa_pref.ml);                           /* MIDI LEARN's table, what is possible in it */
     sa_u.clock_ext = sa_pref.clock == 1;                     /* CLOCK as kept, INT by default */
+    sa_u.prog_tk = sa_pref.prog == 1;                        /* PROG as kept, INSTR by default */
     if (sa_pref.glue && sa_pref.glue <= SV_GLUES)            /* GLUE as kept, SOFT by default */
         sa_u.glue = (uint8_t)(sa_pref.glue - 1u);
     if (sa_pref.play & 0x80u) {                              /* (1.0.4) EVOLVE as it was at power-off */
@@ -2096,14 +2098,21 @@ static int sa_midi_in_note(uint32_t ch, uint32_t note, uint32_t vel)
 /* (0.7) Program Change: the channel's track takes that instrument of the list INSTRUMENT shows (KIND, MOOD); Bank Select
  * (0 or 32) the next 128. Noted here, done in the main loop (sa_midi_pc_poll): the last one wins */
 static uint8_t sa_midi_bank[16];
+static volatile uint8_t sa_midi_pt;                          /* (PROG TRACK: the number + 1; 0 none) */
 static volatile uint16_t sa_midi_pc[SA_SYNTHS];              /* (by part: the number + 1; 0 none) */
 static void sa_midi_in_pc(uint32_t ch, uint32_t n)
 {
+    if (sa_u.prog_tk) { sa_midi_pt = (uint8_t)((n & 127u) + 1u); return; }   /* (any channel) */
     int p = sa_midi_part(ch);
     if (p >= 0 && p < SA_SYNTHS) sa_midi_pc[p] = (uint16_t)(sa_midi_bank[ch & 15u] * 128u + (n & 127u) + 1u);
 }
 static void sa_midi_pc_poll(void)
 {
+    int tk = sa_midi_pt;
+    if (tk) {
+        sa_midi_pt = 0;
+        sv_program_track(&sa_u, tk - 1);
+    }
     for (int p = 0; p < SA_SYNTHS; ++p) {
         int n = sa_midi_pc[p];
         if (!n) continue;
@@ -2477,7 +2486,7 @@ static void sa_frame(void)
             memcmp(sa_u.midi_in, sa_pref.midi_in, sizeof sa_pref.midi_in) || memcmp(sa_u.ml, sa_pref.ml, sizeof sa_pref.ml) ||
             sa_g.snap != (sa_pref.snap == 1) ||
             sa_u.clock_ext != (sa_pref.clock == 1) || sa_play_bits() != sa_pref.play || sa_demo_byte() != sa_pref.demo ||
-            sa_u.glue + 1u != sa_pref.glue)
+            sa_u.glue + 1u != sa_pref.glue || sa_u.prog_tk != sa_pref.prog)
             sa_prefs_save();
         uint32_t sig = sv_hashb(2166136261u, &sa_g.s, sizeof sa_g.s) | 1u;
         if (sa_u.started && sig != sa_last_sig && sa_set_write(SV_LAST, &sa_g.s)) {   /* (not power-on's own groove, on

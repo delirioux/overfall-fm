@@ -53,7 +53,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 
 ### 0.9: workflow
 
-- **PROG** on the MIDI page: the keyboard's program buttons pick the INSTRUMENT, or the TRACK
+- ~~**PROG** on the MIDI page: the keyboard's program buttons pick the INSTRUMENT, or the TRACK~~ (done)
 - **REC's settings:** quantise, length, the count-in
 - Perhaps an LFO a track, as Overfall's
 

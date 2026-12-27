@@ -155,6 +155,7 @@ typedef struct {
     volatile uint8_t ml_last[ML_N], ml_state;
     volatile uint16_t ml_pend, ml_press, ml_heard;
     int ml_sel;                           /* MENU > MIDI: the one shown, -1 none */
+    uint8_t prog_tk;                      /* (0.9) PROG: MIDI's program buttons pick 0 the INSTRUMENT, 1 the TRACK (kept) */
     uint8_t glue;                         /* MASTER's GLUE, the mix's compressor: SV_GLUE_* (kept with the preferences) */
     int mixmute;                          /* GLO's page: 0 VOLUME, 1 MUTE, 2 SOLO, 3 STYLE, 4 LIVE, 5 SONG, 6 MASTER (GLO turns them);
                                            * (Overfall FM: 6, STYLE MIX, gone) */
@@ -300,6 +301,7 @@ void sv_ml_load(sa_ui *u, const sv_ml *t);
 void sv_ml_drop(sa_ui *u, int part, int eng);
 void sv_ml_bind(sa_ui *u, int cc, int v);
 void sv_ml_turn(sa_ui *u, const sv_ml *m, int v);
+void sv_program_track(sa_ui *u, int n);           /* (PROG TRACK) MIDI's Program Change: HOME's track n */
 void sv_program(sa_ui *u, int part, int n);       /* MIDI's Program Change: number n of the track's INSTRUMENT list */
 float sv_px_preset(int sound, int i);              /* (the glue) a sound's parameter i as made (sa_px.h) */
 #endif

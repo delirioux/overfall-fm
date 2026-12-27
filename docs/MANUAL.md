@@ -215,6 +215,9 @@ The program buttons of your keyboard (Program Change) pick the instrument of the
 first in the list on the INSTRUMENT page. Set KIND there, BRASS say, and the buttons are the brass. Bank Select reaches
 past the first 128.
 
+Would you rather have them pick the track? MIDI, PRESETS to the last row, KEYBOARD: KNOB 1 is PROG. On TRACK the first
+button is the first track on HOME, on any channel. It works on HOME and on a track's own pages.
+
 **A channel for a track.** HOME held, then HOME twice: MIDI. PRESETS picks the track.
 
 - **KNOB 1, OUT:** the channel the track sends on. Out of the box LEAD 1, CHORDS 2, BASS 3, ARP 4, SFX 5, DRUMS 10.
