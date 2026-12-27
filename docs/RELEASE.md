@@ -14,7 +14,6 @@
   (bowed), TORNADO (it swirls), CREAMY SAW (thick, a long glide), SMOOTH OPERATOR (pure and round), FUNK LEAD (a snappy
   wah), RUBBER (bends up into the note), SCREECH (harsh), OCARINA (breath, a chiff), TROMBONE (its slide), ENGLISH HORN,
   BASSOON (a dry reed), SAXOPHONE (breath and growl), OBOE (thin, piercing).
-- **Texts that show whole:** the MIXER's track names, a page's title beside a badge, and sound names in the slim rows.
 
 # Overfall FM 0.7.8
 
