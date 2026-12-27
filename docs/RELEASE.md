@@ -1,3 +1,9 @@
+# Overfall FM, next
+
+- **Saved sessions no longer undo each other.** From 0.7 to 0.8.1 a session was a little longer than its room in the
+  flash, so saving one could lose another, without a word. Sessions you still have load as before, and are safe from the
+  first save after this update. One saved with this version cannot be read by an older one.
+
 # Overfall FM 0.8.1
 
 - **PROG:** your keyboard's program buttons can pick the track too, not only its instrument. On the MIDI page, the last

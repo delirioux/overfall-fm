@@ -33,6 +33,11 @@ if command -v node >/dev/null; then
     ${OT}_old_stock -DOLD '-DSA_ID_SHORT="FM-1_016"'
     node tests/sa_ota_id_test.mjs build/host/sa_ota_id build/host/sa_ota_id_old
 fi
+# (0.8.2) the sessions on the emulator's flash: none touches another, 0.8.1's stay readable
+cc -O2 -ffp-contract=off -std=gnu99 -w -DFELUCCA_SLICE=0 '-DFELUCCA_VERSION="test"' -Ibuild/gen -Ifirmware/src \
+   -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -o build/host/sa_sess_test tests/sa_sess_test.c \
+   firmware/src/sa_layer.c -lm
+build/host/sa_sess_test
 # (Overfall FM) no direct call from the flash into RAM code (only CI links: the linker would stop there)
 python3 tests/sa_flashcall_test.py
 sh tests/sa_ui_test.sh build/sa_ui

@@ -591,10 +591,15 @@ static void sa_sets_scan(void)
 #define SA_SS_COPY 0x3000u                                   /* (three sectors) */
 #define SA_SS_MAGIC 0x3153464Fu                              /* "OFS1" */
 #define SA_SS_DATA 64u
+/* (0.8.2) From 0.7 to 0.8.1 a session was longer than its copy's 12 KB: its last 44 bytes over the start of the next copy,
+ * so a save could undo another session. Now ("OFS2") its zeros are packed and it never leaves its room. Its header stands
+ * 64 bytes on: the start is left to the end of an older session just before it, put back after the erase */
+#define SA_SS_MAGIC2 0x3253464Fu                             /* "OFS2" */
+#define SA_SS_HDR2 64u
+#define SA_SS_DATA2 128u
 typedef struct { uint32_t magic, seq, len, crc; uint16_t ssz, nsets; uint8_t bpm, key, scale, style; uint32_t pad[8]; } sa_ss_hdr;
 static uint32_t sa_ss_off(int k, int c) { return SA_SS_BASE + (uint32_t)(k * 2 + c) * SA_SS_COPY; }
 static uint32_t sa_ss_len_of(uint32_t ssz) { return (uint32_t)(sizeof(sv_song) + SV_SETS + (SV_SETS + 1) * ssz); }
-static uint32_t sa_ss_len(void) { return sa_ss_len_of(sizeof(sa_settings)); }
 #define SA_SS_OLDSZ 1140u                                    /* (0.2 before SOUND's edits: the grooves without them, read) */
 static bool sa_song_resume;                                  /* (Overfall FM) the CHAIN was on at power-off */
 static uint8_t sa_demo_resume;                               /* (Overfall FM) THE DEMO was on at power-off: its part + 1 */
@@ -603,17 +608,107 @@ static uint8_t sa_demo_byte(void);
 static int8_t sa_ss_copy[SV_SESS];                           /* the newer whole copy (-1: none) */
 static uint32_t sa_ss_seq[SV_SESS];
 static int sa_ss_wait = -1;                                  /* a SAVE while playing: written once stopped */
+#if FELUCCA_FLASH
+/* packed: a byte 1..127: as many bytes follow as they are; 128 + n: n + 1 zeros. off 0: only counted */
+typedef struct { uint32_t off, n, crc; uint8_t lit[128]; uint8_t nl, bad; uint32_t z; } sa_ss_pk;
+static void sa_ss_out(sa_ss_pk *w, const uint8_t *b, uint32_t n)
+{
+    if (w->off && !w->bad && st_prog(w->off + w->n, b, n)) w->bad = 1;
+    w->crc = st_crc32_add(w->crc, b, n);
+    w->n += n;
+}
+static void sa_ss_lit(sa_ss_pk *w)
+{
+    if (!w->nl) return;
+    w->lit[0] = w->nl;
+    sa_ss_out(w, w->lit, 1u + w->nl);
+    w->nl = 0;
+}
+static void sa_ss_zeros(sa_ss_pk *w)                         /* (one or two in a row stay among the others) */
+{
+    if (w->z > 2u) {
+        sa_ss_lit(w);
+        while (w->z) {
+            uint32_t n = w->z > 128u ? 128u : w->z;
+            uint8_t b = (uint8_t)(127u + n);
+            sa_ss_out(w, &b, 1);
+            w->z -= n;
+        }
+        return;
+    }
+    for (; w->z; --w->z) {
+        w->lit[1 + w->nl++] = 0;
+        if (w->nl == 127) sa_ss_lit(w);
+    }
+}
+static void sa_ss_put(sa_ss_pk *w, const void *p, uint32_t n)
+{
+    for (const uint8_t *b = p; n--; ++b) {
+        if (!*b) { w->z++; continue; }
+        sa_ss_zeros(w);
+        w->lit[1 + w->nl++] = *b;
+        if (w->nl == 127) sa_ss_lit(w);
+    }
+}
+static void sa_ss_pack(sa_ss_pk *w, uint32_t off)            /* the session as it is now */
+{
+    memset(w, 0, sizeof *w);
+    w->off = off;
+    w->crc = 0xFFFFFFFFu;
+    sa_ss_put(w, &sa_u.song, sizeof(sv_song));
+    sa_ss_put(w, sa_bank_ok, SV_SETS);
+    sa_ss_put(w, &sa_g.s, sizeof(sa_settings));
+    sa_ss_put(w, sa_bank, SV_SETS * sizeof(sa_settings));
+    sa_ss_zeros(w);
+    sa_ss_lit(w);
+}
+typedef struct { uint32_t off, end; uint8_t w[64], n, i, run, zero, packed; } sa_ss_rd;
+static bool sa_ss_byte(sa_ss_rd *r, uint8_t *b)
+{
+    if (r->i == r->n) {
+        uint32_t n = r->end - r->off;
+        if (!n) return false;
+        if (n > sizeof r->w) n = sizeof r->w;
+        if (st_read(r->off, r->w, n)) return false;
+        r->off += n;
+        r->n = (uint8_t)n;
+        r->i = 0;
+    }
+    *b = r->w[r->i++];
+    return true;
+}
+static bool sa_ss_get(sa_ss_rd *r, void *p, uint32_t n)
+{
+    for (uint8_t *b = p; n--; ++b) {
+        if (r->packed && !r->run) {
+            uint8_t t;
+            if (!sa_ss_byte(r, &t) || !t) return false;
+            r->zero = t > 127;
+            r->run = (uint8_t)(r->zero ? t - 127 : t);
+        }
+        if (r->packed) r->run--;
+        if (r->packed && r->zero) *b = 0;
+        else if (!sa_ss_byte(r, b)) return false;
+    }
+    return true;
+}
+#endif
 static bool sa_ss_check(int k, int c, sa_ss_hdr *h)         /* (its header, then its CRC through a short window) */
 {
 #if FELUCCA_FLASH
     uint8_t w[256];
-    uint32_t off = sa_ss_off(k, c), n, crc = 0xFFFFFFFFu;
-    if (!flash_ok || st_read(off, h, sizeof *h) || h->magic != SA_SS_MAGIC || h->ssz < SA_SS_OLDSZ ||
-        h->ssz > sizeof(sa_settings) || h->len != sa_ss_len_of(h->ssz) || h->nsets != SV_SETS)
-        return false;
+    uint32_t off = sa_ss_off(k, c), n, crc = 0xFFFFFFFFu, data = SA_SS_DATA2;
+    if (!flash_ok || st_read(off + SA_SS_HDR2, h, sizeof *h)) return false;
+    if (h->magic == SA_SS_MAGIC2) {
+        if (h->len > SA_SS_COPY - SA_SS_DATA2) return false;
+    } else {
+        data = SA_SS_DATA;
+        if (st_read(off, h, sizeof *h) || h->magic != SA_SS_MAGIC || h->len != sa_ss_len_of(h->ssz)) return false;
+    }
+    if (h->ssz < SA_SS_OLDSZ || h->ssz > sizeof(sa_settings) || h->nsets != SV_SETS) return false;
     for (uint32_t i = 0; i < h->len; i += n) {
         n = h->len - i > sizeof w ? (uint32_t)sizeof w : h->len - i;
-        if (st_read(off + SA_SS_DATA + i, w, n)) return false;
+        if (st_read(off + data + i, w, n)) return false;
         crc = st_crc32_add(crc, w, n);
     }
     return ~crc == h->crc;
@@ -642,24 +737,28 @@ static bool sa_ss_save(int k)                                /* (stopped) */
 #if FELUCCA_FLASH
     if (k < 0 || k >= SV_SESS || !flash_ok) return false;
     int c = sa_ss_copy[k] == 0 ? 1 : 0;                      /* (the other copy than the whole one) */
-    uint32_t off = sa_ss_off(k, c), o = off + SA_SS_DATA;
+    uint32_t off = sa_ss_off(k, c), tail = 0;
     static sa_ss_hdr h;
-    memset(&h, 0, sizeof h);
-    uint32_t crc = 0xFFFFFFFFu;
-    crc = st_crc32_add(crc, &sa_u.song, sizeof(sv_song));
-    crc = st_crc32_add(crc, sa_bank_ok, SV_SETS);
-    crc = st_crc32_add(crc, &sa_g.s, sizeof(sa_settings));
-    crc = st_crc32_add(crc, sa_bank, SV_SETS * sizeof(sa_settings));
-    for (uint32_t s = 0; s < SA_SS_COPY; s += 0x1000u)
+    static sa_ss_pk w;
+    uint8_t end[SA_SS_HDR2];
+    sa_ss_pack(&w, 0);                                       /* (counted first: too long, nothing touched) */
+    if (w.n > SA_SS_COPY - SA_SS_DATA2) return false;
+    int at = k * 2 + c - 1;                                  /* the copy before this one, 0.7's or 0.8's: its end is here */
+    if (at >= 0 && sa_ss_check(at / 2, at & 1, &h) && h.magic == SA_SS_MAGIC && h.len + SA_SS_DATA > SA_SS_COPY) {
+        tail = h.len + SA_SS_DATA - SA_SS_COPY;
+        if (tail > sizeof end || st_read(off, end, tail)) return false;
+    }
+    for (uint32_t s = 0; s < SA_SS_COPY; s += 0x1000u) {
         if (st_erase(off + s)) return false;
-    if (st_prog(o, &sa_u.song, sizeof(sv_song)) || st_prog(o + sizeof(sv_song), sa_bank_ok, SV_SETS) ||
-        st_prog(o + sizeof(sv_song) + SV_SETS, &sa_g.s, sizeof(sa_settings)) ||
-        st_prog(o + sizeof(sv_song) + SV_SETS + sizeof(sa_settings), sa_bank, SV_SETS * sizeof(sa_settings)))
-        return false;
-    h.magic = SA_SS_MAGIC; h.seq = sa_ss_seq[k] + 1u; h.len = sa_ss_len(); h.crc = ~crc;
+        if (!s && tail && st_prog(off, end, tail)) return false;
+    }
+    sa_ss_pack(&w, off + SA_SS_DATA2);
+    if (w.bad) return false;
+    memset(&h, 0, sizeof h);
+    h.magic = SA_SS_MAGIC2; h.seq = sa_ss_seq[k] + 1u; h.len = w.n; h.crc = ~w.crc;
     h.ssz = sizeof(sa_settings); h.nsets = SV_SETS;
     h.bpm = sa_g.s.bpm; h.key = sa_g.s.harm.key; h.scale = sa_g.s.harm.scale; h.style = sa_g.s.style;
-    if (st_prog(off, &h, sizeof h)) return false;            /* (the header last: until then the other copy counts) */
+    if (st_prog(off + SA_SS_HDR2, &h, sizeof h)) return false;   /* (the header last: until then the other copy counts) */
     sa_ss_scan();
     return sa_ss_copy[k] == c;
 #else
@@ -672,15 +771,18 @@ static bool sa_ss_load(int k)                                /* (the band stoppe
 #if FELUCCA_FLASH
     sa_ss_hdr h;
     if (k < 0 || k >= SV_SESS || sa_ss_copy[k] < 0 || !sa_ss_check(k, sa_ss_copy[k], &h)) return false;
-    uint32_t o = sa_ss_off(k, sa_ss_copy[k]) + SA_SS_DATA, z = h.ssz;   /* (an older session's grooves shorter: each
-                                                              * read as it was, what came after it its default) */
-    if (st_read(o, &sa_u.song, sizeof(sv_song)) || st_read(o + sizeof(sv_song), sa_bank_ok, SV_SETS))
-        return false;
-    o += sizeof(sv_song) + SV_SETS;
-    for (int j = -1; j < SV_SETS; ++j, o += z) {
+    uint32_t z = h.ssz;                                      /* (an older session's grooves shorter: each read as it was,
+                                                              * what came after it its default) */
+    static sa_ss_rd r;
+    memset(&r, 0, sizeof r);
+    r.packed = h.magic == SA_SS_MAGIC2;
+    r.off = sa_ss_off(k, sa_ss_copy[k]) + (r.packed ? SA_SS_DATA2 : SA_SS_DATA);
+    r.end = r.off + h.len;
+    if (!sa_ss_get(&r, &sa_u.song, sizeof(sv_song)) || !sa_ss_get(&r, sa_bank_ok, SV_SETS)) return false;
+    for (int j = -1; j < SV_SETS; ++j) {
         sa_settings *d = j < 0 ? &sa_next : &sa_bank[j];
         if (z < sizeof(sa_settings)) memset((uint8_t *)d + z, 0, sizeof(sa_settings) - z);
-        if (st_read(o, d, z)) return false;
+        if (!sa_ss_get(&r, d, z)) return false;
     }
     for (int j = 0; j < SV_SETS; ++j) {
         if (sa_bank_ok[j]) sa_settings_fix(&sa_bank[j]);
