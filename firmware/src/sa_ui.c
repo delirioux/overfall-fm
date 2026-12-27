@@ -950,7 +950,10 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         if (u->menu2) {                            /* MIDI: the track picked (PRESETS): KNOB 1 the channel it sends on,
                                                     * KNOB 2 the one that always plays it */
             int p = SV_TK_PART[sv_clampi(u->midi_pick, 0, SA_TRACKS - 1)];
-            for (int i = 0; i < 2; ++i) {
+            if (u->midi_pick == SA_TRACKS) {       /* (0.9) KEYBOARD, the last row: PROG, what its program buttons pick */
+                sv_card_txt(&c[0], "PROG", u->prog_tk ? "TRACK" : "INSTR", -1, false);
+                sv_card_off(&c[1]);
+            } else for (int i = 0; i < 2; ++i) {
                 int ch = i ? u->midi_in[p] : u->midi_ch[p];
                 char a[8] = "CH ";
                 if (ch) sv_fmt_int(a + 3, ch);
@@ -1650,29 +1653,39 @@ static void sv_panel_sets(sa_ui *u)
  * when it is); PRESETS picks, KNOB 1 the channel, OFF: it sends nothing */
 static void sv_panel_midi(sa_ui *u)
 {
-    int k = sv_clampi(u->midi_pick, 0, SA_TRACKS - 1);
+    int k = sv_clampi(u->midi_pick, 0, SA_TRACKS);
     uint16_t raise = ux_mix(T_SURF, T_TEXT, 10);
     for (int t = 0; t < SA_TRACKS; ++t) {
-        int32_t y = 3 + t * 16, ch = u->midi_ch[SV_TK_PART[t]];
+        int32_t y = 2 + t * 14, ch = u->midi_ch[SV_TK_PART[t]];
         bool lit = t == k, in = sa_track_in(u->g, t);
         uint16_t bg = lit ? raise : T_SURF;
         char a[8] = "CH ";
-        if (lit) cv_rrect(6, y - 1, 228, 15, 3, raise, T_SURF);
-        cv_rect(10, y + 2, 3, 10, lit ? T_ACCENT : T_DIM);
-        cv_free_text(18, y, &AF_M, sv_vname(u, SV_TK_VIEW[t]), lit ? T_TEXT : in ? T_MID : T_DIM, bg, 84);
+        if (lit) cv_rrect(6, y - 1, 228, 14, 3, raise, T_SURF);
+        cv_rect(10, y + 1, 3, 10, lit ? T_ACCENT : T_DIM);
+        cv_free_text(18, y - 3, &AF_M, sv_vname(u, SV_TK_VIEW[t]), lit ? T_TEXT : in ? T_MID : T_DIM, bg, 84);
         for (int i = 0; i < 2; ++i) {              /* OUT, then IN */
             int n = i ? u->midi_in[SV_TK_PART[t]] : ch;
             sv_cpy(a, i ? "IN " : "OUT ", sizeof a);
             if (n) sv_fmt_int(a + (i ? 3 : 4), n);
             else sv_cat(a, i ? "ANY" : "OFF", sizeof a);
-            cv_text_r(i ? 226 : 164, y + 2, &AF_M, a, !n ? T_DIM : lit ? T_ACCENT : in ? T_THEME : T_DIM, bg);
+            cv_text_r(i ? 226 : 164, y - 3, &AF_M, a, !n ? T_DIM : lit ? T_ACCENT : in ? T_THEME : T_DIM, bg);
         }
+    }
+    {   /* (0.9) KEYBOARD: what its program buttons pick */
+        int32_t y = 2 + SA_TRACKS * 14;
+        bool lit = k == SA_TRACKS;
+        uint16_t bg = lit ? raise : T_SURF;
+        if (lit) cv_rrect(6, y - 1, 228, 14, 3, raise, T_SURF);
+        cv_rect(10, y + 1, 3, 10, lit ? T_ACCENT : T_DIM);
+        cv_free_text(18, y - 3, &AF_M, "KEYBOARD", lit ? T_TEXT : T_MID, bg, 84);
+        cv_text_r(226, y - 3, &AF_M, u->prog_tk ? "PROG TRACK" : "PROG INSTR", lit ? T_ACCENT : T_THEME, bg);
     }
     if (u->ml_sel >= 0 && u->ml_sel < sv_ml_count(u)) {
         char t[40];
         sv_ml_text(u, u->ml_sel, t, sizeof t);
         sv_label(10, 104, t, T_ACCENT);
-    } else sv_label(10, 104, "IN ANY: PLAYS WHILE PICKED", T_DIM);
+    } else if (k == SA_TRACKS) sv_label(10, 104, u->prog_tk ? "ITS PROGRAM BUTTONS: A TRACK" : "ITS PROGRAM BUTTONS: AN INSTRUMENT", T_DIM);
+    else sv_label(10, 104, "IN ANY: PLAYS WHILE PICKED", T_DIM);
 }
 
 static void sv_panel_sessions(sa_ui *u)         /* (Overfall FM, as Overfall's MENU > SESSIONS) a row each */
@@ -4139,6 +4152,14 @@ static bool sv_un_take(sa_ui *u, sa_settings *n)
 
 /* (0.7) MIDI's Program Change: part's track takes number n of the INSTRUMENT page's list (its KIND and MOOD), without the
  * near twins a track happens to have: a number stays the same instrument. A bank past the list: its first 128 */
+/* (0.9) PROG TRACK: MIDI's program n picks HOME's track n (0 the first), as PRESETS turned there; past the last: nothing.
+ * On HOME and a track's own pages; elsewhere PRESETS means something else */
+void sv_program_track(sa_ui *u, int n)
+{
+    if (n < 0 || n + 1 >= sv_nrows(u) || sv_add_on(u)) return;
+    int at = u->page == SV_PG_MAIN ? u->hsel : u->page == SV_PG_LAYER ? sv_ord_of(u, u->view) : -1;
+    if (at >= 0 && at != n + 1) sv_knob(u, SV_K_PRESETS, n + 1 - at);
+}
 void sv_program(sa_ui *u, int part, int n)
 {
     uint16_t a[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
@@ -4212,7 +4233,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         int nr = sv_nrows(u);
         if (sv_add_on(u)) { sv_tk_next(u, d); return; }   /* (Overfall FM) ADD TRACK: PRESETS picks too */
         if (u->page == SV_PG_MENU && u->menu2 && !u->menu3) {   /* (Overfall FM) MIDI OUT: PRESETS picks the track */
-            u->midi_pick = sv_clampi(u->midi_pick + d, 0, SA_TRACKS - 1);
+            u->midi_pick = sv_clampi(u->midi_pick + d, 0, SA_TRACKS);   /* (the last: KEYBOARD) */
             u->force = true;
             return;
         }
@@ -4474,7 +4495,10 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             return;
         }
         if (u->menu2) {                            /* (Overfall FM) KNOB 1: the picked track's channel */
-            if (i == 0) {
+            if (i == 0 && u->midi_pick == SA_TRACKS) {   /* (0.9) KEYBOARD: PROG */
+                u->prog_tk = d > 0;
+                u->changed = true;
+            } else if (i == 0) {
                 uint8_t *ch = &u->midi_ch[SV_TK_PART[sv_clampi(u->midi_pick, 0, SA_TRACKS - 1)]];
                 *ch = (uint8_t)sv_clampi(*ch + d, 0, 16);
                 u->changed = true;

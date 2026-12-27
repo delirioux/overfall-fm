@@ -1735,6 +1735,31 @@ int main(int argc, char **argv)
     press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MENU && ui.menu2 && ui.midi_ch[0] == 1 && ui.midi_ch[3] == 10, "MENU, HOME: MIDI OUT, LEAD on 1, DRUMS on 10");
     CHECK(ui.midi_ch[SA_PART_ARP] == 4 && ui.midi_ch[SA_PART_SFX] == 5, "ARP on 4, SFX on 5");
+    {   /* (0.9) PROG, on the row under the tracks */
+        sv_program_track(&ui, 0);
+        CHECK(ui.page == SV_PG_MENU, "PROG TRACK in MENU: nothing");
+        sv_knob(&ui, SV_K_PRESETS, 9);
+        CHECK(ui.midi_pick == SA_TRACKS && !ui.prog_tk, "MIDI: past the tracks, KEYBOARD: PROG INSTR");
+        uint8_t o0 = ui.midi_ch[SA_PART_SFX], i0 = ui.midi_in[SA_PART_SFX];
+        sv_knob(&ui, SV_K2, 1);
+        sv_knob(&ui, SV_K1, 1);
+        CHECK(ui.prog_tk == 1 && ui.midi_ch[SA_PART_SFX] == o0 && ui.midi_in[SA_PART_SFX] == i0, "PROG TRACK, SFX's channels as they were");
+        ui.msg_ms = 0;
+        ui.force = true;
+        shot("20t_menu_keyboard");
+        static sa_ui was;
+        was = ui;
+        ui.page = SV_PG_MAIN;
+        ui.menu2 = false;
+        ui.hsel = 0;
+        sv_program_track(&ui, 1);
+        CHECK(ui.page == SV_PG_MAIN && ui.hsel == 2, "PROG TRACK 2 on HOME: its row (%d)", ui.hsel);
+        sv_program_track(&ui, 100);
+        CHECK(ui.hsel == 2, "past the last track: nothing (%d)", ui.hsel);
+        ui = was;
+        sv_knob(&ui, SV_K1, -1);
+        CHECK(!ui.prog_tk, "PROG INSTR again");
+    }
     sv_knob(&ui, SV_K_PRESETS, -9);
     sv_knob(&ui, SV_K_PRESETS, 1);                 /* (DRUMS BASS CHORDS LEAD ARP SFX: BASS) */
     CHECK(ui.page == SV_PG_MENU && ui.menu2 && ui.midi_pick == SA_TK_BASS, "MIDI OUT: PRESETS picks BASS");
