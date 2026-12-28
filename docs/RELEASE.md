@@ -1,5 +1,8 @@
 # Overfall FM, next
 
+- **REC has settings,** on a page of its own after MIDI (HOME held, then HOME). QUANT: 1/16, 1/8, 1/4. COUNT: off, one bar or
+  two. STOP: by hand, or by itself after 1, 2 or 4 times round the bar. TAKE: NEW empties the bar first, ADD goes on top. As
+  it comes, REC does what it always did.
 - **See the notes:** while it plays, a track shows which notes, not only its steps: higher ones higher, long ones long, the
   ones sounding lit and named (F4 A4 C5). On HOME, small on every track, larger on the one picked; across the whole panel on
   its TRACK page. DRUMS keep a row a drum.

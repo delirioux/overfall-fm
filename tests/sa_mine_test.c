@@ -138,6 +138,13 @@ int main(void)
     CHECK(!st_save(OBJ_UPFM6, junk, sizeof junk), "junk in");
     boot(false);
     for (int i = 0; i < SV_MINE; ++i) CHECK(!sv_mine[i].used, "another's bytes: place %d empty", i + 1);
+    /* MENU > REC, kept in the preferences */
+    sa_g.rec_q = 2; sa_g.rec_cnt = 1; sa_g.rec_stop = 3; sa_g.rec_add = 1;
+    uint8_t rb = sa_rec_byte();
+    sa_prefs_save();
+    memset(&sa_pref, 0, sizeof sa_pref);
+    sa_prefs_load();
+    CHECK(sa_pref.rec == rb && (rb & 3) == 2 && (rb >> 2 & 3) == 1 && (rb >> 4 & 3) == 3 && rb >> 6 == 1, "REC's settings kept (%02X)", sa_pref.rec);
     if (!fails) puts("sa_mine_test: all passed");
     return fails != 0;
 }

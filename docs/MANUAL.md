@@ -36,7 +36,7 @@ starts as HOUSE), and press **ENV** to add your first track.
 
 | Button | Tap | Hold |
 | --- | --- | --- |
-| **HOME** | back to the tracks | the start page; then HOME again: MENU, MIDI, SYSTEM, DIAG |
+| **HOME** | back to the tracks | the start page; then HOME again: MENU, MIDI, REC, SYSTEM, DIAG |
 | **PRESETS** (turn) | the next track | |
 | **SELECT** (turn) | the tempo, from any page | |
 | **FX** | opens the track picked; on a track: its next page | on a track's row: delete it (SEQ within two seconds) |
@@ -160,7 +160,12 @@ The last SCL page, CHORD, makes the chords richer: TRIADS, 7THS or 9THS.
 **Play along.** Pick a track and play. While a melodic track is picked, the notes of the chord playing are half lit.
 While DRUMS is picked, the keys of each drum light up as it hits: any of them plays that drum, whatever the octave.
 
-**REC** records into the track picked: a bar's count-in, then bar after bar until you press REC again.
+**REC** records into the track picked: a bar's count-in, then round and round the bar until you press REC again.
+
+Its settings are on the REC page (HOME held, then HOME until REC). QUANT puts what you play on the nearest 1/16, 1/8 or 1/4;
+it holds for CATCH too. COUNT is the count-in: off, one bar or two. STOP ends the take by itself after 1, 2 or 4 times round
+the bar. TAKE: NEW empties the bar before it records, ADD puts your notes on top of what is there: build a bar up take by
+take. On a line, a step has one note: a new one takes the old one's place.
 
 **CATCH** is for when you forgot to press REC. Play along with the groove, and when something good comes by, hold
 **SAVE**: the last bar you played goes into the track. A line takes the place of the old one; drums are added to the beat.

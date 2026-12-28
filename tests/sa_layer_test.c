@@ -450,6 +450,39 @@ int main(void)
         sa_play(&g, false);
     }
 
+    /* (0.9) MENU > REC: COUNT (which bar it starts on), STOP, QUANT, TAKE; all at 0: as before */
+    for (int cnt = 0; cnt < 3; ++cnt) for (int play = 0; play < 2; ++play) for (int stop = 0; stop < 4; ++stop) for (int add = 0; add < 2; ++add) {
+        sa_init(&g, SR);
+        sa_set_sound(&g, snd, 0);
+        if (play) { sa_play(&g, true); run_bars(&g, 2); while (g.tick < 40) sa_process(&g, 32); }
+        g.rec_cnt = (uint8_t)cnt; g.rec_stop = (uint8_t)stop; g.rec_add = (uint8_t)add; g.rec_q = 1;
+        uint16_t was = g.s.code[SA_L_DRUM0].hits;
+        int b0 = play ? g.bar : -1, want = b0 + 1 + (cnt == 1 ? 0 : cnt == 0 ? !play : 1 + !play), len = stop == 3 ? 4 : stop;
+        sa_rec(&g, SA_L_DRUM0, true);
+        for (int i = 0; i < 90000 && g.rec_state != SA_REC_ON; ++i) sa_process(&g, 32);
+        CHECK(g.rec_state == SA_REC_ON && g.bar == want, "REC: COUNT %d, playing %d: records from bar %d, not %d", cnt, play, g.bar, want);
+        while (g.tick < 3 * SA_TPS + 1) sa_process(&g, 32);
+        sa_rec_note(&g, SA_L_DRUM0, 60, 100, true);              /* (on step 3, QUANT 1/8: step 4) */
+        uint16_t h = g.s.code[SA_L_DRUM0].hits;
+        CHECK((h & 0x10) && !(h & 8 & ~was) && (add ? (h & was) == was : h == 0x10), "REC: QUANT 1/8, TAKE %d (%04X on %04X)", add, h, was);
+        int s0 = g.bar;
+        for (int i = 0; i < 300000 && g.rec_state == SA_REC_ON && g.bar < s0 + 6; ++i) sa_process(&g, 32);
+        CHECK(stop ? g.rec_state == SA_REC_OFF && g.bar == s0 + len : g.rec_state == SA_REC_ON, "REC: STOP %d: bar %d from %d", stop, g.bar, s0);
+        CHECK(g.s.code[SA_L_DRUM0].hits == h, "REC: over, the take as it was");
+    }
+    {   /* a key held when STOP ends it: to the bar's end; 1/4: onto the beat, round the bar's end */
+        sa_init(&g, SR);
+        sa_set_sound(&g, snd, 0);
+        g.rec_cnt = 1; g.rec_stop = 1; g.rec_q = 2;
+        sa_rec(&g, SA_L_LEAD, true);
+        while (g.rec_state != SA_REC_ON) sa_process(&g, 32);
+        while (g.tick < 11 * SA_TPS) sa_process(&g, 32);
+        sa_rec_note(&g, SA_L_LEAD, g.s.harm.key + 60, 100, true);
+        while (g.rec_state == SA_REC_ON) sa_process(&g, 32);
+        CHECK(g.s.code[SA_L_LEAD].sn[12] == 60 && g.s.code[SA_L_LEAD].sl[12] == 4 && g.ed[SA_L_LEAD].sl[12] == 4, "REC: held to the end (%d, %d long)",
+              g.s.code[SA_L_LEAD].sn[12], g.s.code[SA_L_LEAD].sl[12]);
+        CHECK(g.rec_step[SA_L_LEAD][g.s.harm.key + 60] == -1, "REC: let go of");
+    }
     /* CATCH: a line played along with REC off, the last whole bar of it into its track; the bar just begun not taken */
     for (int k = 0; k < 2; ++k) {
         sa_init(&g, SR);
