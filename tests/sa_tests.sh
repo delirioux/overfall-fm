@@ -34,6 +34,7 @@ if command -v node >/dev/null; then
     node tests/sa_ota_id_test.mjs build/host/sa_ota_id build/host/sa_ota_id_old
 fi
 # (0.8.2) the sessions on the emulator's flash: none touches another, 0.8.1's stay readable
+[ -f build/gen/felucca_tables.h ] || python3 -c "import sys; sys.argv=['x']; sys.path.insert(0,'tools'); import build; build.generate()"
 cc -O2 -ffp-contract=off -std=gnu99 -w -DFELUCCA_SLICE=0 '-DFELUCCA_VERSION="test"' -Ibuild/gen -Ifirmware/src \
    -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -o build/host/sa_sess_test tests/sa_sess_test.c \
    firmware/src/sa_layer.c -lm
