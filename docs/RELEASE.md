@@ -1,3 +1,9 @@
+# Overfall FM, next
+
+- **LFO:** one on every track but DRUMS, its own page after GATE. TO: CUTOFF, LEVEL or PITCH; RATE in time with the groove,
+  4 bars to 1/16; DEPTH; SHAPE: sine, triangle, saw up, saw down, square, random. OFF until you pick something. PITCH goes
+  a semitone each way, on SFX an octave; not on ARP, whose notes are too short for it.
+
 # Overfall FM 0.8.2
 
 - **Saved sessions no longer undo each other.** From 0.7 to 0.8.1 a session was a little longer than its room in the

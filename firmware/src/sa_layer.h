@@ -231,7 +231,12 @@ typedef struct {
     uint8_t dk[11];
     uint8_t glide[SA_SYNTHS], gpad;                 /* (0.7) GLIDE by part, LEAD CHORD BASS: 0 OFF, 1..100 (one note at a
                                                      * time, sliding: up to a second); a shorter set: 0 */
+    struct { uint8_t to, rate, depth, shape; } lfo[5];   /* (0.9) the LFO by slot, LEAD CHORD BASS ARP SFX (sa_lfo_slot): SA_LF_*,
+                                                     * SA_LFR_*, 0..100, SA_LFS_*; a shorter set: 0, OFF */
 } sa_settings;
+enum { SA_LF_OFF, SA_LF_CUT, SA_LF_LEVEL, SA_LF_PITCH, SA_LFS };
+enum { SA_LFS_SINE, SA_LFS_TRI, SA_LFS_UP, SA_LFS_DOWN, SA_LFS_SQUARE, SA_LFS_RANDOM, SA_LFSS };
+#define SA_LFRS 8                                   /* 4 BARS 2 BARS 1 BAR 1/2 1/4 1/8 1/8T 1/16 */
 static inline int sa_dk(const sa_settings *s, int r, int w) { int n = r * 3 + w; return (((s->dk[n >> 1] >> ((n & 1) * 4)) & 15) ^ 8) - 8; }
 static inline void sa_dk_set(sa_settings *s, int r, int w, int v)
 {
@@ -577,6 +582,12 @@ void sa_step_turn(sa_groove *g, int layer, int step, int d);  /* EDIT's NOTE kno
                                                                * else the layer's root), a note moves d steps of the
                                                                * scale; a chord layer's step: the chord on or off */
 void sa_pat_label(const sa_code *c, char *out, int max);       /* "MY STEPS" for an own one, else "OFF" */
+/* (0.9) the LFO a track. to: what it moves (PITCH on an ARP: OFF, its notes too short to hear anything but out of tune);
+ * at: how many turns in, by the bars gone by and the whole notes (another meter's bar is not one); val: -1..1 there */
+static inline int sa_lfo_slot(int part) { return part >= 0 && part < 3 ? part : part == SA_PART_ARP ? 3 : part == SA_PART_SFX ? 4 : -1; }
+int sa_lfo_to(const sa_settings *s, int part);
+float sa_lfo_at(int rate, float bars, float wholes);
+float sa_lfo_val(int shape, float at, int part);
 /* the gates */
 const char *sa_gate_name(int pat);
 uint16_t sa_gate_mask(const sa_gate *gt);           /* its steps */

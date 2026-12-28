@@ -106,6 +106,11 @@ second. It works on the keys, over MIDI and in the pattern.
 
 **SPACE** puts the track somewhere around you: ANGLE, DIST, and MOVE with its SPEED to let it travel. A track you add
 starts in the middle; a composed groove spreads its band out. Use headphones.
+
+**LFO** moves the track by itself, in time with the groove. TO picks what: CUTOFF (brighter and darker), LEVEL (louder and
+softer) or PITCH. RATE runs from 4 bars to 1/16, DEPTH is how far, SHAPE how it moves. PITCH goes a semitone each way at
+most, on SFX an octave: sirens. An ARP has no PITCH, its notes are too short. DRUMS has no LFO.
+
 **PUMP** ducks the track under the kick. **FEEL** holds what makes it human: ENERGY, SWING, GROOVE, BRIGHT and more, only
 the ones that track responds to.
 

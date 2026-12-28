@@ -1517,10 +1517,17 @@ OFS_FN static int ofs_done(track_t *t, voice_t *v)
     return !o || !o->active;
 }
 
+/* (0.9) the track's LFO, by part (then ARP and SFX), as the glue sets it a half at a time (sa_fw.c sa_lfo_set) */
+static volatile float ofs_lfo_cut[6], ofs_lfo_pit[6];        /* (added to BRIGHT; the pitch's factor less 1) */
 OFS_FN static void ofs_run(ofs_voice_t *o, const ofs_patch *pp, int part, float fb, float *y, int n)
 {
     int half = part >= 0 && part < 6 && ofs_half[part];
     ofs_h2 = part >= 0 && part < NPART && ofs_xon[part] == 2;
+    const float f00 = o->freq;
+    if (part >= 0 && part < 6) {
+        o->freq = f00 * (1.0f + ofs_lfo_pit[part]);
+        fb = vd_clamp(fb + ofs_lfo_cut[part], 0.0f, 1.0f);
+    }
     float f0 = o->freq;
     ofs_xd = 1.0f;
     const ofs_xp *xp = 0;
@@ -1596,7 +1603,7 @@ OFS_FN static void ofs_run(ofs_voice_t *o, const ofs_patch *pp, int part, float 
         }
         *qg = gain;
     }
-    o->freq = f0;
+    o->freq = f00;
 }
 
 OFS_FN static void ofs_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)

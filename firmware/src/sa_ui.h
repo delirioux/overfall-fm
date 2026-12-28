@@ -57,6 +57,7 @@ enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KI
        SVP_DSTEPS, SVP_DKIT,                        /* (Overfall FM) DRUM EDIT's (SEQ on DRUMS' SOUND) */
        SVP_EFFECT,                                 /* (Overfall FM) EFFECT: one a track, its picture */
        SVP_INSTR,                                  /* (0.7) INSTRUMENT: the list, by KIND and MOOD */
+       SVP_LFO,                                    /* (0.9) LFO: one a track, not on DRUMS */
        SVP_PX0 };                                   /* (Overfall FM) SVP_PX0 + r: SOUND's row r (sa_px.h), the sound's engine's */  /* (Overfall FM) TRACK: INSTR VOLUME TRANSPOSE VARIATION; FEEL's two pages */  /* a layer's pages (FX) */
 #define ML_N 16                           /* MIDI LEARN: the CCs it keeps */
 enum { ML_OFF, ML_PICK, ML_WAIT };       /* LEARN: off, for a knob to be turned, for a CC */

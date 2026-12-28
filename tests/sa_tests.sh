@@ -39,6 +39,11 @@ cc -O2 -ffp-contract=off -std=gnu99 -w -DFELUCCA_SLICE=0 '-DFELUCCA_VERSION="tes
    -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -o build/host/sa_sess_test tests/sa_sess_test.c \
    firmware/src/sa_layer.c -lm
 build/host/sa_sess_test
+# (0.9) the LFO a track
+cc -O2 -ffp-contract=off -std=gnu99 -w -DFELUCCA_SLICE=0 '-DFELUCCA_VERSION="test"' -Ibuild/gen -Ifirmware/src \
+   -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -o build/host/sa_lfo_test tests/sa_lfo_test.c \
+   firmware/src/sa_layer.c -lm
+build/host/sa_lfo_test
 # (Overfall FM) no direct call from the flash into RAM code (only CI links: the linker would stop there)
 python3 tests/sa_flashcall_test.py
 sh tests/sa_ui_test.sh build/sa_ui
