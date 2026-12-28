@@ -58,6 +58,7 @@ enum { SVP_HOME, SVP_SOUND, SVP_ARP, SVP_PAN, SVP_GATE, SVP_MOD, SVP_MIX, SVP_KI
        SVP_EFFECT,                                 /* (Overfall FM) EFFECT: one a track, its picture */
        SVP_INSTR,                                  /* (0.7) INSTRUMENT: the list, by KIND and MOOD */
        SVP_LFO,                                    /* (0.9) LFO: one a track, not on DRUMS */
+       SVP_MINE,                                   /* (0.9) SAVE, in SOUND EDIT */
        SVP_PX0 };                                   /* (Overfall FM) SVP_PX0 + r: SOUND's row r (sa_px.h), the sound's engine's */  /* (Overfall FM) TRACK: INSTR VOLUME TRANSPOSE VARIATION; FEEL's two pages */  /* a layer's pages (FX) */
 #define ML_N 16                           /* MIDI LEARN: the CCs it keeps */
 enum { ML_OFF, ML_PICK, ML_WAIT };       /* LEARN: off, for a knob to be turned, for a CC */
@@ -75,6 +76,13 @@ enum { SV_SA_LOAD, SV_SA_STORE, SV_SA_CLEAR, SV_SA_SONGW, SV_SA_COMPW, SV_SA_ACT
        SV_SA_EMPTY = 16, SV_SA_SSAVE = 17, SV_SA_SLOAD = 18, SV_SA_DEMO = 19, SV_SA_UNDO = 20 };   /* (SSAVE SSLOAD: MENU > SESSIONS) */   /* (SONGW COMPW: PATTERNS' actions that
                                                     * open NEW SONG; SONG: STEP BY STEP, COMPOSE: an empty groove) */   /* (Overfall FM) TEMPO: a pattern's own tempo or SAME */   /* (STYLE, LIVE, STYLE MIX:
                                                                                                   * GLO's pages) */
+/* (0.9) MINE: sounds of your own: an instrument, SOUND EDIT's edits of it, SOUND's four knobs, a name. A groove keeps the
+ * instrument and the edits themselves, so what it plays stays as it was whatever happens here. Kept in the flash by
+ * sa_fw.c (sa_mine_*); SV_MINE of them, then a plain one an engine to start from */
+#define SV_MINE 32
+#define SV_MINE_NEW 5
+#define SV_MINE_NAME 10
+typedef struct { uint16_t snd; uint8_t used, v[22], live[4]; char name[SV_MINE_NAME + 1]; } sv_mine_t;
 typedef struct {
     uint8_t used, bpm, key, scale, kit, nsyn;
     uint16_t snd[SA_SYNTHS];                          /* its synth layers' sounds */
@@ -223,6 +231,11 @@ typedef struct {
     int8_t edst[2];                       /* (Overfall FM) SOUND EDIT's dot: the track's newest note, its amp's and its
                                            * filter's envelope: the stage (1 attack 2 decay 3 release; 0 none), the level */
     float edlv[2];
+    uint8_t mine_sv, mine_to, mine_cur, mine_act, mine_ask;   /* (0.9) SAVE in SOUND EDIT: open; the place, the letter, SAVE or
+                                           * DELETE; asked once, a place in use */
+    uint8_t mine_dirty;                   /* .. the flash behind: written once stopped */
+    uint8_t mine_at[5];                   /* .. the one picked last on each slot, + 1 */
+    char mine_name[SV_MINE_NAME + 1];
     uint8_t ins_kind, ins_mood;           /* (0.7) INSTRUMENT: the KIND and the MOOD its list shows (0 ANY) */
     uint16_t instr_chg;                   /* (Overfall FM) a track's instrument changed by hand (a bit a layer; bit 15 the
                                           * KIT): the glue carries it into the CHAIN's patterns, as Overfall's sounds are

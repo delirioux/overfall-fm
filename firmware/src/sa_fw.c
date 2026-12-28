@@ -644,6 +644,37 @@ static void sa_demo_from(int k);
 static uint8_t sa_demo_byte(void);
 static int8_t sa_ss_copy[SV_SESS];                           /* the newer whole copy (-1: none) */
 static uint32_t sa_ss_seq[SV_SESS];
+/* (0.9) MINE (sa_ui.h sv_mine_t) in the flash: the object Felucca's FM6 patches were in, two copies, the old one whole
+ * till the new one is (storage.c). Another's bytes there: none of ours */
+#define SA_MINE_MAGIC 0x314E494Du                            /* "MIN1" */
+#define SA_MINE_LEN ((uint32_t)(sizeof sv_mine_box - SV_MINE_NEW * sizeof(sv_mine_t)))   /* (the plain ones: not kept) */
+_Static_assert(sizeof sv_mine_box <= ST_PAYLOAD_MAX, "MINE in its sector");
+static void sa_mine_load(void)
+{
+    memset(&sv_mine_box, 0, sizeof sv_mine_box);
+#if FELUCCA_FLASH
+    if (flash_ok && (st_load(OBJ_UPFM6, &sv_mine_box, SA_MINE_LEN) != (int)SA_MINE_LEN || sv_mine_box.magic != SA_MINE_MAGIC ||
+                     sv_mine_box.n != SV_MINE || sv_mine_box.size != sizeof(sv_mine_t)))
+        memset(&sv_mine_box, 0, sizeof sv_mine_box);
+#endif
+    for (int i = 0; i < SV_MINE; ++i) {                      /* (what cannot be: gone) */
+        sv_mine_t *m = &sv_mine[i];
+        if (m->used != 1 || m->snd >= SAS_NSOUNDS || sas_of_engine(m->snd) < 0) { memset(m, 0, sizeof *m); continue; }
+        for (int k = 0; k < 4; ++k) if (m->live[k] > 100) m->live[k] = 100;
+        for (int k = 0; k < SV_MINE_NAME; ++k) if (m->name[k] && (m->name[k] < ' ' || m->name[k] > 'Z')) m->name[k] = '-';
+        m->name[SV_MINE_NAME] = 0;
+    }
+    sv_mine_plain();
+}
+static bool sa_mine_save(void)
+{
+#if FELUCCA_FLASH
+    sv_mine_box.magic = SA_MINE_MAGIC; sv_mine_box.n = SV_MINE; sv_mine_box.size = sizeof(sv_mine_t);
+    return flash_ok && st_save(OBJ_UPFM6, &sv_mine_box, SA_MINE_LEN) == 0;
+#else
+    return false;
+#endif
+}
 static int sa_ss_wait = -1;                                  /* a SAVE while playing: written once stopped */
 #if FELUCCA_FLASH
 /* packed: a byte 1..127: as many bytes follow as they are; 128 + n: n + 1 zeros. off 0: only counted */
@@ -1677,6 +1708,7 @@ static void sa_fw_init(void)
     song.master_q12 = 2048;
     sa_init(&sa_g, (float)FS);
     sas_pool_make(&sa_pl);
+    sa_mine_load();
     sa_prefs_load();
     sa_pref.boots++;                                         /* each start its own groove (the count kept) */
 #if FELUCCA_CPU2 && FELUCCA_FLASH
@@ -2617,6 +2649,10 @@ static void sa_frame(void)
     /* (Overfall FM) the patterns saved while playing: once the tails have rung out (the flash stalls the audio) */
     if (sa_bank_dirty && !sa_g.playing && now - sa_save_ms > 1000u)
         sa_bank_flush();
+    if (sa_u.mine_dirty && !sa_g.playing && now - sa_save_ms > 500u) {   /* (0.9: MINE, stopped) */
+        sa_u.mine_dirty = 0;
+        if (!sa_mine_save()) sv_msg(&sa_u, "THE FLASH FAILED");
+    }
     if (sa_ss_wait >= 0 && !sa_g.playing && now - sa_save_ms > 1000u) {   /* (a SESSION saved while playing: now) */
         int k = sa_ss_wait;
         sa_ss_wait = -1;

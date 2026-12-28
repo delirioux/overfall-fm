@@ -39,6 +39,11 @@ cc -O2 -ffp-contract=off -std=gnu99 -w -DFELUCCA_SLICE=0 '-DFELUCCA_VERSION="tes
    -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -o build/host/sa_sess_test tests/sa_sess_test.c \
    firmware/src/sa_layer.c -lm
 build/host/sa_sess_test
+# (0.9) MINE
+cc -O2 -ffp-contract=off -std=gnu99 -w -DFELUCCA_SLICE=0 '-DFELUCCA_VERSION="test"' -Ibuild/gen -Ifirmware/src \
+   -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -o build/host/sa_mine_test tests/sa_mine_test.c \
+   firmware/src/sa_layer.c -lm
+build/host/sa_mine_test
 # (0.9) the LFO a track
 cc -O2 -ffp-contract=off -std=gnu99 -w -DFELUCCA_SLICE=0 '-DFELUCCA_VERSION="test"' -Ibuild/gen -Ifirmware/src \
    -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -o build/host/sa_lfo_test tests/sa_lfo_test.c \

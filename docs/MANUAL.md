@@ -87,6 +87,14 @@ On **SOUND** you shape it: CUTOFF, RESO, DRIVE, ENV. Press **SEQ** there for **S
 settings, drawn as you turn them; FX goes through its pages, HOME goes back. Your edits belong to that instrument on
 that track and are saved with the pattern.
 
+**MINE** is where the sounds you make are kept, 32 of them. In SOUND EDIT press SEQ: SAVE. PRESETS (or KNOB 1) picks the
+place, KNOB 2 a letter of the name and KNOB 3 turns it; SEQ saves. A place in use asks first, and KNOB 4 there can also
+DELETE it. HOME goes back. Your sounds are the last KIND on INSTRUMENT, on every track but DRUMS; effects go on SFX only.
+Below them stand five plain sounds to start from, one a sound engine: NEW ANALOG, NEW FM, NEW WAVE, NEW STRING, NEW TAPE.
+CUTOFF, RESO, DRIVE and ENV are kept with the sound; EFFECT, ARP, GATE and LFO are the track's. A groove keeps its own
+copy, so changing or deleting a sound here changes no groove. Saved while playing, it is kept once you stop: stop before
+you switch off.
+
 **The orchestra.** 31 of the instruments were made for the FM-1:
 
 - *Brass:* TRUMPET, MUTED TRUMPET, TROMBONE, FRENCH HORN, TUBA

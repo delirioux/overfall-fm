@@ -433,6 +433,7 @@ static int sv_pages(const sa_ui *u, int *p)
         return n;
     }
     if (u->sedit) {                                /* (Overfall FM) SOUND EDIT: the engine's own pages only */
+        if (u->mine_sv) { p[0] = SVP_MINE; return 1; }   /* (0.9) SAVE */
         int nr = 0;
         const sa_pxrow *q = sa_px_rows(sv_px_eng(u), &nr);
         for (int r = 0; r < nr && r < 6; ++r)
@@ -473,9 +474,9 @@ static const char *sv_page_name(int pg)
     }
     static const char *const N[] = {"SOUND", "SOUND", "ARP", "PAN", "GATE", "MOD", "MIX", "SOUND", "PAN 3D", "PUMP",
                                     "MANUAL", "TRACK", "FEEL", "FEEL 2", "SPACE", "MOVE", "STEPS", "KIT", "EFFECT", "INSTRUMENT",
-                                    "LFO"};
+                                    "LFO", "SAVE"};
     if (sv_name_view == SV_V_DRUMS && pg == SVP_HOME) return "TRACK";
-    return N[sv_clampi(pg, 0, 20)];
+    return N[sv_clampi(pg, 0, 21)];
 }
 /* REC on a synth layer, off GATE: the steps take the cards and the panel */
 static bool sv_steps_on(const sa_ui *u)
@@ -572,16 +573,90 @@ static int sv_ins_list(const sa_ui *u, int l, uint16_t *out)
     int k, m;
     return sv_ins_now(u, l, out, &k, &m);
 }
+/* ---- (0.9) MINE (sa_ui.h) ---- */
+static struct { uint32_t magic; uint16_t n, size; sv_mine_t m[SV_MINE + SV_MINE_NEW]; } sv_mine_box __attribute__((section(".pool")));
+#define sv_mine sv_mine_box.m                       /* (the head: sa_fw.c's, as it stands in the flash) */
+/* the plain ones: a dry sound each engine, everything else off (values as SOUND EDIT shows them, in its order) */
+static void sv_mine_plain(void)
+{
+    static const struct { const char *base, *name; float v[SA_PX_N]; } P[SV_MINE_NEW] = {
+        {"SOFT KEYS", "NEW ANALOG", {0, 0, 0, 0, 0, 0, 0, 6000, 0.1f, 0, 0, 0.001f, 0.3f, 0.5f, 0.2f, 0.003f, 0.3f, 0.8f, 0.15f}},
+        {"E PIANO", "NEW FM", {1, 0, 0.3f, 1, 1, 1, 1, 1, 0.3f, 0, 0, 2, 1, 1, 1, 0.8f, 0.6f, 0.5f, 0.5f, 0.003f, 0.2f}},
+        {"DIGI PLUCK", "NEW WAVE", {0, 0.3f, 0, 0, 0.5f, 1, 0, 9000, 0.05f, 0, 0.003f, 0.3f, 0.8f, 0.15f}},
+        {"NYLON", "NEW STRING", {0, 0.5f, 0.5f, 0.4f, 0, 0, 3, 0.2f}},
+        {"REEL STRINGS", "NEW TAPE", {0, 0.6f, 0.15f, 0, 0.01f, 0, 0.2f, 1}}};
+    for (int k = 0; k < SV_MINE_NEW; ++k) {
+        sv_mine_t *m = &sv_mine[SV_MINE + k];
+        int b = sas_find(P[k].base), nd = 0;
+        memset(m, 0, sizeof *m);
+        if (b < 0) continue;
+        const sa_pxd *d = sa_px_list(sas_of_engine(b), &nd);
+        m->snd = (uint16_t)b;
+        m->used = 1;
+        for (int i = 0; i < nd && i < SA_PX_N; ++i) m->v[i] = (uint8_t)sa_px_byte(&d[i], P[k].v[i]);
+        m->live[0] = 100; m->live[3] = 50;         /* (CUTOFF open, ENV as made) */
+        sv_cpy(m->name, P[k].name, sizeof m->name);
+    }
+}
+/* does one go on layer l: any track, but the FX sounds on SFX alone and nothing else there (sas_fix keeps it so) */
+static bool sv_mine_fits(const sa_settings *s, int l, int i)
+{
+    int p = s->code[l].part, ro = sa_role(s, p), snd = sv_mine[i].snd;
+    if (!sv_mine[i].used || s->code[l].type != SA_T_SYNTH || SA_PX_SLOT(p) < 0) return false;
+    return ro == SA_RO_SFX ? sas_fits_r(p, ro, snd) : sas_of(snd)->role != SAS_R_FX;
+}
+static int sv_mine_list(const sa_settings *s, int l, uint8_t *out)
+{
+    int n = 0;
+    for (int i = 0; i < SV_MINE + SV_MINE_NEW; ++i) if (sv_mine_fits(s, l, i)) out[n++] = (uint8_t)i;
+    return n;
+}
+/* the one layer l plays, as it was saved (turned further in SOUND EDIT: none); -1 none */
+static int sv_mine_of(const sa_ui *u, int l)
+{
+    const sa_settings *s = &u->g->s;
+    const sa_code *c = &s->code[l];
+    int k = SA_PX_SLOT(c->part), at;
+    if (c->type != SA_T_SYNTH || k < 0 || s->px[k].snd != c->sound) return -1;
+    at = u->mine_at[k] - 1;
+    if (at >= 0 && at < SV_MINE + SV_MINE_NEW && sv_mine[at].used && sv_mine[at].snd == c->sound && !memcmp(sv_mine[at].v, s->px[k].v, SA_PX_N))
+        return at;
+    bool ed = false;                               /* (nothing edited: the instrument itself) */
+    for (int i = 0; i < SA_PX_N; ++i) ed |= s->px[k].v[i] != 0;
+    for (int i = 0; ed && i < SV_MINE + SV_MINE_NEW; ++i)
+        if (sv_mine[i].used && sv_mine[i].snd == c->sound && !memcmp(sv_mine[i].v, s->px[k].v, SA_PX_N)) return i;
+    return -1;
+}
+static const char *sv_sname(const sa_ui *u, int l)
+{
+    int i = sv_mine_of(u, l);
+    return i >= 0 ? sv_mine[i].name : sas_of(u->g->s.code[l].sound)->name;
+}
+static bool sv_mine_on(const sa_ui *u, int l)      /* INSTRUMENT on KIND MINE, and something of it for this track */
+{
+    uint8_t a[SV_MINE + SV_MINE_NEW];
+    return u->ins_kind == SAS_KINDS && sv_mine_list(&u->g->s, l, a) > 0;
+}
 /* KIND (or MOOD) turned: the next one with sounds for this track; the instrument stays till INSTR turns */
 static void sv_ins_turn(sa_ui *u, int l, bool mood, int d)
 {
     uint16_t a[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
     int k, m, n, top = mood ? SAS_MOODS : SAS_KINDS;
+    bool mine = sv_mine_on(u, l);
+    if (mine && (mood || d > 0)) return;           /* (0.9: MINE, KIND's last) */
+    if (mine) { u->ins_kind = SAS_KINDS - 1; ++d; }
     (void)sv_ins_now(u, l, a, &k, &m);
+    if (mine && !k) {                              /* (none of the last KIND here: the one before it) */
+        n = sv_sounds_for(u->g->s.code[l].part, a);
+        for (k = SAS_KINDS - 1; k > 0 && !sv_ins_pick(a, n, k, 0, 0); --k) ;
+    }
     n = sv_sounds_for(u->g->s.code[l].part, a);
-    for (int s = d > 0 ? d : -d; s > 0; --s)
+    int s0 = d > 0 ? d : -d;
+    for (int s = s0; s > 0; --s)
         for (int x = (mood ? m : k) + (d > 0 ? 1 : -1); x >= 0 && x < top; x += d > 0 ? 1 : -1)
-            if (sv_ins_pick(a, n, mood ? k : x, mood ? x : 0, 0)) { if (mood) m = x; else k = x; break; }
+            if (sv_ins_pick(a, n, mood ? k : x, mood ? x : 0, 0)) { if (mood) m = x; else k = x; s0--; break; }
+    uint8_t mi[SV_MINE + SV_MINE_NEW];
+    if (!mood && d > 0 && s0 > 0 && sv_mine_list(&u->g->s, l, mi) > 0) k = SAS_KINDS;   /* (past the last: MINE) */
     u->ins_kind = (uint8_t)k;
     u->ins_mood = (uint8_t)m;
     u->force = true;
@@ -602,7 +677,7 @@ static void sv_track_cards(sa_ui *u, int l, sv_card *c)
     uint16_t list[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
     int n = sv_sounds_for(lc->part, list), at = 0;
     for (int k = 0; k < n; ++k) if (list[k] == lc->sound) at = k;
-    sv_card_txt(&c[0], "INSTR", sas_of(lc->sound)->name, n > 1 ? at * 1000 / (n - 1) : -1, false);
+    sv_card_txt(&c[0], "INSTR", sv_sname(u, l), n > 1 ? at * 1000 / (n - 1) : -1, false);
     c[0].name = true;
     sv_card_num(&c[1], "LEVEL", g->s.live[l].level, 0, 100);
     int tr = g->s.trans[sv_clampi(lc->part, 0, SA_SYNTHS - 1)];
@@ -1116,6 +1191,18 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         if (!ge->pat && !ge->own) for (int k = 1; k < 4; ++k) sv_card_off(&c[k]);   /* (GATE OFF: the rest not shown) */
         break;
     }
+    case SVP_MINE: {                               /* (0.9) SAVE in MINE: the place, the name; one in use: DELETE too */
+        char no[4], ch[2] = {u->mine_name[u->mine_cur] ? u->mine_name[u->mine_cur] : ' ', 0};
+        sv_fmt_int(no, u->mine_to + 1);
+        sv_card_txt(&c[0], "PLACE", no, u->mine_to * 1000 / (SV_MINE - 1), false);
+        sv_fmt_int(no, u->mine_cur + 1);
+        sv_card_txt(&c[1], "MOVE", no, u->mine_cur * 1000 / (SV_MINE_NAME - 1), false);
+        sv_card_txt(&c[2], "LETTER", ch[0] == ' ' ? "SPACE" : ch, -1, false);
+        sv_card_txt(&c[3], "DO", u->mine_act ? "DELETE" : "SAVE", -1, false);
+        if (u->mine_act) { sv_card_off(&c[1]); sv_card_off(&c[2]); }
+        if (!sv_mine[u->mine_to % SV_MINE].used) sv_card_off(&c[3]);
+        break;
+    }
     case SVP_LFO: {                                /* (0.9) OFF: KNOB 1 alone; DEPTH 0: no RATE, no SHAPE */
         int p = sv_live(u)->part, q = sa_lfo_slot(p), to = sa_lfo_to(s, p), top = sa_role(s, p) == SA_RO_ARP ? 2 : 3;
         if (q < 0) { for (int k = 0; k < 4; ++k) sv_card_off(&c[k]); break; }
@@ -1160,11 +1247,18 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
     case SVP_INSTR: {                              /* (0.7) INSTRUMENT: INSTR through the ones KIND and MOOD leave */
         uint16_t list[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
         int kd, md, n = sv_ins_now(u, l, list, &kd, &md), at = -1;
-        for (int k = 0; k < n; ++k) if (list[k] == lc->sound) at = k;
-        sv_card_txt(&c[0], "INSTR", sas_of(lc->sound)->name, at >= 0 && n > 1 ? at * 1000 / (n - 1) : -1, false);
+        bool mine = sv_mine_on(u, l);
+        if (mine) {                                /* (0.9) MINE */
+            uint8_t mi[SV_MINE + SV_MINE_NEW];
+            int now = sv_mine_of(u, l);
+            n = sv_mine_list(s, l, mi);
+            for (int k = 0; k < n; ++k) if (mi[k] == now) at = k;
+        } else for (int k = 0; k < n; ++k) if (list[k] == lc->sound) at = k;
+        sv_card_txt(&c[0], "INSTR", sv_sname(u, l), at >= 0 && n > 1 ? at * 1000 / (n - 1) : -1, false);
         c[0].name = true;
-        sv_card_txt(&c[1], "KIND", SAS_KIND[kd], kd * 1000 / (SAS_KINDS - 1), false);
-        sv_card_txt(&c[2], "MOOD", SAS_MOOD[md], md * 1000 / (SAS_MOODS - 1), false);
+        sv_card_txt(&c[1], "KIND", mine ? "MINE" : SAS_KIND[kd], mine ? 1000 : kd * 1000 / SAS_KINDS, false);
+        if (mine) sv_card_off(&c[2]);
+        else sv_card_txt(&c[2], "MOOD", SAS_MOOD[md], md * 1000 / (SAS_MOODS - 1), false);
         sv_card_off(&c[3]);
         if (u->view != SV_V_DRUMS && sa_glides(s, lc->part)) {   /* (Overfall FM) GLIDE */
             if (s->glide[lc->part]) sv_card_num(&c[3], "GLIDE", s->glide[lc->part], 0, 100);
@@ -1367,6 +1461,8 @@ static void sv_draw_foot(sa_ui *u)
         sv_cpy(r, "SEQ: DELETE", sizeof r);
     } else if (u->page == SV_PG_EDIT) {            /* (Overfall FM) EDIT is live: SEQ keeps it, FILL's CURR takes it back */
         sv_cpy(r, "SEQ: DONE", sizeof r);
+    } else if (u->page == SV_PG_LAYER && u->sedit && u->mine_sv) {   /* (0.9) */
+        sv_cpy(r, u->mine_ask ? "SEQ: YES" : u->mine_act ? "SEQ: DELETE" : "SEQ: SAVE", sizeof r);
     } else if (sa_pending(g)) {
         sv_cpy(r, g->drop_armed ? "DROPS ON THE 1" : "SEQ: DROP", sizeof r);
     } else if (u->rec) {
@@ -2855,13 +2951,12 @@ static void sv_panel_px(sa_ui *u, int row)
     int e = sv_px_eng(u), nd = 0, nr = 0, ne = 0;
     const sa_pxd *d = sa_px_list(e, &nd);
     const sa_pxrow *r = sa_px_rows(e, &nr);
-    const sa_code *c = &u->g->s.code[sv_clampi(u->layer, 0, SA_LAYERS - 1)];
     char t[40], a[8];
     for (int i = 0; i < nd; ++i) ne += sv_px_b(u, i) != 0;
     sv_px_map(u, r, nr, row);
     sv_cpy(t, e >= 0 && e < 5 ? EN[e] : "", sizeof t);   /* (under it: the engine, the sound; lit: edited) */
     cv_text_on(6, 108, &AF_S, t, T_DIM, T_SURF);
-    cv_free_text(84, 108, &AF_S, sas_of(c->sound)->name, ne ? T_ACCENT : T_MID, T_SURF, 150);
+    cv_free_text(84, 108, &AF_S, sv_sname(u, sv_clampi(u->layer, 0, SA_LAYERS - 1)), ne ? T_ACCENT : T_MID, T_SURF, 150);
     if (!r || row >= nr) return;
     int hot = u->hot_ms > 0 && u->hot >= 0 && u->hot < 4 ? u->hot : -1;
     /* an envelope's row: its parameters by name (ATTACK, DECAY / RING / TAPE END, SUSTAIN, RELEASE) */
@@ -3075,14 +3170,51 @@ static void sv_panel_synth_home(sa_ui *u)
 {
     const sa_code *lc = sv_live(u);
     bool mute = u->g->s.live[u->layer].mute, off = lc->pat == SA_PAT_OFF && !lc->own;
-    cv_free_text(10, 40, &AF_M, sas_of(lc->sound)->name, mute || off ? T_DIM : T_THEME, T_SURF, 220);
+    cv_free_text(10, 40, &AF_M, sv_sname(u, sv_clampi(u->layer, 0, SA_LAYERS - 1)), mute || off ? T_DIM : T_THEME, T_SURF, 220);
     if (sv_px_eng(u) >= 0) sv_label(10, 66, "SEQ: SOUND EDIT", T_DIM);   /* (Overfall FM) its engine's pages */
     sv_scope(u, 8, 92, 224, 26, mute || off ? T_DIM : T_THEME);   /* (the bottom, the whole width) */
 }
 
 /* (0.7) INSTRUMENT: the list KIND and MOOD leave, the track's own lit in its middle, its place in it */
+static void sv_mine_rows(const uint8_t *a, int n, int at, int y0, int vis)
+{
+    int first = sv_clampi((at < 0 ? 0 : at) - vis / 2, 0, n > vis ? n - vis : 0);
+    for (int i = first; i < n && i < first + vis; ++i) {
+        const sv_mine_t *m = &sv_mine[a[i]];
+        char no[4];
+        int32_t y = y0 + (i - first) * 16;
+        uint16_t bg = i == at ? ux_mix(T_SURF, T_THEME, 22) : T_SURF;
+        if (i == at) cv_rrect(5, y - 2, 226, 15, 3, bg, T_SURF);
+        sv_fmt_int(no, a[i] + 1);
+        if (a[i] < SV_MINE) cv_free_text(10, y - 1, &AF_S, no, T_DIM, bg, 18);
+        cv_free_text(30, y - 1, &AF_S, m->used ? m->name : "-", i == at ? T_TEXT : T_MID, bg, 100);
+        if (m->used) cv_free_text(138, y - 1, &AF_S, a[i] < SV_MINE ? sas_of(m->snd)->name : "START HERE", T_DIM, bg, 90);
+    }
+}
+/* (0.9) SAVE: the name, its letter marked, over the places */
+static void sv_panel_mine(sa_ui *u)
+{
+    uint8_t a[SV_MINE];
+    int32_t x = 10;
+    for (int i = 0; i < SV_MINE; ++i) a[i] = (uint8_t)i;
+    for (int i = 0; i < SV_MINE_NAME; ++i) {
+        char c[2] = {u->mine_name[i] ? u->mine_name[i] : ' ', 0};
+        bool lit = i == u->mine_cur && !u->mine_act;
+        cv_free_text(x + (20 - text_w(&AF_M, c)) / 2, 2, &AF_M, c, lit ? T_ACCENT : T_TEXT, T_SURF, 24);
+        cv_rect(x + 2, 22, 16, lit ? 2 : 1, lit ? T_ACCENT : T_LINE);
+        x += 22;
+    }
+    sv_mine_rows(a, SV_MINE, u->mine_to, 34, 5);
+}
 static void sv_panel_instr(sa_ui *u)
 {
+    if (sv_mine_on(u, sv_clampi(u->layer, 0, SA_LAYERS - 1))) {   /* (0.9) MINE */
+        uint8_t mi[SV_MINE + SV_MINE_NEW];
+        int nm = sv_mine_list(&u->g->s, u->layer, mi), is = sv_mine_of(u, u->layer), k = -1;
+        for (int i = 0; i < nm; ++i) if (mi[i] == is) k = i;
+        sv_mine_rows(mi, nm, k, 5, 7);
+        return;
+    }
     uint16_t a[SAS_NSOUNDS > 0 ? SAS_NSOUNDS : 1];
     int kd, md, l = sv_clampi(u->layer, 0, SA_LAYERS - 1), n = sv_ins_now(u, l, a, &kd, &md), at = -1;
     int cur = u->g->s.code[l].sound;
@@ -3092,9 +3224,9 @@ static void sv_panel_instr(sa_ui *u)
         int32_t y = 5 + (i - first) * 16;
         uint16_t bg = i == at ? ux_mix(T_SURF, T_THEME, 22) : T_SURF;
         if (i == at) cv_rrect(5, y - 2, 226, 15, 3, bg, T_SURF);
-        cv_free_text(10, y + 1, &AF_S, sas_of(a[i])->name, i == at ? T_TEXT : T_MID, bg, 130);
-        if (!kd) cv_free_text(150, y + 1, &AF_S, SAS_KIND[sas_kind(a[i])], T_DIM, bg, 78);   /* (one KIND picked: all the same) */
-        else cv_free_text(150, y + 1, &AF_S, SAS_MOOD[sas_mood(a[i])], T_DIM, bg, 78);
+        cv_free_text(10, y - 1, &AF_S, sas_of(a[i])->name, i == at ? T_TEXT : T_MID, bg, 130);
+        if (!kd) cv_free_text(150, y - 1, &AF_S, SAS_KIND[sas_kind(a[i])], T_DIM, bg, 78);   /* (one KIND picked: all the same) */
+        else cv_free_text(150, y - 1, &AF_S, SAS_MOOD[sas_mood(a[i])], T_DIM, bg, 78);
     }
     if (n > vis) {                                 /* (how far down the list) */
         int32_t h = 112 * vis / n < 8 ? 8 : 112 * vis / n;
@@ -3219,6 +3351,7 @@ static void sv_panel_layer(sa_ui *u)
         sv_panel_feel(u);
         return;
     }
+    if (pg == SVP_MINE) { sv_panel_mine(u); return; }
     if (pg >= SVP_PX0) { sv_panel_px(u, pg - SVP_PX0); return; }   /* (Overfall FM) SOUND EDIT: the whole panel */
     if (pg == SVP_DSTEPS || pg == SVP_DKIT) { sv_panel_dedit(u, pg); return; }   /* (Overfall FM) DRUM EDIT */
     if (pg == SVP_INSTR) { sv_panel_instr(u); return; }   /* (the whole panel: the list) */
@@ -3774,6 +3907,7 @@ static void sv_view(sa_ui *u, int v)
     u->view = v;
     u->fx = 0;
     u->sedit = false;
+    u->mine_sv = 0;
     u->rec = false;
     u->force = true;
     u->home2 = 0;
@@ -4066,6 +4200,113 @@ static void sv_sound_turn(sa_ui *u, int knob, int d)
 
 /* (Overfall FM) a synth track's TRACK knobs (its page, or HOME with it picked) */
 static void sv_sound_turn(sa_ui *u, int knob, int d);
+/* (0.9) MINE's one i on layer l: the instrument, the edits, SOUND's knobs */
+static void sv_mine_put(sa_ui *u, int l, int i)
+{
+    sa_groove *g = u->g;
+    const sv_mine_t *m = &sv_mine[i];
+    int p = g->s.code[l].part, k = SA_PX_SLOT(p);
+    if (k < 0 || !sv_mine_fits(&g->s, l, i)) return;
+    if (g->s.code[l].sound != m->snd) {
+        sa_sound_now(g, l, m->snd);
+        g->s.pl[p].depth = sas_pump_of(m->snd);
+        g->s.pl[p].on = 1;
+    }
+    SV_LOCK();
+    g->s.px[k].snd = m->snd;
+    memcpy(g->s.px[k].v, m->v, SA_PX_N);
+    SV_UNLOCK();
+    g->s.live[l].cut = m->live[0]; g->s.live[l].reso = m->live[1]; g->s.live[l].drive = m->live[2]; g->s.live[l].env = m->live[3];
+    u->mine_at[k] = (uint8_t)(i + 1);
+    u->instr_chg |= (uint16_t)(1u << l);
+    u->changed = true;
+    u->force = true;
+}
+static void sv_mine_turn(sa_ui *u, int l, int d)
+{
+    uint8_t a[SV_MINE + SV_MINE_NEW];
+    int n = sv_mine_list(&u->g->s, l, a), is = sv_mine_of(u, l), at = -1;
+    for (int i = 0; i < n; ++i) if (a[i] == is) at = i;
+    int to = at < 0 ? 0 : sv_clampi(at + d, 0, n - 1);
+    if (n && to != at) sv_mine_put(u, l, a[to]);
+}
+static void sv_mine_place(sa_ui *u, int d)
+{
+    u->mine_to = (uint8_t)sv_clampi(u->mine_to + d, 0, SV_MINE - 1);
+    u->mine_ask = 0;
+    if (!sv_mine[u->mine_to].used) u->mine_act = 0;
+    u->force = true;
+}
+/* SEQ in SOUND EDIT: SAVE opens. One of MINE picked here and turned since: its place, its name; else the first free
+ * place and the instrument's name with a number none of them has */
+static void sv_mine_open(sa_ui *u)
+{
+    int l = sv_clampi(u->layer, 0, SA_LAYERS - 1), k = SA_PX_SLOT(u->g->s.code[l].part), snd = u->g->s.code[l].sound;
+    if (k < 0) return;
+    int at = u->mine_at[k] - 1;
+    if (at >= SV_MINE + SV_MINE_NEW || (at >= 0 && (!sv_mine[at].used || sv_mine[at].snd != snd))) at = -1;
+    memset(u->mine_name, 0, sizeof u->mine_name);
+    u->mine_sv = 1;
+    u->mine_act = u->mine_ask = u->mine_cur = 0;
+    u->fx = 0;
+    u->force = true;
+    if (at >= 0 && at < SV_MINE) {
+        u->mine_to = (uint8_t)at;
+        sv_cpy(u->mine_name, sv_mine[at].name, sizeof u->mine_name);
+        return;
+    }
+    u->mine_to = 0;
+    for (int i = SV_MINE - 1; i >= 0; --i) if (!sv_mine[i].used) u->mine_to = (uint8_t)i;
+    char base[SV_MINE_NAME + 1], no[4];
+    sv_cpy(base, at >= 0 ? sv_mine[at].name + 4 : sas_of(snd)->name, SV_MINE_NAME - 1);   /* (a plain one: without its NEW) */
+    for (int n = (int)strlen(base); n > 0 && base[n - 1] == ' '; ) base[--n] = 0;
+    for (int n = at >= 0 ? 1 : 2; n < 100; ++n) {
+        bool there = false;
+        if (n == 10) base[SV_MINE_NAME - 3] = 0;   /* (room for two figures) */
+        sv_cpy(u->mine_name, base, sizeof u->mine_name);
+        sv_cat(u->mine_name, " ", sizeof u->mine_name);
+        sv_fmt_int(no, n);
+        sv_cat(u->mine_name, no, sizeof u->mine_name);
+        for (int i = 0; i < SV_MINE; ++i) there |= sv_mine[i].used && !strcmp(sv_mine[i].name, u->mine_name);
+        if (!there) break;
+    }
+}
+static void sv_mine_do(sa_ui *u)                   /* SEQ there: SAVE, DELETE; a place in use asks once */
+{
+    sa_groove *g = u->g;
+    int l = sv_clampi(u->layer, 0, SA_LAYERS - 1), k = SA_PX_SLOT(g->s.code[l].part);
+    sv_mine_t *m = &sv_mine[u->mine_to % SV_MINE];
+    if (k < 0) return;
+    u->force = true;
+    if (m->used && !u->mine_ask) {
+        u->mine_ask = 1;
+        sv_msg(u, u->mine_act ? "SEQ AGAIN: DELETED" : "IN USE. SEQ AGAIN: REPLACED");
+        return;
+    }
+    u->mine_ask = 0;
+    u->mine_dirty = 1;
+    if (u->mine_act) {
+        memset(m, 0, sizeof *m);
+        for (int q = 0; q < 5; ++q) if (u->mine_at[q] == u->mine_to + 1) u->mine_at[q] = 0;
+        u->mine_act = 0;
+        sv_msg(u, "DELETED");
+        return;
+    }
+    int n = SV_MINE_NAME;
+    while (n > 0 && (!u->mine_name[n - 1] || u->mine_name[n - 1] == ' ')) u->mine_name[--n] = 0;
+    if (!n) sv_cpy(u->mine_name, "NO NAME", sizeof u->mine_name);
+    memset(m, 0, sizeof *m);
+    m->snd = g->s.code[l].sound;
+    sv_px_own(&g->s, l);
+    memcpy(m->v, g->s.px[k].v, SA_PX_N);
+    m->live[0] = g->s.live[l].cut; m->live[1] = g->s.live[l].reso; m->live[2] = g->s.live[l].drive; m->live[3] = g->s.live[l].env;
+    sv_cpy(m->name, u->mine_name, sizeof m->name);
+    m->used = 1;
+    u->mine_at[k] = (uint8_t)(u->mine_to + 1);
+    u->mine_sv = 0;                                /* (back in SOUND EDIT) */
+    u->changed = true;
+    sv_msg(u, g->playing ? "IN MINE. KEPT ONCE STOPPED" : "SAVED IN MINE");
+}
 /* (Overfall FM, as Overfall's knob 4) a drum track's BEAT, a bass's BASS LINE: the track written anew from the next bar */
 static void sv_generate(sa_ui *u, int v, bool again);
 static void sv_beat_turn(sa_ui *u, bool bass, int d)
@@ -4280,6 +4521,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             u->force = true;
             return;
         }
+        if (u->page == SV_PG_LAYER && u->sedit && u->mine_sv) { sv_mine_place(u, d); return; }   /* (0.9) SAVE: the place */
         int nr = sv_nrows(u);
         if (sv_add_on(u)) { sv_tk_next(u, d); return; }   /* (Overfall FM) ADD TRACK: PRESETS picks too */
         if (u->page == SV_PG_MENU && u->menu2 && !u->menu3) {   /* (Overfall FM) MIDI OUT: PRESETS picks the track */
@@ -4682,6 +4924,18 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         else if (i == 2) e->arange = (uint8_t)sv_clampi(e->arange + d, 1, 4);
         else SV_ADJ(e->agate, 5, 10, 100);
         break;
+    case SVP_MINE:
+        if (i == 0) sv_mine_place(u, d);
+        else if (i == 1) u->mine_cur = (uint8_t)sv_clampi(u->mine_cur + d, 0, SV_MINE_NAME - 1);
+        else if (i == 2) {
+            static const char CH[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-";
+            int at = 0, n = (int)sizeof CH - 1;
+            for (int q = 0; q < n; ++q) if (CH[q] == u->mine_name[u->mine_cur]) at = q;
+            for (int q = 0; q < u->mine_cur; ++q) if (!u->mine_name[q]) u->mine_name[q] = ' ';
+            u->mine_name[u->mine_cur] = CH[sv_wrap(at + d, n)];
+        } else u->mine_act = d > 0;
+        u->mine_ask = 0;
+        break;
     case SVP_LFO: {                                /* (0.9, at once) picked the first time: heard, not at DEPTH 0 */
         int p = sv_clampi(e->part, 0, SA_PARTS - 1), q = sa_lfo_slot(p), to = sa_lfo_to(s, p);
         if (q < 0) break;
@@ -4721,7 +4975,8 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         sv_track_knob(u, l, i, d);
         break;
     case SVP_INSTR:                                /* (KIND, MOOD: the list only) */
-        if (i == 0) sv_sound_turn(u, 3, d);
+        if (i == 0 && sv_mine_on(u, l)) sv_mine_turn(u, l, d);
+        else if (i == 0) sv_sound_turn(u, 3, d);
         else if (i < 3) sv_ins_turn(u, l, i == 2, d);
         else if (u->view != SV_V_DRUMS && sa_glides(s, sv_live(u)->part)) SV_ADJ(s->glide[sv_live(u)->part], 2, 0, 100);
         break;
@@ -4823,7 +5078,7 @@ static void sv_button_i(sa_ui *u, int b, bool down)
                                                     * a page's own thing, the start, ADD, a delete, held does nothing) */
             u->seq_down = true;
             u->seq_ms = 0;
-            u->seq_fired = !((u->page == SV_PG_MAIN && !sv_add_on(u) && !u->del_arm) || u->page == SV_PG_LAYER ||
+            u->seq_fired = !((u->page == SV_PG_MAIN && !sv_add_on(u) && !u->del_arm) || (u->page == SV_PG_LAYER && !(u->sedit && u->mine_sv)) ||
                              u->page == SV_PG_EDIT);
             if (!u->seq_fired) return;             /* (where it can be held: the tap acts when let go, as FX's) */
         } else {
@@ -4895,8 +5150,9 @@ static void sv_button_i(sa_ui *u, int b, bool down)
                 u->cred_ms = 0;
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_LAYER && u->sedit) {   /* (Overfall FM) SOUND
-                                                    * EDIT: back to SOUND */
-                sv_sedit_leave(u);
+                                                    * EDIT: back to SOUND (SAVE: to SOUND EDIT) */
+                if (u->mine_sv && u->view != SV_V_DRUMS) { u->mine_sv = 0; u->fx = 0; u->force = true; }
+                else sv_sedit_leave(u);
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page != SV_PG_MAIN) {
                 int from = u->page == SV_PG_LAYER || u->page == SV_PG_EDIT ? sv_ord_of(u, u->view) : u->hsel;
                 sv_view(u, SV_V_HOME);
@@ -5062,7 +5318,11 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             int nr = 0;                            /* (Overfall FM) SOUND: SEQ opens SOUND EDIT, its engine's pages (what
                                                     * waits to drop: SEQ drops it first, as anywhere) */
             sa_px_rows(sv_px_eng(u), &nr);
-            if (nr) { u->sedit = true; u->fx = 0; u->force = true; break; }
+            if (nr) { u->sedit = true; u->fx = 0; u->mine_sv = 0; u->force = true; sv_msg(u, "SEQ: SAVE IT IN MINE"); break; }
+        }
+        if (u->page == SV_PG_LAYER && u->sedit && u->view != SV_V_DRUMS && (u->mine_sv || !sa_pending(g))) {   /* (0.9) SAVE */
+            if (u->mine_sv) sv_mine_do(u); else sv_mine_open(u);
+            break;
         }
         sa_drop(g);
         u->changed = true;

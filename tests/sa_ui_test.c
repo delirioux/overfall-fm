@@ -697,6 +697,45 @@ int main(int argc, char **argv)
         CHECK(!g.s.glide[SA_L_BASS], "GLIDE: OFF again");
     }
     {   /* EFFECT: only the knobs that do something are shown, and only those turn anything */
+        {   /* (0.9) MINE: SAVE in SOUND EDIT, the list */
+            sa_settings keep = g.s;
+            sv_card cc[4];
+            sv_mine_plain();
+            fx_to(SVP_HOME);
+            press(SV_B_SEQ);
+            sv_knob(&ui, SV_K1, 1);
+            press(SV_B_SEQ);
+            CHECK(ui.mine_sv && sv_page_now(&ui) == SVP_MINE, "SOUND EDIT, SEQ: SAVE");
+            sv_cards_of(&ui, cc);
+            CHECK(!cc[0].off && !cc[1].off && !cc[2].off && cc[3].off, "an empty place: no DELETE");
+            sv_knob(&ui, SV_K2, 2);
+            ui.msg_ms = 0;
+            shot("12m_mine_save");
+            press(SV_B_SEQ);
+            CHECK(sv_mine[0].used && ui.sedit && !ui.mine_sv, "saved");
+            press(SV_B_SEQ);
+            press(SV_B_SEQ);
+            CHECK(ui.mine_ask, "in use: asked");
+            shot("12m_mine_ask");
+            press(SV_B_HOME);
+            CHECK(!ui.mine_sv && ui.sedit, "HOME: back in SOUND EDIT");
+            press(SV_B_HOME);
+            CHECK(!ui.sedit && ui.page == SV_PG_LAYER, "HOME: back on SOUND");
+            fx_to(SVP_INSTR);
+            uint8_t kd = ui.ins_kind, md = ui.ins_mood;
+            sv_knob(&ui, SV_K2, 40);
+            sv_cards_of(&ui, cc);
+            CHECK(ui.ins_kind == SAS_KINDS && cc[2].off, "KIND's last: MINE, no MOOD");
+            ui.msg_ms = 0;
+            shot("12m_mine_list");
+            sv_knob(&ui, SV_K1, 2);
+            shot("12m_mine_list_new");
+            memset(sv_mine, 0, sizeof sv_mine);
+            memset(ui.mine_at, 0, sizeof ui.mine_at);
+            ui.ins_kind = kd; ui.ins_mood = md;
+            g.s = keep;
+            for (int l = 0; l < SA_LAYERS; ++l) g.ed[l].sound = g.s.code[l].sound;
+        }
         {   /* (0.9) LFO */
             sv_card cc[4];
             int q = sa_lfo_slot(sv_live(&ui)->part);
