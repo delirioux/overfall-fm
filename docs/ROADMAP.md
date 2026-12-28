@@ -56,7 +56,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 ### 0.9: workflow
 
 - **REC's settings:** quantise, length, the count-in
-- Perhaps an LFO a track, as Overfall's
+- ~~An LFO a track~~ (done)
 
 ### 1.0: final testing
 

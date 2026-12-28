@@ -1409,6 +1409,12 @@ void sa_settings_fix(sa_settings *s)
     s->chx = (uint8_t)clampi(s->chx, 0, SA_CXS - 1);
     for (int p = 0; p < SA_PARTS; ++p) s->sp[p].pad[1] = (uint8_t)sa_ef(s, p);   /* (an EFFECT past the list, or on ARP, SFX: OFF) */
     for (int p = 0; p < SA_SYNTHS; ++p) s->glide[p] = (uint8_t)clampi(s->glide[p], 0, 100);
+    for (int k = 0; k < 5; ++k) {
+        if (s->lfo[k].to >= SA_LFS) s->lfo[k].to = SA_LF_OFF;
+        if (s->lfo[k].rate >= SA_LFRS) s->lfo[k].rate = 4;
+        if (s->lfo[k].depth > 100) s->lfo[k].depth = 100;
+        if (s->lfo[k].shape >= SA_LFSS) s->lfo[k].shape = SA_LFS_SINE;
+    }
     for (int p = 0; p < SA_EFP; ++p) for (int i = 0; i < 3; ++i) s->efv[p][i] = (uint8_t)clampi(s->efv[p][i], 0, 100);
     s->meter = (uint8_t)(s->meter % SA_METERS);
     s->room_size = (int8_t)clampi(s->room_size, -50, 50);
@@ -2296,6 +2302,36 @@ static void fill_tick(sa_groove *g, int s)
 
 /* (Overfall FM) where the band is in bars, between ticks too (a tick is a 96th of a bar: Siren Space's fast turns, an
  * eighth of a bar, went round in twelve jumps of 30 degrees) */
+int sa_lfo_to(const sa_settings *s, int part)
+{
+    int k = sa_lfo_slot(part), to = k < 0 ? SA_LF_OFF : s->lfo[k].to;
+    return to >= SA_LFS || (to == SA_LF_PITCH && sa_role(s, part) == SA_RO_ARP) ? SA_LF_OFF : to;
+}
+float sa_lfo_at(int rate, float bars, float wholes)
+{
+    static const uint8_t N[SA_LFRS] = {0, 0, 0, 2, 4, 8, 12, 16};
+    rate = clampi(rate, 0, SA_LFRS - 1);
+    return rate < 3 ? bars * (rate == 0 ? 0.25f : rate == 1 ? 0.5f : 1.0f) : wholes * (float)N[rate];
+}
+float sa_lfo_val(int shape, float at, int part)
+{
+    int n = (int)at;
+    float x = at - (float)n, y;
+    switch (shape) {
+    case SA_LFS_TRI: return x < 0.25f ? 4.0f * x : x < 0.75f ? 2.0f - 4.0f * x : 4.0f * x - 4.0f;
+    case SA_LFS_UP: return 2.0f * x - 1.0f;
+    case SA_LFS_DOWN: return 1.0f - 2.0f * x;
+    case SA_LFS_SQUARE: return x < 0.5f ? 1.0f : -1.0f;
+    case SA_LFS_RANDOM: {                          /* (one a turn, the same ones each time a bar is played) */
+        uint32_t h = ((uint32_t)n + 1u) * 2654435761u ^ ((uint32_t)part + 1u) * 0x9E3779B1u;
+        h = (h ^ (h >> 15)) * 0x85EBCA6Bu;
+        return (float)((h >> 16) & 0xFFFFu) / 32767.5f - 1.0f;
+    }
+    default:                                       /* SINE */
+        y = x < 0.5f ? 16.0f * x * (0.5f - x) : -16.0f * (x - 0.5f) * (1.0f - x);
+        return 0.225f * (y * (y < 0.0f ? -y : y) - y) + y;
+    }
+}
 float sa_bar_pos(const sa_groove *g)
 {
     if (!g->playing || g->bar < 0) return 0.0f;
@@ -3230,6 +3266,7 @@ static void track_fresh(sa_settings *s, int p)
     s->sp[p].pad[1] = SA_EF_OFF;
     if (p < SA_EFP) memset(s->efv[p], 0, sizeof s->efv[p]);
     if (p < SA_SYNTHS) s->glide[p] = 0;
+    if (sa_lfo_slot(p) >= 0) memset(&s->lfo[sa_lfo_slot(p)], 0, sizeof s->lfo[0]);
 }
 void sa_track_add(sa_groove *g, int t, uint32_t seed)
 {

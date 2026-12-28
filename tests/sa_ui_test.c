@@ -697,6 +697,34 @@ int main(int argc, char **argv)
         CHECK(!g.s.glide[SA_L_BASS], "GLIDE: OFF again");
     }
     {   /* EFFECT: only the knobs that do something are shown, and only those turn anything */
+        {   /* (0.9) LFO */
+            sv_card cc[4];
+            int q = sa_lfo_slot(sv_live(&ui)->part);
+            fx_to(SVP_LFO);
+            sv_cards_of(&ui, cc);
+            CHECK(sv_page_now(&ui) == SVP_LFO && !cc[0].off && cc[1].off && cc[2].off && cc[3].off, "LFO OFF: KNOB 1 alone");
+            sv_knob(&ui, SV_K1, 1);
+            sv_cards_of(&ui, cc);
+            CHECK(g.s.lfo[q].to == SA_LF_CUT && g.s.lfo[q].depth == 50 && !cc[1].off && !cc[2].off && !cc[3].off, "LFO TO CUTOFF: heard at once");
+            sv_knob(&ui, SV_K4, 4);
+            sv_knob(&ui, SV_K3, 15);
+            CHECK(g.s.lfo[q].shape == SA_LFS_SQUARE && g.s.lfo[q].depth == 80, "SHAPE, DEPTH (%d %d)", g.s.lfo[q].shape, g.s.lfo[q].depth);
+            shot("12l_lfo_square");
+            sv_knob(&ui, SV_K4, -9);
+            shot("12l_lfo_sine");
+            sv_knob(&ui, SV_K3, -99);
+            sv_cards_of(&ui, cc);
+            CHECK(cc[1].off && !cc[2].off && cc[3].off, "DEPTH 0: no RATE, no SHAPE");
+            sv_knob(&ui, SV_K1, 9);
+            CHECK(g.s.lfo[q].to == SA_LF_PITCH, "PITCH the last");
+            uint8_t ro = g.s.sp[sv_live(&ui)->part].pad[0];
+            g.s.sp[sv_live(&ui)->part].pad[0] = SA_RO_ARP;
+            CHECK(sa_lfo_to(&g.s, sv_live(&ui)->part) == SA_LF_OFF, "PITCH on an ARP: OFF");
+            sv_knob(&ui, SV_K1, 9);
+            CHECK(g.s.lfo[q].to == SA_LF_LEVEL, "an ARP's TO ends at LEVEL");
+            g.s.sp[sv_live(&ui)->part].pad[0] = ro;
+            memset(&g.s.lfo[q], 0, sizeof g.s.lfo[q]);
+        }
         fx_to(SVP_EFFECT);
         sv_card cc[4];
         sv_cards_of(&ui, cc);

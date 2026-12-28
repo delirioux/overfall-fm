@@ -445,6 +445,7 @@ static int sv_pages(const sa_ui *u, int *p)
     if (sv_live(u)->part < SA_EFP) p[n++] = SVP_EFFECT;   /* (ARP, SFX: none, no page) */
     p[n++] = SVP_ARP;
     p[n++] = SVP_GATE;
+    p[n++] = SVP_LFO;                              /* (0.9) */
     p[n++] = SVP_SPACE;                            /* (Overfall FM: Siren Space, in place of PAN and PAN 3D; one page:
                                                     * MOVE and SPEED on it, DEPTH as each track has it) */
     p[n++] = SVP_PUMP;
@@ -458,6 +459,9 @@ static int sv_page_now(const sa_ui *u)
     int p[SV_MAXPAGES], n = sv_pages(u, p);
     return p[sv_clampi(u->fx, 0, n - 1)];
 }
+static const char *const SV_LF_TO[SA_LFS] = {"OFF", "CUTOFF", "LEVEL", "PITCH"};
+static const char *const SV_LF_RATE[SA_LFRS] = {"4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/8 T", "1/16"};
+static const char *const SV_LF_SHAPE[SA_LFSS] = {"SINE", "TRI", "SAW UP", "SAW DN", "SQUARE", "RANDOM"};
 static int sv_name_view;                           /* (the view sv_page_name names for: DRUMS' pages have their own) */
 static int sv_name_eng = -1;                       /* (.. and the engine SOUND's rows are named by) */
 static const char *sv_page_name(int pg)
@@ -468,9 +472,10 @@ static const char *sv_page_name(int pg)
         return r && pg - SVP_PX0 < nr ? r[pg - SVP_PX0].title : "SOUND";
     }
     static const char *const N[] = {"SOUND", "SOUND", "ARP", "PAN", "GATE", "MOD", "MIX", "SOUND", "PAN 3D", "PUMP",
-                                    "MANUAL", "TRACK", "FEEL", "FEEL 2", "SPACE", "MOVE", "STEPS", "KIT", "EFFECT", "INSTRUMENT"};
+                                    "MANUAL", "TRACK", "FEEL", "FEEL 2", "SPACE", "MOVE", "STEPS", "KIT", "EFFECT", "INSTRUMENT",
+                                    "LFO"};
     if (sv_name_view == SV_V_DRUMS && pg == SVP_HOME) return "TRACK";
-    return N[sv_clampi(pg, 0, 19)];
+    return N[sv_clampi(pg, 0, 20)];
 }
 /* REC on a synth layer, off GATE: the steps take the cards and the panel */
 static bool sv_steps_on(const sa_ui *u)
@@ -1109,6 +1114,17 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         sv_card_num(&c[3], "SMOOTH", ge->smooth, 0, 100);
         c[3].pend = ge->smooth != gl->smooth;
         if (!ge->pat && !ge->own) for (int k = 1; k < 4; ++k) sv_card_off(&c[k]);   /* (GATE OFF: the rest not shown) */
+        break;
+    }
+    case SVP_LFO: {                                /* (0.9) OFF: KNOB 1 alone; DEPTH 0: no RATE, no SHAPE */
+        int p = sv_live(u)->part, q = sa_lfo_slot(p), to = sa_lfo_to(s, p), top = sa_role(s, p) == SA_RO_ARP ? 2 : 3;
+        if (q < 0) { for (int k = 0; k < 4; ++k) sv_card_off(&c[k]); break; }
+        sv_card_txt(&c[0], "TO", SV_LF_TO[to], to * 1000 / top, false);
+        sv_card_txt(&c[1], "RATE", SV_LF_RATE[s->lfo[q].rate % SA_LFRS], s->lfo[q].rate * 1000 / (SA_LFRS - 1), false);
+        sv_card_num(&c[2], "DEPTH", s->lfo[q].depth, 0, 100);
+        sv_card_txt(&c[3], "SHAPE", SV_LF_SHAPE[s->lfo[q].shape % SA_LFSS], s->lfo[q].shape * 1000 / (SA_LFSS - 1), false);
+        if (!to) for (int k = 1; k < 4; ++k) sv_card_off(&c[k]);
+        else if (!s->lfo[q].depth) { sv_card_off(&c[1]); sv_card_off(&c[3]); }
         break;
     }
     case SVP_EFFECT: {                             /* (Overfall FM) OFF: KNOB 1 alone, nothing else does anything */
@@ -2917,6 +2933,36 @@ static void sv_panel_pump(sa_ui *u)
 #define SV_EF_P 108                                /* (the wave's period: two drawn, one worked out) */
 static float sv_ef_wave(float x) { return 0.75f * sv_sin1(x) + 0.25f * sv_sin1(2.0f * x); }
 static float sv_ef_abs(float x) { return x < 0.0f ? -x : x; }
+/* (0.9) LFO: two turns of it, as deep as it goes, and where it is */
+static void sv_panel_lfo(sa_ui *u)
+{
+    const sa_settings *s = &u->g->s;
+    int p = sv_live(u)->part, q = sa_lfo_slot(p), to = sa_lfo_to(s, p);
+    const int32_t x0 = 12, w = 216, mid = 58;
+    const char *say = !to ? "KNOB 1 PICKS WHAT MOVES" : to == SA_LF_CUT ? "BRIGHTER AND DARKER" : to == SA_LF_LEVEL ?
+                      "LOUDER AND SOFTER" : sa_role(s, p) == SA_RO_SFX ? "DEPTH 100: AN OCTAVE EACH WAY" :
+                      "DEPTH 100: A SEMITONE EACH WAY";
+    sv_label(10, 100, say, T_DIM);
+    cv_rect(x0, mid, w, 1, T_DIM);
+    if (!to || q < 0) return;
+    float a = 33.0f * (float)s->lfo[q].depth * 0.01f, at = 0.0f;
+    if (u->g->playing) {
+        float b = sa_bar_pos(u->g);
+        at = sa_lfo_at(s->lfo[q].rate, b, b * (float)(u->g->tpb > 0 ? u->g->tpb : SA_TPB) * (1.0f / (float)SA_TPB));
+    }
+    float base = (float)((int)at & ~1);            /* (the pair of turns it is in: RANDOM's own steps) */
+    int32_t was = mid;
+    for (int x = 0; x < w; ++x) {
+        int32_t y = mid - (int32_t)(a * sa_lfo_val(s->lfo[q].shape, base + (float)x * 2.0f / (float)w, p));
+        int32_t lo = !x || y < was ? y : was, hi = !x || y > was ? y : was;
+        cv_rect(x0 + x, lo, 1, hi - lo + 2, T_THEME);
+        was = y;
+    }
+    if (u->g->playing) {
+        int32_t x = (int32_t)((at - base) * 0.5f * (float)w);
+        cv_rrect(x0 + sv_clampi(x, 0, w - 1) - 3, mid - (int32_t)(a * sa_lfo_val(s->lfo[q].shape, at, p)) - 3, 7, 7, 3, T_ACCENT, T_SURF);
+    }
+}
 static void sv_panel_effect(sa_ui *u)
 {
     static const char *const SAY[SA_EFS] = {"KNOB 1 PICKS ONE", "ROUNDED OFF: WARM", "CUT FLAT: EDGY", "FOLDED BACK: METALLIC",
@@ -3184,6 +3230,7 @@ static void sv_panel_layer(sa_ui *u)
     case SVP_PUMP: sv_panel_pump(u); break;
     case SVP_EFFECT: sv_panel_effect(u); break;
     case SVP_GATE: sv_panel_gate(u); break;
+    case SVP_LFO: sv_panel_lfo(u); break;
     case SVP_HAND: sv_panel_hand(u); break;
     default:                                       /* KIT */
         cv_free_text(10, 42, &AF_M, sa_kit_name(u->g->s.kit), T_THEME, T_SURF, 220);
@@ -4065,6 +4112,7 @@ typedef struct {
     uint8_t ar[SA_LAYERS][4], dv, dm, gl[16];
     uint8_t sp[SA_PARTS][sizeof ((sa_settings *)0)->sp[0]], pl[SA_SYNTHS][sizeof ((sa_settings *)0)->pl[0]];
     int8_t fl[SA_PARTS][8], tr[SA_SYNTHS];
+    uint8_t lf[5][4];                              /* (0.9) the LFOs */
     uint8_t efv[SA_EFP][3], gld[SA_SYNTHS];        /* (0.7) EFFECT's knobs, GLIDE */
 } sv_snap;
 static void sv_snap_glob(const sa_settings *s, uint8_t *gl)
@@ -4084,6 +4132,7 @@ static void sv_snap_take(const sa_settings *s, sv_snap *w)
     memcpy(w->tr, s->trans, sizeof w->tr);
     memcpy(w->efv, s->efv, sizeof w->efv);
     memcpy(w->gld, s->glide, sizeof w->gld);
+    memcpy(w->lf, s->lfo, sizeof w->lf);
     for (int l = 0; l < SA_LAYERS; ++l) memcpy(w->ar[l], &s->code[l].amode, 4);
     w->dv = s->dvol;
     w->dm = s->dmute;
@@ -4102,6 +4151,7 @@ static void sv_snap_note(sa_ui *u, const sv_snap *w)
         bool ch = memcmp(w->sp[p], &s->sp[p], sizeof w->sp[p]) || memcmp(w->fl[p], s->fl[p], sizeof w->fl[p]) ||
                   (p < SA_EFP && memcmp(w->efv[p], s->efv[p], sizeof w->efv[p])) ||
                   (p < SA_SYNTHS && w->gld[p] != s->glide[p]) ||
+                  (sa_lfo_slot(p) >= 0 && memcmp(w->lf[sa_lfo_slot(p)], &s->lfo[sa_lfo_slot(p)], 4)) ||
                   (p < SA_SYNTHS && (memcmp(w->pl[p], &s->pl[p], sizeof w->pl[p]) || w->tr[p] != s->trans[p]));
         int l = p == SA_PART_DRUMS ? -1 : sa_part_layer(p);
         if (ch) u->mix_chg |= (uint16_t)(l < 0 ? 0x8000u : 1u << l);
@@ -4632,6 +4682,18 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         else if (i == 2) e->arange = (uint8_t)sv_clampi(e->arange + d, 1, 4);
         else SV_ADJ(e->agate, 5, 10, 100);
         break;
+    case SVP_LFO: {                                /* (0.9, at once) picked the first time: heard, not at DEPTH 0 */
+        int p = sv_clampi(e->part, 0, SA_PARTS - 1), q = sa_lfo_slot(p), to = sa_lfo_to(s, p);
+        if (q < 0) break;
+        if (i == 0) {
+            int n = sv_clampi(to + d, 0, sa_role(s, p) == SA_RO_ARP ? 2 : 3);
+            if (n && !to && !s->lfo[q].depth) { s->lfo[q].depth = 50; s->lfo[q].rate = 4; }
+            s->lfo[q].to = (uint8_t)n;
+        } else if (i == 1) s->lfo[q].rate = (uint8_t)sv_clampi(s->lfo[q].rate + d, 0, SA_LFRS - 1);
+        else if (i == 2) SV_ADJ(s->lfo[q].depth, 2, 0, 100);
+        else s->lfo[q].shape = (uint8_t)sv_clampi(s->lfo[q].shape + d, 0, SA_LFSS - 1);
+        break;
+    }
     case SVP_EFFECT: {                             /* (at once; a knob not shown turns nothing) */
         int p = sv_ef_part(u), ef = sa_ef(s, p);
         if (i == 0) sa_ef_set(s, p, sv_clampi(ef + d, 0, SA_EFS - 1));

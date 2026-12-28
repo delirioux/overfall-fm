@@ -738,11 +738,11 @@ static inline void sas_synth(track_t *t, const sas_sound *snd, const sas_base *b
 }
 
 /* the block's pump and gate into the synth parts (the audio ISR, after the layers): a layer with PUMP off stays up */
-static inline void sas_block(const sa_groove *g)
+static inline void sas_block(const sa_groove *g, const uint8_t *lfo_off)
 {
     for (int p = 0; p < NPART; ++p) {             /* the pump and the gate together: the gains multiply; (Overfall FM)
                                                    * trk's parts only: ARP and SFX (4, 5) were written past its end */
-        int up = (127 - g->duck[p]) * (127 - g->gate_off[p]) / 127;
+        int up = (127 - g->duck[p]) * (127 - g->gate_off[p]) / 127 * (127 - lfo_off[p]) / 127;
         trk[p].ex_off = (uint8_t)(127 - up);
         trk[p].p[P_PAN] = g->pan_now[p];          /* the layer's panning */
     }

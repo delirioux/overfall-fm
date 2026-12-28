@@ -277,6 +277,42 @@ static void sa_px_apply(void)
         ofs_px_set(k, pid < 0 ? 0 : pid, pid < 0 ? 0 : v);
     }
 }
+/* (0.9) the LFO a track, a half at a time, in time with the groove; stopped, on at its tempo (the keys). LEVEL: the pump's
+ * and the gate's way (sas_block, sa_side_set). A jump (SQUARE, a saw's edge, RANDOM) over some 15 ms: no click */
+static uint8_t sa_lfo_off[SA_PARTS];                         /* (0..127: how far LEVEL has it down) */
+static void sa_lfo_set(void)
+{
+    static float now[SA_PARTS], idle;
+    const sa_settings *s = &sa_g.s;
+    float bars = idle, wh = idle;
+    if (sa_g.playing && sa_g.bar >= 0) {
+        bars = sa_bar_pos(&sa_g);
+        wh = bars * (float)(sa_g.tpb > 0 ? sa_g.tpb : SA_TPB) * (1.0f / (float)SA_TPB);
+        idle = 0.0f;
+    } else {
+        idle += (float)HALF_FRAMES / 44100.0f * (float)s->bpm * (1.0f / 240.0f);
+        if (idle >= 64.0f) idle -= 64.0f;
+    }
+    for (int p = 0; p < SA_PARTS; ++p) {
+        int k = sa_lfo_slot(p), to = sa_lfo_to(s, p);
+        float cut = 0.0f, pit = 0.0f, off = 0.0f;
+        if (to) {
+            float v = sa_lfo_val(s->lfo[k].shape, sa_lfo_at(s->lfo[k].rate, bars, wh), p), d = (float)s->lfo[k].depth * 0.01f;
+            float st = v - now[p];
+            now[p] += st > 0.4f ? 0.4f : st < -0.4f ? -0.4f : st;
+            v = now[p] * d;
+            if (to == SA_LF_CUT) cut = 0.5f * v;
+            else if (to == SA_LF_LEVEL) off = 63.5f * (d - v);
+            else if (sa_role(s, p) == SA_RO_SFX) {           /* (SFX: an octave each way, the others a semitone) */
+                float e = v * 0.69314718f;
+                pit = e * (1.0f + e * (0.5f + e * (1.0f / 6.0f + e * (1.0f / 24.0f))));
+            } else pit = v * 0.0577623f * (1.0f + v * 0.0288811f);
+        } else now[p] = 0.0f;
+        ofs_lfo_cut[p] = cut;
+        ofs_lfo_pit[p] = pit;
+        sa_lfo_off[p] = (uint8_t)sv_clampi((int)(off + 0.5f), 0, 127);
+    }
+}
 static void sa_side_set(void)
 {
     static const uint8_t REV[SAS_ROLES] = {6, 30, 55, 35, 45}, DLY[SAS_ROLES] = {0, 20, 15, 30, 25};
@@ -288,7 +324,7 @@ static void sa_side_set(void)
         const sas_sound *snd = sas_of(c->sound);
         bool out = c->type != SA_T_SYNTH || v->mute || (sa_g.solo && !((sa_g.solo >> p) & 1u)) || snd->engine != SAS_OF;
         int lvl = sv_clampi((108 + snd->trim) * v->level / 80, 0, 127);
-        int up = (127 - sa_g.duck[p]) * (127 - sa_g.gate_off[p]) / 127;
+        int up = (127 - sa_g.duck[p]) * (127 - sa_g.gate_off[p]) / 127 * (127 - sa_lfo_off[p]) / 127;
         sa_side_k[sd].gain = out ? 0.0f : (float)LEVEL_Q12[lvl] * (1.0f / 4096.0f) * (float)up * (1.0f / 127.0f);
         float f = (float)v->cut * (0.2f + (float)s->filter * 0.008f) * (1.0f - 0.85f * sa_g.sweep) *
                   (1.0f + (float)s->fl[p][SA_FL_BRIGHT] * 0.012f);   /* (0..160: 100 the sound as made) */
@@ -334,11 +370,12 @@ static void sa_audio_pre(uint32_t n)
     dg_pos = (uint32_t)sa_g.bar << 8 | (uint32_t)(sa_g.tick & 255);   /* (Overfall FM) DIAG: where the worst half was */
     /* (Overfall FM) ARC's WASH (0.8.49: a reverb throw on the build's last bar) gone: it sent every track far away for a
      * bar, the fill drowned in it. A WASH held by hand (OCT-) as ever */
-    sas_block(&sa_g);                                        /* the pump */
+    sas_block(&sa_g, sa_lfo_off);                            /* the pump, the gate, the LFO's LEVEL */
     static uint32_t blk;                                     /* (Overfall FM, CPU) the rest once a half, not a block:
                                                               * DIAG on THE DEMO: SEQ 21-26 % of a half, its code from
                                                               * the flash cold each block; nothing in it moves faster */
     if ((blk++ & (HALF_FRAMES / CTL - 1u)) != 0u) goto clocks;
+    sa_lfo_set();
     sa_side_set();                                           /* (Overfall FM) ARP and SFX: their level, tone, sends */
     for (int p = 0; p < 3; ++p) {                            /* (Overfall FM, CPU) BASS's and PAD's voices at half rate */
         int ro = sa_role(&sa_g.s, p);
@@ -1782,6 +1819,7 @@ static void sa_instr_carry(void)
                 memcpy(t->fl[p], sa_g.s.fl[p], sizeof t->fl[p]);
                 if (p < SA_SYNTHS) { t->pl[p] = sa_g.s.pl[p]; t->trans[p] = sa_g.s.trans[p]; t->glide[p] = sa_g.s.glide[p]; }
                 if (p < SA_EFP) memcpy(t->efv[p], sa_g.s.efv[p], sizeof t->efv[p]);
+                if (sa_lfo_slot(p) >= 0) t->lfo[sa_lfo_slot(p)] = sa_g.s.lfo[sa_lfo_slot(p)];
             }
         }
         if (hm & 1u) t->harm.key = sa_g.s.harm.key;          /* (the KEY page's, each as you changed it: the song in it) */
