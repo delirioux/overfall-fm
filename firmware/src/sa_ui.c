@@ -574,6 +574,7 @@ static int sv_ins_list(const sa_ui *u, int l, uint16_t *out)
     return sv_ins_now(u, l, out, &k, &m);
 }
 /* ---- (0.9) MINE (sa_ui.h) ---- */
+static bool sv_same(const char *a, const char *b) { while (*a && *a == *b) ++a, ++b; return *a == *b; }   /* (no libc) */
 static struct { uint32_t magic; uint16_t n, size; sv_mine_t m[SV_MINE + SV_MINE_NEW]; } sv_mine_box __attribute__((section(".pool")));
 #define sv_mine sv_mine_box.m                       /* (the head: sa_fw.c's, as it stands in the flash) */
 /* the plain ones: a dry sound each engine, everything else off (values as SOUND EDIT shows them, in its order) */
@@ -4259,7 +4260,9 @@ static void sv_mine_open(sa_ui *u)
     for (int i = SV_MINE - 1; i >= 0; --i) if (!sv_mine[i].used) u->mine_to = (uint8_t)i;
     char base[SV_MINE_NAME + 1], no[4];
     sv_cpy(base, at >= 0 ? sv_mine[at].name + 4 : sas_of(snd)->name, SV_MINE_NAME - 1);   /* (a plain one: without its NEW) */
-    for (int n = (int)strlen(base); n > 0 && base[n - 1] == ' '; ) base[--n] = 0;
+    int bl = 0;
+    while (base[bl]) ++bl;
+    while (bl > 0 && base[bl - 1] == ' ') base[--bl] = 0;
     for (int n = at >= 0 ? 1 : 2; n < 100; ++n) {
         bool there = false;
         if (n == 10) base[SV_MINE_NAME - 3] = 0;   /* (room for two figures) */
@@ -4267,7 +4270,7 @@ static void sv_mine_open(sa_ui *u)
         sv_cat(u->mine_name, " ", sizeof u->mine_name);
         sv_fmt_int(no, n);
         sv_cat(u->mine_name, no, sizeof u->mine_name);
-        for (int i = 0; i < SV_MINE; ++i) there |= sv_mine[i].used && !strcmp(sv_mine[i].name, u->mine_name);
+        for (int i = 0; i < SV_MINE; ++i) there |= sv_mine[i].used && sv_same(sv_mine[i].name, u->mine_name);
         if (!there) break;
     }
 }
