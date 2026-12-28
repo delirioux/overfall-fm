@@ -693,35 +693,41 @@ static bool sa_ss_get(sa_ss_rd *r, void *p, uint32_t n)
     return true;
 }
 #endif
-static bool sa_ss_check(int k, int c, sa_ss_hdr *h)         /* (its header, then its CRC through a short window) */
+/* a copy: its header, then its CRC through a short window. 0: none; 2: whole; 1: from 0.7 to 0.8.1 and hurt, by the
+ * save of the next one: its header, written last, says all of it was there, so only its end is gone (sa_ss_load) */
+static uint32_t sa_ss_over(const sa_ss_hdr *h)               /* (how much of an old one stands past its copy's room) */
+{
+    return h->magic == SA_SS_MAGIC && h->len + SA_SS_DATA > SA_SS_COPY ? h->len + SA_SS_DATA - SA_SS_COPY : 0;
+}
+static int sa_ss_check(int k, int c, sa_ss_hdr *h)
 {
 #if FELUCCA_FLASH
     uint8_t w[256];
     uint32_t off = sa_ss_off(k, c), n, crc = 0xFFFFFFFFu, data = SA_SS_DATA2;
-    if (!flash_ok || st_read(off + SA_SS_HDR2, h, sizeof *h)) return false;
+    if (!flash_ok || st_read(off + SA_SS_HDR2, h, sizeof *h)) return 0;
     if (h->magic == SA_SS_MAGIC2) {
-        if (h->len > SA_SS_COPY - SA_SS_DATA2) return false;
+        if (h->len > SA_SS_COPY - SA_SS_DATA2) return 0;
     } else {
         data = SA_SS_DATA;
-        if (st_read(off, h, sizeof *h) || h->magic != SA_SS_MAGIC || h->len != sa_ss_len_of(h->ssz)) return false;
+        if (st_read(off, h, sizeof *h) || h->magic != SA_SS_MAGIC || h->len != sa_ss_len_of(h->ssz)) return 0;
     }
-    if (h->ssz < SA_SS_OLDSZ || h->ssz > sizeof(sa_settings) || h->nsets != SV_SETS) return false;
+    if (h->ssz < SA_SS_OLDSZ || h->ssz > sizeof(sa_settings) || h->nsets != SV_SETS) return 0;
     for (uint32_t i = 0; i < h->len; i += n) {
         n = h->len - i > sizeof w ? (uint32_t)sizeof w : h->len - i;
-        if (st_read(off + data + i, w, n)) return false;
+        if (st_read(off + data + i, w, n)) return 0;
         crc = st_crc32_add(crc, w, n);
     }
-    return ~crc == h->crc;
+    return ~crc == h->crc ? 2 : sa_ss_over(h) ? 1 : 0;
 #else
     (void)k; (void)c; (void)h;
-    return false;
+    return 0;
 #endif
 }
 static void sa_ss_scan(void)
 {
     for (int k = 0; k < SV_SESS; ++k) {
         sa_ss_hdr h[2];
-        bool ok[2] = {sa_ss_check(k, 0, &h[0]), sa_ss_check(k, 1, &h[1])};
+        int ok[2] = {sa_ss_check(k, 0, &h[0]), sa_ss_check(k, 1, &h[1])};   /* (the newer, hurt too: little is gone) */
         int c = ok[0] && ok[1] ? (h[1].seq > h[0].seq ? 1 : 0) : ok[0] ? 0 : ok[1] ? 1 : -1;
         sv_ss_info *si = &sa_u.sess[k];
         memset(si, 0, sizeof *si);
@@ -744,8 +750,8 @@ static bool sa_ss_save(int k)                                /* (stopped) */
     sa_ss_pack(&w, 0);                                       /* (counted first: too long, nothing touched) */
     if (w.n > SA_SS_COPY - SA_SS_DATA2) return false;
     int at = k * 2 + c - 1;                                  /* the copy before this one, 0.7's or 0.8's: its end is here */
-    if (at >= 0 && sa_ss_check(at / 2, at & 1, &h) && h.magic == SA_SS_MAGIC && h.len + SA_SS_DATA > SA_SS_COPY) {
-        tail = h.len + SA_SS_DATA - SA_SS_COPY;
+    if (at >= 0 && sa_ss_check(at / 2, at & 1, &h) == 2 && sa_ss_over(&h)) {
+        tail = sa_ss_over(&h);
         if (tail > sizeof end || st_read(off, end, tail)) return false;
     }
     for (uint32_t s = 0; s < SA_SS_COPY; s += 0x1000u) {
@@ -766,11 +772,14 @@ static bool sa_ss_save(int k)                                /* (stopped) */
     return false;
 #endif
 }
+static bool sa_ss_mended;                                    /* (the session loaded last had lost its end) */
 static bool sa_ss_load(int k)                                /* (the band stopped first, as Overfall's) */
 {
 #if FELUCCA_FLASH
     sa_ss_hdr h;
-    if (k < 0 || k >= SV_SESS || sa_ss_copy[k] < 0 || !sa_ss_check(k, sa_ss_copy[k], &h)) return false;
+    int ok = k < 0 || k >= SV_SESS || sa_ss_copy[k] < 0 ? 0 : sa_ss_check(k, sa_ss_copy[k], &h);
+    sa_ss_mended = ok == 1;
+    if (!ok) return false;
     uint32_t z = h.ssz;                                      /* (an older session's grooves shorter: each read as it was,
                                                               * what came after it its default) */
     static sa_ss_rd r;
@@ -784,6 +793,8 @@ static bool sa_ss_load(int k)                                /* (the band stoppe
         if (z < sizeof(sa_settings)) memset((uint8_t *)d + z, 0, sizeof(sa_settings) - z);
         if (!sa_ss_get(&r, d, z)) return false;
     }
+    if (sa_ss_mended) memset((uint8_t *)&sa_bank[SV_SETS - 1] + z - sa_ss_over(&h), 0, sa_ss_over(&h));   /* (the end of
+                                                              * pattern 8: SFX's SOUND edits, DRUM EDIT's, GLIDE: none) */
     for (int j = 0; j < SV_SETS; ++j) {
         if (sa_bank_ok[j]) sa_settings_fix(&sa_bank[j]);
         sa_bank_ok[j] = sa_bank_ok[j] ? 1 : 0;
@@ -1161,7 +1172,7 @@ static void sa_set_do(int act, int k)
         sa_u.arm_chain = false;
         fm1_irq_on();
         sa_bank_flush();
-        sv_cat(m, " IN: PLAY", sizeof m);
+        sv_cat(m, sa_ss_mended ? " MENDED: PLAY" : " IN: PLAY", sizeof m);
         break;
     }
     case SV_SA_TEMPO:                                        /* (Overfall FM) the pattern's TEMPO: its own or SAME */
