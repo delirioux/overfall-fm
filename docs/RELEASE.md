@@ -1,4 +1,4 @@
-# Overfall FM, next
+# Overfall FM 0.8.2
 
 - **Saved sessions no longer undo each other.** From 0.7 to 0.8.1 a session was a little longer than its room in the
   flash, so saving one could lose another, without a word. Fixed, and loading checks for it: a session that lost its
