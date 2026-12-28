@@ -1872,6 +1872,23 @@ int main(int argc, char **argv)
     CHECK(sv_midi_fixed(&ui, 4) == SA_L_CHORD && sv_midi_fixed(&ui, 5) == SA_L_BASS && sv_midi_fixed(&ui, 0) == -1, "the channels' tracks");
     shot("20b_midi");
     press(SV_B_HOME);
+    {   /* (0.9) REC */
+        sv_card rc[4];
+        CHECK(ui.page == SV_PG_MENU && ui.menu_rec && !ui.menu3, "HOME again: REC");
+        CHECK(!g.rec_q && !g.rec_cnt && !g.rec_stop && !g.rec_add, "REC: as it always was");
+        shot("20r_rec");
+        sv_knob(&ui, SV_K1, 1); sv_knob(&ui, SV_K2, -1); sv_knob(&ui, SV_K3, 2); sv_knob(&ui, SV_K4, 1);
+        CHECK(g.rec_q == 1 && g.rec_cnt == 1 && g.rec_stop == 2 && g.rec_add == 1, "REC: 1/8, no count, 2 bars, ADD");
+        sv_cards_of(&ui, rc);
+        CHECK(!rc[0].off && !rc[1].off && !rc[2].off && !rc[3].off, "REC: four knobs");
+        shot("20r_rec_add");
+        int mp = ui.midi_pick;
+        sv_knob(&ui, SV_K_PRESETS, 1);
+        CHECK(ui.midi_pick == mp, "REC: PRESETS not MIDI's");
+        g.rec_q = g.rec_cnt = g.rec_stop = g.rec_add = 0;
+        if (ui.page != SV_PG_MENU) { ui.page = SV_PG_MENU; ui.menu2 = ui.menu_rec = true; }
+    }
+    press(SV_B_HOME);
     CHECK(ui.page == SV_PG_MENU && ui.menu3, "HOME again: SYSTEM");
 
     ui.cpu2 = 0, ui.cpu2_run = 0;

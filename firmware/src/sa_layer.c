@@ -2366,7 +2366,7 @@ static void do_tick(sa_groove *g)
     }
     while (g->bn_next < bar_ticks(g) && t + BN_SLICE / 2 >= g->bn_next) bar_slice(g);   /* (the next slice, ahead) */
     if (now) { tr = now(); g->t_slice += tr - tq; tq = tr; }
-    if (g->rec_state == SA_REC_COUNT && t % SA_TPS == 0 && ((sa_meter_beats(g->s.meter) >> (t / SA_TPS)) & 1u))
+    if (g->rec_state == SA_REC_COUNT && g->rec_cnt != 1 && t % SA_TPS == 0 && ((sa_meter_beats(g->s.meter) >> (t / SA_TPS)) & 1u))
         emit(g, 1, SA_PART_DRUMS, sa_dv_gm(t ? SA_DV_RIM : SA_DV_CLAVE), t ? 90 : 120);   /* (the count-in: a click a
                                                                                           * beat, the 1 higher) */
     float tf = tick_frames(g);
@@ -3390,20 +3390,43 @@ static void rec_clear(sa_code *c)
     for (int i = 0; i < 16; ++i) { c->sn[i] = SA_NO_NOTE; c->sl[i] = 1; }
     for (int i = 0; i < SA_MODS; ++i) c->mod[i].type = SA_M_OFF;
 }
+/* (0.9) the take over with keys still down: their notes to the bar's end */
+static void rec_held(sa_groove *g)
+{
+    int n = sa_meter_steps(g->s.meter);
+    if (n < 1 || n > 16) n = 16;
+    for (int l = 0; l < SA_LAYERS; ++l)
+        for (int m = 0; m < 128; ++m) {
+            int at = g->rec_step[l][m];
+            if (at < 0 || at >= n) continue;
+            if (g->s.code[l].type == SA_T_SYNTH && g->s.code[l].own) g->ed[l].sl[at] = g->s.code[l].sl[at] = (uint8_t)(n - at);
+            g->rec_step[l][m] = -1;
+        }
+}
 static void rec_bar_line(sa_groove *g)
 {
+    if (g->rec_state == SA_REC_ON && g->rec_left && !--g->rec_left) {   /* (0.9) STOP: the bars are in */
+        rec_held(g);
+        g->rec_state = SA_REC_OFF;
+        g->rec_layer = -1;
+        msg(g, "REC: DONE");
+        return;
+    }
     if (g->rec_state != SA_REC_COUNT || g->rec_layer < 0) return;
     if (g->rec_wait > 1) { g->rec_wait--; return; }
     sa_evolve_stale(g);                            /* (the track emptied for REC: no old turn over it) */
     for (int l = g->rec_all ? SA_L_DRUM0 : g->rec_layer; l < (g->rec_all ? SA_L_DRUM0 + SA_DROWS : g->rec_layer + 1); ++l) {
         if (g->s.code[l].type == SA_T_SYNTH && !g->s.code[l].own)   /* (its octave: the pattern's own, kept) */
             sa_own_make(g, &g->s.code[l]);
-        if (g->s.code[l].type == SA_T_NONE) g->s.code[l].type = sa_syn_layer(l) ? SA_T_SYNTH : SA_T_DRUM;
-        rec_clear(&g->s.code[l]);
+        bool none = g->s.code[l].type == SA_T_NONE;
+        if (none) g->s.code[l].type = sa_syn_layer(l) ? SA_T_SYNTH : SA_T_DRUM;
+        if (g->rec_add && !none && !g->s.code[l].own) sa_own_make(g, &g->s.code[l]);   /* (0.9) ADD: onto what is there */
+        if (!g->rec_add || none) rec_clear(&g->s.code[l]);
         g->ed[l] = g->s.code[l];
         memset(g->rec_step[l], -1, sizeof g->rec_step[l]);
     }
     g->rec_state = SA_REC_ON;
+    g->rec_left = g->rec_stop > 2 ? 4 : g->rec_stop;
     msg(g, "RECORDING");
 }
 void sa_rec(sa_groove *g, int layer, bool on)
@@ -3418,9 +3441,11 @@ void sa_rec(sa_groove *g, int layer, bool on)
     }
     g->rec_layer = (int8_t)layer;
     g->rec_state = SA_REC_COUNT;
-    g->rec_wait = g->playing || g->paused ? 1 : 2;               /* (stopped: bar 0's line comes at once, the count-in is bar 0) */
+    g->rec_wait = g->playing || g->paused || g->rec_cnt == 1 ? 1 : 2;
+    if (g->rec_cnt == 2) g->rec_wait++;
+    g->rec_left = 0;               /* (stopped: bar 0's line comes at once, the count-in is bar 0) */
     if (!g->playing) sa_play(g, true);
-    msg(g, "REC: COUNT-IN");
+    msg(g, g->rec_cnt == 1 ? "REC: FROM THE 1" : "REC: COUNT-IN");
 }
 
 /* (Overfall FM) a step you changed by hand: kept as you left it when EVOLVE writes the track anew, and the track left
@@ -3543,7 +3568,8 @@ void sa_rec_note(sa_groove *g, int layer, int note, int vel, bool down)
     if (layer != g->rec_layer && !(g->rec_all && layer >= SA_L_DRUM0 && layer < SA_L_ARP)) return;
     int n = sa_meter_steps(g->s.meter);
     if (n < 1 || n > 16) n = 16;
-    int st = ((g->tick + SA_TPS / 2) / SA_TPS) % n;   /* (the nearest sixteenth: late in the bar, the next bar's 1) */
+    int by = SA_TPS << (g->rec_q > 2 ? 2 : g->rec_q), st = (g->tick + by / 2) / by * (by / SA_TPS);   /* (0.9: QUANT) */
+    if (st >= n) st = 0;                            /* (the nearest sixteenth: late in the bar, the next bar's 1) */
     sa_code *c = &g->s.code[layer];
     if (down) { g->u_keep[layer] |= (uint16_t)(1u << st); g->u_gone[layer] &= (uint16_t)~(1u << st); g->u_hold[layer] = 8; }
     if (c->type == SA_T_DRUM) {

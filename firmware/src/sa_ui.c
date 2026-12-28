@@ -1028,6 +1028,16 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             sv_card_off(&c[3]);
             return;
         }
+        if (u->menu_rec) {                         /* (0.9) REC */
+            static const char *const Q[3] = {"1/16", "1/8", "1/4"}, *const C[3] = {"OFF", "1 BAR", "2 BARS"},
+                                     *const E[4] = {"HAND", "1 BAR", "2 BARS", "4 BARS"};
+            int cn = g->rec_cnt == 1 ? 0 : g->rec_cnt == 2 ? 2 : 1;
+            sv_card_txt(&c[0], "QUANT", Q[g->rec_q % 3], g->rec_q % 3 * 500, false);
+            sv_card_txt(&c[1], "COUNT", C[cn], cn * 500, false);
+            sv_card_txt(&c[2], "STOP", E[g->rec_stop & 3], (g->rec_stop & 3) * 1000 / 3, false);
+            sv_card_txt(&c[3], "TAKE", g->rec_add ? "ADD" : "NEW", g->rec_add ? 1000 : 0, false);
+            return;
+        }
         if (u->menu2) {                            /* MIDI: the track picked (PRESETS): KNOB 1 the channel it sends on,
                                                     * KNOB 2 the one that always plays it */
             int p = SV_TK_PART[sv_clampi(u->midi_pick, 0, SA_TRACKS - 1)];
@@ -1348,7 +1358,7 @@ static void sv_head_title(const sa_ui *u, char *t, unsigned n)
         sv_cpy(t, sv_vname(u, u->view), n);
         sv_cat(t, "  EDIT", n);
         break;
-    case SV_PG_MENU: sv_cpy(t, u->menu4 ? "SESSIONS" : u->menu6 ? "CREDITS" : u->menu5 ? "DIAG" : u->menu3 ? "SYSTEM" : u->menu2 ? "MIDI" : "MENU", n); break;
+    case SV_PG_MENU: sv_cpy(t, u->menu4 ? "SESSIONS" : u->menu6 ? "CREDITS" : u->menu5 ? "DIAG" : u->menu3 ? "SYSTEM" : u->menu_rec ? "REC" : u->menu2 ? "MIDI" : "MENU", n); break;
     default:
         sv_cpy(t, sv_vname(u, u->view), n);
         sv_cat(t, "  ", n);
@@ -1454,7 +1464,7 @@ static void sv_draw_foot(sa_ui *u)
     } else if (u->page == SV_PG_SETS) {
         static const char *const ACT[SV_SA_ACTS] = {"SEQ: PLAY IT", "SEQ: SAVE INTO IT", "SEQ: CLEAR", "SEQ: NEW SONG", "SEQ: COMPOSE"};
         sv_cpy(r, g->set_next && !u->arm_chain ? "IN ON THE 1" : ACT[sv_wrap(u->set_act, SV_SA_ACTS)], sizeof r);
-    } else if (u->page == SV_PG_MENU && u->menu2 && !u->menu3 && u->ml_sel >= 0) {
+    } else if (u->page == SV_PG_MENU && u->menu2 && !u->menu_rec && !u->menu3 && u->ml_sel >= 0) {
         sv_cpy(r, "SEQ: CLEAR IT", sizeof r);
     } else if (sv_add_on(u)) {                     /* (Overfall FM) SEQ enters: here it adds, armed it deletes */
         sv_cpy(r, "SEQ: ADD", sizeof r);
@@ -1869,6 +1879,16 @@ static void sv_panel_menu(sa_ui *u)
         sv_label(10, 60, "IF IT MISREADS IT TURNS ITSELF", T_MID);
         sv_label(10, 76, "OFF AND ONE CORE PLAYS ON.", T_MID);
         sv_label(10, 92, u->cpu2_run ? "RUNNING NOW: TWO CORES" : "RUNNING NOW: ONE CORE", T_THEME);
+        return;
+    }
+    if (u->menu_rec) {                             /* (0.9) REC: what it will do */
+        const sa_groove *g = u->g;
+        cv_free_text(10, 8, &AF_M, "REC, THEN:", T_THEME, T_SURF, 220);
+        sv_label(10, 36, g->rec_cnt == 1 ? "IT STARTS ON THE NEXT 1" : g->rec_cnt == 2 ? "TWO BARS OF CLICKS" : "A BAR OF CLICKS", T_TEXT);
+        sv_label(10, 54, g->rec_add ? "YOUR NOTES GO ON TOP" : "THE TRACK'S BAR IS EMPTIED", T_TEXT);
+        sv_label(10, 72, g->rec_q == 2 ? "EACH ONTO THE NEAREST BEAT" : g->rec_q ? "EACH ONTO THE NEAREST 8TH" : "EACH ONTO THE NEAREST 16TH", T_TEXT);
+        sv_label(10, 90, !g->rec_stop ? "REC AGAIN ENDS IT" : g->rec_stop == 1 ? "IT ENDS AFTER 1 BAR" : g->rec_stop == 2 ?
+                 "ENDS AFTER 2 TIMES ROUND" : "ENDS AFTER 4 TIMES ROUND", T_TEXT);
         return;
     }
     if (u->menu2) { sv_panel_midi(u); return; }
@@ -4652,7 +4672,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         if (u->page == SV_PG_LAYER && u->sedit && u->mine_sv) { sv_mine_place(u, d); return; }   /* (0.9) SAVE: the place */
         int nr = sv_nrows(u);
         if (sv_add_on(u)) { sv_tk_next(u, d); return; }   /* (Overfall FM) ADD TRACK: PRESETS picks too */
-        if (u->page == SV_PG_MENU && u->menu2 && !u->menu3) {   /* (Overfall FM) MIDI OUT: PRESETS picks the track */
+        if (u->page == SV_PG_MENU && u->menu2 && !u->menu_rec && !u->menu3) {   /* (Overfall FM) MIDI OUT: PRESETS picks the track */
             u->midi_pick = sv_clampi(u->midi_pick + d, 0, SA_TRACKS);   /* (the last: KEYBOARD) */
             u->force = true;
             return;
@@ -4912,6 +4932,15 @@ static void sv_knob_i(sa_ui *u, int k, int d)
                 sv_msg(u, u->cpu2 ? "CORE 1 ON: RESTART" : "CORE 1 OFF: RESTART");
                 u->changed = true;
             }
+            return;
+        }
+        if (u->menu_rec) {                         /* (0.9) REC */
+            int cn = g->rec_cnt == 1 ? 0 : g->rec_cnt == 2 ? 2 : 1;
+            if (i == 0) g->rec_q = (uint8_t)sv_clampi(g->rec_q + d, 0, 2);
+            else if (i == 1) { cn = sv_clampi(cn + d, 0, 2); g->rec_cnt = cn == 0 ? 1 : cn == 1 ? 0 : 2; }
+            else if (i == 2) g->rec_stop = (uint8_t)sv_clampi(g->rec_stop + d, 0, 3);
+            else g->rec_add = d > 0;
+            u->changed = true;
             return;
         }
         if (u->menu2) {                            /* (Overfall FM) KNOB 1: the picked track's channel */
@@ -5260,10 +5289,13 @@ static void sv_button_i(sa_ui *u, int b, bool down)
             if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_START && u->start_held) {   /* (Overfall FM) then MENU */
                 u->start_held = false;
                 sv_goto(u, SV_PG_MENU);
-                u->menu2 = u->menu3 = u->menu4 = u->menu5 = u->menu6 = false;
+                u->menu_rec = u->menu2 = u->menu3 = u->menu4 = u->menu5 = u->menu6 = false;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu2) {   /* MENU: HOME its next page */
                 u->menu2 = true;
                 u->ml_sel = -1;
+                u->force = true;
+            } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu_rec && !u->menu3) {   /* (0.9) REC */
+                u->menu_rec = true;
                 u->force = true;
             } else if (u->home_ms < SV_MENU_HOLD_MS && u->page == SV_PG_MENU && !u->menu3) {   /* (Overfall FM) SYSTEM */
                 u->menu3 = true;
@@ -5357,7 +5389,7 @@ static void sv_button_i(sa_ui *u, int b, bool down)
     switch (b) {
     case SV_B_SEQ:                                 /* drop what waits; on STYLE: a fresh groove in it */
         if (u->page == SV_PG_START) { sv_start_go(u); break; }   /* (Overfall FM) the start page: go */
-        if (u->page == SV_PG_MENU && u->menu2 && !u->menu3) {   /* MIDI: SEQ clears the learned one shown */
+        if (u->page == SV_PG_MENU && u->menu2 && !u->menu_rec && !u->menu3) {   /* MIDI: SEQ clears the learned one shown */
             if (u->ml_sel >= 0 && u->ml_sel < sv_ml_count(u)) { sv_ml_cut(u, u->ml_sel); sv_msg(u, "CLEARED"); }
             break;
         }
@@ -6036,7 +6068,7 @@ void sv_tick(sa_ui *u, int ms)
                                                     * MIDI OUT, SYSTEM, and back (SESSIONS: SAVE's) */
             u->start_pick = 0;
             u->start_held = true;
-            u->menu2 = false;
+            u->menu_rec = u->menu2 = false;
             u->menu3 = false;
             u->menu4 = false;
             u->menu5 = u->menu6 = false;

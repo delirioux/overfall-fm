@@ -147,6 +147,7 @@ typedef struct {
     int home2;                            /* HOME's page (FX turns them): 0 FILTER FEEL PUMP SPACE, 1 SPACE (RESO, WIDTH),
                                            * 2 PARTS (PHRASE, A/B, EVOLVE), 3 VIEW (HOME again: the scopes, what comes),
                                            * 4 ADD TRACK (Overfall FM: the GROOVE's last page; ENV opens it) */
+    bool menu_rec;                        /* (0.9) MENU > REC, after MIDI (menu2 still on) */
     bool menu2;                           /* MENU's second page (FX): MIDI */
     bool menu3;
     bool start_held;                      /* (Overfall FM) the start page from HOME held: HOME then goes to MENU */                           /* (Overfall FM) MENU's third page: SYSTEM, the 2ND CORE */

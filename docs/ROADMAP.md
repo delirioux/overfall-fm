@@ -57,7 +57,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 ### 0.9: workflow
 
 - ~~**MINE**: sounds of your own, kept and named, on every track~~ (done)
-- **REC's settings:** quantise, length, the count-in
+- ~~**REC's settings:** quantise, count-in, stop, new or on top~~ (done)
 
 ### 1.0: final testing
 

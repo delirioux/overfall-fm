@@ -432,6 +432,9 @@ typedef struct {
     int8_t rec_layer;                               /* the layer recorded (-1 none) */
     uint8_t rec_state;                              /* SA_REC_* */
     uint8_t rec_wait;                               /* bar lines before it records (the count-in) */
+    uint8_t rec_q, rec_cnt, rec_stop, rec_add;      /* (0.9) MENU > REC, 0 each as it always was: QUANT 1/16 1/8 1/4; COUNT
+                                                     * 1 BAR, OFF, 2 BARS; STOP by hand, after 1 2 4 bars; TAKE NEW, ADD */
+    uint8_t rec_left;                               /* .. the bars still to go (0: until REC) */
     uint8_t rec_all;                                /* the drums: every row (the kit across the keys), else rec_layer's */
     struct { int16_t bar; uint16_t tick; uint8_t layer, note, vel; } ca[SA_CATCH];   /* (Overfall FM) CATCH: what you played
                                                      * along, REC off, the last SA_CATCH keys down and up (vel 0) */
