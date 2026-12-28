@@ -2442,6 +2442,12 @@ static void do_tick(sa_groove *g)
         }
         if (delay == 0 && many > 6 && (b->layer == SA_L_CHORD || b->layer >= SA_L_ARP)) delay = 128u;
         g->hits[b->layer] |= (uint16_t)(1u << (t / SA_TPS));
+        if (c->type == SA_T_SYNTH) {
+            int q = g->roll_n & 63, d2 = (b->dur + 1) / 2;
+            g->roll[q].layer = b->layer; g->roll[q].note = b->note; g->roll[q].tick = (uint8_t)t;
+            g->roll[q].d2 = (uint8_t)(d2 < 1 ? 1 : d2 > 255 ? 255 : d2);
+            g->roll_n++;
+        }
         if (delay == 0 || g->npend >= SA_PEND) {
             SA_FAR(pan_note)(g, b->layer);
             SA_FAR(note)(g, part, b->note, vel, len);
