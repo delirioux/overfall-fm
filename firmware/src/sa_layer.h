@@ -339,6 +339,9 @@ typedef struct {
     uint32_t pre_sig, pre_arp[SA_LAYERS];
     struct { uint8_t note, part; uint32_t off; } held[SA_HELD];
     int nheld;
+    struct { uint8_t layer, note, tick, d2; } roll[64];  /* (0.9) the synths' notes as they go out, for the screen: a ring,
+                                                     * roll_n the count; d2 their length, two ticks each */
+    uint8_t roll_n;
     struct { uint32_t at; uint8_t part, note, vel, layer; uint32_t len; } pend[SA_PEND];
     int npend;
     uint32_t keys;                                  /* the FM-1's keys held */

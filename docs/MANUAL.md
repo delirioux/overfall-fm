@@ -83,6 +83,9 @@ Faster: FX once more, the **INSTRUMENT** page. KNOB 2 picks the KIND (SAW, ORGAN
 the MOOD (DARK, WARM, BRIGHT, COLD, DREAMY, HARD), and KNOB 1 goes through what is left, each one heard at once. KIND and
 MOOD change only the list: your instrument stays until you turn KNOB 1.
 
+While it plays, **TRACK** shows the notes: higher ones higher, long ones long, dim what is still to come. The ones sounding
+are lit, and named below. HOME shows the same, small, on every track. Notes you play on the keys are not in it.
+
 On **SOUND** you shape it: CUTOFF, RESO, DRIVE, ENV. Press **SEQ** there for **SOUND EDIT**, the instrument's own
 settings, drawn as you turn them; FX goes through its pages, HOME goes back. Your edits belong to that instrument on
 that track and are saved with the pattern.

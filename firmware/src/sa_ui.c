@@ -2068,6 +2068,98 @@ static void sv_mini_strip(int32_t x, int32_t y, uint16_t bits, int now, uint16_t
     }
 }
 
+/* ---- (0.9) the notes themselves: a track's last 32, their place from this bar's 1 (before it: less than 0) ---- */
+#define SV_RN 32
+static struct { int16_t t; uint8_t note, d2; } sv_rn[5][SV_RN] __attribute__((section(".pool")));   /* (d2 0: none) */
+static uint8_t sv_rn_at[5], sv_rn_seen;
+static int sv_rn_bar;
+static void sv_roll_take(sa_ui *u)                 /* a frame: the new ones in, a bar gone by: all of them back by it */
+{
+    const sa_groove *g = u->g;
+    int tpb = g->tpb > 0 ? g->tpb : SA_TPB;
+    if (!g->playing) { sv_rn_bar = g->bar; sv_rn_seen = g->roll_n; return; }
+    SV_LOCK();
+    int by = g->bar - sv_rn_bar;
+    sv_rn_bar = g->bar;
+    uint8_t to = g->roll_n;
+    if ((uint8_t)(to - sv_rn_seen) > 64) sv_rn_seen = (uint8_t)(to - 64);
+    if (by < 0 || by > 2) memset(sv_rn, 0, sizeof sv_rn);
+    else if (by)
+        for (int k = 0; k < 5; ++k) for (int i = 0; i < SV_RN; ++i) {
+            if (!sv_rn[k][i].d2) continue;
+            int t = sv_rn[k][i].t - by * tpb;
+            if (t < -tpb && t + sv_rn[k][i].d2 * 2 <= 0) sv_rn[k][i].d2 = 0;
+            sv_rn[k][i].t = (int16_t)t;
+        }
+    int now = g->tick < 0 ? 0 : g->tick;
+    for (; sv_rn_seen != to; ++sv_rn_seen) {
+        int q = sv_rn_seen & 63, l = g->roll[q].layer, k = l < SA_LAYERS ? SA_PX_SLOT(g->s.code[l].part) : -1, t = g->roll[q].tick;
+        if (k < 0) continue;
+        int i = sv_rn_at[k]++ % SV_RN;
+        sv_rn[k][i].t = (int16_t)(t > now ? t - tpb : t);   /* (the last of the bar before, taken after its line) */
+        sv_rn[k][i].note = g->roll[q].note;
+        sv_rn[k][i].d2 = g->roll[q].d2;
+    }
+    SV_UNLOCK();
+}
+/* layer l's bar, a sixteenth px pixels: what it played, then (dim) what it played there the bar before; the notes
+ * sounding now lit. Nothing kept yet: false (the steps are drawn instead) */
+static bool sv_roll(sa_ui *u, int l, int32_t x0, int32_t y0, int32_t px, int32_t h, uint16_t on, uint16_t bg, bool dull)
+{
+    const sa_groove *g = u->g;
+    int k = SA_PX_SLOT(g->s.code[l].part), lo = 127, hi = 0, tpb = g->tpb > 0 ? g->tpb : SA_TPB;
+    int now = g->playing ? (g->tick < 0 ? 0 : g->tick) : tpb;
+    if (k < 0 || !g->playing) return false;
+    for (int i = 0; i < SV_RN; ++i) if (sv_rn[k][i].d2) {
+        if (sv_rn[k][i].note < lo) lo = sv_rn[k][i].note;
+        if (sv_rn[k][i].note > hi) hi = sv_rn[k][i].note;
+    }
+    if (hi < lo) return false;
+    int span = hi - lo + 1, min = h < 14 ? 5 : 12, nh;
+    if (span < min) { lo -= (min - span) / 2; span = min; }
+    nh = sv_clampi(h / span, 2, 5);
+    for (int pass = 0; pass < 2; ++pass)           /* (what is to come first: under what has been) */
+        for (int i = 0; i < SV_RN; ++i) {
+            int d = sv_rn[k][i].d2 * 2, t = sv_rn[k][i].t, a = t, b = t + d;
+            if (!d) continue;
+            bool is = b > 0 && t <= now;           /* (this bar's, or held into it) */
+            if (pass != is) continue;
+            if (!is) { a = t + tpb; b = a + d; if (a <= now) continue; }
+            if (a < 0) a = 0;
+            if (b > SA_TPB) b = SA_TPB;
+            if (a >= b) continue;
+            int32_t xa = x0 + a * px / SA_TPS, xb = x0 + b * px / SA_TPS;
+            if (xb - xa > 2) --xb;                 /* (the same note again: two of them) */
+            else if (xb <= xa + 1) xb = xa + 2;
+            int32_t y = y0 + (h - nh) - (sv_rn[k][i].note - lo) * (h - nh) / (span - 1);
+            bool lit = is && now < b && g->playing;
+            cv_rect(xa, y, xb - xa, nh, dull ? T_DIM : lit ? T_TEXT : is ? on : ux_mix(bg, on, 45));
+        }
+    return true;
+}
+/* the notes layer l has sounding, low to high: C3 D#3 G3 */
+static bool sv_roll_names(sa_ui *u, int l, char *t, int n)
+{
+    const sa_groove *g = u->g;
+    int k = SA_PX_SLOT(g->s.code[l].part), now = g->tick < 0 ? 0 : g->tick, was = -1, cnt = 0;
+    t[0] = 0;
+    if (k < 0 || !g->playing) return false;
+    for (;;) {
+        int best = 128;
+        for (int i = 0; i < SV_RN; ++i)
+            if (sv_rn[k][i].d2 && sv_rn[k][i].t <= now && sv_rn[k][i].t + sv_rn[k][i].d2 * 2 > now && sv_rn[k][i].note > was &&
+                sv_rn[k][i].note < best) best = sv_rn[k][i].note;
+        if (best > 127 || ++cnt > 5) break;
+        char o[4];
+        if (t[0]) sv_cat(t, " ", (uint32_t)n);
+        sv_cat(t, sa_note_name(best), (uint32_t)n);
+        sv_fmt_int(o, best / 12 - 1);
+        sv_cat(t, o, (uint32_t)n);
+        was = best;
+    }
+    return cnt > 0;
+}
+
 /* HOME, as Overfall's: the GROOVE on top (its style, key and tempo), then a row per track: its number and colour, its
  * name, its instrument, its bar and its level. PRESETS picks a row (lit), FX opens it. VIEW (HOME again): as before */
 /* (Overfall FM) the GROOVE's ADD TRACK page, as Overfall's ADD: the six tracks, what each plays; the ones in the groove
@@ -2191,6 +2283,17 @@ static void sv_load_txt(const sa_ui *u, char *d, int tk)
     sv_fmt_int(d, u->part_load[p % 6]);
     sv_cat(d, "%", 8);
 }
+/* a slim row's bar: its notes, small; DRUMS, or nothing kept yet: the steps */
+static void sv_mini(sa_ui *u, int v, bool off, int32_t x, int32_t y, uint16_t bits, int now, uint16_t on, bool dull, uint16_t bg)
+{
+    (void)bg;
+    if (v != SV_V_DRUMS && !off && u->g->playing) {
+        cv_rect(x, y, 48, 10, sv_well());
+        if (now >= 0 && now < 16) cv_rect(x + now * 3, y, 2, 10, ux_mix(T_SURF, T_TEXT, 30));
+        if (sv_roll(u, sv_slot_of_view(v), x, y, 3, 10, on, sv_well(), dull)) return;
+    }
+    sv_mini_strip(x, y, bits, now, on, dull);
+}
 static void sv_panel_home(sa_ui *u)
 {
     if (u->home2 == 4) { sv_panel_add(u); return; }
@@ -2281,7 +2384,7 @@ static void sv_panel_home(sa_ui *u)
             mute = s->live[l].mute;
             off = c->pat == SA_PAT_OFF && !c->own;
             pend = sa_layer_pending(g, l);
-            ins = sas_of(c->sound)->name;
+            ins = sv_sname(u, l);
             bits = off ? sv_wait_bits(u, l) : sv_play_bits(u, l);
             lvl = mute ? 0 : s->live[l].level;
         }
@@ -2296,7 +2399,8 @@ static void sv_panel_home(sa_ui *u)
             cv_free_text(33, y + 2, &AF_M, sv_vname(u, v), mute || off ? T_DIM : T_TEXT, bg, 64);
             cv_free_text(33, y + 28, &AF_S, off ? "WAITS" : ins, mute || off ? T_DIM : pend ? T_ACCENT : T_MID, bg, 64);
             /* its bar: drums a row per drum (kick below, as Overfall), the rest the steps that play */
-            const int32_t X0 = 100, Y0 = y + 4, H = 38;
+            const int32_t X0 = 100, Y0 = y + 4, H = v == SV_V_DRUMS ? 38 : 27;   /* (0.9: a synth's notes, their names below) */
+            bool rolled = false;
             cv_rect(X0 - 2, Y0 - 1, 16 * 6 + 3, H + 2, sv_well());
             for (int k = 4; k < 16; k += 4) cv_rect(X0 + k * 6 - 1, Y0, 1, H, ux_mix(T_SURF, T_TEXT, 20));
             if (g->playing && now >= 0 && now < 16) cv_rect(X0 + now * 6, Y0, 5, H, ux_mix(T_SURF, T_TEXT, 25));
@@ -2312,7 +2416,7 @@ static void sv_panel_home(sa_ui *u)
                         if (rb >> st & 1u)
                             cv_rect(X0 + st * 6, Y0 + H - (k + 1) * rh + 1, 5, rh - 1, w ? T_DIM : st == now ? T_TEXT : on);
                 }
-            } else {
+            } else if (!(rolled = !off && sv_roll(u, sv_slot_of_view(v), X0, Y0, 6, H, on, sv_well(), mute))) {
                 for (int st = 0; st < 16; ++st)
                     if (bits >> st & 1u) cv_rect(X0 + st * 6, Y0 + H / 2 - 6, 5, 12, st == now && !off ? T_TEXT : on);
             }
@@ -2320,7 +2424,10 @@ static void sv_panel_home(sa_ui *u)
             else if (u->loadm) sv_load_txt(u, d, tk);
             else sv_db(d, lvl);
             cv_text_r(232, y + 5, &AF_S, d, mute ? T_ACCENT : T_MID, bg);
-            cv_text_r(232, y + 28, &AF_S, off ? "SEQ" : pend ? "WAITS" : bits ? "PLAYS" : "EMPTY",
+            char nn[28];
+            if (rolled && !mute && !pend) {
+                if (sv_roll_names(u, sv_slot_of_view(v), nn, (int)sizeof nn)) cv_free_text(X0, y + 31, &AF_S, nn, T_TEXT, bg, 132);
+            } else cv_text_r(232, y + (v == SV_V_DRUMS ? 28 : 31), &AF_S, off ? "SEQ" : pend ? "WAITS" : bits ? "PLAYS" : "EMPTY",
                       pend || off ? T_ACCENT : bits && !mute ? T_THEME : T_DIM, bg);
             continue;
         }
@@ -2329,7 +2436,7 @@ static void sv_panel_home(sa_ui *u)
             cv_rect(26, y + 2, 3, 13, mute || off ? T_DIM : col);
             cv_free_text(33, y + 3, &AF_S, sv_vname(u, v), mute || off ? T_DIM : T_TEXT, bg, 47);
             cv_free_text(82, y + 3, &AF_S, off ? "WAITS" : ins, mute || off ? T_DIM : pend ? T_ACCENT : T_MID, bg, 70);
-            sv_mini_strip(154, y + 4, bits, now, T_THEME, mute || off);
+            sv_mini(u, v, off, 154, y + 4, bits, now, T_THEME, mute || off, bg);
             if (mute) sv_cpy(d, "MUTE", sizeof d);
             else if (u->loadm) sv_load_txt(u, d, tk);
             else sv_db(d, lvl);
@@ -2340,7 +2447,7 @@ static void sv_panel_home(sa_ui *u)
         cv_rect(26, y + 3, 3, 15, mute || off ? T_DIM : col);
         cv_free_text(33, y + 2, &AF_M, sv_vname(u, v), mute || off ? T_DIM : T_TEXT, bg, 64);
         cv_free_text(100, y + 5, &AF_S, off ? "WAITS" : ins, mute || off ? T_DIM : pend ? T_ACCENT : T_MID, bg, 50);
-        sv_mini_strip(154, y + 6, bits, now, lit ? T_ACCENT : T_THEME, mute || off);
+        sv_mini(u, v, off, 154, y + 6, bits, now, lit ? T_ACCENT : T_THEME, mute || off, bg);
         if (mute) sv_cpy(d, "MUTE", sizeof d);
         else if (u->loadm) sv_load_txt(u, d, tk);
         else sv_db(d, lvl);
@@ -3176,6 +3283,24 @@ static void sv_panel_synth_home(sa_ui *u)
     sv_scope(u, 8, 92, 224, 26, mute || off ? T_DIM : T_THEME);   /* (the bottom, the whole width) */
 }
 
+/* (0.9) TRACK: the notes across the panel, the ones sounding by name; its scope */
+static void sv_panel_track(sa_ui *u)
+{
+    const sa_groove *g = u->g;
+    const sa_code *lc = sv_live(u);
+    int l = sv_clampi(u->layer, 0, SA_LAYERS - 1), now = sv_now(g);
+    bool mute = g->s.live[l].mute, off = lc->pat == SA_PAT_OFF && !lc->own;
+    const int32_t X0 = 8, Y0 = 32, H = 50, W = 14;
+    uint16_t on = sv_pcol(u, lc->part % SA_PARTS);
+    char t[28];
+    if (off || !g->playing) { sv_panel_synth_home(u); return; }
+    cv_rect(X0 - 2, Y0 - 2, 16 * W + 4, H + 4, sv_well());
+    for (int k = 4; k < 16; k += 4) cv_rect(X0 + k * W - 1, Y0, 1, H, ux_mix(T_SURF, T_TEXT, 20));
+    if (now >= 0 && now < 16) cv_rect(X0 + now * W, Y0, W - 1, H, ux_mix(T_SURF, T_TEXT, 18));
+    sv_roll(u, l, X0, Y0, W, H, on, sv_well(), mute);
+    if (!mute && sv_roll_names(u, l, t, (int)sizeof t)) cv_free_text(10, 85, &AF_M, t, T_TEXT, T_SURF, 222);
+    sv_scope(u, 8, 110, 224, 12, mute ? T_DIM : T_THEME);
+}
 /* (0.7) INSTRUMENT: the list KIND and MOOD leave, the track's own lit in its middle, its place in it */
 static void sv_mine_rows(const uint8_t *a, int n, int at, int y0, int vis)
 {
@@ -3359,7 +3484,7 @@ static void sv_panel_layer(sa_ui *u)
     sv_layer_top(u, u->layer);
     switch (pg) {
     case SVP_HOME: sv_panel_synth_home(u); break;
-    case SVP_TRACK: sv_panel_synth_home(u); break;   /* (Overfall FM) its pattern and its scope */
+    case SVP_TRACK: sv_panel_track(u); break;      /* (Overfall FM) its pattern; (0.9) its notes */
     case SVP_ARP: sv_panel_arp(u); break;
     case SVP_PUMP: sv_panel_pump(u); break;
     case SVP_EFFECT: sv_panel_effect(u); break;
@@ -5809,6 +5934,7 @@ uint32_t sv_play_dim(const sa_ui *u)
 
 void sv_tick(sa_ui *u, int ms)
 {
+    sv_roll_take(u);                               /* (0.9) */
     sa_groove *g = u->g;
     g->freeze = (uint8_t)((g->freeze & 1u) | (u->page == SV_PG_EDIT || u->sedit ? 2u : 0u));   /* (Overfall FM) FREEZE:
                                                     * on by itself while an edit page is open (EDIT, DRUM EDIT, SOUND EDIT) */

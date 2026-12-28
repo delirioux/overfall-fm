@@ -1,5 +1,8 @@
 # Overfall FM, next
 
+- **See the notes:** while it plays, a track shows which notes, not only its steps: higher ones higher, long ones long, the
+  ones sounding lit and named (F4 A4 C5). On HOME, small on every track, larger on the one picked; across the whole panel on
+  its TRACK page. DRUMS keep a row a drum.
 - **MINE:** keep the sounds you make, 32 of them. In SOUND EDIT, SEQ opens SAVE: pick a place, change the name if you like,
   SEQ again. They are the last KIND on INSTRUMENT, for every track and every groove (effects stay SFX's). Five plain ones
   are there to start from: NEW ANALOG, NEW FM, NEW WAVE, NEW STRING, NEW TAPE. A groove keeps its own copy of the sound.

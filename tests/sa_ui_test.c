@@ -697,6 +697,33 @@ int main(int argc, char **argv)
         CHECK(!g.s.glide[SA_L_BASS], "GLIDE: OFF again");
     }
     {   /* EFFECT: only the knobs that do something are shown, and only those turn anything */
+        {   /* (0.9) the notes on the tracks: what sounds, by name; the picked track on HOME, its own page */
+            static const int V[3] = {SV_V_CHORD, SV_V_LEAD, SV_V_ARP};
+            int keepv = ui.view, named = 0;
+            char t[28];
+            for (int q = 0; q < 3; ++q) {
+                sv_view(&ui, V[q]);
+                fx_to(SVP_TRACK);
+                for (int i = 0; i < 260; ++i) {
+                    run_ms(16);
+                    bool has = sv_roll_names(&ui, ui.layer, t, sizeof t);
+                    named += has;
+                    if (has && i > 200) break;
+                }
+                ui.msg_ms = 0;
+                static const char *const N[3] = {"12n_notes_chords", "12n_notes_lead", "12n_notes_arp"};
+                shot(N[q]);
+                sv_view(&ui, SV_V_HOME);
+                ui.hsel = sv_ord_of(&ui, V[q]);
+                ui.msg_ms = 0;
+                static const char *const M[3] = {"12n_home_chords", "12n_home_lead", "12n_home_arp"};
+                shot(M[q]);
+            }
+            CHECK(named > 100, "the notes sounding named (%d)", named);
+            for (int k = 0; k < 5; ++k) for (int i = 0; i < SV_RN; ++i)
+                CHECK(!sv_rn[k][i].d2 || (sv_rn[k][i].t < SA_TPB && sv_rn[k][i].note < 128), "a note kept where none can be");
+            sv_view(&ui, keepv);
+        }
         {   /* (0.9) MINE: SAVE in SOUND EDIT, the list */
             sa_settings keep = g.s;
             sv_card cc[4];
