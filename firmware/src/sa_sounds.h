@@ -265,7 +265,9 @@ static inline void sas_fix(sa_settings *s)
         int l = sa_part_layer(p), ro = sa_role(s, p);
         if (l < 0) continue;
         sa_code *c = &s->code[l];
-        if ((ro == SA_RO_SFX || c->pat == SA_PAT_OFF) && !sas_fits_r(p, ro, c->sound)) {
+        int k = SA_PX_SLOT(p);                       /* (0.9: one of MINE, of another type: it stays on a track by hand) */
+        bool own = ro != SA_RO_SFX && k >= 0 && c->sound && s->px[k].snd == c->sound;
+        if ((ro == SA_RO_SFX || c->pat == SA_PAT_OFF) && !own && !sas_fits_r(p, ro, c->sound)) {
             c->sound = (uint16_t)sas_default_r(p, ro);
             s->pl[p].on = 2;
         }

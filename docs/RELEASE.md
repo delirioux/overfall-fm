@@ -1,3 +1,9 @@
+# Overfall FM, next
+
+- **MINE:** keep the sounds you make, 32 of them. In SOUND EDIT, SEQ opens SAVE: pick a place, change the name if you like,
+  SEQ again. They are the last KIND on INSTRUMENT, for every track and every groove (effects stay SFX's). Five plain ones
+  are there to start from: NEW ANALOG, NEW FM, NEW WAVE, NEW STRING, NEW TAPE. A groove keeps its own copy of the sound.
+
 # Overfall FM 0.8.3
 
 - **LFO:** one on every track but DRUMS, its own page after GATE. TO: CUTOFF, LEVEL or PITCH; RATE in time with the groove,

@@ -26,6 +26,9 @@ static void band(int k, uint32_t seed)                       /* session k's groo
 }
 static void same(int k, const char *when)
 {
+    sa_ss_scan();                                            /* (as after a restart) */
+    memset(&sa_next, 0, sizeof sa_next);
+    memset(sa_bank, 0, sizeof sa_bank);
     bool ok = sa_ss_load(k);
     CHECK(ok, "%s: session %d is gone", when, k + 1);
     if (!ok) return;
@@ -56,6 +59,8 @@ static void boot(void)
     web_nor_erase();
     web_boot();
     for (int i = 0; i < 400; ++i) web_render(128);
+    sa_ss_scan();                                            /* (web_boot starts it once: the flash read again, as a
+                                                              * restart does) */
 }
 int main(void)
 {
