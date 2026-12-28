@@ -39,6 +39,9 @@ cc -O2 -ffp-contract=off -std=gnu99 -w -DFELUCCA_SLICE=0 '-DFELUCCA_VERSION="tes
    -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -o build/host/sa_sess_test tests/sa_sess_test.c \
    firmware/src/sa_layer.c -lm
 build/host/sa_sess_test
+# no libc on the FM-1: its calls found here, not by CI's linker (the comments left out)
+for f in firmware/src/sa_*.c firmware/src/sa_*.h; do sed -e 's:/\*.*::' -e 's:^ *\* .*::' "$f" | grep -nE '(^|[^A-Za-z0-9_])(str(len|cmp|ncmp|cpy|ncpy|cat|chr|str|tol)|s?n?printf|puts|malloc|calloc|free|qsort|abs|labs|rand|sinf?|cosf?|expf?|powf?|logf?|sqrtf?|fabsf?|floorf?|fmodf?)[ ]*\(' | sed "s:^:$f\::"; done > build/host/libc.txt
+if [ -s build/host/libc.txt ]; then cat build/host/libc.txt; echo "FAIL: libc called in the firmware"; exit 1; fi
 # (0.9) MINE
 cc -O2 -ffp-contract=off -std=gnu99 -w -DFELUCCA_SLICE=0 '-DFELUCCA_VERSION="test"' -Ibuild/gen -Ifirmware/src \
    -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -o build/host/sa_mine_test tests/sa_mine_test.c \
