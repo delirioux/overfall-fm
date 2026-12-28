@@ -41,6 +41,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
   own; GLIDE on the INSTRUMENT page.
 - **0.7.4:** the keys light up with the drums, to jam along.
 - **0.7.5:** the cheat sheet starts with the basics.
+- **0.8.2:** saved sessions no longer undo each other; loading mends one that lost its end.
 - **0.8.1:** PROG on the MIDI page: a keyboard's program buttons pick the INSTRUMENT, or the TRACK.
 - **0.8:** sound check: 39 near twins (basses, keys, pads, leads and winds) each their own sound; texts that show whole.
 - **0.7.8:** LIFEGUARD counts the voices it swaps, and ARP's and SFX's: JAZZ's worst half 95 % in the load model (was over
@@ -65,7 +66,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 After 1.0, if the CPU allows: **eight tracks** (Felucca's four parts stay; each track more is voices LIFEGUARD has to
 make room for).
 
-Done of the first list (0.1, 0.5, 0.5.1, 0.6, 0.6.1, 0.7, 0.7.1, 0.7.2, 0.7.3, 0.7.4, 0.7.5, 0.7.6, 0.7.7, 0.7.8, 0.8, 0.8.1; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
+Done of the first list (0.1, 0.5, 0.5.1, 0.6, 0.6.1, 0.7, 0.7.1, 0.7.2, 0.7.3, 0.7.4, 0.7.5, 0.7.6, 0.7.7, 0.7.8, 0.8, 0.8.1, 0.8.2; 0.2 to 0.4 never released, the work in 0.5): the tracks and their pages, the composer, PATTERNS, CHAIN, COMPOSE and STEP BY
 STEP with time signatures, the start page, REC, LIVE and the held moves, the cheat sheet.
 
 ## Overfall's instruments and styles (in)
