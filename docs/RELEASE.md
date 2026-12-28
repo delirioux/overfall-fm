@@ -1,4 +1,4 @@
-# Overfall FM, next
+# Overfall FM 0.8.3
 
 - **LFO:** one on every track but DRUMS, its own page after GATE. TO: CUTOFF, LEVEL or PITCH; RATE in time with the groove,
   4 bars to 1/16; DEPTH; SHAPE: sine, triangle, saw up, saw down, square, random. OFF until you pick something. PITCH goes
