@@ -71,6 +71,21 @@ int main(void)
     band(0, 9);
     sa_ss_pack(&w, 0);
     printf("sessions: a full one %u of %u bytes\n", (unsigned)w.n, (unsigned)(SA_SS_COPY - SA_SS_DATA2));
+    boot();                                                  /* 0.8.1 loses one: 1 to 3 saved twice each */
+    for (int r = 0; r < 2; ++r) for (int k = 0; k < 3; ++k) { band(k, (uint32_t)(r * 5 + k) + 30u); old_save(k); }
+    int hurt = 0;
+    for (int k = 0; k < 3; ++k) {
+        CHECK(sa_ss_load(k), "0.8.1's session %d: not loaded", k + 1);
+        hurt += sa_ss_mended;
+        CHECK(!memcmp(&sa_next, &want[k], sizeof sa_next), "mended session %d's groove", k + 1);
+        sa_settings e = bank[k][SV_SETS - 1];
+        if (sa_ss_mended) memset((uint8_t *)&e + 1360 - 44, 0, 44);
+        CHECK(!memcmp(sa_bank, bank[k], (SV_SETS - 1) * sizeof e), "mended session %d's patterns 1 to 7", k + 1);
+        CHECK(!memcmp(&sa_bank[SV_SETS - 1], &e, sizeof e), "mended session %d's pattern 8", k + 1);
+    }
+    CHECK(hurt && sa_ss_load(1) && sa_ss_mended, "none hurt: this test tests nothing");
+    sa_g.s = want[1];
+    CHECK(sa_ss_save(1) && sa_ss_load(1) && !sa_ss_mended, "session 2 saved again: whole");
     boot();                                                  /* (0.8.1's, then an update) */
     for (int k = SV_SESS - 1; k >= 0; --k) { band(k, (uint32_t)k + 60u); old_save(k); }
     for (int k = 0; k < SV_SESS; ++k) same(k, "as 0.8.1 saved them");

@@ -1,8 +1,9 @@
 # Overfall FM, next
 
 - **Saved sessions no longer undo each other.** From 0.7 to 0.8.1 a session was a little longer than its room in the
-  flash, so saving one could lose another, without a word. Sessions you still have load as before, and are safe from the
-  first save after this update. One saved with this version cannot be read by an older one.
+  flash, so saving one could lose another, without a word. Fixed, and loading checks for it: a session that lost its
+  end is mended (MENDED: only pattern 8 may miss SFX's SOUND edits, DRUM EDIT's and GLIDE); save it again and it is
+  whole. Sessions saved with this version cannot be read by an older one.
 
 # Overfall FM 0.8.1
 
