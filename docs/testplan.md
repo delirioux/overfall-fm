@@ -1,4 +1,4 @@
-# Overfall FM 0.9 – test plan
+# Overfall FM 0.9.1 – test plan
 
 Only what the host tests and the emulator cannot judge: the sound, the real load, the real hardware. On the FM-1, with
 headphones, MENU > DIAG on, CORE 1 on. DIAG off and on again resets its numbers. A step that fails: write under it what
@@ -30,6 +30,7 @@ you did and what happened.
 - [ ] DIAG > BENCH: runs through, the groove comes back with its own instruments.
 - [ ] Tape instruments held longer than 8 seconds keep sounding.
 - [ ] SPACE: front, sides and back told apart; ORBIT smooth.
+- [ ] A session saved **while it plays**: the groove stops, SAVED; off at once, on again: it is there. A sound to MINE too.
 - [ ] A session saved, loaded, plays the same; a session from 0.6 loads.
 - [ ] CLOCK on EXT follows a DAW.
 

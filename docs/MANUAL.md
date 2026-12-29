@@ -1,6 +1,6 @@
 # Overfall FM – manual
 
-For version 0.9, on the M-VAVE FM-1. In a hurry? The [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/) has every button on one page.
+For version 0.9.1, on the M-VAVE FM-1. In a hurry? The [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/) has every button on one page.
 
 - [Your first groove](#your-first-groove)
 - [Finding your way](#finding-your-way)
@@ -95,8 +95,8 @@ place, KNOB 2 a letter of the name and KNOB 3 turns it; SEQ saves. A place in us
 DELETE it. HOME goes back. Your sounds are the last KIND on INSTRUMENT, on every track but DRUMS; effects go on SFX only.
 Below them stand five plain sounds to start from, one a sound engine: NEW ANALOG, NEW FM, NEW WAVE, NEW STRING, NEW TAPE.
 CUTOFF, RESO, DRIVE and ENV are kept with the sound; EFFECT, ARP, GATE and LFO are the track's. A groove keeps its own
-copy, so changing or deleting a sound here changes no groove. Saved while playing, it is kept once you stop: stop before
-you switch off.
+copy, so changing or deleting a sound here changes no groove. Saving stops the groove: the FM-1
+cannot keep anything while it plays.
 
 **The orchestra.** 31 of the instruments were made for the FM-1:
 
@@ -222,7 +222,7 @@ cadence): just before the last chorus, or at its end, the chords go V – vi –
 ## Saving
 
 **SESSIONS** (SAVE) holds eight complete grooves: what is playing, its eight patterns and the CHAIN. KNOB 1 picks, SEQ
-saves. If you save while playing, it is written once you stop.
+saves, over what was there. Saving stops the groove: the FM-1 cannot keep anything while it plays.
 
 Load one from the start page, LOAD A GROOVE. THE DEMO is there too.
 

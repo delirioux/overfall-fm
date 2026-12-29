@@ -675,7 +675,17 @@ static bool sa_mine_save(void)
     return false;
 #endif
 }
-static int sa_ss_wait = -1;                                  /* a SAVE while playing: written once stopped */
+/* (0.9.1) SAVE stops the band and writes at once: the flash cannot be written while it plays, and one that waited for STOP was
+ * lost at power-off */
+void fx_clear(void);                                         /* (fx.c) */
+static void sa_stop_to_save(void)
+{
+    if (!sa_g.playing) return;
+    fm1_irq_off();
+    sa_play(&sa_g, false);
+    fm1_irq_on();
+    fx_clear();
+}
 #if FELUCCA_FLASH
 /* packed: a byte 1..127: as many bytes follow as they are; 128 + n: n + 1 zeros. off 0: only counted */
 typedef struct { uint32_t off, n, crc; uint8_t lit[128]; uint8_t nl, bad; uint32_t z; } sa_ss_pk;
@@ -1209,20 +1219,15 @@ static void sa_set_do(int act, int k)
         sv_cpy(m, "A SONG: PATTERNS 1-5, CHAIN ON", sizeof m);
         break;
     }
-    case SV_SA_SSAVE: {                                      /* (Overfall FM) MENU > SESSIONS: SAVE (stopped: now; else */
-        int ss = k % SV_SESS;                                /* once stopped) */
+    case SV_SA_SSAVE: {                                      /* (Overfall FM) MENU > SESSIONS: SAVE, at once */
+        int ss = k % SV_SESS;
         char a[4];
+        sa_stop_to_save();
         sv_cpy(m, "SESSION ", sizeof m);
         sv_fmt_int(a, ss + 1);
         sv_cat(m, a, sizeof m);
-        if (sa_g.playing) {
-            sa_ss_wait = ss;
-            sa_u.sess[ss].wait = 1;
-            sv_cat(m, ": SAVED ONCE STOPPED", sizeof m);
-        } else {
-            sa_bank_flush();
-            sv_cat(m, sa_ss_save(ss) ? " SAVED" : ": THE FLASH FAILED", sizeof m);
-        }
+        sa_bank_flush();
+        sv_cat(m, sa_ss_save(ss) ? " SAVED" : ": THE FLASH FAILED", sizeof m);
         break;
     }
     case SV_SA_SLOAD: {                                      /* .. LOAD: the band stopped, the session in, from the 1 */
@@ -1817,7 +1822,6 @@ static bool sa_song_arm(int k)
 /* (Overfall FM) an instrument changed by hand while the CHAIN is on: the same in every pattern the CHAIN plays (and the
  * one already armed for the next bar line), as Overfall's sounds are the song's, not a section's. The bank goes to the
  * flash once stopped */
-void fx_clear(void);                                         /* (fx.c) */
 static void sa_instr_carry(void)
 {
     uint16_t m = sa_u.instr_chg, mx = sa_u.mix_chg | sa_g.set_chg;
@@ -2657,15 +2661,10 @@ static void sa_frame(void)
     /* (Overfall FM) the patterns saved while playing: once the tails have rung out (the flash stalls the audio) */
     if (sa_bank_dirty && !sa_g.playing && now - sa_save_ms > 1000u)
         sa_bank_flush();
-    if (sa_u.mine_dirty && !sa_g.playing && now - sa_save_ms > 500u) {   /* (0.9: MINE, stopped) */
+    if (sa_u.mine_dirty == 2) sa_stop_to_save();             /* (0.9.1: a sound saved: at once; one deleted: once quiet) */
+    if (sa_u.mine_dirty == 2 || (sa_u.mine_dirty && !sa_g.playing && now - sa_save_ms > 500u)) {   /* (0.9: MINE) */
         sa_u.mine_dirty = 0;
         if (!sa_mine_save()) sv_msg(&sa_u, "THE FLASH FAILED");
-    }
-    if (sa_ss_wait >= 0 && !sa_g.playing && now - sa_save_ms > 1000u) {   /* (a SESSION saved while playing: now) */
-        int k = sa_ss_wait;
-        sa_ss_wait = -1;
-        sa_u.sess[k].wait = 0;
-        sv_msg(&sa_u, sa_ss_save(k) ? "SESSION SAVED" : "THE FLASH FAILED");
     }
     {   static uint8_t lm_seen;                                /* (a turn restarts the wait: one write, not one a step) */
         uint8_t lm = (uint8_t)(sa_u.loadm | sa_u.msg_s << 1);

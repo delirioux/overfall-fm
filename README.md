@@ -14,7 +14,7 @@ music with it.
 It brings [Overfall](https://github.com/delirioux/overfall)'s instruments, styles and workflow to the FM-1, on top of
 [Felucca](https://github.com/hugelton/Felucca), built on the experience of [Sardine](https://github.com/delirioux/sardine).
 
-> **Status:** 0.9. The test build follows the dev branch: it changes often and is not a release.
+> **Status:** 0.9.1. The test build follows the dev branch: it changes often and is not a release.
 
 ## Try it
 
@@ -23,7 +23,7 @@ This is the dev branch: its links are the test build's, under /dev/ (main's, wit
 - **[Try it in your browser](https://delirioux.github.io/overfall-fm/dev/try/)**: this test build, running as on the FM-1.
 - **[Install it on your FM-1](https://delirioux.github.io/overfall-fm/dev/install/)**: connect the FM-1 by USB and use
   Chrome or Edge. Back up your projects and presets first.
-- The release (0.9): [try it](https://delirioux.github.io/overfall-fm/try/) or
+- The release (0.9.1): [try it](https://delirioux.github.io/overfall-fm/try/) or
   [install it](https://delirioux.github.io/overfall-fm/install/).
 
 How it all works: the [manual](docs/MANUAL.md). The buttons on one page: the [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/). What comes next is on the [roadmap](docs/ROADMAP.md).
@@ -124,8 +124,8 @@ to outro as PATTERNS 1-5 in the CHAIN) and LOAD A GROOVE (THE DEMO first: Overfa
 picks, SEQ starts; HOME skips to the fresh groove.
 
 **SESSIONS** (the SAVE button's page): eight sessions in the flash, each the groove playing,
-its eight PATTERNS and the CHAIN's song. KNOB 1 picks, SEQ saves (LOAD is the start page's LOAD A GROOVE, where KNOB 1 and SEQ load one). A save while playing is written
-once you stop; a load stops the band (PLAY plays it). Two copies of each: a power cut while saving loses nothing.
+its eight PATTERNS and the CHAIN's song. KNOB 1 picks, SEQ saves (LOAD is the start page's LOAD A GROOVE, where KNOB 1 and SEQ load one). A save stops the band
+and is written at once; a load stops it too (PLAY plays it). Two copies of each: a power cut while saving loses nothing.
 
 ## Controls
 

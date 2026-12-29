@@ -100,6 +100,15 @@ int main(void)
             CHECK(sa_ss_save(k), "a save over 0.8.1's session %d", k + 1);
             for (int q = 0; q < SV_SESS; ++q) same(q, "0.8.1's beside new ones");
         }
+    for (int k = 0; k < 2; ++k) {                            /* saved while playing, one after the other: stopped, there at once */
+        band(k, (uint32_t)k + 900u);
+        sa_play(&sa_g, true);
+        web_render(128);
+        want[k] = sa_g.s;
+        sa_set_do(SV_SA_SSAVE, k);
+        CHECK(!sa_g.playing, "SAVE stops the band");
+        same(k, "saved while playing");
+    }
     memcpy(was, nor, sizeof nor);                            /* one that cannot fit: refused, the flash as it was */
     for (int j = -1; j < SV_SETS; ++j)
         for (uint32_t i = 0, x = 99u + (uint32_t)j; i < sizeof(sa_settings); ++i) {

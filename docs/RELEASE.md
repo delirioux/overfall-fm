@@ -1,3 +1,8 @@
+# Overfall FM 0.9.1
+
+- **Saving stops the groove and saves at once,** a session as well as a sound in MINE. Before, one saved while playing waited for
+  STOP, and switching off first lost it.
+
 # Overfall FM 0.9: workflow
 
 - **GLIDE for chords:** KNOB 4 on INSTRUMENT has OFF in the middle now. Right, POLY: chords slide, each note from the nearest
