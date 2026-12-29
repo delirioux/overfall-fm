@@ -1825,7 +1825,7 @@ static void sv_panel_sessions(sa_ui *u)         /* (Overfall FM, as Overfall's M
     for (int i = 0; i < SV_SESS; ++i) {
         const sv_ss_info *si = &u->sess[i];
         int32_t y = 13 + i * 11;
-        char t[40], a[8];
+        char t[40];
         bool lit = i == k;
         if (lit) cv_rrect(6, y - 1, 228, 11, 3, raise, T_SURF);
         sv_fmt_int(t, i + 1);
@@ -1839,7 +1839,6 @@ static void sv_panel_sessions(sa_ui *u)         /* (Overfall FM, as Overfall's M
             sv_cat(t, "  ", sizeof t);
             sv_cat(t, SAS_STYLE[si->style % SAS_NSTYLES].name, sizeof t);
         } else sv_cpy(t, "EMPTY", sizeof t);
-        if (si->wait) sv_cpy(a, " WAITS", sizeof a), sv_cat(t, a, sizeof t);
         cv_free_text(28, y, &AF_S, t, !si->used ? T_DIM : lit ? T_TEXT : T_MID, lit ? raise : T_SURF, 204);
     }
     sv_label(10, 104, u->ss_act ? "PRESETS OR KNOB 1, SEQ SAVES" : "PRESETS OR KNOB 1, SEQ LOADS", T_DIM);
@@ -4455,7 +4454,8 @@ static void sv_mine_do(sa_ui *u)                   /* SEQ there: SAVE, DELETE; a
     u->mine_at[k] = (uint8_t)(u->mine_to + 1);
     u->mine_sv = 0;                                /* (back in SOUND EDIT) */
     u->changed = true;
-    sv_msg(u, g->playing ? "IN MINE. KEPT ONCE STOPPED" : "SAVED IN MINE");
+    u->mine_dirty = 2;                             /* (sa_fw.c: the band stopped, written now) */
+    sv_msg(u, "SAVED IN MINE");
 }
 /* (Overfall FM, as Overfall's knob 4) a drum track's BEAT, a bass's BASS LINE: the track written anew from the next bar */
 static void sv_generate(sa_ui *u, int v, bool again);

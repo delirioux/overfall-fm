@@ -92,7 +92,7 @@ typedef struct {
 /* (Overfall FM, as Overfall's MENU > SESSIONS) a session: the groove playing, its eight PATTERNS and the CHAIN's song,
  * eight of them in the flash; what each holds, for its row (the glue fills it) */
 #define SV_SESS 8
-typedef struct { uint8_t used, bpm, key, scale, style, wait; } sv_ss_info;
+typedef struct { uint8_t used, bpm, key, scale, style; } sv_ss_info;
 
 /* MOVES (0.8.5): tap OCT- OCT+ EDIT REC as ever; held past SV_MOVE_MS, a live move while held (the glue plays them):
  * OCT- WASH (everything into the reverb; back dry on the next 1), OCT+ THROW (into the delay, the echoes ring out),
@@ -234,7 +234,7 @@ typedef struct {
     float edlv[2];
     uint8_t mine_sv, mine_to, mine_cur, mine_act, mine_ask;   /* (0.9) SAVE in SOUND EDIT: open; the place, the letter, SAVE or
                                            * DELETE; asked once, a place in use */
-    uint8_t mine_dirty;                   /* .. the flash behind: written once stopped */
+    uint8_t mine_dirty;                   /* .. the flash behind: 1 written once stopped, 2 at once */
     uint8_t mine_at[5];                   /* .. the one picked last on each slot, + 1 */
     char mine_name[SV_MINE_NAME + 1];
     uint8_t ins_kind, ins_mood;           /* (0.7) INSTRUMENT: the KIND and the MOOD its list shows (0 ANY) */
