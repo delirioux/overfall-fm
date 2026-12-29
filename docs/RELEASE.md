@@ -1,5 +1,10 @@
 # Overfall FM, next
 
+- **GLIDE for chords:** KNOB 4 on INSTRUMENT has OFF in the middle now. Right, POLY: chords slide, each note from the nearest
+  one of the chord before, on LEAD, PLUCK, CHORDS and pads. Left, SOLO: one note at a time, as GLIDE was, on LEAD, PLUCK
+  and BASS. What you had set is SOLO, the same length.
+- **Mallets and bells bend:** GLIDE, pitch bend and the LFO's PITCH did nothing on them. And a string or piano sliding down no
+  longer starts thin, or now and then not at all.
 - **REC has settings,** on a page of its own after MIDI (HOME held, then HOME). QUANT: 1/16, 1/8, 1/4. COUNT: off, one bar or
   two. STOP: by hand, or by itself after 1, 2 or 4 times round the bar. TAKE: NEW empties the bar first, ADD goes on top. As
   it comes, REC does what it always did.

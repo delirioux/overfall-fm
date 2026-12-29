@@ -450,6 +450,32 @@ OFS_FN static void glide_set(track_t *t, voice_t *v, int glide)
     }
 }
 
+/* (Overfall FM) GLIDE POLY: a note slides from the nearest one of the chord before not yet taken (more notes than that
+ * had: the nearest), whichever voice plays it. Notes within 35 ms are one chord */
+#define GLN_MS35 48u                                 /* (blocks of CTL) */
+static struct { uint8_t was[NVOICE], now[NVOICE], nwas, nnow; uint16_t used, at; } gln[NPART];
+static uint16_t gln_t;                               /* (a block of the first part: one on) */
+OFS_FN static void glide_near(track_t *t, voice_t *v, uint32_t note)
+{
+    uint32_t p = (uint32_t)(t - trk) % NPART, best = NVOICE;
+    int bd = 9999;
+    if ((uint16_t)(gln_t - gln[p].at) > GLN_MS35 && gln[p].nnow) {
+        for (uint32_t i = 0; i < NVOICE; i++) gln[p].was[i] = gln[p].now[i];
+        gln[p].nwas = gln[p].nnow;
+        gln[p].nnow = 0;
+        gln[p].used = 0;
+    }
+    gln[p].at = gln_t;
+    if (gln[p].nnow < NVOICE) gln[p].now[gln[p].nnow++] = (uint8_t)note;
+    for (uint32_t i = 0; i < gln[p].nwas; i++) {
+        int d = (int)gln[p].was[i] - (int)note;
+        d = (d < 0 ? -d : d) + (gln[p].used >> i & 1u ? 1000 : 0);
+        if (d < bd) { bd = d; best = i; }
+    }
+    v->pitch_cur = best < NVOICE ? gln[p].was[best] * 16 : 0;         /* (0: none before, it starts on its pitch) */
+    if (best < NVOICE) gln[p].used |= (uint16_t)(1u << best);
+}
+
 OFS_FN static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int glide)
 {
     const engine_t *e = ENGINES[t->engine];
@@ -582,6 +608,7 @@ OFS_FN static void trk_note_on_r(track_t *t, uint32_t note, uint32_t vel)
         t->nmono = 0;                                   /* no stale mono stack after a mode change */
         t->mono_note = 0;
         v->fine = 0;
+        if (t->p[P_GLIDE] && t->p[P_GLMODE]) glide_near(t, v, note);
         voice_start(t, v, note, vel, t->p[P_GLIDE] != 0 && !ENGINES[t->engine]->oneshot);
         return;
     }
@@ -829,6 +856,7 @@ OFS_FN static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             t->p[P_E0 + i] = t->pe_old[i];
         }
 #if FELUCCA_CPU2
+    if (!ti) gln_t++;                                   /* (GLIDE POLY's clock) */
     track_lfo_adv(t);                                   /* (the rest of its block after the parts: fx.c mix_block) */
 #else
     track_lfo_tick(t);

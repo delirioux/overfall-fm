@@ -960,6 +960,7 @@ OFS_FN static void opm_on(ofs_voice_t *v, const ofs_pm *p, int sounding)
             v->mc[k][0] = 2.0f * r * vd_sin(0.25f + fk / OFS_SR); v->mc[k][1] = -r * r;
             v->mg[k] = OMODE_GAIN[t][k] * (k ? (0.4f + 0.6f * p->bright * v->vel) : 1.0f) * w * 0.5f;
         }
+        v->pm_len = f;                            /* (the pitch they are at: opm_retune) */
     }
 }
 
@@ -969,9 +970,23 @@ OFS_FN static inline float opm_pk(float bright, float f)   /* a piano string's d
     float r = f > 523.0f ? 523.0f / f : 1.0f;
     return 1.0f - k * r * r;
 }
+/* mallets and bells: GLIDE, bend and the LFO's PITCH, their modes as they ring to the pitch now */
+OFS_FN static __attribute__((noinline)) void opm_retune(ofs_voice_t *v, const ofs_pm *p)
+{
+    int t = opm_row(p->type);
+    v->pm_len = v->freq;
+    for (int k = 0; k < 4; k++) {
+        float fk = v->freq * OMODE_RATIO[t][k] * (k ? 1.0f + p->detune * 0.01f * (float)k : 1.0f);
+        if (v->mg[k] == 0.0f) continue;
+        if (fk > OFS_SR * 0.45f) fk = OFS_SR * 0.45f;
+        v->mc[k][0] = 2.0f * vd_sqrt(-v->mc[k][1]) * vd_sin(0.25f + fk / OFS_SR);
+    }
+}
 OFS_FN static void opm_render(ofs_voice_t *v, const ofs_pm *p, float fb, float *out, int n)
 {
     if (v->pm_type != p->type) { v->active = 0; return; }
+    if (((p->type >= OPM_MARIMBA && p->type <= OPM_KALIMBA) || (p->type >= OPM_HANDBELL && p->type <= OPM_CELESTA)) &&
+        vd_absf(v->freq - v->pm_len) > v->pm_len * 0.0002f) opm_retune(v, p);
     if (opm_nature(p->type)) { ont_render(v, p, fb, out, n); return; }
     float pan[CTL];
     if (p->type == OPM_PAN && (n > CTL || !opan_block(v, p, fb, pan, n))) { v->active = 0; return; }
@@ -1378,6 +1393,8 @@ OFS_FN static void ofs_pipe(ofs_voice_t *o, int sounding, float was)
     *OFS_XQG(o, OFE_PM) = g;
 }
 
+static float ofs_from;                             /* (GLIDE on a string: the pitch it is struck at, its line filled for that;
+                                                    * for the note's own, a slide down began on the strike's silent end) */
 OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int part)
 {
     ofs_h2 = part >= 0 && part < NPART && ofs_xon[part] == 2;
@@ -1387,7 +1404,8 @@ OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int par
     const float was = o->vel;
     o->note = (uint8_t)note;
     o->vel = (float)vel * (1.0f / 127.0f);
-    o->freq = vd_mtof((float)note);
+    o->freq = ofs_from > 0.0f ? ofs_from : vd_mtof((float)note);
+    ofs_from = 0.0f;
     o->held = 1;
     o->age = ++ofs_ages;
     o->pid = (int16_t)pid;
@@ -1433,7 +1451,7 @@ OFS_FN static void ofs_start(ofs_voice_t *o, int pid, int note, int vel, int par
 
 /* (Overfall FM) a slow sound (a pad, a drone) with every voice sounding: the one taken over jumped to the new note at
  * full level, a hiccup. Instead it fades out over OFS_TAKE blocks (~12 ms) on its old note, and the new one swells in
- * from nothing as the others do. Fast sounds, GLIDE and one voice at a time (MONO, LEGATO): at once, as before.
+ * from nothing as the others do. Fast sounds, a sound's own glide and one voice at a time (MONO, LEGATO): at once, as before.
  * true: that is under way, the note starts when it is done */
 #define OFS_TAKE 16
 OFS_FN static bool ofs_taken(ofs_voice_t *o, const ofs_patch *pp, int pid, int note, int vel)
@@ -1507,7 +1525,10 @@ OFS_FN static void ofs_note_on(track_t *t, voice_t *v)
         ofs_xon[p] = 1;
     }
     ofs_voice_t *o = ofs_voice_of(t, v);
-    if (!o || (t->p[P_VOICE] == V_POLY && !t->p[P_GLIDE] && v->vel && ofs_taken(o, ofs_patch_of(t), t->p[P_E0], v->note, v->vel))) return;
+    if (!o || (t->p[P_VOICE] == V_POLY && (!t->p[P_GLIDE] || t->p[P_GLMODE]) && v->vel && ofs_taken(o, ofs_patch_of(t), t->p[P_E0], v->note, v->vel))) return;
+    const ofs_patch *pp = ofs_patch_of(t);
+    ofs_from = pp->engine == OFE_PM && opm_str(pp->p.pm.type) && v->pitch_cur != v->pitch16
+               ? vd_mtof((float)v->pitch_cur * (1.0f / 16.0f)) : 0.0f;
     ofs_start(o, t->p[P_E0], v->note, v->vel, (int)(t - trk) % NPART);
 }
 

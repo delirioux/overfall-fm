@@ -174,7 +174,11 @@ static void sv_ml_set(sa_ui *u, const sv_ml *m, int v)
     case ML_RESO: if (sv_kn_on(s, l, SA_KN_RESO)) f = &lv->reso; break;
     case ML_DRIVE: f = &lv->drive; break;
     case ML_ENV: if (sv_kn_on(s, l, SA_KN_ENV)) f = &lv->env; break;
-    case ML_GLIDE: if (sa_glides(s, p)) f = &s->glide[p]; break;
+    case ML_GLIDE:                                 /* (SOLO and POLY: OFF in the middle, as on the screen; one: from 0) */
+        if (!sa_glides(s, p)) return;
+        x = sa_glide_as(s, p, !sa_glide_hi(s, p) ? -x : !sa_glide_lo(s, p) ? x : (v - 64) * 100 / 63);
+        f = &s->glide[p];
+        break;
     case ML_EF1: case ML_EF2: case ML_EF3:
         if (sa_ef(s, p) && (m->param == ML_EF3 || s->efv[p][2])) f = &s->efv[p][m->param - ML_EF1];
         break;
