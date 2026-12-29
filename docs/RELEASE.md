@@ -1,3 +1,7 @@
+# Overfall FM, next
+
+- **The chord on the keys:** with the GROOVE picked on HOME, the keys light up with the chord that is playing.
+
 # Overfall FM 0.9.1
 
 - **Saving stops the groove and saves at once,** a session as well as a sound in MINE. Before, one saved while playing waited for

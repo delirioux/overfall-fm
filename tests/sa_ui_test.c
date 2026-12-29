@@ -2188,6 +2188,20 @@ int main(int argc, char **argv)
         if (!hadd) sa_track_add(&g, 0, 7u);
         if (!pl) sa_play(&g, true);
         run_ms(2000);
+        for (ui.hsel = 0; ui.hsel < SV_VIEWS && sv_hview(&ui) != SV_V_HOME; ++ui.hsel) ;
+        CHECK(sv_hview(&ui) == SV_V_HOME && !sv_htrack(&ui), "HOME: the GROOVE picked");
+        uint32_t seen = 0;
+        for (int b = 0, bad = 0; b < 500; ++b) {             /* the chord playing, as it changes */
+            uint32_t want = 0;
+            run_ms(16);
+            for (int k = 0; k < 27; ++k) for (int t = 0; t < 3; ++t) if ((SV_KEY_LO + k) % 12 == g.chord_pc[t]) want |= 1u << k;
+            if (sv_play_keys(&ui) != want && !bad++) CHECK(0, "GROOVE: the chord on the keys");
+            seen |= want;
+        }
+        CHECK(seen, "GROOVE: a chord");
+        g.playing = false;
+        CHECK(!sv_play_keys(&ui), "stopped: dark");
+        g.playing = true;
         ui.hsel = sv_ord_of(&ui, SV_V_DRUMS);
         CHECK(sv_htrack(&ui) && sv_hview(&ui) == SV_V_DRUMS, "HOME: DRUMS picked");
         uint32_t lit = 0, want = 0, bad = 0;
