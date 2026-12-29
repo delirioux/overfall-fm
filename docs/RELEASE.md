@@ -1,3 +1,16 @@
+# Overfall FM 1.0
+
+The first full release: no longer a beta. The firmware is 0.9.4's, with nothing changed but the version, so your sessions and the sounds
+in MINE stay as they are.
+
+- **A whole band on the FM-1:** up to six tracks, 502 instruments, 43 styles, and a composer that writes every part when you ask.
+- **Make it yours:** SOUND EDIT and 32 places for sounds of your own, steps on the keys, REC and CATCH, your own chords.
+- **It moves by itself, if you like:** EVOLVE, ARC and an LFO on every melodic track. Or play it live: fills, breaks, tape stop.
+- **Songs:** eight patterns, a CHAIN, and eight sessions that are safe the moment the screen says SAVED.
+
+New here? The [manual](https://github.com/delirioux/overfall-fm/blob/main/docs/MANUAL.md) starts with your first groove. Something wrong?
+Tell it in an issue on GitHub.
+
 # Overfall FM 0.9.4
 
 **Have a MIDI keyboard? Please try it with this version.** This is meant to become 1.0, and MIDI is what still needs testing on a real
