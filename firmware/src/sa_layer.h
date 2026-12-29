@@ -258,12 +258,32 @@ static inline int sa_role(const sa_settings *s, int p)
     int r = (unsigned)p < SA_PARTS && p != SA_PART_DRUMS ? s->sp[p].pad[0] : 0;
     return r > SA_RO_AUTO && r < SA_ROS ? r : sa_role_def(p);
 }
-/* (Overfall FM) GLIDE: on a synth track of one line (BASS LEAD PLUCK; chords need their notes at once) */
-static inline bool sa_glides(const sa_settings *s, int p)
+/* (Overfall FM) GLIDE, s->glide: 0 OFF, 1..100 SOLO (one note at a time), 101..200 POLY 1..100 (chords slide, each note
+ * from the nearest one of the chord before). As the knob turns: -100..-1 SOLO, 0 OFF, 1..100 POLY. BASS: SOLO; CHORDS
+ * and pads: POLY; LEAD and PLUCK: both; ARP and SFX: none */
+static inline int sa_glide_lo(const sa_settings *s, int p)
 {
-    if ((unsigned)p >= SA_SYNTHS) return false;
-    int r = sa_role(s, p);
-    return r == SA_RO_BASS || r == SA_RO_LEAD || r == SA_RO_PLUCK;
+    int r = (unsigned)p < SA_SYNTHS ? sa_role(s, p) : SA_RO_SFX;
+    return r == SA_RO_BASS || r == SA_RO_LEAD || r == SA_RO_PLUCK ? -100 : 0;
+}
+static inline int sa_glide_hi(const sa_settings *s, int p)
+{
+    int r = (unsigned)p < SA_SYNTHS ? sa_role(s, p) : SA_RO_SFX;
+    return r == SA_RO_CHORDS || r == SA_RO_PAD || r == SA_RO_LEAD || r == SA_RO_PLUCK ? 100 : 0;
+}
+static inline bool sa_glides(const sa_settings *s, int p) { return sa_glide_lo(s, p) < sa_glide_hi(s, p); }
+/* (one its role hasn't, left by another role: OFF) */
+static inline int sa_glide(const sa_settings *s, int p)
+{
+    if (!sa_glides(s, p)) return 0;
+    int g = s->glide[p] > 100 ? s->glide[p] - 100 : -(int)s->glide[p];
+    return g < sa_glide_lo(s, p) || g > sa_glide_hi(s, p) ? 0 : g;
+}
+static inline uint8_t sa_glide_as(const sa_settings *s, int p, int g)
+{
+    int lo = sa_glide_lo(s, p), hi = sa_glide_hi(s, p);
+    g = g < lo ? lo : g > hi ? hi : g;
+    return (uint8_t)(g > 0 ? 100 + g : -g);
 }
 /* (Overfall FM) EFFECT, one a track (LEAD CHORD BASS DRUMS: Felucca's insert, its types in its order; ARP, SFX play outside
  * it). Kept in sp[part].pad[1] */

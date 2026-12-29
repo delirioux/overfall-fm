@@ -109,11 +109,15 @@ you switch off.
 
 The brass, the winds and the solo strings play like players: they slide into a note, open up, and start their vibrato
 only when you hold it. Over MIDI, brass and winds get brighter as you play harder. For a solo that really sounds like one
-player, turn up GLIDE a little: one note at a time, each sliding into the next.
+player, turn GLIDE a little to SOLO: one note at a time, each sliding into the next.
 
-**GLIDE** (portamento) is KNOB 4 on the INSTRUMENT page, for BASS, LEAD and PLUCK. OFF: every note starts on
-its pitch. Turned up, the track plays one note at a time and slides from each to the next; higher is slower, up to a
-second. It works on the keys, over MIDI and in the pattern.
+**GLIDE** (portamento) is KNOB 4 on the INSTRUMENT page, with OFF in the middle: every note starts on its pitch.
+
+- **Left, SOLO 1 to 100:** one note at a time, each sliding from the one before. BASS, LEAD and PLUCK.
+- **Right, POLY 1 to 100:** you play chords, and they slide: each note comes from the nearest one of the chord before.
+  LEAD, PLUCK, CHORDS and pads. Single notes slide too, and ring on into each other.
+
+Higher is slower, up to a second. It works on the keys, over MIDI and in the pattern. ARP and SFX have no GLIDE.
 
 **SPACE** puts the track somewhere around you: ANGLE, DIST, and MOVE with its SPEED to let it travel. A track you add
 starts in the middle; a composed groove spreads its band out. Use headphones.
@@ -230,7 +234,8 @@ brings it back.
 **Playing it from a keyboard.** Connect by USB or the TRS input. Any channel will do: it plays the track you picked. Pick
 another track and you play that one. It works with the groove stopped too. The sustain pedal holds each note on the track
 it started on. Pitch bend, mod wheel and aftertouch go to the track you play (not on ARP and SFX).
-Controller 5 sets the track's GLIDE, controller 65 switches it.
+Controller 5 sets how long the track's GLIDE is, controller 65 switches it: SOLO or POLY, whichever the track had last
+(CHORDS and pads: POLY; the others start with SOLO).
 
 The program buttons of your keyboard (Program Change) pick the instrument of the track it plays: the first button is the
 first in the list on the INSTRUMENT page. Set KIND there, BRASS say, and the buttons are the brass. Bank Select reaches

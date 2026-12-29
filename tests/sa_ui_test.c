@@ -678,7 +678,7 @@ int main(int argc, char **argv)
     sv_knob(&ui, SV_K1, -18);
     sv_knob(&ui, SV_K2, -20);
     sv_knob(&ui, SV_K3, -10);
-    {   /* GLIDE: on BASS, INSTRUMENT's KNOB 4, no longer MANUAL's; not on a CHORDS track */
+    {   /* GLIDE: on BASS, INSTRUMENT's KNOB 4, no longer MANUAL's: SOLO to the left */
         sv_card cc[4];
         fx_to(SVP_HAND);
         sv_cards_of(&ui, cc);
@@ -688,12 +688,16 @@ int main(int argc, char **argv)
         sv_cards_of(&ui, cc);
         CHECK(!cc[3].off && !strcmp(cc[3].label, "GLIDE") && !strcmp(cc[3].val, "OFF"), "INSTRUMENT: GLIDE, OFF");
         sv_knob(&ui, SV_K4, 10);
+        CHECK(!g.s.glide[SA_L_BASS], "BASS: no POLY");
+        sv_knob(&ui, SV_K4, -10);
+        sv_cards_of(&ui, cc);
+        CHECK(!strcmp(cc[3].val, "SOLO 20"), "BASS: %s", cc[3].val);
         CHECK(g.s.glide[SA_L_BASS] == 20 && sa_glides(&g.s, SA_L_BASS) && !sa_glides(&g.s, SA_PART_ARP), "GLIDE 20 (%d)", g.s.glide[SA_L_BASS]);
         shot("07_bass_glide");
         sa_settings q = g.s;
         sa_role_set(&q, SA_L_CHORD, SA_RO_CHORDS);
-        CHECK(!sa_glides(&q, SA_L_CHORD), "CHORDS: no GLIDE");
-        sv_knob(&ui, SV_K4, -60);
+        CHECK(sa_glide_as(&q, SA_L_CHORD, 30) == 130 && !sa_glide_as(&q, SA_L_CHORD, -30), "CHORDS: POLY only");
+        sv_knob(&ui, SV_K4, 60);
         CHECK(!g.s.glide[SA_L_BASS], "GLIDE: OFF again");
     }
     {   /* EFFECT: only the knobs that do something are shown, and only those turn anything */

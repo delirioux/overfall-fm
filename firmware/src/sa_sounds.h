@@ -709,11 +709,13 @@ static inline void sas_synth(track_t *t, const sas_sound *snd, const sas_base *b
         t->p[P_VOICE] = (int16_t)(snd->voice == SAS_UNISON ? V_UNISON : snd->voice == SAS_LEGATO ? V_LEGATO
                                   : snd->voice == SAS_MONO ? V_MONO : V_POLY);
     t->p[P_GLMODE] = 0;
-    if (s->glide[part % SA_SYNTHS] && sa_glides(s, part)) {   /* (Overfall FM) GLIDE: one note at a time, each sliding from the
-                                                     * one before, the same time however far: 16 ms .. 1 s */
-        t->p[P_VOICE] = V_MONO;
+    int gl = sa_glide(s, part);
+    if (gl) {                                        /* (Overfall FM) GLIDE: SOLO one note at a time, each sliding from the
+                                                     * one before, POLY chords (voice.c glide_near): the same time however
+                                                     * far, 16 ms .. 1 s */
+        t->p[P_VOICE] = gl < 0 ? V_MONO : V_POLY;
         t->p[P_GLMODE] = 1;
-        t->p[P_GLIDE] = (int16_t)(12 + s->glide[part] * 93 / 100);
+        t->p[P_GLIDE] = (int16_t)(12 + (gl < 0 ? -gl : gl) * 93 / 100);
     } else if (snd->glide < 0) {
         t->p[P_GLIDE] = 0;                           /* (the sound's own: above) */
     }

@@ -1408,7 +1408,7 @@ void sa_settings_fix(sa_settings *s)
     s->abauto = 0;                                 /* (Overfall FM: PART A/B gone; abauto reserved, 0; chx: KEY 2's CHORD) */
     s->chx = (uint8_t)clampi(s->chx, 0, SA_CXS - 1);
     for (int p = 0; p < SA_PARTS; ++p) s->sp[p].pad[1] = (uint8_t)sa_ef(s, p);   /* (an EFFECT past the list, or on ARP, SFX: OFF) */
-    for (int p = 0; p < SA_SYNTHS; ++p) s->glide[p] = (uint8_t)clampi(s->glide[p], 0, 100);
+    for (int p = 0; p < SA_SYNTHS; ++p) s->glide[p] = (uint8_t)clampi(s->glide[p], 0, 200);
     for (int k = 0; k < 5; ++k) {
         if (s->lfo[k].to >= SA_LFS) s->lfo[k].to = SA_LF_OFF;
         if (s->lfo[k].rate >= SA_LFRS) s->lfo[k].rate = 4;

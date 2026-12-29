@@ -2363,13 +2363,15 @@ static int sa_midi_in_cc(uint32_t ch, uint32_t cc, uint32_t v)
         return 1;
     }
     if (cc == 5u || cc == 65u) {                             /* portamento: its time, the switch: the track's GLIDE */
-        static uint8_t was[SA_SYNTHS];
+        static int8_t was[SA_SYNTHS];                        /* (its last, SOLO or POLY: that one again) */
         int p = sa_midi_part(ch);
         if (p < 0 || p >= SA_SYNTHS || !sa_glides(&sa_g.s, p)) return 1;
-        uint8_t *gl = &sa_g.s.glide[p], to = *gl;
-        if (cc == 5u) to = (uint8_t)(v * 100u / 127u);
-        else if (v >= 64u) to = *gl ? *gl : was[p] ? was[p] : 40u;
-        else { if (*gl) was[p] = *gl; to = 0; }
+        uint8_t *gl = &sa_g.s.glide[p], to;
+        int now = sa_glide(&sa_g.s, p);
+        if (now) was[p] = (int8_t)now;
+        bool poly = !sa_glide_lo(&sa_g.s, p) || (was[p] > 0 && sa_glide_hi(&sa_g.s, p));
+        int len = cc == 5u ? (int)(v * 100u / 127u) : v < 64u ? 0 : was[p] ? (was[p] < 0 ? -was[p] : was[p]) : 40;
+        to = sa_glide_as(&sa_g.s, p, poly ? len : -len);
         if (to != *gl) { *gl = to; sa_u.changed = true; sa_u.force = true; }
         return 1;
     }

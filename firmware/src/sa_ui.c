@@ -1272,8 +1272,10 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
         else sv_card_txt(&c[2], "MOOD", SAS_MOOD[md], md * 1000 / (SAS_MOODS - 1), false);
         sv_card_off(&c[3]);
         if (u->view != SV_V_DRUMS && sa_glides(s, lc->part)) {   /* (Overfall FM) GLIDE */
-            if (s->glide[lc->part]) sv_card_num(&c[3], "GLIDE", s->glide[lc->part], 0, 100);
-            else sv_card_txt(&c[3], "GLIDE", "OFF", 0, false);
+            int gl = sa_glide(s, lc->part);              /* (SOLO to the left of OFF, POLY to the right) */
+            char gv[12] = "OFF";
+            if (gl) { sv_cpy(gv, gl < 0 ? "SOLO " : "POLY ", sizeof gv); sv_fmt_int(gv + 5, gl < 0 ? -gl : gl); }
+            sv_card_txt(&c[3], "GLIDE", gv, (gl + 100) * 5, false);
         }
         break;
     }
@@ -5135,7 +5137,10 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         if (i == 0 && sv_mine_on(u, l)) sv_mine_turn(u, l, d);
         else if (i == 0) sv_sound_turn(u, 3, d);
         else if (i < 3) sv_ins_turn(u, l, i == 2, d);
-        else if (u->view != SV_V_DRUMS && sa_glides(s, sv_live(u)->part)) SV_ADJ(s->glide[sv_live(u)->part], 2, 0, 100);
+        else if (u->view != SV_V_DRUMS && sa_glides(s, sv_live(u)->part)) {
+            int p = sv_live(u)->part;
+            s->glide[p] = sa_glide_as(s, p, sa_glide(s, p) + d * 2);
+        }
         break;
     case SVP_SPACE: case SVP_MOVE: {               /* (Overfall FM) Siren Space, at once */
         int p = sv_track_part(u);
