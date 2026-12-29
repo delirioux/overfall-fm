@@ -94,7 +94,7 @@ def cheat(out):
     (d / "index.html").write_text(
         '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,'
         'initial-scale=1"><title>Overfall FM cheat sheet</title></head><body style="margin:0;background:#080D13;'
-        'display:flex;justify-content:center"><div style="max-width:380px;width:100%;padding:28px 16px 16px">'
+        'display:flex;justify-content:center"><div style="max-width:1160px;width:100%;box-sizing:border-box;padding:28px 16px 16px">'
         + frag + "</div></body></html>\n", encoding="utf-8")
 
 

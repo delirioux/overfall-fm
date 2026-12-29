@@ -1,102 +1,81 @@
-<!-- Overfall FM cheat sheet: an HTML fragment shown beside the device (the hub, the emulator), styled under .ofc
-     so it touches nothing else on the page. The buttons that make a groove first; the README has the rest. -->
+<!-- Overfall FM cheat sheet: an HTML fragment, styled under .ofc so it touches nothing else on the page. Narrow (beside the
+     device) one column, wide the buttons as on the FM-1. Main functions only: docs/MANUAL.md has the rest. -->
 <div class="ofc">
 <style>
-.ofc { --teal: #1FB8CC; --foam: #EAF2F2; --deep: #080D13; --card: #0D1820; --card2: #122230; --dim: #7E97A3; --hot: #FF5A1F;
-  font: 12px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #C9D6DB; margin: -14px -16px -16px; }
-.ofc .hero { position: relative; padding: 16px 16px 12px; border-radius: 14px 14px 0 0; overflow: hidden;
-  background: radial-gradient(120% 140% at 50% 110%, #0E2A33 0%, #080D13 60%); border-bottom: 1px solid #16303a; }
-.ofc .hero svg.logo { position: absolute; right: 12px; top: 12px; width: 62px; height: 62px; }
-.ofc .hero h2 { margin: 0; font: 800 26px/1 system-ui, sans-serif; letter-spacing: -0.01em; color: var(--foam); }
-.ofc .hero h2 span { color: var(--teal); }
-.ofc .hero .ver { display: inline-block; margin-top: 7px; padding: 1px 7px; font: 700 9.5px ui-monospace, monospace;
-  color: var(--deep); background: var(--hot); letter-spacing: 0.14em; }
-.ofc .hero p { margin: 8px 0 0; color: var(--dim); max-width: 230px; }
-.ofc .body { padding: 6px 12px 14px; }
-.ofc .card { margin: 10px 0 0; padding: 9px 10px 8px; border-radius: 12px; background: linear-gradient(180deg, var(--card2), var(--card));
-  border: 1px solid #18303b; }
-.ofc h3 { margin: 0 0 6px; display: flex; align-items: center; gap: 7px; font: 800 10px ui-monospace, monospace;
-  letter-spacing: 0.14em; text-transform: uppercase; color: var(--teal); }
-.ofc h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, #1FB8CC55, transparent); }
-.ofc .row { display: flex; align-items: center; gap: 9px; padding: 3px 0; border-top: 1px solid #ffffff08; }
-.ofc h3 + .row { border-top: 0; }
-.ofc .row .ctl { flex: 0 0 112px; display: flex; gap: 2px; align-items: center; flex-wrap: wrap; }
-.ofc .row .txt b { color: var(--foam); font-weight: 650; }
-.ofc .row .txt i { font-style: normal; color: var(--dim); }
-.ofc .okey { display: inline-flex; align-items: center; justify-content: center; height: 20px; min-width: 24px; padding: 0 4px;
-  border-radius: 5px; font: 700 9px ui-monospace, monospace; letter-spacing: 0.04em; color: #D3D6DB;
-  background: linear-gradient(180deg, #44474e, #2c2e33); box-shadow: 0 2px 0 #111215, inset 0 1px 0 rgba(255,255,255,0.12); }
-.ofc .okey.lit { color: var(--deep); background: var(--c, #1FB8CC); box-shadow: 0 2px 0 #111215, 0 0 8px color-mix(in srgb, var(--c, #1FB8CC) 60%, transparent); }
-.ofc .okey svg { width: 12px; height: 12px; }
-.ofc .plus { color: var(--dim); font: 700 10px ui-monospace, monospace; }
-.ofc .oknob { position: relative; display: inline-block; width: 20px; height: 20px; border-radius: 50%;
-  background: repeating-conic-gradient(#1d1f23 0 8deg, #61646c 8deg 12deg, #2a2c31 12deg 16deg); transform: rotate(-40deg); }
-.ofc .oknob::after { content: ""; position: absolute; left: 9px; top: 3px; width: 2px; height: 6px; border-radius: 1px; background: #f0eee8; }
-.ofc .opad { display: inline-block; width: 18px; height: 18px; border-radius: 5px; background: var(--c, #1FB8CC);
-  box-shadow: 0 0 7px color-mix(in srgb, var(--c, #1FB8CC) 60%, transparent); }
-.ofc .note { margin: 6px 0 0; color: var(--dim); font-size: 11px; }
+.ofc { --teal: #1FB8CC; --foam: #EAF2F2; --deep: #080D13; --dim: #93A9B4; --hot: #FF8A3D; --vio: #A98BF5; --grn: #6EE7A8;
+  container-type: inline-size; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #C9D6DB; background: var(--deep);
+  margin: -14px -16px -16px; }
+.ofc * { box-sizing: border-box; }
+.ofc .hero { display: flex; align-items: center; gap: 14px; padding: 18px 16px; border-radius: 14px 14px 0 0;
+  background: radial-gradient(120% 160% at 80% 120%, #0F3A46 0%, #080D13 65%); border-bottom: 1px solid #16303a; }
+.ofc .logo { width: 60px; height: 60px; flex: none; }
+.ofc h2 { margin: 0; font: 800 26px/1.1 system-ui, sans-serif; letter-spacing: -0.01em; color: var(--foam); }
+.ofc h2 span { color: var(--teal); } .ofc h2 em { font-style: normal; color: #FF5A1F; }
+.ofc .hero p { margin: 4px 0 0; color: var(--dim); }
+.ofc .body { padding: 14px 12px 16px; }
+.ofc h3 { margin: 0 0 8px; font: 750 15px/1.2 system-ui, sans-serif; color: var(--c, var(--teal)); }
+.ofc .legend { margin: 0 0 10px; color: var(--dim); } .ofc .legend b { color: var(--foam); } .ofc .legend u { text-decoration: none; color: var(--hot); font-weight: 700; }
+.ofc .pad { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.ofc .t { padding: 8px; border-radius: 10px; background: #111E28; border: 1px solid #1B3340; }
+.ofc .t div { margin-top: 6px; color: var(--foam); } .ofc .t div + div { margin-top: 3px; color: var(--hot); }
+.ofc kbd { display: inline-flex; align-items: center; justify-content: center; min-height: 22px; padding: 2px 7px; border-radius: 5px;
+  font: 700 11px/1 system-ui, sans-serif; color: #E3E7EA; background: linear-gradient(180deg, #474B53, #2D3036);
+  box-shadow: 0 2px 0 #0B0C0E, inset 0 1px 0 #ffffff1f; white-space: nowrap; }
+.ofc kbd.h { color: #1D1A16; background: #F3EADF; } .ofc kbd.p { color: #0B3A22; background: #A9EDBF; } .ofc kbd.r { color: #FF6B5A; }
+.ofc kbd.k { border-radius: 11px; color: var(--foam); background: #1B1D21; border: 1px solid #5A5E67; box-shadow: none; }
+.ofc .knobs { display: grid; grid-template-columns: 1fr; gap: 5px; margin-top: 10px; }
+.ofc .knobs p { margin: 0; }
+.ofc .cards { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 14px; }
+.ofc .card { padding: 12px; border-radius: 12px; background: #0D1820; border: 1px solid #18303b; border-top: 3px solid var(--c, var(--teal)); }
+.ofc .card p { margin: 0; padding: 5px 0; } .ofc .card p + p { border-top: 1px solid #ffffff0d; }
+.ofc .card b { color: var(--foam); font-weight: 650; }
+.ofc ol { margin: 0; padding: 0; list-style: none; counter-reset: n; }
+.ofc li { position: relative; padding: 4px 0 6px 30px; counter-increment: n; }
+.ofc li::before { content: counter(n); position: absolute; left: 0; top: 4px; width: 20px; height: 20px; border-radius: 50%; text-align: center;
+  font: 800 11px/20px system-ui, sans-serif; color: var(--deep); background: var(--c, var(--teal)); }
+.ofc .dot { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: 50%; background: var(--d); box-shadow: 0 0 8px var(--d); }
+.ofc .foot { margin: 14px 0 0; color: var(--dim); } .ofc a { color: var(--teal); }
+@container (min-width: 700px) {
+  .ofc .hero { padding: 26px 24px; } .ofc .logo { width: 84px; height: 84px; } .ofc h2 { font-size: 38px; } .ofc .hero p { font-size: 15px; }
+  .ofc .body { padding: 20px 24px 24px; } .ofc .pad { grid-template-columns: repeat(6, 1fr); } .ofc .knobs { grid-template-columns: 1fr 1fr; gap: 8px 24px; }
+  .ofc .cards { grid-template-columns: 1fr 1fr; } }
+@container (min-width: 1000px) { .ofc .cards { grid-template-columns: repeat(3, 1fr); } }
+@media print { .ofc { print-color-adjust: exact; -webkit-print-color-adjust: exact; } .ofc .t, .ofc .card { break-inside: avoid; } }
 </style>
-
-<div class="hero">
-  <svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><defs><clipPath id="ofc-h"><circle cx="60" cy="60" r="54"/></clipPath></defs><circle cx="60" cy="60" r="54" fill="none" stroke="#EAF2F2" stroke-width="5"/><g clip-path="url(#ofc-h)" fill="none" stroke-width="5" stroke-linecap="round"><path d="M0 30 Q15 27 30 30 T60 30 T90 30 T120 30" stroke="#EAF2F2"/><path d="M0 46 Q15 38 30 46 T60 46 T90 46 T120 46" stroke="#1FB8CC"/><path d="M0 62 Q15 46 30 62 T60 62 T90 62 T120 62" stroke="#FF5A1F"/><path d="M0 78 Q15 70 30 78 T60 78 T90 78 T120 78" stroke="#1FB8CC"/><path d="M0 94 Q15 91 30 94 T60 94 T90 94 T120 94" stroke="#EAF2F2"/></g></svg>
-  <h2>over<span>fall</span> FM</h2>
-  <span class="ver">FM-1 · 1.0</span>
-  <p>A live groovebox on the FM-1: build a groove track by track, the composer writes each part, you edit, save and chain.</p>
-</div>
-
+<div class="hero"><svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><defs><clipPath id="ofc-h"><circle cx="60" cy="60" r="54"/></clipPath></defs><circle cx="60" cy="60" r="54" fill="#111A23" stroke="#EAF2F2" stroke-width="5"/><g clip-path="url(#ofc-h)" fill="none" stroke-width="5" stroke-linecap="round"><path d="M0 42 Q15 36 30 42 T60 42 T90 42 T120 42" stroke="#1FB8CC"/><path d="M0 60 Q15 46 30 60 T60 60 T90 60 T120 60" stroke="#FF5A1F"/><path d="M0 78 Q15 72 30 78 T60 78 T90 78 T120 78" stroke="#1FB8CC"/></g><path d="M60 8V20" stroke="#FF5A1F" stroke-width="6" stroke-linecap="round"/></svg><div><h2>over<span>fall</span> <em>fm</em></h2><p>Cheat sheet for version 1.0</p></div></div>
 <div class="body">
-
-<div class="card">
-  <h3>The basics</h3>
-  <div class="row"><div class="ctl"><span class="okey lit" style="--c:#6EE7A8">▶</span></div><div class="txt">Start · pause, on from there <i>– held: <b>FADE</b> out over a bar, then stopped: from the 1 (paused: at once)</i></div></div>
-  <div class="row"><div class="ctl"><span class="okey">HOME</span></div><div class="txt">The tracks <i>· held: the start page, then MENU · MIDI (OUT, IN) · REC · SYSTEM · DIAG (the load, its scope)</i></div></div>
-  <div class="row"><div class="ctl"><span class="okey">PRESETS</span></div><div class="txt">The next track <i>(on HOME the row, on a track its page)</i></div></div>
-  <div class="row"><div class="ctl"><span class="okey">FX</span></div><div class="txt">On HOME: <b>opens</b> the track picked · on a track: its next page</div></div>
-  <div class="row"><div class="ctl"><span class="oknob"></span><span class="plus">1–4</span></div><div class="txt">The page’s four knobs <i>(on HOME: their name and value in the header)</i> · <b>SELECT</b>: the tempo</div></div>
-  <div class="row"><div class="ctl"><span class="okey">SEQ</span></div><div class="txt"><b>ENTER</b>, everywhere: adds, deletes, starts, does the action picked</div></div>
-  <div class="row"><div class="ctl"><span class="okey">KEYS</span></div><div class="txt"><b>Play</b> the track picked <i>(the chord’s notes half lit; DRUMS: a drum a key, lit as it hits; the GROOVE: the chord playing, silent)</i> · <b>OCT−</b> <b>OCT+</b>: the octave</div></div>
+<p class="legend"><b>White: tap.</b> <u>Orange: hold.</u> The buttons in the order of the FM-1.</p>
+<div class="pad">
+<div class="t"><kbd>FX</kbd><div>Open the track, then its next page</div><div>Delete the track: SEQ confirms</div></div>
+<div class="t"><kbd>SCL</kbd><div>Key, scale, chords</div><div>UNDO, again: forward</div></div>
+<div class="t"><kbd>ENV</kbd><div>Add a track</div><div>Fill</div></div>
+<div class="t"><kbd>LFO</kbd><div style="color:#6F8794">–</div><div>Filter sweep</div></div>
+<div class="t"><kbd>EDIT</kbd><div>Step editor</div><div>Tape stop</div></div>
+<div class="t"><kbd>GLO</kbd><div>Mixer, style, live, patterns, chain, master</div></div>
+<div class="t"><kbd class="h">HOME</kbd><div>Back to your tracks</div><div>Start page, then HOME: menu, MIDI, REC, system, DIAG</div></div>
+<div class="t"><kbd>SAVE</kbd><div>Sessions, again: patterns</div><div>CATCH the last bar you played</div></div>
+<div class="t"><kbd>ARP</kbd><div style="color:#6F8794">–</div><div>Break, back on the 1</div></div>
+<div class="t"><kbd>SEQ</kbd><div>Enter, everywhere</div><div>GENERATE new parts</div></div>
+<div class="t"><kbd class="p">PLAY</kbd><div>Start, pause</div><div>Fade out, stop</div></div>
+<div class="t"><kbd class="r">REC</kbd><div>Record keys or MIDI, again: stop</div><div>Wobble</div></div>
 </div>
-<div class="card">
-  <h3>Make a groove</h3>
-  <div class="row"><div class="ctl"><span class="okey">START</span></div><div class="txt">At power-on <i>(HOME held)</i>: <b>CONTINUE LAST GROOVE</b> <i>(at power-on: the groove from before; else back to the one going)</i> · <b>NEW EMPTY GROOVE</b> · <b>COMPOSE A GROOVE</b> · <b>LOAD A GROOVE</b> <i>(the sessions; THE DEMO first: Overfall's tour, round and round, STOP ends it)</i> <i>– PRESETS picks, SEQ starts</i></div></div>
-  <div class="row"><div class="ctl"><span class="okey lit" style="--c:#1FB8CC">ENV</span></div><div class="txt"><b>ADD TRACK</b>: DRUMS · BASS · CHORDS · PAD · LEAD · PLUCK · ARP · SFX <i>– any role, as often as you like (6 tracks) – PRESETS picks, SEQ adds, the composer writes it</i></div></div>
-  <div class="row"><div class="ctl"><span class="okey lit" style="--c:#1FB8CC">SEQ</span><span class="plus">hold</span></div><div class="txt"><b>GENERATE</b>: the track picked or open written anew <i>(the GROOVE: new chords, every track)</i></div></div>
-  <div class="row"><div class="ctl"><span class="okey">FX</span><span class="plus">hold</span><span class="okey">SEQ</span></div><div class="txt"><b>DELETE</b> the track picked on HOME <i>(SEQ within two seconds)</i></div></div>
+<div class="knobs">
+<p><kbd class="k">PRESETS</kbd> next track, or next in a list</p>
+<p><kbd class="k">SELECT</kbd> tempo, from any page</p>
+<p><kbd class="k">KNOB 1–4</kbd> the four settings on the screen</p>
+<p><kbd>OCT−</kbd> <kbd>OCT+</kbd> octave; <span style="color:var(--hot)">hold: wash, throw</span></p>
 </div>
-
-<div class="card">
-  <h3>Write the notes</h3>
-  <div class="row"><div class="ctl"><span class="okey lit" style="--c:#1FB8CC">EDIT</span></div><div class="txt"><b>EDIT</b>: a page per track, one per drum of the kit <i>– PRESETS the next · KNOB 3 MODE: NOTE, or CHORD (a lit key records the chord, itself the lowest)</i></div></div>
-  <div class="row"><div class="ctl"><span class="okey">KEYS</span></div><div class="txt">A key on a step: the shortest note · again: <b>longer</b> · held: <b>off</b> <i>– drums: the 16 lowest keys are the steps; a synth: KNOB 1 the step, the key the note (the chord half lit). MIDI in too</i></div></div>
-  <div class="row"><div class="ctl"><span class="oknob"></span><span class="plus">1 2 4</span></div><div class="txt"><b>STEP</b> · <b>LENGTH</b> <i>(drums: <b>ROLL</b> X2 X3 X4 X6)</i> · <b>FILL</b> <i>(CURR: back as it was)</i> – it plays at once · <b>SEQ</b>: done</div></div>
-  <div class="row"><div class="ctl"><span class="okey lit" style="--c:#FF5A4D">●</span></div><div class="txt"><b>REC</b>: the track picked or open from the keys or MIDI, a bar’s count-in, then bar after bar <i>(REC again stops)</i></div></div>
+<div class="cards">
+<div class="card" style="--c:var(--teal)"><h3>Your first groove</h3><ol><li><kbd class="k">PRESETS</kbd> to COMPOSE A GROOVE, then <kbd>SEQ</kbd>.</li><li><kbd class="k">KNOB 1</kbd> picks a style, <kbd>SEQ</kbd> writes it.</li><li><kbd class="p">PLAY</kbd>. Hold <kbd>SEQ</kbd> on GROOVE for a new take.</li><li><kbd>SAVE</kbd>, <kbd class="k">KNOB 1</kbd> picks a place, <kbd>SEQ</kbd> keeps it.</li></ol></div>
+<div class="card" style="--c:var(--grn)"><h3>Build it yourself</h3><ol><li>Start with NEW EMPTY GROOVE.</li><li><kbd>ENV</kbd> adds a track: <kbd class="k">PRESETS</kbd> picks, <kbd>SEQ</kbd> adds. Up to six.</li><li><kbd class="k">PRESETS</kbd> picks a track. Play it on the keys.</li><li><kbd>GLO</kbd> is the mixer: level, pump, energy, mute and solo.</li></ol></div>
+<div class="card" style="--c:var(--vio)"><h3>Shape the sound</h3><p><kbd>FX</kbd> turns a track’s pages: instrument, sound, effect, arp, gate, LFO, space, pump, feel, manual.</p><p><b>Instrument:</b> <kbd class="k">KNOB 1</kbd> browses, <kbd class="k">KNOB 2</kbd> kind, <kbd class="k">KNOB 3</kbd> mood, <kbd class="k">KNOB 4</kbd> glide.</p><p><b>Sound edit:</b> <kbd>SEQ</kbd> on SOUND. <kbd>SEQ</kbd> again keeps it in MINE, <kbd class="h">HOME</kbd> goes back.</p><p><b>The groove’s own pages:</b> style, evolve, freeze, space.</p></div>
+<div class="card" style="--c:var(--hot)"><h3>Write the notes</h3><p><b>Steps:</b> <kbd>EDIT</kbd>. <kbd class="k">KNOB 1</kbd> step, <kbd class="k">KNOB 2</kbd> length, <kbd class="k">KNOB 3</kbd> note or chord, <kbd class="k">KNOB 4</kbd> fill. A key writes; again: longer; held: off. <kbd>SEQ</kbd>: done.</p><p><b>Drums:</b> white keys are the steps, black keys pick the drum. Hold a step for accent, chance, roll and nudge.</p><p><b>Record:</b> <kbd class="r">REC</kbd>, a bar’s count-in, then bar after bar.</p><p><b>Forgot REC?</b> Hold <kbd>SAVE</kbd>.</p></div>
+<div class="card" style="--c:var(--teal)"><h3>Chords and key</h3><p><kbd>SCL</kbd>: the key, the scale, and a chord progression or OFF.</p><p><b>My chords:</b> pick MY CHORDS, <kbd>SCL</kbd> again: root, type and count, up to eight.</p><p>Last page: triads, 7ths or 9ths.</p><p><b>Half-lit keys</b> are the notes of the chord playing.</p></div>
+<div class="card" style="--c:var(--hot)"><h3>Make a song</h3><ol><li><kbd>SAVE</kbd> twice, <kbd class="k">KNOB 1</kbd> picks a pattern, <kbd>SEQ</kbd> stores the band as it sounds.</li><li>Change the groove and store the next one.</li><li><kbd>GLO</kbd> to PATTERNS: <kbd class="k">KNOB 2</kbd> play, save, clear, song, compose. <kbd>SEQ</kbd> does it.</li><li><kbd>GLO</kbd> to CHAIN: patterns in order, each for its bars.</li></ol></div>
+<div class="card" style="--c:#FFD23F"><h3>A dot on top of the screen?</h3><p>LIFEGUARD: the FM-1 is busy, and it drops a note rather than let the sound crack.</p><p><span class="dot" style="--d:#FFD23F"></span>Yellow: a note held back</p><p><span class="dot" style="--d:#4FA3FF"></span>Blue: tails let go on the bar line</p><p><span class="dot" style="--d:#FF8A3D"></span>Orange: a fading voice let go</p><p><span class="dot" style="--d:#A98BF5"></span>Purple: voices cut</p><p><span class="dot" style="--d:#FF4B4B"></span>Red: too late, a crack</p></div>
+<div class="card" style="--c:var(--grn)"><h3>MIDI</h3><p>A keyboard on USB or TRS plays the track you picked.</p><p><b>Channels:</b> hold <kbd class="h">HOME</kbd>, then <kbd class="h">HOME</kbd> twice. <kbd class="k">KNOB 1</kbd> out, <kbd class="k">KNOB 2</kbd> in.</p><p><b>Learn:</b> <kbd class="k">KNOB 3</kbd> there, turn a knob on the FM-1, then one on your controller.</p></div>
+<div class="card" style="--c:var(--vio)"><h3>Nothing happens?</h3><p><b>Silent keys:</b> GROOVE is picked. Pick a track.</p><p><b>No change yet:</b> it comes in on the next bar.</p><p><b>It stopped evolving:</b> FREEZE is on.</p></div>
 </div>
-
-<div class="card">
-  <h3>Key, mix, more</h3>
-  <div class="row"><div class="ctl"><span class="okey">FX</span></div><div class="txt">The pages: the GROOVE’s <i>PARTS – STYLE, EVOLVE, FREEZE –, SPACE, ADD TRACK</i> · a track’s <i>TRACK, INSTRUMENT – by KIND and MOOD, with GLIDE –, SOUND, EFFECT, ARP, GATE, LFO, SPACE, PUMP, FEEL, FEEL 2, MANUAL – MUTE –</i> · <b>SOUND EDIT</b> <i>(SEQ on SOUND)</i>: the engine's pages <i>(FM: ALGO, RATIOS, LEVELS, DECAYS, SUSTAINS, AMP)</i>, SEQ again: keep it in <b>MINE</b>, HOME back · <b>DRUM EDIT</b> <i>(EDIT on DRUMS, again: out)</i>: white keys the steps <i>(held: ACCENT CHANCE ROLL NUDGE)</i>, black keys the drums, knobs DRUM SOLO FILL; FX: KIT</div></div>
-  <div class="row"><div class="ctl"><span class="okey lit" style="--c:#FF5A4D">●</span></div><div class="txt"><b>LIFEGUARD</b>: a dot blinking top centre <i>– too busy, the sound kept whole: yellow a note held back, blue tails let go on the bar line, orange a voice let go, purple voices cut; red a half late (a crack)</i></div></div>
-  <div class="row"><div class="ctl"><span class="okey">SCL</span></div><div class="txt">The <b>key</b>, the scale <i>(MINOR MAJOR DORIAN PHRYGIAN LYDIAN)</i>, the chords <i>(OFF, a progression, MY CHORDS: SCL again, your own: ROOT, TYPE, COUNT)</i>; <span class="okey">SCL</span> again: <b>CHORD</b> <i>(TRIADS, 7THS, 9THS)</i></div></div>
-  <div class="row"><div class="ctl"><span class="okey">SCL</span></div><div class="txt"><i>held:</i> <b>UNDO</b>: the groove before your last change · again: forward</div></div>
-  <div class="row"><div class="ctl"><span class="okey">GLO</span></div><div class="txt"><b>MIXER</b> <i>(a column per track, PRESETS picks a track: KNOBs LEVEL · PUMP · ENERGY · ON/MUTE/SOLO)</i> · STYLE · LIVE · <b>PATTERNS</b> · <b>CHAIN</b></div></div>
-</div>
-
-<div class="card">
-  <h3>Keep it · the song</h3>
-  <div class="row"><div class="ctl"><span class="okey">SAVE</span></div><div class="txt"><b>SESSIONS</b>: KNOB 1 picks, SEQ stops it and saves the whole groove · again: <b>PATTERNS</b> on STORE: KNOB 1 the pattern, SEQ stores the band as it sounds · again: SESSIONS</div></div>
-  <div class="row"><div class="ctl"><span class="okey">SAVE</span></div><div class="txt"><i>held:</i> <b>CATCH</b>: the last bar you played along, REC off, into its track</div></div>
-  <div class="row"><div class="ctl"><span class="okey">GLO</span><span class="plus">›</span></div><div class="txt"><b>PATTERNS</b>: KNOB 1 the pattern, KNOB 2 PLAY · SAVE · CLEAR · SONG · COMPOSE, <b>SEQ</b> does it · <b>CHAIN</b>: the patterns in order, each for its bars · <b>MASTER</b>: GLUE <i>(the mix's compressor)</i></div></div>
-  <div class="row"><div class="ctl"><span class="oknob"></span><span class="plus">INSTR</span></div><div class="txt">An instrument changed while the CHAIN plays: the same in every pattern of it</div></div>
-</div>
-
-<div class="card">
-  <h3>Live · hold</h3>
-  <div class="row"><div class="ctl"><span class="okey">ENV</span></div><div class="txt"><b>FILL</b> from the next beat</div></div>
-  <div class="row"><div class="ctl"><span class="okey">ARP</span><span class="okey">LFO</span></div><div class="txt"><b>BREAK</b> (back on the 1) · <b>SWEEP</b> (the filter closes)</div></div>
-  <div class="row"><div class="ctl"><span class="okey">OCT-</span><span class="okey">OCT+</span></div><div class="txt"><b>WASH</b> · <b>THROW</b></div></div>
-  <div class="row"><div class="ctl"><span class="okey">EDIT</span><span class="okey">REC</span></div><div class="txt"><b>TAPE STOP</b> · <b>WOBBLE</b></div></div>
-  <p class="note">The keys only play or write notes; they never change a setting. Every feature: the README in the repository.</p>
-</div>
-
+<p class="foot">The keys only play or write notes, they never change a setting. Every feature is in the <a href="https://github.com/delirioux/overfall-fm/blob/main/docs/MANUAL.md">manual</a>.</p>
 </div>
 </div>
