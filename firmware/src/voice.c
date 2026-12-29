@@ -453,13 +453,13 @@ OFS_FN static void glide_set(track_t *t, voice_t *v, int glide)
 /* (Overfall FM) GLIDE POLY: a note slides from the nearest one of the chord before not yet taken (more notes than that
  * had: the nearest), whichever voice plays it. Notes within 35 ms are one chord */
 #define GLN_MS35 48u                                 /* (blocks of CTL) */
-static struct { uint8_t was[NVOICE], now[NVOICE], nwas, nnow; uint16_t used, at; } gln[NPART];
-static uint16_t gln_t;                               /* (a block of the first part: one on) */
+static struct { uint8_t was[NVOICE], now[NVOICE], nwas, nnow; uint16_t used; uint32_t at; } gln[NPART];
+static uint32_t gln_t;                               /* (a block of the first part: one on) */
 OFS_FN static void glide_near(track_t *t, voice_t *v, uint32_t note)
 {
     uint32_t p = (uint32_t)(t - trk) % NPART, best = NVOICE;
     int bd = 9999;
-    if ((uint16_t)(gln_t - gln[p].at) > GLN_MS35 && gln[p].nnow) {
+    if (gln_t - gln[p].at > GLN_MS35 && gln[p].nnow) {
         for (uint32_t i = 0; i < NVOICE; i++) gln[p].was[i] = gln[p].now[i];
         gln[p].nwas = gln[p].nnow;
         gln[p].nnow = 0;

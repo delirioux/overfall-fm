@@ -2398,6 +2398,20 @@ static int sa_midi_in_cc(uint32_t ch, uint32_t cc, uint32_t v)
     }
     return cc == 64u || cc == 123u;
 }
+/* (0.9.4) the USB cable out (or the host asleep) with keys down: their releases never come. The notes that came over USB
+ * let go, no pedal down */
+static void sa_midi_unplug(void)
+{
+    static bool was;
+    bool is = usb.config && !usb.suspended;
+    if (was && !is) {
+        fm1_irq_off();
+        sa_midi_ped = 0;
+        for (uint32_t k = 0; k < 32u; ++k) if (sa_mh[k].layer >> 7) sa_mh_off(&sa_mh[k]);
+        fm1_irq_on();
+    }
+    was = is;
+}
 
 /* ---- MOVES: the UI's held moves onto Felucca's PERFORM effects (perform.c) and the groove ---- */
 static int sa_wash_bar = -1;                                 /* WASH let go: off on the next 1 (this bar) */
@@ -2635,6 +2649,7 @@ static void sa_frame(void)
     sa_apply();
     sa_nx_make();
     sa_midi_cc();
+    sa_midi_unplug();
     if (sa_wait_slot >= 0 && !sa_g.playing) {                /* a set stored while playing: now */
         int k = sa_wait_slot;
         sa_wait_slot = -1;

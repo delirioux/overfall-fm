@@ -45,7 +45,7 @@ starts as HOUSE), and press **ENV** to add your first track.
 | **SCL** | key, scale, chords | **UNDO** |
 | **SAVE** | SESSIONS; again: PATTERNS | **CATCH**: keep what you just played |
 | **GLO** | MIXER, STYLE, LIVE, PATTERNS, CHAIN, MASTER | |
-| **EDIT** | the step editor | tape stop |
+| **EDIT** | on a track's page: the step editor | tape stop |
 | **REC** | record what you play | wobble |
 | **ARP / LFO** | | break / sweep |
 | **OCT- / OCT+** | the keys' octave | wash / throw |
@@ -65,7 +65,8 @@ HOME shows the GROOVE on top and up to six tracks below it: DRUMS and five more.
 - **Add:** ENV, then PRESETS picks the role, SEQ adds it. BASS, CHORDS, PAD, LEAD, PLUCK, ARP or SFX, as often as you
   like; only CHORDS is limited to one. The composer writes its part at once, SFX excepted.
 - **Pick:** PRESETS. The keys play the track you picked, also when the groove is stopped.
-- **Open:** FX. FX again goes through its pages: TRACK, SOUND, EFFECT, ARP, GATE, SPACE, PUMP, FEEL, FEEL 2, MANUAL.
+- **Open:** FX. FX again goes through its pages: TRACK, INSTRUMENT, SOUND, EFFECT, ARP, GATE, LFO, SPACE, PUMP, FEEL, FEEL 2,
+  MANUAL. ARP and SFX tracks have no EFFECT; DRUMS has its own, shorter row, with KIT.
 - **The whole mix:** GLO on to MASTER. KNOB 1 is GLUE, a compressor: SOFT, FULL or OFF.
 - **Mute and solo:** GLO, the MIXER. PRESETS picks the track; KNOB 1 LEVEL, 2 PUMP, 3 ENERGY, 4 ON / MUTE / SOLO.
 - **Delete:** hold FX on its row, then SEQ within two seconds.
@@ -77,7 +78,8 @@ picks, SEQ loads it in place of yours.
 
 ## Sound
 
-Pick the instrument with **INSTR** on the TRACK page. There are 503, each track offering the ones that suit its role.
+Pick the instrument with **INSTR** on the TRACK page. Beside it: LEVEL, TRANSP (semitones up or down) and DENSITY, how many
+notes the composer writes; on BASS the kind of bass line instead, BASS LN. There are 502, each track offering the ones that suit its role.
 
 Faster: FX once more, the **INSTRUMENT** page. KNOB 2 picks the KIND (SAW, ORGAN, PIANO, STRINGS, BRASS, WINDS, ..), KNOB 3
 the MOOD (DARK, WARM, BRIGHT, COLD, DREAMY, HARD), and KNOB 1 goes through what is left, each one heard at once. KIND and
@@ -177,7 +179,7 @@ take. On a line, a step has one note: a new one takes the old one's place.
 **SAVE**: the last bar you played goes into the track. A line takes the place of the old one; drums are added to the beat.
 Not what you meant? Hold SCL to undo.
 
-**EDIT** opens the steps. It is live: you hear every change at once.
+**EDIT**, on one of a track's pages, opens the steps. It is live: you hear every change at once.
 
 - *A synth track:* KNOB 1 picks the step, a key gives the note. The same key again makes it longer; held, it removes it.
   KNOB 2 is LENGTH.
@@ -213,7 +215,8 @@ GLO's **LIVE** page starts a fresh groove in a style from only a few tracks and 
 
 A **pattern** is the whole band exactly as it sounds. There are eight.
 
-- **Store:** SAVE twice, KNOB 1 picks the pattern, SEQ.
+- **Store:** SAVE twice, KNOB 1 picks the pattern, SEQ. While playing it is there at once, and kept over power-off once you
+  have stopped for a few seconds.
 - **Play, clear:** GLO to PATTERNS. KNOB 1 the pattern, KNOB 2 what to do, SEQ does it. While playing, it comes in on the
   next bar.
 - **CHAIN:** GLO once more: patterns in order, each for its number of bars. That is your song.
@@ -236,7 +239,7 @@ brings it back.
 
 **Playing it from a keyboard.** Connect by USB or the TRS input. Any channel will do: it plays the track you picked. Pick
 another track and you play that one. It works with the groove stopped too. The sustain pedal holds each note on the track
-it started on. Pitch bend, mod wheel and aftertouch go to the track you play (not on ARP and SFX).
+it started on. Pull the USB cable with a key down and its note stops. Pitch bend, mod wheel and aftertouch go to the track you play (not on ARP and SFX).
 Controller 5 sets how long the track's GLIDE is, controller 65 switches it: SOLO or POLY, whichever the track had last
 (CHORDS and pads: POLY; the others start with SOLO).
 
@@ -278,9 +281,11 @@ HOME held opens the start page. HOME from there goes through:
 - **MENU:** COLOR and LOOK for the screen, SNAP (the keys keep to the scale), CLOCK. Four of the colours are for colour
   blindness: PROTAN, DEUTAN, TRITAN and MONO. There LIFEGUARD shows a letter instead of a coloured dot.
 - **MIDI:** see above.
+- **REC:** QUANT, COUNT, STOP and TAKE, see [Writing notes](#writing-notes).
 - **SYSTEM:** CORE 1, the second processor (leave it on; a change counts from the next start), and MSG, how long messages
   stay.
 - **DIAG:** the load, with KNOB 1 ON. MISS counts the moments the sound really cracked.
+  KNOB 2 runs BENCH, a measurement of the FM-1 itself; your groove comes back after it.
 - **CREDITS.**
 
 ## When it gets busy
