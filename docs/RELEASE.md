@@ -1,4 +1,8 @@
-# Overfall FM, next
+# Overfall FM 0.9.4
+
+**Have a MIDI keyboard? Please try it with this version.** This is meant to become 1.0, and MIDI is what still needs testing on a real
+FM-1: notes and chords, the sustain pedal, pitch bend, and MIDI learn, over USB or the TRS input. Something wrong, or all fine: tell it
+in an issue on GitHub.
 
 - **The USB cable pulled out with a key down:** the note stops. It went on sounding, and a pedal held down stayed down.
 - The manual and the cheat sheet checked against the firmware and put right.
