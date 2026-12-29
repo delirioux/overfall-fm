@@ -1159,8 +1159,17 @@ static void sa_set_do(int act, int k)
                                                                    : sa_tracks_pick(seed));
         base.harm.key = (uint8_t)(sa_u.wz_key % 12);
         base.harm.scale = (uint8_t)(sa_u.wz_scale % SA_SCALES);   /* (Overfall FM) STEP BY STEP's steps */
-        base.harm.prog = (uint8_t)(sa_u.wz_prog % SA_PROGS);
-        if (act == SV_SA_EMPTY) base.harm.prog = 0;      /* (Overfall FM) a new empty groove: CHORDS OFF */
+        base.harm.prog = (uint8_t)sa_u.wz_prog;
+        if (sa_u.wz_prog >= SA_PROGS) {                      /* (0.9.3) MY CHORDS: the groove's, in the new key */
+            const sa_harm *h = &sa_g.s.harm;
+            base.harm.prog = SA_PROG_MY;
+            base.harm.myn = h->myn;
+            for (int i = 0; i < 8; ++i)
+                base.harm.my[i] = (uint8_t)((h->my[i] & 0xF0u) | ((h->my[i] & 15u) + 12u + base.harm.key - h->key % 12u) % 12u);
+        }
+        base.ch_grow = 0;
+        if (act == SV_SA_EMPTY) { base.harm.prog = 0; base.ch_grow = 1; }   /* (Overfall FM) a new empty groove: CHORDS OFF,
+                                                              * until you or EVOLVE MORE bring some */
         if (sa_u.wz_ds || sa_u.wz_bs)                        /* (Overfall's BEAT and BASS LINE, the wizard's) */
             SA_BEAT_SET(&base, sa_u.wz_ds ? sa_u.wz_ds : (int)SA_BEAT_OF(&base), sa_u.wz_bs ? sa_u.wz_bs : (int)SA_BASS_OF(&base));
         if (act != SV_SA_EMPTY) {                            /* its TRACKS: the sounds and the kit */
@@ -1866,7 +1875,7 @@ static void sa_instr_carry(void)
         }
         if (hm & 1u) t->harm.key = sa_g.s.harm.key;          /* (the KEY page's, each as you changed it: the song in it) */
         if (hm & 2u) t->harm.scale = sa_g.s.harm.scale;
-        if (hm & 4u) t->harm.prog = sa_g.s.harm.prog;
+        if (hm & 4u) { t->harm.prog = sa_g.s.harm.prog; t->ch_grow = sa_g.s.ch_grow; }
         if (hm & 8u) t->harm.bars = sa_g.s.harm.bars;
         if (mx & 0x4000u) {                                  /* (the whole groove's: FILTER, SWING, RESO, PUMP, REVERB ..) */
             t->filter = sa_g.s.filter; t->feel = sa_g.s.feel; t->mreso = sa_g.s.mreso; t->pump = sa_g.s.pump;

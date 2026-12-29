@@ -109,6 +109,28 @@ int main(void)
         CHECK(!sa_g.playing, "SAVE stops the band");
         same(k, "saved while playing");
     }
+    {   /* (0.9.3) COMPOSE takes MY CHORDS along, in the new key; OFF: the CHORDS step on I V VI IV; EMPTY: OFF, not by hand */
+        static sa_settings z;
+        sa_harm *h = &sa_g.s.harm;
+        h->key = 2; h->prog = SA_PROG_MY; h->myn = 2; h->my[0] = 0x12; h->my[1] = 0x3B;
+        sa_g.ed_harm = *h;
+        sv_wiz_open(&sa_u, 1);
+        CHECK(sa_u.wz_prog == SA_PROG_MY, "COMPOSE: MY CHORDS (%d)", sa_u.wz_prog);
+        sa_u.wz_key = 1;
+        sa_set_do(SV_SA_COMPOSE, 0);
+        z = sa_g.s;                                          /* (stopped: in at once) */
+        CHECK(z.harm.prog == SA_PROG_MY && z.harm.myn == 2 && z.harm.my[0] == 0x11 && z.harm.my[1] == 0x3A && !z.ch_grow, "MY CHORDS a semitone down (%d %d %x %x)", z.harm.prog, z.harm.myn, z.harm.my[0], z.harm.my[1]);
+        h->prog = 0;
+        sv_wiz_open(&sa_u, 1);
+        CHECK(sa_u.wz_prog == 5, "from OFF: I V VI IV");
+        sa_set_do(SV_SA_EMPTY, 0);
+        CHECK(sa_g.s.harm.prog == 0 && sa_g.s.ch_grow, "EMPTY: OFF, chords may come");
+        sa_g.s.ch_grow = 1;
+        sv_goto(&sa_u, SV_PG_KEY);
+        sa_u.key2 = sa_u.key3 = false;
+        sv_knob(&sa_u, SV_K3, 1);
+        CHECK(!sa_g.s.ch_grow, "CHORDS turned: yours");
+    }
     memcpy(was, nor, sizeof nor);                            /* one that cannot fit: refused, the flash as it was */
     for (int j = -1; j < SV_SETS; ++j)
         for (uint32_t i = 0, x = 99u + (uint32_t)j; i < sizeof(sa_settings); ++i) {

@@ -1,3 +1,11 @@
+# Overfall FM 0.9.3
+
+- **EVOLVE brings chords in:** a new empty groove starts on one chord. On MORE it now grows into a progression: two chords first, later
+  four. Not when you turned CHORDS to OFF yourself, or have notes of your own in a melodic track.
+- **EVOLVE no longer gets stuck on one chord:** MORE could change the progression to OFF, and never brought one back.
+- **COMPOSE takes MY CHORDS along,** in the key you pick; it showed them and gave one chord. From a groove without chords, its CHORDS
+  step now starts on I V VI IV.
+
 # Overfall FM 0.9.2
 
 - **The chord on the keys:** with the GROOVE picked on HOME, the keys light up with the chord that is playing.

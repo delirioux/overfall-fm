@@ -675,6 +675,39 @@ int main(void)
                 news += memcmp(h.s.code, before.code, sizeof before.code) != 0;
             }
             CHECK(news >= 3 && !memcmp(h.ed, h.s.code, sizeof h.ed), "EVOLVE LIGHT: new on %d of 4 phrases, nothing waiting", news);
+            /* (0.9.3) CHORDS: OFF not by hand: MORE brings two, later four, never OFF again; by hand, on LIGHT, over notes
+             * of yours, MY CHORDS: as they are */
+            int grew = 0, full = 0;
+            for (int ahead = 0; ahead < 2; ++ahead) for (int seed = 1; seed <= 12; ++seed) for (int w = 0; w < 6; ++w) {
+                sa_random(&rz, (uint32_t)seed, &(sa_pool){0});
+                sa_compose_settings(&rz, (uint32_t)seed, (uint8_t)((1u << SA_TRACKS) - 1u));
+                rz.evolve = w == 2 ? 1 : 2;
+                rz.arc = rz.intro = 0;
+                rz.harm.prog = w == 4 ? SA_PROG_MY : w == 5 ? 9 : 0;
+                rz.harm.myn = 3;
+                rz.ch_grow = w == 0 || w == 2 || w == 3;
+                if (w == 3) rz.code[SA_L_BASS].sn[0] = 0, rz.code[SA_L_BASS].chord &= (uint16_t)~1u;   /* (a note by hand) */
+                sa_init(&h, 44100);
+                h.s = rz;
+                sa_edit_reset(&h);
+                if (w == 3) h.u_keep[SA_L_BASS] = 1;             /* (as an edit or REC marks it) */
+                sa_play(&h, true);
+                int prev = rz.harm.prog, steps = 0;
+                for (int b = 0; b < 160; ++b) {
+                    if (ahead) sa_evolve_prep(&h);
+                    run_bars(&h, 1);
+                    int p = h.s.harm.prog;
+                    if (p == prev) continue;
+                    steps++;
+                    if (w == 0 && steps == 1) { CHECK(p == 1 || p == 2, "first two chords (%d)", p); grew++; }
+                    if (w == 0 && steps == 2) { CHECK(p == 4 || p == 5 || p == 6 || p == 8 || p == 9, "then four (%d)", p); full++; }
+                    CHECK(p != 0 && p < SA_PROGS && p == h.ed_harm.prog, "never OFF again (%d)", p);
+                    prev = p;
+                }
+                if (w >= 1 && w <= 4) CHECK(!steps, "case %d: the chords stay (%d)", w, prev);
+                if (w == 5) CHECK(steps, "a progression: others now and then");
+            }
+            CHECK(grew == 24 && full == 24, "EVOLVE MORE: chords in (%d, %d of 24)", grew, full);
             /* a sustained bass, chords and an ARP (AMBIENT's): every turn changes notes, written ahead or not */
             for (int ahead = 0; ahead < 2; ++ahead) {
                 sa_random(&rz, 5, &(sa_pool){0});

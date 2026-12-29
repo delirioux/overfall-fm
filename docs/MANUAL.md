@@ -1,6 +1,6 @@
 # Overfall FM – manual
 
-For version 0.9.2, on the M-VAVE FM-1. In a hurry? The [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/) has every button on one page.
+For version 0.9.3, on the M-VAVE FM-1. In a hurry? The [cheat sheet](https://delirioux.github.io/overfall-fm/cheatsheet/) has every button on one page.
 
 - [Your first groove](#your-first-groove)
 - [Finding your way](#finding-your-way)
@@ -152,7 +152,8 @@ the low end stays.
 
 **SCL** opens the key, the scale (MINOR, MAJOR, DORIAN, PHRYGIAN, LYDIAN) and the chords:
 
-- **OFF:** one chord throughout. A new empty groove starts like this.
+- **OFF:** one chord throughout. A new empty groove starts like this; EVOLVE on MORE brings chords in later, unless you turn
+  CHORDS to OFF yourself.
 - **A progression:** the whole band follows it.
 - **MY CHORDS:** your own. Press SCL again: KNOB 1 picks which chord, a key or KNOB 2 its root, KNOB 3 its type, KNOB 4
   how many (up to eight).
@@ -193,7 +194,8 @@ ACCENT, CHANCE, ROLL and NUDGE. FX opens KIT, with the drum's TUNE, TONE, DECAY 
 
 - **GENERATE** (SEQ held) writes a new part, when you ask for it.
 - **EVOLVE** does it by itself, a little at a time: LIGHT changes one track per turn, MORE more. Steps you wrote yourself
-  are left alone.
+  are left alone. MORE also changes the chord progression now and then. A new empty groove has none: once a melodic track
+  plays, it first gets two chords, later four. Not with notes of your own in a melodic track, and never when you chose OFF or MY CHORDS.
 - **INTRO** and **ARC** are on GLO's STYLE page. INTRO brings the band in bit by bit. ARC builds, breaks and drops, in a
   cycle of 16, 32 or 64 bars. With a chord progression on, the bar before the drop is a dominant, and every second drop
   lands somewhere unexpected before it comes home.
