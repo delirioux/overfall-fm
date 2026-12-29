@@ -147,7 +147,7 @@ and is written at once; a load stops it too (PLAY plays it). Two copies of each:
 
 The keys only play music or enter steps; they never change settings. On HOME they play the track picked (its row
 opens wide, as Overfall's): along with the band, or to try its sound when stopped; the DRUMS: the kit across the keys,
-kick lowest; the GROOVE: nothing. With a melodic track picked or open, the notes of the chord playing are half lit on the
+kick lowest; the GROOVE: nothing, the chord playing lit. With a melodic track picked or open, the notes of the chord playing are half lit on the
 keys and the notes it plays full lit; muted (or out by a SOLO): only the chord, to play along.
 
 **ADD TRACK**, the GROOVE's last page (ENV opens it from anywhere), as Overfall's: DRUMS, or a role of your choosing

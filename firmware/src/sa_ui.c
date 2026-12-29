@@ -5918,6 +5918,15 @@ uint32_t sv_play_keys(const sa_ui *u)
 {
     const sa_groove *g = u->g;
     if (!g->playing && !(sv_on_layer(u) && u->view == SV_V_DRUMS)) return 0;
+    if (u->page == SV_PG_MAIN && u->home2 != 3 && u->home2 != 4 && !sv_htrack(u)) {   /* (0.9.2) the GROOVE picked: its keys
+                                                    * play nothing, so they show the chord playing, all over */
+        uint32_t m = 0;
+        for (int k = 0; k < 27; ++k) {
+            int pc = (SV_KEY_LO + k) % 12;
+            if (pc == g->chord_pc[0] || pc == g->chord_pc[1] || pc == g->chord_pc[2]) m |= 1u << k;
+        }
+        return m;
+    }
     if (sv_on_layer(u) && u->view == SV_V_DRUMS && u->layer >= 0) {                   /* the drum picked: its own note (General MIDI), on the keys */
         const sa_code *e = &g->ed[u->layer];
         if (e->type != SA_T_DRUM) return 0;
