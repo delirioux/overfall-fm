@@ -1436,6 +1436,7 @@ void sa_settings_fix(sa_settings *s)
     s->harm.scale = (uint8_t)clampi(s->harm.scale, 0, SA_SCALES - 1);
     s->harm.prog = (uint8_t)clampi(s->harm.prog, 0, SA_PROG_MY);
     s->harm.myn = (uint8_t)clampi(s->harm.myn, 0, 8);
+    s->ch_grow = (uint8_t)(s->ch_grow ? 1 : 0);
     s->harm.bars = (uint8_t)(s->harm.bars >= 4 ? 4 : s->harm.bars >= 2 ? 2 : 1);
     for (int l = 0; l < SA_LAYERS; ++l) {
         sa_code *c = &s->code[l];
@@ -1566,10 +1567,35 @@ static bool renew_take(sa_code *dst, const sa_settings *s, int t, uint32_t *r)
     for (int k = 0; k < n; ++k) dst[t + k] = was[t + k];
     return false;
 }
-static uint8_t evo_prog_next(const sa_harm *h, uint32_t *r)
+/* chords may come in under it: a melodic track plays, and none has notes put down by hand (those stay where they are, not with
+ * the chord) */
+static bool ch_free(const sa_settings *s)
 {
-    if (h->prog == 0 || h->prog >= SA_PROGS) return h->prog;   /* (Overfall FM) OFF, MY CHORDS: as the user set them */
-    return (uint8_t)((h->prog + 1 + rnd(r, SA_PROGS - 1)) % SA_PROGS);
+    static const uint8_t L[4] = {SA_L_LEAD, SA_L_CHORD, SA_L_BASS, SA_L_ARP};
+    bool any = false;
+    for (int k = 0; k < 4; ++k) {
+        const sa_code *c = &s->code[L[k]];
+        if (c->type != SA_T_SYNTH || !c->own || c->pat == SA_PAT_OFF) continue;
+        for (int i = 0; i < 16; ++i) {
+            if (c->sn[i] == SA_NO_NOTE) continue;
+            if ((c->chord >> i) & 1u) { if (c->cmode == SA_CM_NOTE && c->sn[i] > 2) return false; }   /* (a chord of its own) */
+            else if (!SA_IS_REL(c->sn[i])) return false;
+            any = true;
+        }
+    }
+    return any;
+}
+static uint8_t evo_prog_next(const sa_settings *s, uint32_t *r)
+{
+    const sa_harm *h = &s->harm;
+    if (h->prog >= SA_PROGS) return h->prog;       /* (Overfall FM) MY CHORDS: as the user set them */
+    if (!h->prog) return s->ch_grow && ch_free(s) ? (uint8_t)(1 + rnd(r, 2)) : 0;   /* OFF: lightly first, two chords, home and
+                                                    * one more (i VI, i iv) */
+    if (s->ch_grow && PROG[h->prog].n == 2) {      /* then four */
+        static const uint8_t FOUR[5] = {4, 5, 6, 8, 9};
+        return FOUR[rnd(r, 5)];
+    }
+    return (uint8_t)(1 + (h->prog + rnd(r, SA_PROGS - 2)) % (SA_PROGS - 1));   /* another, never OFF (it never came back) */
 }
 void sa_evolve_prep(sa_groove *g)
 {
@@ -1592,7 +1618,7 @@ void sa_evolve_prep(sa_groove *g)
         done++;
     }
     g->evo_ch = g->s.evolve == 2 && (sd >> 7) % 4u == 0;
-    g->evo_prog = evo_prog_next(&g->s.harm, &r);
+    g->evo_prog = evo_prog_next(&g->s, &r);
     if (gen != g->evo_gen) return;                 /* (changed meanwhile: written again next time round) */
     g->evo_mask = mask;
     g->evo_bar = b;
@@ -1645,8 +1671,7 @@ static int part_renew(sa_groove *g, int n, bool chords, uint32_t seed)
     if (chords) {
         sa_harm *h = &g->s.harm;
         if (!memcmp(&g->ed_harm, h, sizeof *h)) {
-            if (h->prog && h->prog < SA_PROGS) h->prog = (uint8_t)((h->prog + 1 + rnd(&r, SA_PROGS - 1)) % SA_PROGS);
-            g->ed_harm.prog = h->prog;             /* (Overfall FM: OFF, MY CHORDS kept) */
+            g->ed_harm.prog = h->prog = evo_prog_next(&g->s, &r);
         }
     }
     return done;
@@ -3340,6 +3365,7 @@ void sa_compose_groove(sa_groove *g, uint32_t seed)
     int p = g->ed_harm.prog;
     for (int k = 0; k < 4 && p == g->ed_harm.prog; ++k) p = rnd(&r, SA_PROGS);   /* new chords */
     g->ed_harm.prog = (uint8_t)p;
+    g->s.ch_grow = 1;                              /* (OFF drawn: not by hand) */
     uint8_t m = 0;                                 /* (the tracks there; none: some picked) */
     for (int t = 0; t < SA_TRACKS; ++t) if (sa_track_in(g, t)) m |= (uint8_t)(1u << t);
     if (!m) m = sa_tracks_pick(seed);

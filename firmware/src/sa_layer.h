@@ -229,8 +229,9 @@ typedef struct {
     /* (Overfall FM) DRUM EDIT's KIT: each drum row's own TUNE (semitones), TONE and DECAY over the kit's, a signed nibble
      * each (-8..7; TONE and DECAY six steps a unit): row r's at nibbles 3r, 3r+1, 3r+2 (the room the sets have left) */
     uint8_t dk[11];
-    uint8_t glide[SA_SYNTHS], gpad;                 /* (0.7) GLIDE by part, LEAD CHORD BASS: 0 OFF, 1..100 (one note at a
-                                                     * time, sliding: up to a second); a shorter set: 0 */
+    uint8_t glide[SA_SYNTHS];                       /* (0.7) GLIDE by part, LEAD CHORD BASS (sa_glide); a shorter set: 0 */
+    uint8_t ch_grow;                                /* (0.9.3) CHORDS OFF not by hand (a new empty groove's, a GENERATE's):
+                                                     * EVOLVE MORE may bring chords in; 0 in older ones */
     struct { uint8_t to, rate, depth, shape; } lfo[5];   /* (0.9) the LFO by slot, LEAD CHORD BASS ARP SFX (sa_lfo_slot): SA_LF_*,
                                                      * SA_LFR_*, 0..100, SA_LFS_*; a shorter set: 0, OFF */
 } sa_settings;

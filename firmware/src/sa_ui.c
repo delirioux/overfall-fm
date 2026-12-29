@@ -164,6 +164,8 @@ static void sv_draw_card(sa_ui *u, int i, const sv_card *c)
 /* ---- the layers ------------------------------------------------------------------------------------------------ */
 static const char *const SV_VIEW_NAME[SV_VIEWS + 1] = {"HOME", "LEAD", "CHORDS", "BASS", "ARP", "SFX", "DRUMS", "TRACKS"};
 static const char *const SV_WZ_NAME[SV_WZ_N] = {"STYLE", "KEY+TEMPO", "TRACKS", "CHORDS", "DONE"};   /* (STEP BY STEP) */
+/* its CHORDS: the progressions, and MY CHORDS if the groove has some */
+static int sv_wz_progs(const sa_ui *u) { return SA_PROGS + (u->g->s.harm.myn ? 1 : 0); }
 static int sv_wz_ok(const sa_ui *u, int st);
 /* (Overfall FM) HOME's rows, in Overfall's order: GROOVE on top (HOME itself), then the tracks the groove has (DRUMS BASS
  * CHORDS LEAD ARP SFX, none of them always there: a groove is built up track by track, on the GROOVE's ADD TRACK page).
@@ -906,7 +908,7 @@ static void sv_cards_of(sa_ui *u, sv_card *c)
             break; }
         case SV_WZ_CHORDS: {
             sa_prog_name(u->wz_prog, t, sizeof t);
-            sv_card_txt(&c[0], "CHORDS", t, u->wz_prog * 1000 / (SA_PROGS - 1), false);
+            sv_card_txt(&c[0], "CHORDS", t, u->wz_prog * 1000 / (sv_wz_progs(u) - 1), false);
             c[0].name = true;
             int ds = u->wz_ds ? u->wz_ds : sas_style_beat(u->wz_style, false);   /* (Overfall's, its TRACKS' knobs 3, 4: */
             int bs = u->wz_bs ? u->wz_bs : sas_style_beat(u->wz_style, true);    /* the style's until turned) */
@@ -3815,7 +3817,7 @@ static void sv_wiz_open(sa_ui *u, int mode)
     u->wz_bpm = s->bpm;
     u->wz_meter = s->meter;
     u->wz_kit = s->kit;
-    u->wz_prog = s->harm.prog;
+    u->wz_prog = s->harm.prog ? s->harm.prog : 5;  /* (OFF: I V VI IV, not one chord all along unseen) */
     u->wz_snd[0] = s->code[SA_L_BASS].sound;
     u->wz_snd[1] = s->code[SA_L_CHORD].sound;
     u->wz_snd[2] = s->code[SA_L_LEAD].sound;
@@ -4796,6 +4798,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
         else if (i == 1) h->scale = (uint8_t)sv_sc_turn(h->scale, d);
         else if (i == 2) {
             int was = h->prog;
+            s->ch_grow = 0;                        /* (yours now: OFF stays OFF) */
             h->prog = (uint8_t)sv_wrap(h->prog + d, SA_PROG_MY + 1);
             if (h->prog == SA_PROG_MY && !h->myn) sa_my_from(h, was);   /* (Overfall FM) MY CHORDS, its first time:
                                                     * the progression's chords, to change */
@@ -4828,7 +4831,7 @@ static void sv_knob_i(sa_ui *u, int k, int d)
             else u->wz_kit = sv_clampi(u->wz_kit + d, 0, SA_KITS - 1);
             break;
         case SV_WZ_CHORDS:
-            if (i == 0) u->wz_prog = sv_wrap(u->wz_prog + d, SA_PROGS);
+            if (i == 0) u->wz_prog = sv_wrap(u->wz_prog + d, sv_wz_progs(u));
             else if (i == 2) u->wz_ds = sv_clampi((u->wz_ds ? u->wz_ds : sas_style_beat(u->wz_style, false)) + d, 1, SA_DSS - 1);
             else if (i == 3) u->wz_bs = sv_clampi((u->wz_bs ? u->wz_bs : sas_style_beat(u->wz_style, true)) + d, 1, SA_BSS - 1);
             break;
