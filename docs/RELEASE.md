@@ -1,4 +1,4 @@
-# Overfall FM, next
+# Overfall FM 0.9.2
 
 - **The chord on the keys:** with the GROOVE picked on HOME, the keys light up with the chord that is playing.
 
