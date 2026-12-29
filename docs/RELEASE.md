@@ -1,4 +1,4 @@
-# Overfall FM, next
+# Overfall FM 0.9: workflow
 
 - **GLIDE for chords:** KNOB 4 on INSTRUMENT has OFF in the middle now. Right, POLY: chords slide, each note from the nearest
   one of the chord before, on LEAD, PLUCK, CHORDS and pads. Left, SOLO: one note at a time, as GLIDE was, on LEAD, PLUCK
