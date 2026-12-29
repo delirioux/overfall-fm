@@ -1,3 +1,8 @@
+# Overfall FM, next
+
+- **The USB cable pulled out with a key down:** the note stops. It went on sounding, and a pedal held down stayed down.
+- The manual and the cheat sheet checked against the firmware and put right.
+
 # Overfall FM 0.9.3
 
 - **EVOLVE brings chords in:** a new empty groove starts on one chord. On MORE it now grows into a progression: two chords first, later

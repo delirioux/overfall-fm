@@ -136,6 +136,32 @@ int main(void)
     trk_note_off(&trk[1], 48); trk_note_off(&trk[1], 52);
     trk_note_on(&trk[1], 50, 100); trk_note_on(&trk[1], 60, 100); run(20);
     CHECK(gates(1) == 2 && of(1, 60) && of(1, 60)->pitch_cur < 60 * 16, "CHORDS: slides");
+    {   /* (0.9.4) the USB cable out with keys and the pedal down: those notes let go, the TRS input's stay */
+        web_usb_host(1);
+        sa_u.started = true;
+        sv_view(&sa_u, SV_V_LEAD);
+        set(0, l, s->code[l].sound, SA_RO_LEAD, 0);
+        quiet(0);
+        web_midi(0x90, 60, 100); web_midi(0xB0, 64, 127); web_midi(0x90, 64, 100); web_midi(0x80, 64, 0);
+        web_midi_trs(0x91, 67, 100);
+        run(20);
+        CHECK(gates(0) == 3, "held: %d of 3", gates(0));
+        web_usb_host(0);
+        run(20);
+        CHECK(gates(0) == 1 && of(0, 67), "the cable out: %d held, the TRS one", gates(0));
+        web_midi_trs(0x81, 67, 0);
+        run(20);
+        CHECK(!gates(0), "its release");
+        web_usb_host(1);
+        web_midi(0x90, 62, 100); run(10); web_midi(0x80, 62, 0); run(10);
+        CHECK(!gates(0), "back in: no pedal left down");
+    }
+    gln_t = 0xFFFFFFF0u;                                     /* its clock past the end: chords as before */
+    set(0, l, s->code[l].sound, SA_RO_LEAD, 40);
+    quiet(0);
+    trk_note_on(&trk[0], 60, 100); run(100); trk_note_off(&trk[0], 60);
+    trk_note_on(&trk[0], 64, 100);
+    CHECK(of(0, 64) && of(0, 64)->pitch_cur == 60 * 16, "over the clock's end: from 60");
     printf("%d sounds, %d of them without a fundamental\n", nsnd, quietn);
     puts(fails ? "GLIDE: FAILED" : "GLIDE: all pass");
     return fails != 0;

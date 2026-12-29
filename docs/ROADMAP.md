@@ -61,7 +61,7 @@ Overfall FM started as [Sardine](https://github.com/delirioux/sardine) under a n
 ### 1.0: final testing
 
 - **The test plan** (docs/testplan.md) on the FM-1, all of it: every instrument by ear, MIDI learn on a real FM-1
-- The manual and the cheat sheet checked against the code
+- ~~The manual and the cheat sheet checked against the code~~ (done)
 
 After 1.0, if the CPU allows: **eight tracks** (Felucca's four parts stay; each track more is voices LIFEGUARD has to
 make room for).
