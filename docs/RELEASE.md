@@ -1,3 +1,8 @@
+# Overfall FM 1.0.1
+
+The install screen now lights the keys from left to right along with its bar, moves while it waits, and says USB LOST
+when the cable drops. Nothing else changed: your sessions and the sounds in MINE stay as they are.
+
 # Overfall FM 1.0
 
 The first full release: no longer a beta. The firmware is 0.9.4's, with nothing changed but the version, so your sessions and the sounds

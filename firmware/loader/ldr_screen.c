@@ -1,34 +1,49 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal
- * Copyright (C) 2026 delirioux (what it says, the stages, the percentage, the colours) */
-/* The update loader's screen, from felucca-bsp's loader/ldr_screen.c: what it is doing (WAITING, CHECKING, INSTALLING,
- * DONE, STOPPED), a percentage and a bar over the whole of it (the check of the package, then the app area written).
- * The panel is started as the app's lcd.c does, polled, at Felucca's SPI1 rate (BAUD 4). It only shows: a panel that
- * does not answer times out, and the install goes on. Part of loader.c's single unit; every buffer is in RAM (the SPI
- * DMA reads RAM only) */
+ * Copyright (C) 2026 delirioux (STOPPED) */
+/* The update loader's screen: "UPDATING", "DO NOT UNPLUG" and "DO NOT POWER OFF" (smaller), a bar that fills as the
+ * app area is written (ldr_progress) and its percentage under it, in the installer page's colours. Until the host
+ * starts the install, a short piece of the bar sweeps across it (the loader waits, alive). Mid-install, a host silent
+ * for 2 s (ldr_screen_tick, ldr_screen_heard: a cable that dropped, a host gone) turns the lines to "USB LOST",
+ * "RECONNECT THE CABLE", "DO NOT POWER OFF" (a paused install is not a safe one to cut), the bar and the percentage
+ * kept; the host's next frame turns them back (the loader resumes: what is written is skipped). At the end
+ * (ldr_screen_done): "DONE", "RESTARTING", without the power warning; a package that was refused or a write that failed
+ * (ldr_screen_stopped): "STOPPED", "INSTALL IT AGAIN". From felucca-bsp's loader/ldr_screen.c. Drawn only when something
+ * changes: a state, a bar pixel, a percent, a sweep step (before the install only). The panel gets the FM-1 panel's
+ * whole setup (boards/fm1/fm1_lcd_init.h, as fm1_lcd.h sends it), polled, at Felucca's SPI1 rate (BAUD 4).
+ * Part of loader.c's single unit; every buffer is in RAM (the SPI DMA reads RAM only). */
 #include "fm1_lcd_hw.h"
+#include "fm1_lcd_init.h"
 
-#define SCR_BG 0x0000u
-#define SCR_FG 0xFFFFu
-#define SCR_DIM 0x9CF3u
-#define SCR_BAR 0xFD20u                             /* orange */
-#define SCR_TRACK 0x2965u                           /* the empty bar */
+#define SCR_BG 0xFFBDu                              /* #faf4e8 cream */
+#define SCR_FG 0x49C5u                              /* #48392f brown */
+#define SCR_BAR 0xBA43u                             /* #b84a1e coral */
+#define SCR_TRACK 0xEEF9u                           /* #e8dcc8, the empty bar */
+#define SCR_BIG_Y 60u
+#define SCR_SMALL_Y 94u
+#define SCR_POWER_Y 114u
 #define SCR_BAR_X 30u
 #define SCR_BAR_Y 150u
 #define SCR_BAR_W 180u
 #define SCR_BAR_H 12u
+#define SCR_PC_Y 172u
 #define SCR_ROWS 21u                                /* the tallest line: 5x7 glyphs at 3x */
+#define SCR_LOST_POLLS 4000u                        /* 2 s of loader.c's 0.5 ms USB polls without a frame */
+#define SCR_SWEEP_POLLS 200u                        /* a sweep step every 100 ms of polls, before the install */
+#define SCR_SWEEP_W 24u
+#define SCR_SWEEP_STEP 6u
 
 static uint16_t scr_strip[240u * SCR_ROWS];         /* one line of text, byte-swapped (the panel takes MSB first) */
-static uint8_t scr_small[8];
+static uint8_t scr_small[14];                      /* 14: a gamma curve (fm1_lcd_init.h) */
 static uint32_t scr_shown;                          /* bar pixels drawn */
-static uint32_t scr_pct;                            /* the percentage drawn + 1; 0: none */
-static const char *scr_said;                        /* the stage drawn */
-static uint8_t scr_on;
+static uint32_t scr_pc;                             /* the percentage drawn */
+static uint32_t scr_quiet;                          /* polls since the host's last frame */
+static uint32_t scr_wait, scr_sweep;                /* polls waiting; the sweep's x in the bar + 1 (0: none) */
+static uint8_t scr_on, scr_armed;                   /* armed: an install has started */
+static uint8_t scr_state;                           /* 0 updating, 1 USB lost, 2 done, 3 stopped */
 
 /* 5x7 glyphs, a row a byte (bit 4 = left) */
 static const struct { char c; uint8_t rows[7]; } SCR_FONT[] = {
-    { '%', { 0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03 } },
     { '0', { 0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E } },
     { '1', { 0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E } },
     { '2', { 0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F } },
@@ -39,6 +54,7 @@ static const struct { char c; uint8_t rows[7]; } SCR_FONT[] = {
     { '7', { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08 } },
     { '8', { 0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E } },
     { '9', { 0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C } },
+    { '%', { 0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03 } },
     { 'A', { 0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 } },
     { 'B', { 0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E } },
     { 'C', { 0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E } },
@@ -48,9 +64,7 @@ static const struct { char c; uint8_t rows[7]; } SCR_FONT[] = {
     { 'G', { 0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F } },
     { 'H', { 0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 } },
     { 'I', { 0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E } },
-    { 'K', { 0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11 } },
     { 'L', { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F } },
-    { 'M', { 0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11 } },
     { 'N', { 0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11 } },
     { 'O', { 0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E } },
     { 'P', { 0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10 } },
@@ -58,8 +72,7 @@ static const struct { char c; uint8_t rows[7]; } SCR_FONT[] = {
     { 'S', { 0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E } },
     { 'T', { 0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 } },
     { 'U', { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E } },
-    { 'V', { 0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04 } },
-    { 'W', { 0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11 } },
+    { 'W', { 0x11, 0x11, 0x11, 0x15, 0x15, 0x15, 0x0A } },
 };
 
 static void scr_cmd(uint8_t c)
@@ -69,11 +82,18 @@ static void scr_cmd(uint8_t c)
     fm1_lcd_deselect();
 }
 
-static void scr_data(const void *p, uint32_t n)     /* n > 0 */
+static void scr_data(const void *p, uint32_t n)     /* in pieces: the lights go on between them (ldr_leds.c) */
 {
-    fm1_lcd_send_data(p, n);
-    fm1_lcd_wait();
-    fm1_lcd_deselect();
+    const uint8_t *b = p;
+    uint32_t k;
+    for (; n; b += k, n -= k) {
+        k = n > 256u ? 256u : n;
+        fm1_wdt_feed();                             /* (a panel that does not answer: each piece times out) */
+        fm1_lcd_send_data(b, k);
+        fm1_lcd_wait();
+        fm1_lcd_deselect();
+        ldr_leds_tick();
+    }
 }
 
 static void scr_window(uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1)
@@ -104,13 +124,18 @@ static void scr_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
     }
 }
 
-static void scr_text(uint32_t y, const char *s, uint32_t scale, uint16_t fg)   /* one line, centred; scale <= 3 */
+/* one line, centred in a box of cols characters (or its own length if longer), the box cleared: a shorter line put
+ * over a longer one of the same box leaves nothing behind; scale <= 3 */
+static void scr_text(uint32_t y, const char *s, uint32_t scale, uint32_t cols)
 {
-    uint32_t len = 0, i, r, b, sx, sy, x0, w;
+    uint32_t len = 0, i, r, b, sx, sy, x0, w, pad;
     while (s[len])
         len++;
-    w = len * 6u * scale - scale;
+    if (cols < len)
+        cols = len;
+    w = cols * 6u * scale - scale;
     x0 = (240u - w) / 2u;
+    pad = (cols - len) * 6u * scale / 2u;
     for (i = 0; i < w * 7u * scale; i++)
         scr_strip[i] = scr_swap(SCR_BG);
     for (i = 0; i < len; i++) {
@@ -126,86 +151,137 @@ static void scr_text(uint32_t y, const char *s, uint32_t scale, uint16_t fg)   /
                 if (g[r] & (0x10u >> b))
                     for (sy = 0; sy < scale; sy++)
                         for (sx = 0; sx < scale; sx++)
-                            scr_strip[(r * scale + sy) * w + (i * 6u + b) * scale + sx] = scr_swap(fg);
+                            scr_strip[(r * scale + sy) * w + pad + (i * 6u + b) * scale + sx] = scr_swap(SCR_FG);
     }
     scr_window(x0, y, x0 + w - 1u, y + 7u * scale - 1u);
     scr_data(scr_strip, w * 7u * scale * 2u);
 }
 
-/* the stage, and a line under the bar */
-static void scr_say(const char *what, const char *under)
+/* the big line, the small one, and the power warning under it but at the end: 19 small characters fit (226 px) */
+static void scr_lines(const char *big, const char *small, uint32_t warn)
 {
-    if (!scr_on || scr_said == what)
-        return;
-    scr_said = what;
-    scr_fill(0, 66, 240, 21, SCR_BG);
-    scr_text(66, what, 3, SCR_FG);
-    scr_fill(0, 180, 240, 14, SCR_BG);
-    scr_text(180, under, 2, SCR_DIM);
+    scr_text(SCR_BIG_Y, big, 3, 8);                 /* "UPDATING", "USB LOST", "DONE" */
+    scr_text(SCR_SMALL_Y, small, 2, 19);            /* "DO NOT UNPLUG", "RECONNECT THE CABLE", "RESTARTING" */
+    scr_text(SCR_POWER_Y, warn ? "DO NOT POWER OFF" : "", 2, 19);
 }
 
-static void scr_bar(uint32_t px, uint32_t pct)
+/* the waiting sweep: a piece of the empty bar, one step on */
+static void scr_sweep_step(void)
 {
-    if (px < scr_shown) {                           /* (an install begun again) */
-        scr_fill(SCR_BAR_X, SCR_BAR_Y, SCR_BAR_W, SCR_BAR_H, SCR_TRACK);
-        scr_shown = 0;
-    }
-    if (px > scr_shown)
-        scr_fill(SCR_BAR_X + scr_shown, SCR_BAR_Y, px - scr_shown, SCR_BAR_H, SCR_BAR);
-    scr_shown = px;
-    if (scr_pct != pct + 1u) {
-        char t[5];
-        scr_pct = pct + 1u;
-        t[0] = pct >= 100u ? '1' : ' ';
-        t[1] = pct >= 10u ? (char)('0' + pct / 10u % 10u) : ' ';
-        t[2] = (char)('0' + pct % 10u);
-        t[3] = '%';
-        t[4] = 0;
-        scr_text(112, t, 3, SCR_BAR);               /* (always four wide: the one before goes under it) */
-    }
+    if (scr_sweep)
+        scr_fill(SCR_BAR_X + scr_sweep - 1u, SCR_BAR_Y, SCR_SWEEP_W, SCR_BAR_H, SCR_TRACK);
+    scr_sweep = scr_sweep && scr_sweep + SCR_SWEEP_STEP <= SCR_BAR_W - SCR_SWEEP_W + 1u ? scr_sweep + SCR_SWEEP_STEP : 1u;
+    scr_fill(SCR_BAR_X + scr_sweep - 1u, SCR_BAR_Y, SCR_SWEEP_W, SCR_BAR_H, SCR_BAR);
+}
+
+static void scr_percent(uint32_t pc)                /* "0%" .. "100%" */
+{
+    char t[5], *p = t;
+    if (pc >= 100u)
+        *p++ = '1';
+    if (pc >= 10u)
+        *p++ = (char)('0' + pc / 10u % 10u);
+    *p++ = (char)('0' + pc % 10u);
+    *p++ = '%';
+    *p = 0;
+    scr_text(SCR_PC_Y, t, 2, 4);
 }
 
 static void ldr_screen_init(void)
 {
+    uint32_t i, k;
     fm1_lcd_hw_init();                              /* pins, backlight on, SPI1 */
     fm1_delay_ms(20);
-    scr_cmd(0x01);                                  /* SWRESET */
-    fm1_delay_ms(150);
-    scr_cmd(0x11);                                  /* SLPOUT */
-    fm1_delay_ms(120);
-    scr_cmd(0x3A);                                  /* COLMOD: RGB565 */
-    scr_small[0] = 0x55;
-    scr_data(scr_small, 1);
-    scr_cmd(0x36);                                  /* MADCTL: top-left origin, RGB order */
-    scr_small[0] = 0x00;
-    scr_data(scr_small, 1);
-    scr_cmd(0x21);                                  /* INVON: IPS panel */
-    scr_cmd(0x13);                                  /* NORON */
+    for (i = 0; i < sizeof FM1_LCD_INIT; i += 2u + FM1_LCD_INIT[i + 1u]) {   /* the panel's setup */
+        const uint8_t *c = &FM1_LCD_INIT[i];
+        if (c[0] == FM1_LCD_INIT_WAIT) {
+            fm1_delay_ms(c[2]);
+            continue;
+        }
+        scr_cmd(c[0]);
+        for (k = 0; k < c[1]; k++)                  /* to RAM first: the SPI DMA reads RAM only */
+            scr_small[k] = c[2u + k];
+        if (c[1])
+            scr_data(scr_small, c[1]);
+    }
     scr_fill(0, 0, 240, 240, SCR_BG);
-    scr_on = 1;
+    scr_lines("UPDATING", "DO NOT UNPLUG", 1);
     scr_fill(SCR_BAR_X, SCR_BAR_Y, SCR_BAR_W, SCR_BAR_H, SCR_TRACK);
-    scr_say("UPDATE MODE", "WAITING FOR USB");
+    scr_percent(0);
     scr_cmd(0x29);                                  /* DISPON */
+    scr_on = 1;
 }
 
-/* done of total bytes; up to checked of them: the package read and checked, nothing written yet */
-static void ldr_screen_progress(uint32_t done, uint32_t total, uint32_t checked)
+/* the bar and the percentage only grow: a resumed install starts below what is shown and keeps it */
+static void ldr_screen_progress(uint32_t done, uint32_t total)
 {
+    uint32_t px, pc;
     if (!scr_on || !total)
         return;
-    if (done > total)
-        done = total;
-    scr_say(done < checked ? "CHECKING" : "INSTALLING", "DO NOT UNPLUG");
-    scr_bar(done * SCR_BAR_W / total, done * 100u / total);   /* (< 2^32: total <= 2 MiB) */
+    if (!scr_armed && scr_sweep)                    /* the install starts: the sweep goes */
+        scr_fill(SCR_BAR_X + scr_sweep - 1u, SCR_BAR_Y, SCR_SWEEP_W, SCR_BAR_H, SCR_TRACK);
+    scr_armed = 1;
+    if (scr_state == 3u) {                          /* begun again after a stop */
+        scr_state = 0;
+        scr_quiet = 0;
+        scr_lines("UPDATING", "DO NOT UNPLUG", 1);
+    }
+    px = done >= total ? SCR_BAR_W : done * SCR_BAR_W / total;     /* < 2^32: total <= 2 MiB */
+    pc = done >= total ? 100u : done * 100u / total;
+    if (px > scr_shown) {
+        scr_fill(SCR_BAR_X + scr_shown, SCR_BAR_Y, px - scr_shown, SCR_BAR_H, SCR_BAR);
+        scr_shown = px;
+    }
+    if (pc > scr_pc) {
+        scr_percent(pc);
+        scr_pc = pc;
+    }
 }
 
-static void ldr_screen_end(int ok)
+/* a frame from the host (cheap: called for each one) */
+static void ldr_screen_heard(void)
+{
+    scr_quiet = 0;
+    if (scr_state == 1u) {
+        scr_state = 0;
+        scr_lines("UPDATING", "DO NOT UNPLUG", 1);
+    }
+}
+
+/* one USB poll (0.5 ms) without a frame: before the install the sweep steps; an install whose host stays silent 2 s is
+ * shown lost, once */
+static void ldr_screen_tick(void)
 {
     if (!scr_on)
         return;
-    if (ok) {
-        scr_bar(SCR_BAR_W, 100);
-        scr_say("DONE", "RESTARTING");
-    } else
-        scr_say("STOPPED", "INSTALL IT AGAIN");
+    if (!scr_armed) {
+        if (++scr_wait >= SCR_SWEEP_POLLS) {
+            scr_wait = 0;
+            scr_sweep_step();
+        }
+        return;
+    }
+    if (scr_state || ++scr_quiet < SCR_LOST_POLLS)
+        return;
+    scr_state = 1;
+    scr_lines("USB LOST", "RECONNECT THE CABLE", 1);
+}
+
+/* written and verified: the app starts next */
+static void ldr_screen_done(void)
+{
+    if (!scr_on)
+        return;
+    ldr_screen_progress(1, 1);
+    scr_state = 2;
+    scr_lines("DONE", "RESTARTING", 0);
+}
+
+/* the install ended without success (a lost cable keeps saying so); the loader waits for the next one */
+static void ldr_screen_stopped(void)
+{
+    if (!scr_on || scr_state)
+        return;
+    scr_state = 3;
+    scr_lines("STOPPED", "INSTALL IT AGAIN", 1);
 }
