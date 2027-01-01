@@ -228,4 +228,10 @@ jobs:
           PKG=$(ls dist/overfall-fm-*.fwsc | head -1)
           [ -f "$PKG" ] || { echo "::error title=release::no package in the artifact"; exit 1; }
           [ -f docs/RELEASE.md ] || { echo "::error title=release::docs/RELEASE.md is missing (the release notes)"; exit 1; }
-          gh release create "v$V" "$PKG" --target "$GITHUB_SHA" --title "Overfall FM $V" --notes-file docs/RELEASE.md
+          # The same file once more under the name The Firmware Hub looks for (docs/HUB.md, "New versions"): 55206a6 is
+          # fixed in the hub's pattern, it is not this build's commit.
+          mkdir -p hub
+          HUB="hub/overfall-fm-$V-55206a6.fwsc"
+          cp "$PKG" "$HUB"
+          gh release create "v$V" "$PKG" "$HUB#The same file, for The Firmware Hub" --target "$GITHUB_SHA" \
+              --title "Overfall FM $V" --notes-file docs/RELEASE.md

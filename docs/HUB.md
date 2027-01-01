@@ -15,6 +15,16 @@ PLAY, the cheat sheet and the colour all go. Installing keeps working, as name, 
 4. The hub reads the file every three hours and serves its own copy of the picture, so the card follows later. The
    list "What the hub read last" says whether the file is on the card, and if not, why.
 
+## New versions
+
+The hub finds a release's package by its file name. Its pattern for Overfall FM (`assetPkg` in
+<https://thefirmwarehub.com/catalog.json>) is `overfall-fm-[\d.]+-55206a6\.fwsc`: the commit of 0.6 is fixed in it, so
+our own names, with a new commit each time, do not match. Most likely that is why the card stayed at 0.7.8 (2 January 2027).
+
+So each release carries its package twice, byte for byte the same: under its own name, and as
+`overfall-fm-X.Y-55206a6.fwsc` for the hub (the `release` job in `.github/workflows/firmware.yml`). Once the hub's pattern
+takes any commit (`overfall-fm-[\d.]+-[0-9a-f]+\.fwsc`, as Sardine's does), the second one can go.
+
 ## The fields (as of 20 December 2026)
 
 | Field | What the hub takes |
