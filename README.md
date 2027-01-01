@@ -99,6 +99,7 @@ Something wrong, or an idea? [Open an issue](https://github.com/delirioux/overfa
   [fm1-base](https://github.com/charlesvestal/fm1-base), his platform layer of the FM-1 firmwares.
 - [Sardine](https://github.com/delirioux/sardine): the experience it grew from.
 - [Inter Tight](https://github.com/rsms/inter-tight) by the Inter Project Authors: the typeface (OFL).
+- [felucca-bsp](https://github.com/hugelton/felucca-bsp): the update loader's screen by Charles Vestal and Henri David, its key lights by KarolGralewski.
 - JieLi's AC79 SDK: the chip's platform.
 - The [VIBE FM SDK](https://github.com/Vibe-FM-SDK/vibe-fm-sdk)'s `vibe_dsp` by Sven Trogus: the maths Overfall's synths and drums are built on.
 
